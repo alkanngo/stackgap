@@ -22,6 +22,7 @@ export type FieldColors = {
 const WAVE_MS = 540;
 const TRAVEL_MS = 580;
 export const DURATION_MS = WAVE_MS + TRAVEL_MS;
+const BATCH = 250;
 const FADE_MS = 240;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
@@ -61,6 +62,7 @@ export class FieldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private layout: FieldLayout | null = null;
   private zone: Uint8Array = new Uint8Array(0);
+  private later = 0;
   private selected = -1;
   private colors: FieldColors | null = null;
   /** One stamp per colour and size. */
@@ -110,6 +112,8 @@ export class FieldRenderer {
     // where their places are now
     const flying = this.move && zone.every((z, i) => z === this.zone[i]) ? this.move : null;
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.later);
+    this.later = 0;
     this.frame = 0;
     this.move = null;
     this.listeners = listeners;
@@ -129,6 +133,10 @@ export class FieldRenderer {
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
+    }
+    if (!before && this.colors) {
+      this.drawInTwo();
+      return;
     }
     if (!move || !this.colors) {
       this.draw();
@@ -191,7 +199,7 @@ export class FieldRenderer {
     // every dot is drawn again, so only for a change
     if (i === this.selected) return;
     this.selected = i;
-    if (!this.move) this.draw();
+    if (!this.move && !this.later) this.draw();
   }
 
   /** The layout on screen. */
@@ -211,6 +219,7 @@ export class FieldRenderer {
 
   destroy() {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.later);
     this.frame = 0;
     this.move = null;
     this.listeners = {};
@@ -218,6 +227,8 @@ export class FieldRenderer {
 
   private finish() {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.later);
+    this.later = 0;
     this.frame = 0;
     this.move = null;
     const { onProgress, onLand } = this.listeners;
@@ -320,30 +331,62 @@ export class FieldRenderer {
     );
   }
 
+  /** The first paint: half the dots now and half in a task of their own, so that neither is long. */
+  private drawInTwo() {
+    const half = Math.ceil(this.layout!.x.length / 2);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.drawDots(0, half);
+    this.later = window.setTimeout(() => {
+      this.drawDots(half, this.layout!.x.length);
+      if (this.selected >= 0) this.draw();
+      this.finish();
+    });
+  }
+
   private draw() {
-    const { ctx, layout, colors } = this;
-    if (!layout || !colors) return;
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    // the whole field at once: one path per colour costs far less than a stamp per dot
-    const paths = new Map<Kind, Path2D>();
+    if (!this.layout || !this.colors) return;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.drawDots(0, this.layout.x.length);
+    this.drawRing();
+  }
+
+  private drawDots(from: number, to: number) {
+    const { ctx } = this;
+    const layout = this.layout!;
+    const colors = this.colors!;
+    // one path per colour, filled a few hundred dots at a time: that costs far less than a stamp
+    // per dot, and a third less than a path of thousands of arcs
+    const paths = new Map<Kind, { path: Path2D; dots: number }>();
+    const fill = (kind: Kind, path: Path2D) => {
+      ctx.fillStyle = colors[kind];
+      ctx.fill(path);
+    };
     const { dpr } = layout;
-    for (let i = 0; i < layout.x.length; i++) {
+    for (let i = from; i < to; i++) {
       const dot = layout.size[i]!;
       // an ad without a box on the page is not drawn
       if (!dot) continue;
       const kind = this.kind(layout, this.zone, i, this.marked);
-      let path = paths.get(kind);
-      if (!path) paths.set(kind, (path = new Path2D()));
+      let batch = paths.get(kind);
+      if (!batch) paths.set(kind, (batch = { path: new Path2D(), dots: 0 }));
       // on the same whole device pixels as the stamps
       const x = Math.round(layout.x[i]! * dpr - dot / 2) + dot / 2;
       const y = Math.round(layout.y[i]! * dpr - dot / 2) + dot / 2;
-      path.moveTo(x + dot / 2, y);
-      path.arc(x, y, dot / 2, 0, Math.PI * 2);
+      batch.path.moveTo(x + dot / 2, y);
+      batch.path.arc(x, y, dot / 2, 0, Math.PI * 2);
+      if (++batch.dots === BATCH) {
+        fill(kind, batch.path);
+        paths.set(kind, { path: new Path2D(), dots: 0 });
+      }
     }
-    for (const [kind, path] of paths) {
-      ctx.fillStyle = colors[kind];
-      ctx.fill(path);
-    }
+    for (const [kind, batch] of paths) fill(kind, batch.path);
+  }
+
+  private drawRing() {
+    const { ctx } = this;
+    const layout = this.layout!;
+    const colors = this.colors!;
+    const { dpr } = layout;
     if (this.selected >= 0 && this.selected < layout.x.length) {
       const dot = layout.size[this.selected]!;
       for (const [width, color] of [
