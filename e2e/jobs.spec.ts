@@ -129,8 +129,8 @@ for (const way of ["the back link", "the back button"] as const) {
 }
 
 test("an ad shows its skills, evidence, source and original", async ({ page }) => {
-  // A stack without Python, so that the button starts unpressed.
-  await page.goto("/jobs?sort=newest&asks=python&skills=linux");
+  // A stack without Java, so that the button starts unpressed.
+  await page.goto("/jobs?sort=newest&asks=java&skills=linux");
   await ready(page);
   const link = titles(page).first().getByRole("link");
   const title = await link.innerText();
