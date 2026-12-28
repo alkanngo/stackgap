@@ -6,6 +6,8 @@ import { formatCount } from "@/lib/format";
 /** The most dots sent flying to the bar: enough to read as many, few enough to follow. */
 const FLYERS = 18;
 const FLIGHT_MS = 600;
+/** The side of a flying dot, as in `.flyer`. */
+const DOT = 7;
 
 /** Dots from where a skill was added to the count in the bar. */
 function fly(from: DOMRect, to: DOMRect, n: number) {
@@ -16,10 +18,13 @@ function fly(from: DOMRect, to: DOMRect, n: number) {
     document.body.append(dot);
     const x = from.left + (i % 6) * 8;
     const y = from.top + Math.floor(i / 6) * 8;
+    // up from under the number, so that no word of the bar is crossed, and gone on arrival
+    const end = to.left + to.width / 2 - DOT / 2;
     dot.animate(
       [
-        { transform: `translate(${x}px, ${y}px)` },
-        { transform: `translate(${to.left + to.width / 2}px, ${to.top + to.height / 2}px)` },
+        { transform: `translate(${x}px, ${y}px)`, opacity: 1 },
+        { transform: `translate(${end}px, ${to.bottom + DOT}px)`, opacity: 1, offset: 0.75 },
+        { transform: `translate(${end}px, ${to.top + to.height / 2 - DOT / 2}px)`, opacity: 0 },
       ],
       { duration: FLIGHT_MS, delay: i * 5, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "both" },
     ).onfinish = () => dot.remove();
@@ -53,8 +58,10 @@ export function TotalsBar({
   useEffect(() => {
     const target = watch.current;
     if (!target) return;
-    const seen = new IntersectionObserver(([entry]) =>
-      setAway(!entry!.isIntersecting && entry!.boundingClientRect.top < 0),
+    // away once most of it has left by the top: by then the number cannot be read
+    const seen = new IntersectionObserver(
+      ([entry]) => setAway(entry!.intersectionRatio < 0.5 && entry!.boundingClientRect.top < 0),
+      { threshold: 0.5 },
     );
     seen.observe(target);
     return () => seen.disconnect();

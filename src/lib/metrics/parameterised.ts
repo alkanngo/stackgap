@@ -50,6 +50,12 @@ const SCORED = `with scored as (
   having count(*) >= 2
 )`;
 
+/** Whether one of the ad's skills, not yet in `$1`, would take `s` over the line. */
+const ONE_MORE = `exists (
+  select 1 from ad_skills k
+  where k.ad_id = s.id and not k.skill_slug = any($1::text::text[])
+    and 10 * (s.have + ${WEIGHT}) >= 7 * s.total)`;
+
 /** A whole percent, rounded down: 70 or more exactly when the ad is over the line. */
 const PERCENT = "(100 * have / total)";
 
@@ -93,6 +99,41 @@ added as (
   select k.ad_id, ${WEIGHT} as weight
   from ad_skills k
   where k.skill_slug = $2::text and not k.skill_slug = any($1::text::text[])
+)
+select count(*)::int as value
+from scored s
+join added x on x.ad_id = s.id
+where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
+  ),
+  metric(
+    "stack.reach.one",
+    "Ads one skill away",
+    "Scored live ads short of the line that some one further skill would take over it.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select count(*)::int as value from scored s
+where 10 * s.have < 7 * s.total and ${ONE_MORE}`,
+  ),
+  metric(
+    "stack.reach.further",
+    "Ads further away",
+    "Scored live ads short of the line that no single further skill would take over it.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select count(*)::int as value from scored s
+where 10 * s.have < 7 * s.total and not ${ONE_MORE}`,
+  ),
+  metric(
+    "stack.pair",
+    "Ads two more skills move over the line",
+    "Scored live ads that are short of the line with the stack and over it with both skills added.",
+    z.object({ skills: stack, first: skill, second: skill }),
+    `${SCORED},
+added as (
+  select k.ad_id, sum(${WEIGHT}) as weight
+  from ad_skills k
+  where k.skill_slug in ($2::text, $3::text) and not k.skill_slug = any($1::text::text[])
+  group by k.ad_id
 )
 select count(*)::int as value
 from scored s

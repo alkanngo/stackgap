@@ -83,6 +83,17 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
 
       expect(await runMetric("stack.over", { skills })).toBe(over);
       expect(await runMetric("stack.short", { skills })).toBe(scored.length - over);
+      // the three distances: whether any one unowned skill takes an ad over the line
+      const oneAway = [...ads.values()].filter((ad) => {
+        const now = scoreAd(ad, new Set(skills));
+        return (
+          now.scored && !now.over && SLUGS.some((s) => scoreAd(ad, new Set([...skills, s])).over)
+        );
+      }).length;
+      expect(await runMetric("stack.reach.one", { skills })).toBe(oneAway);
+      expect(await runMetric("stack.reach.further", { skills })).toBe(
+        scored.length - over - oneAway,
+      );
       expect(await runMetric("stack.match.median", { skills })).toBe(median);
       expect(await runMetric("stack.match.average", { skills })).toBe(average);
       expect(await runMetric("ads.scored")).toBe(scored.length);
@@ -99,6 +110,16 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
       const best = nextBestSkill(index, skills);
       if (best) {
         expect(await runMetric("stack.moved", { skills, skill: best.slug })).toBe(best.adsMoved);
+      }
+    });
+
+    test("ads moved by two skills agree with the library", async () => {
+      const index = createFieldIndex(await getFieldPayload());
+      const before = scoreAll(index, skills).counts.over;
+      for (const [i, first] of SLUGS.entries()) {
+        const second = SLUGS[(i + 1) % SLUGS.length]!;
+        const after = scoreAll(index, [...skills, first, second]).counts.over;
+        expect(await runMetric("stack.pair", { skills, first, second })).toBe(after - before);
       }
     });
 
