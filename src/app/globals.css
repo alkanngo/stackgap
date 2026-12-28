@@ -18,6 +18,7 @@
   --over-dot: #e2480c;
   --dot-short: #7b848b;
   --dot-quiet: #aab1b6;
+  --dot-new: #6d1c00; /* just crossed: deeper than the rest over the line */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +35,7 @@
     --over-dot: #ff6a2b;
     --dot-short: #78828a;
     --dot-quiet: #596168;
+    --dot-new: #ffd9c4;
   }
 }
 
@@ -164,11 +166,14 @@
     min-width: 0;
   }
   .field {
-    --cols: 40;
-    --qcols: 59;
+    --at: 0.58;
+    --cols: 48;
+    --qcols: 71;
     --pmax: 9px;
     --gap: 6px;
-    --p: min(var(--pmax), calc((70cqw - var(--gap)) / var(--cols)));
+    --line-x: calc(var(--at) * 100%);
+    --side: calc(var(--line-x) - var(--gap));
+    --p: min(var(--pmax), calc((var(--at) * 100cqw - var(--gap)) / var(--cols)));
     --head: 148px;
     --row: calc(60px + 5 * var(--p));
     --rest: calc(var(--head) + 5 * var(--row) + 10px);
@@ -178,6 +183,9 @@
       var(--main) + var(--quiet-head) + (var(--unscored) / var(--qcols) + 1) * var(--p) + 4px
     );
     isolation: isolate;
+  }
+  .field .field-line {
+    left: calc(var(--line-x) - 0.75px);
   }
   .field-line {
     top: 0;
@@ -192,54 +200,80 @@
     line-height: 1.2;
   }
   .hero-short {
-    right: calc(30% + var(--gap) + 0.375rem);
+    right: calc(100% - var(--side) + 0.375rem);
     align-items: flex-end;
     text-align: right;
   }
   .hero-over {
-    left: calc(70% + var(--gap) + 0.125rem);
+    left: calc(var(--line-x) + var(--gap) + 0.125rem);
     right: 0;
     align-items: flex-start;
   }
   .field-how {
     position: absolute;
-    right: calc(30% + var(--gap));
+    right: calc(100% - var(--side));
     top: calc(var(--head) - 56px);
   }
   .field-row {
     position: absolute;
     left: 0;
-    width: calc(70% - var(--gap));
-    top: calc(var(--head) + var(--slot) * var(--row));
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
+    width: var(--side);
+    top: var(--head);
+    height: calc(50px + 5 * var(--px, var(--p)));
+    /* by transform: a new ranking shifts no layout */
+    transform: translateY(calc(var(--slot) * var(--row)));
     pointer-events: none;
   }
+  /* one box from the words to the line holds a row's name and its dots */
+  .field-row::before {
+    content: "";
+    position: absolute;
+    inset: -2px -2px -2px 0;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-control);
+  }
+  .field-row[data-best]::before {
+    border: 1.5px solid var(--ink);
+  }
+  .field-row:has(.field-pill:hover)::before {
+    border-color: var(--ink);
+  }
   .field-pill {
-    max-width: 18rem;
+    position: relative;
+    width: 100%;
   }
   .field-caption {
     position: absolute;
     top: 0;
     left: 0;
-    width: calc(70% - var(--gap));
+    width: var(--side);
     text-align: right;
     pointer-events: none;
     line-height: 1.4;
   }
   .field-quiet {
     top: var(--foot, var(--main));
-    transition: top 660ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .field-quiet[data-moving] {
+    transition: top 820ms cubic-bezier(0.65, 0, 0.35, 1);
   }
   .over-column {
     position: absolute;
     top: 0;
-    left: calc(70% + var(--gap));
+    left: calc(var(--line-x) + var(--gap));
     right: 0;
+  }
+  /* the best matches, placed by transform so that a new ranking shifts nothing */
+  .best-row {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: var(--best-row);
+    transform: translateY(calc(var(--slot) * var(--best-row)));
   }
   @media (min-width: 640px) {
     .field {
+      --at: 0.7;
       --cols: 60;
       --qcols: 86;
     }
@@ -324,27 +358,16 @@
   }
   .chips {
     display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
     min-width: 0;
-    height: 3.25rem;
-    margin: 0.25rem -0.25rem 0;
-    padding: 0.25rem 2rem 0.25rem 0.25rem;
-    align-items: center;
+    margin-top: 0.5rem;
     gap: 0.25rem;
-    overflow-x: auto;
   }
-  @media (max-width: 1179px) {
+  @media (max-width: 639px) {
+    /* two lines from the start, so that the next skill moves nothing */
     .chips {
-      scrollbar-width: none;
-      mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
-    }
-    .chips[data-scrolled="true"] {
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 2rem,
-        #000 calc(100% - 2rem),
-        transparent
-      );
+      min-height: 6rem;
     }
   }
   @media (min-width: 1180px) {
@@ -360,32 +383,32 @@
       --qcols: 121;
       --pmax: 10px;
       --gap: 10px;
-      --head: 188px;
+      --head: 196px;
       --row: 56px;
-      --rest: 478px;
+      --rest: 486px;
       --quiet-head: 40px;
     }
     .field-how {
-      top: calc(var(--head) - 40px);
+      top: calc(var(--head) - 56px);
     }
     .field-row {
+      left: max(22rem, calc(var(--side) - 30rem));
+      width: auto;
+      right: calc(100% - var(--side));
       height: calc(5 * var(--px, var(--p)));
     }
-    /* beside its own dots: the bar's length and a little air from the line */
+    /* all as wide: they end where the longest bar of dots begins */
     .field-pill {
-      /* never over the words at the left */
-      max-width: min(
-        18rem,
-        calc(70cqw - var(--gap) - 22rem - var(--bar) * var(--px, var(--p)) - 10px)
-      );
-      transform: translateX(calc(-1 * (var(--bar) * var(--px, var(--p)) + 10px)));
+      width: calc(100% - var(--bar) * var(--px, var(--p)) - 8px);
+      height: 100%;
     }
     .chips {
       height: 6.5rem;
-      padding-right: 0.25rem;
-      flex-wrap: wrap;
-      align-content: flex-start;
       overflow-y: auto;
+    }
+    /* nothing to scroll past: all six starters show */
+    .chips[data-starters] {
+      height: auto;
     }
   }
   .split {

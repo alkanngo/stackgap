@@ -14,7 +14,7 @@ const dots = (page: Page) => page.getByRole("application");
 /** The page with its dots drawn and the saved skills read. */
 async function open(page: Page, path = "/") {
   await page.goto(path);
-  await expect(dots(page)).toBeVisible();
+  await expect(dots(page)).toHaveAttribute("data-flight", "landed");
 }
 
 /** The count the first row promises, read before choosing it. */

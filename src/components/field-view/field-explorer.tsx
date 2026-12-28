@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
 import { Metric } from "@/components/metric";
@@ -10,8 +10,15 @@ import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
 import { THICK, type FieldLayout, type GroupKey } from "@/field/layout";
-import { restGroups, ZONE, type FieldModel } from "@/field/model";
-import { adLine, fieldModel, summarize, type FieldSummary, type SkillName } from "@/field/summary";
+import { restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
+import {
+  adLine,
+  BEST_SHOWN,
+  fieldModel,
+  summarize,
+  type FieldSummary,
+  type SkillName,
+} from "@/field/summary";
 import { createFieldIndex, previewSkill, skillAdCounts } from "@/lib/match";
 import {
   selectCanRedo,
@@ -29,6 +36,7 @@ import {
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet } from "./ad-sheet";
 import { FieldTable } from "./field-table";
+import { useNudge } from "./use-nudge";
 
 export type FieldExplorerProps = {
   /** The dots' data; absent until it has loaded. */
@@ -99,6 +107,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const sheet = useRef<HTMLElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const chips = useRef<HTMLUListElement>(null);
+  const totals = useRef<HTMLDivElement>(null);
+  /** What the two totals read when the dots set out. */
+  const counted = useRef({ over: 0, short: 0 });
   const stack = useRef<HTMLDivElement>(null);
   const open = (ad: number) => {
     setOpened(ad);
@@ -124,14 +135,30 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     });
   };
 
-  // the newest chip is at the end of the scrolling line: bring it into view
-  const count = useRef(skills.length);
-  useEffect(() => {
-    if (skills.length > count.current) {
-      chips.current?.scrollTo({ left: chips.current.scrollWidth });
+  // the totals count with the dots as they land; written straight into their text, as this
+  // happens on every frame
+  const onProgress = useCallback((to: FieldModel, share: number) => {
+    const text = (id: "over" | "short") =>
+      totals.current?.querySelector(`[data-metric="stack.${id}"]`)?.firstChild;
+    const goal = { over: to.over.length, short: zoneCounts(to).short };
+    for (const id of ["over", "short"] as const) {
+      const node = text(id);
+      if (!node) continue;
+      if (share === 0) counted.current[id] = Number(node.nodeValue!.replace(/\D/g, ""));
+      const from = counted.current[id];
+      node.nodeValue = formatCount(Math.round(from + (goal[id] - from) * share));
     }
-    count.current = skills.length;
-  }, [skills.length]);
+  }, []);
+
+  // a chosen row leaves the list once its dots have landed: hand focus to the new first row
+  const chose = useRef(false);
+  useLayoutEffect(() => {
+    if (!chose.current) return;
+    chose.current = false;
+    if (document.activeElement === document.body) {
+      field.current?.querySelector<HTMLElement>(".field-pill")?.focus({ preventScroll: true });
+    }
+  }, [landed]);
 
   const preview = useMemo(
     () =>
@@ -141,8 +168,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     [previewSlug, index, owned, model],
   );
 
-  // What the last change did, said once, for those who cannot see it.
-  const [said, setSaid] = useState({ model, text: "" });
+  // What the last change did: said once for those who cannot see it, and shown until the next.
+  const [said, setSaid] = useState<{
+    model: FieldModel | null;
+    was: FieldModel | null;
+    text: string;
+  }>({ model, was: null, text: "" });
   if (model && said.model !== model) {
     const before = said.model;
     let text = "";
@@ -161,8 +192,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         .filter(Boolean)
         .join(" ");
     }
-    setSaid({ model, text });
+    setSaid({ model, was: before, text });
   }
+  // once the dots are there: by how much the totals moved, and which ads are new over the line
+  const change = useMemo(() => {
+    if (!landed || landed !== said.model || !said.was) return null;
+    const were = new Set(said.was.over);
+    const added = landed.owned.filter((s) => !said.was!.owned.includes(s));
+    return {
+      delta: landed.over.length - said.was.over.length,
+      // one skill added to the stack: the difference is a number the database can check
+      skill:
+        added.length === 1 && landed.owned.length === said.was.owned.length + 1 ? added[0]! : null,
+      before: said.was.owned,
+      fresh: landed.over.filter((i) => !were.has(i)),
+    };
+  }, [landed, said]);
 
   const describe = (ad: number) => {
     const line = adLine(payload!, landed!, ad);
@@ -196,21 +241,45 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     return `One skill short: ${shown.rows[Number(key.slice(3))]?.name ?? ""}`;
   };
 
-  // the block over the line is followed by the best of its ads, where there is room;
-  // with space for the outlines of a previewed skill, so that hovering moves nothing
+  // the block over the line is followed by the best of its ads, where there is room, the new
+  // ones first; with space for the outlines of a previewed skill, so that hovering moves nothing
   const most = Math.max(0, ...shown.rows.map((row) => row.moved));
-  const pileBottom = layout && landed ? layout.overBottom(most) : 0;
-  const roomFor = layout ? Math.max(0, Math.floor((layout.main - pileBottom - 96) / 56)) : 0;
-  const best = shown.best.slice(0, roomFor);
+  const pileBottom = layout && landed ? layout.overBottom(layout.mode === "phone" ? 0 : most) : 0;
+  const phone = layout?.mode === "phone";
+  // on a phone the titles take two lines, and there are three of them at the least
+  const roomFor = layout
+    ? Math.min(
+        phone ? 6 : BEST_SHOWN,
+        Math.max(phone ? 3 : 0, Math.floor((layout.main - pileBottom - 96) / (phone ? 68 : 56))),
+      )
+    : 0;
+  const best = useMemo(() => {
+    if (!payload || !landed) return [];
+    const fresh = change?.fresh ?? [];
+    const isNew = new Set(fresh);
+    // landed.over is already best first
+    const first = landed.over.filter((i) => isNew.has(i)).slice(0, 3);
+    const rest = landed.over.filter((i) => !first.includes(i));
+    return [...first, ...rest]
+      .slice(0, roomFor)
+      .map((i) => ({ ...adLine(payload, landed, i), fresh: isNew.has(i) }));
+  }, [payload, landed, change, roomFor]);
   const groupTop = (key: GroupKey) => layout?.groups.find((g) => g.key === key)?.top;
   const rest = [
-    { key: "one", value: shown.rest.one, text: "ads are one other skill short" },
-    { key: "two", value: shown.rest.two, text: "ads are two skills short" },
-    { key: "more", value: shown.rest.more, text: "ads are three or more skills short" },
+    { key: "one", value: shown.rest.one, text: "one other skill short" },
+    { key: "two", value: shown.rest.two, text: "two skills short" },
+    { key: "more", value: shown.rest.more, text: "three or more skills short" },
   ] as const;
   const params = { skills: shown.owned };
-  const moving = model !== null && landed !== null && model !== landed;
   // the drawn pitch, once known: the captions beside the bars are placed by it
+  // the longest bar decides how wide every row's name may be, so that rows line up
+  const longest = Math.max(1, ...shown.rows.map((row) => Math.ceil(row.drawn / THICK)));
+  const rowList = useRef<HTMLUListElement>(null);
+  const bestList = useRef<HTMLUListElement>(null);
+  useNudge(rowList, shown.rows.map((row) => row.slug).join());
+  useNudge(bestList, best.map((ad) => ad.id).join());
+  const starters = shown.owned.length === 0 && skills.length === 0;
+  const common = [...options].sort((a, b) => b.ads - a.ads).slice(0, 6);
   const fieldStyle = {
     "--scored": shown.short + shown.over,
     "--unscored": shown.unscored,
@@ -271,17 +340,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               </div>
               <ShareButton skills={skills} className="shrink-0 pt-0.5" />
             </div>
-            {/* a fixed height: more skills scroll, they do not push the field down */}
             <ul
               ref={chips}
-              onScroll={(e) => {
-                e.currentTarget.dataset.scrolled = String(e.currentTarget.scrollLeft > 1);
-              }}
               aria-label="Skills counted as yours"
               className="chips"
+              data-starters={starters || undefined}
             >
               {skills.map((slug, at) => (
-                <li key={slug} className="shrink-0">
+                <li key={slug}>
                   <Chip
                     pressed
                     onToggle={() => removeSkill(slug, at)}
@@ -291,8 +357,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   </Chip>
                 </li>
               ))}
-              {skills.length === 0 && (
-                <li className="text-sm text-ink-3">None yet. Every scored ad is short.</li>
+              {starters && (
+                <li className="w-full">
+                  <p id="starters" className="text-sm font-semibold">
+                    Tap the ones you know. These are asked for most:
+                  </p>
+                  <ul aria-labelledby="starters" className="mt-1 flex flex-wrap gap-1">
+                    {common.map((skill) => (
+                      <li key={skill.slug}>
+                        <Chip pressed={false} onToggle={() => addSkill(skill.slug)}>
+                          {skill.name}
+                        </Chip>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
               )}
             </ul>
           </section>
@@ -310,93 +389,109 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               onGroup={setList}
               onLayout={setLayout}
               onLand={setLanded}
+              onProgress={onProgress}
               covered={opened >= 0 || list !== null}
               describe={describe}
               preview={preview}
             />
           )}
 
-          <p className="hero hero-short pointer-events-none text-ink-2">
-            <Metric
-              id="stack.short"
-              params={params}
-              value={shown.short}
-              className="narrow text-display font-bold"
-            />
-            <span className="text-sm font-semibold sm:text-lg">ads short of the line</span>
-          </p>
-          <p className="hero hero-over pointer-events-none text-over">
-            <Metric
-              id="stack.over"
-              params={params}
-              value={shown.over}
-              className="narrow text-display font-bold"
-            />
-            <span className="text-sm font-semibold sm:text-lg">
-              <span className="max-sm:sr-only">ads </span>over the line
-            </span>
-          </p>
-
-          <div className="field-how pointer-events-none text-right">
-            <h2 className="text-sm font-bold">One skill short</h2>
-            <p className="text-xs text-ink-2">Choose one and its ads cross the line.</p>
+          <div ref={totals}>
+            <p className="hero hero-short pointer-events-none text-ink-2">
+              <Metric
+                id="stack.short"
+                params={params}
+                value={shown.short}
+                className="narrow text-display font-bold"
+              />
+              <span className="text-sm font-semibold sm:text-lg">ads short of the line</span>
+            </p>
+            <p className="hero hero-over pointer-events-none text-over">
+              <span className="flex items-baseline gap-1.5">
+                <Metric
+                  id="stack.over"
+                  params={params}
+                  value={shown.over}
+                  className="narrow text-display font-bold"
+                />
+                {change && change.delta !== 0 && (
+                  <span data-testid="delta" className="text-lg font-bold sm:text-xl">
+                    {change.delta > 0 ? "+" : "−"}
+                    {change.skill ? (
+                      <Metric
+                        id="stack.moved"
+                        params={{ skills: change.before, skill: change.skill }}
+                        value={change.delta}
+                      />
+                    ) : (
+                      <span data-number-source="difference">
+                        {formatCount(Math.abs(change.delta))}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </span>
+              <span className="text-sm font-semibold sm:text-lg">
+                <span className="max-sm:sr-only">ads </span>over the line
+              </span>
+            </p>
           </div>
 
-          <ul aria-label="Skills that move ads over the line">
-            {Array.from({ length: 5 }, (_, slot) => {
-              const row = shown.rows[slot];
-              if (!row) return null;
-              const top = slot === 0;
-              const above = row.moved - row.drawn;
+          <div className="field-how pointer-events-none text-right">
+            {shown.rows.length > 0 && <h2 className="text-sm font-bold">One more skill</h2>}
+            <p className="text-xs text-ink-2">
+              Each dot is one live ad.{" "}
+              <span className="pointer-coarse:hidden">Pick one to open it.</span>
+              <span className="hidden pointer-coarse:inline">Tap a group to open its ads.</span>
+            </p>
+          </div>
+
+          <ul ref={rowList} aria-label="Skills that move ads over the line">
+            {shown.rows.map((row, slot) => {
+              const shared = row.moved - row.drawn;
               return (
                 <li
-                  key={slot}
+                  key={row.slug}
+                  data-key={row.slug}
+                  data-slot={slot}
                   className="field-row"
-                  style={
-                    {
-                      "--slot": slot,
-                      "--bar": Math.ceil(row.drawn / THICK),
-                    } as React.CSSProperties
-                  }
+                  data-best={slot === 0 || undefined}
+                  style={{ "--slot": slot, "--bar": longest } as React.CSSProperties}
                 >
                   <button
                     type="button"
-                    onClick={() => addSkill(row.slug)}
+                    onClick={() => {
+                      chose.current = true;
+                      addSkill(row.slug);
+                    }}
                     onPointerEnter={(e) => e.pointerType === "mouse" && setPreviewSlug(row.slug)}
                     onPointerLeave={() => setPreviewSlug(null)}
                     onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
                     onBlur={() => setPreviewSlug(null)}
-                    className={`field-pill pointer-events-auto flex h-11 w-full leading-tight items-center gap-2 rounded-control border px-2.5 text-sm whitespace-nowrap transition-colors duration-(--duration-quick) sm:px-3.5 ${
-                      top
-                        ? "border-ink bg-ink text-surface hover:bg-ink-2"
-                        : "border-edge bg-surface hover:border-ink hover:bg-raised"
-                    }`}
+                    className="field-pill pointer-events-auto flex min-h-11 items-center gap-2 rounded-control px-2.5 text-left text-sm leading-tight sm:px-3.5"
                   >
-                    <span className="min-w-0 flex-1 text-left font-bold whitespace-normal">
-                      + {row.name}
+                    <span className="min-w-0 flex-1">
+                      <span className="font-bold">Learn {row.name}</span>{" "}
+                      {slot === 0 && (
+                        <span className="ml-2 rounded-control bg-ink px-1.5 text-xs font-semibold text-surface max-sm:sr-only">
+                          best
+                        </span>
+                      )}
+                      {shared > 0 && (
+                        // the dots here are fewer than the number: say where the others are
+                        <span data-number-source="/api/field" className="block text-xs text-ink-3">
+                          {formatCount(shared)} shared with {row.also ?? "rows above"}
+                        </span>
+                      )}
                     </span>
-                    {top && (
-                      <span className="shrink-0 text-xs font-semibold opacity-80">
-                        <span className="max-sm:hidden">Learn next</span>
-                        <span className="sm:hidden">Next</span>
-                      </span>
-                    )}
-                    {above > 0 && (
-                      // the row's dots are fewer than its number: say where the others are
-                      <span
-                        data-number-source="/api/field"
-                        className="ml-auto shrink-0 text-xs opacity-80"
-                      >
-                        {formatCount(above)} <span className="max-sm:hidden">drawn </span>above
-                      </span>
-                    )}
-                    <span className="w-8 shrink-0 text-right font-semibold">
+                    <span className="shrink-0 font-semibold whitespace-nowrap">
+                      +
                       <Metric
                         id="stack.moved"
                         params={{ ...params, skill: row.slug }}
                         value={row.moved}
-                      />
-                      <span className="sr-only"> ads would cross the line</span>
+                      />{" "}
+                      ads
                     </span>
                   </button>
                 </li>
@@ -411,12 +506,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               top !== undefined && (
                 <p
                   key={key}
-                  className="field-caption text-sm text-ink-2"
+                  className="field-caption text-xs text-ink-2 sm:text-sm"
                   style={{ transform: `translateY(${top}px)` }}
                 >
                   <span data-number-source="/api/field" className="font-bold text-ink">
                     {formatCount(value)}
                   </span>{" "}
+                  <span className="max-sm:sr-only">ads are </span>
                   {text}
                 </p>
               )
@@ -426,25 +522,38 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           {layout && (
             <div className="over-column" style={{ transform: `translateY(${pileBottom + 12}px)` }}>
               {best.length > 0 && (
-                // faded while dots fly over it
-                <div
-                  className={`transition-opacity duration-(--duration-quick) max-sm:hidden ${moving ? "opacity-10" : ""}`}
-                >
-                  <h2 className="text-sm font-bold">Best matches</h2>
-                  <ul className="divide-y divide-hairline">
-                    {best.map((ad, n) => (
-                      // by place, not by ad: a new list must not push rows around
-                      <li key={n}>
-                        <AdLink ad={ad} />
-                      </li>
-                    ))}
+                <div>
+                  <h2 className="text-sm font-bold">
+                    {best.some((ad) => ad.fresh) ? "New and best" : "Best matches"}
+                  </h2>
+                  <ul
+                    ref={bestList}
+                    aria-label="Best matches"
+                    className="relative [--best-row:4.25rem] sm:[--best-row:3.5rem]"
+                    style={{ height: `calc(${best.length} * var(--best-row))` }}
+                  >
+                    {/* in the order of the ids, so that the document never reorders */}
+                    {best
+                      .map((ad, slot) => ({ ad, slot }))
+                      .sort((a, b) => (a.ad.id < b.ad.id ? -1 : 1))
+                      .map(({ ad, slot }) => (
+                        <li
+                          key={ad.id}
+                          data-key={ad.id}
+                          className="best-row border-b border-hairline"
+                          data-slot={slot}
+                          style={{ "--slot": slot } as React.CSSProperties}
+                        >
+                          <AdLink ad={ad} fresh={ad.fresh} />
+                        </li>
+                      ))}
                   </ul>
                 </div>
               )}
               {shown.over > 0 ? (
                 <Button variant="quiet" onClick={() => setList("over")} className="-ml-3.5">
                   <span className="max-sm:hidden">List all of them</span>
-                  <span className="sm:hidden">List them</span>
+                  <span className="sm:hidden">List all</span>
                 </Button>
               ) : (
                 <p className="text-sm text-ink-2">No ad is over the line yet.</p>
@@ -452,7 +561,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </div>
           )}
 
-          <div className="field-quiet pointer-events-none absolute inset-x-0 border-t border-hairline pt-2">
+          <div
+            // it travels with the dots below it, but not when the page first sets itself
+            data-moving={said.was ? true : undefined}
+            className="field-quiet pointer-events-none absolute inset-x-0 border-t border-hairline pt-2"
+          >
             <p className="max-w-xl text-sm text-ink-2">
               <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> ads
               name fewer than two technologies, so they get no score.

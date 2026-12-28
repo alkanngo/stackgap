@@ -13,7 +13,15 @@ export type AdLine = {
 
 export type SkillName = { slug: string; name: string };
 
-export type SummaryRow = { slug: string; name: string; moved: number; drawn: number };
+export type SummaryRow = {
+  slug: string;
+  name: string;
+  moved: number;
+  /** How many of them this row draws; the rest are drawn in rows above. */
+  drawn: number;
+  /** The name of the single row above that draws the rest, if there is just one. */
+  also: string | null;
+};
 
 export type FieldSummary = {
   generatedAt: string;
@@ -64,6 +72,7 @@ export function summarize(payload: FieldPayload, model: FieldModel): FieldSummar
       name: payload.skills[row.skill]!.name,
       moved: row.moved,
       drawn: row.ads.length,
+      also: row.also < 0 ? null : payload.skills[model.rows[row.also]!.skill]!.name,
     })),
     rest: { one: rest.one.length, two: rest.two.length, more: rest.more.length },
     steps: stepCounts(model),

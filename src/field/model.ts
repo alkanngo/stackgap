@@ -14,6 +14,8 @@ export type Row = {
   moved: number;
   /** The ads drawn in this row: those of `moved` that no row above has drawn. */
   ads: number[];
+  /** The one row above that drew the others, or -1 when several did (or none). */
+  also: number;
 };
 
 export type FieldModel = Scores & {
@@ -89,13 +91,20 @@ export function buildModel(
       (slug(a) < slug(b) ? -1 : 1),
   );
   const drawn = new Uint8Array(n);
+  /** The row that drew each ad, counted from 1. */
   const rows: Row[] = [];
   for (const [skill, ads] of ranked) {
     if (rows.length === MAX_ROWS) break;
     const free = ads.filter((i) => !drawn[i]);
     if (free.length === 0) continue;
-    for (const i of free) drawn[i] = 1;
-    rows.push({ skill, moved: ads.length, ads: free });
+    const above = new Set(ads.filter((i) => drawn[i]).map((i) => drawn[i]! - 1));
+    for (const i of free) drawn[i] = rows.length + 1;
+    rows.push({
+      skill,
+      moved: ads.length,
+      ads: free,
+      also: above.size === 1 ? [...above][0]! : -1,
+    });
   }
 
   return {
