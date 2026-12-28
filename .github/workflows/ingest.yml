@@ -1,0 +1,49 @@
+name: Ingest
+
+on:
+  schedule:
+    # Daily at 03:17 UTC: an odd minute, away from the queue at the top of the hour.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Check for a database
+        id: config
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice title=Ingest skipped::The DATABASE_URL secret is not set, so there is no database to update. See DEPLOY.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.config.outputs.ready == 'true'
+      - run: npm run db:migrate
+        if: steps.config.outputs.ready == 'true'
+      # Idempotent. It brings a newly committed history quarter into the database.
+      - run: npx tsx scripts/history-load.ts
+        if: steps.config.outputs.ready == 'true'
+      - run: npm run ingest
+        if: steps.config.outputs.ready == 'true'
+      - run: npm run verify:data
+        if: steps.config.outputs.ready == 'true'

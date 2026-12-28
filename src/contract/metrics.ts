@@ -7,5 +7,11 @@ export const metricDefinitionSchema = z.object({
   /** The query as listed on /methods. */
   sql: z.string().min(1),
   description: z.string().min(1),
+  /**
+   * For a number that depends on something: a zod object whose keys, in order, are bound to
+   * `$1`, `$2`, ... of `sql`. Rendered as
+   * `data-metric="id" data-metric-params='{"skill":"react"}' data-value="123"`.
+   */
+  params: z.custom<z.ZodObject>((value) => value instanceof z.ZodObject).optional(),
 });
 export type MetricDefinition = z.infer<typeof metricDefinitionSchema>;

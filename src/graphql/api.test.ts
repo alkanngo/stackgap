@@ -464,7 +464,10 @@ describe("field and metrics", () => {
 
   test("every metric runs", async () => {
     const values = Object.fromEntries(
-      await Promise.all(METRICS.map(async (m) => [m.id, await runMetric(m.id)] as const)),
+      await Promise.all(
+        // The parameterised ones are checked in src/lib/metrics/metrics.test.ts.
+        METRICS.filter((m) => !m.params).map(async (m) => [m.id, await runMetric(m.id)] as const),
+      ),
     );
     expect(values).toMatchObject({
       "ads.live": 30,

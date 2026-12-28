@@ -1,0 +1,332 @@
+/**
+ * Text to skills. Pure and deterministic. One tokenising pass finds candidate mentions through a
+ * hash lookup; sentences, sections and context rules are evaluated only around candidates.
+ */
+import {
+  SNIPPET_MAX_LENGTH,
+  type ExtractedSkill,
+  type ExtractorInput,
+  type Requirement,
+} from "../../contract";
+import { isContactSentence, redactContacts } from "../../ingest/scrub";
+import { ALIASES, COMBINED, COMPOUND_STEMS, COMPOUND_SUFFIXES } from "./aliases";
+import { ownProducts } from "./employer";
+import { RULES, type Mention } from "./rules";
+import { headingOf, requirementOf, type Section } from "./sections";
+
+/** Bump whenever the same input can give a different result. */
+export const EXTRACTOR_VERSION = 1;
+
+export interface ExtractInput extends ExtractorInput {
+  language?: string | null;
+  /** Employer name: its own products count only inside a requirement section. */
+  company?: string | null;
+}
+
+interface Form {
+  /** Lower-cased tokens. */
+  tokens: string[];
+  /** Separator written before each token after the first. */
+  gaps: string[];
+  leadingDot: boolean;
+  exact: string[] | null;
+  key: string;
+  slugs: readonly string[];
+}
+
+const TOKEN = /[\p{L}\p{N}_]+(?:[+#]+)?/gu;
+
+const FORMS = new Map<string, Form[]>();
+for (const [slug, list] of Object.entries(ALIASES)) {
+  for (const entry of list.split("|")) {
+    const exact = entry.startsWith("=");
+    const alias = exact ? entry.slice(1) : entry;
+    const matches = [...alias.matchAll(TOKEN)];
+    const form: Form = {
+      tokens: matches.map((m) => m[0].toLowerCase()),
+      gaps: matches
+        .slice(1)
+        .map((m, i) => alias.slice(matches[i]!.index + matches[i]![0].length, m.index)),
+      leadingDot: alias.startsWith("."),
+      exact: exact ? matches.map((m) => m[0]) : null,
+      key: alias.toLowerCase(),
+      slugs: COMBINED[alias.toLowerCase()] ?? [slug],
+    };
+    const bucket = FORMS.get(form.tokens[0]!);
+    if (bucket) bucket.push(form);
+    else FORMS.set(form.tokens[0]!, [form]);
+  }
+}
+for (const [alias, slugs] of Object.entries(COMBINED)) {
+  const matches = [...alias.matchAll(TOKEN)];
+  const bucket = FORMS.get(matches[0]![0]) ?? [];
+  if (!bucket.some((f) => f.key === alias)) {
+    bucket.push({
+      tokens: matches.map((m) => m[0]),
+      gaps: matches
+        .slice(1)
+        .map((m, i) => alias.slice(matches[i]!.index + matches[i]![0].length, m.index)),
+      leadingDot: false,
+      exact: null,
+      key: alias,
+      slugs,
+    });
+  }
+  FORMS.set(matches[0]![0], bucket);
+}
+// Longest first, then case-sensitive forms before loose ones.
+for (const bucket of FORMS.values()) {
+  bucket.sort((a, b) => b.tokens.length - a.tokens.length || Number(!!b.exact) - Number(!!a.exact));
+}
+
+interface Token {
+  text: string;
+  lower: string;
+  start: number;
+}
+
+const endOf = (token: Token) => token.start + token.text.length;
+
+interface Hit {
+  start: number;
+  end: number;
+  slugs: readonly string[];
+  rule: ((m: Mention) => boolean) | undefined;
+  accepted: boolean;
+}
+
+function gapFits(expected: string, actual: string): boolean {
+  if (expected === ".") return actual === ".";
+  if (expected === "/") return /^ ?\/ ?$/.test(actual);
+  // Space and hyphen are interchangeable; line breaks never join words.
+  return /^[ \t\u00a0\u2010-\u2013-]{1,3}$/.test(actual);
+}
+
+function formAt(form: Form, tokens: Token[], i: number, text: string): boolean {
+  const first = tokens[i]!;
+  if (form.leadingDot) {
+    if (text[first.start - 1] !== ".") return false;
+    if (/[\p{L}\p{N}]/u.test(text[first.start - 2] ?? "")) return false;
+  }
+  for (let k = 0; k < form.tokens.length; k++) {
+    const token = tokens[i + k];
+    if (!token) return false;
+    if (k > 0 && token.lower !== form.tokens[k]) return false;
+    if (form.exact && token.text !== form.exact[k]) return false;
+    if (k > 0 && !gapFits(form.gaps[k - 1]!, text.slice(endOf(tokens[i + k - 1]!), token.start))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Cheap rejection: most tokens cannot end in any suffix.
+const SUFFIX_TAILS = new Set(COMPOUND_SUFFIXES.map((s) => s.slice(-2)));
+
+function compoundStem(lower: string): string | null {
+  if (lower.length < 6 || !SUFFIX_TAILS.has(lower.slice(-2))) return null;
+  for (const suffix of COMPOUND_SUFFIXES) {
+    if (lower.length > suffix.length && lower.endsWith(suffix)) {
+      const stem = lower.slice(0, -suffix.length);
+      if (COMPOUND_STEMS.has(stem)) return stem;
+    }
+  }
+  return null;
+}
+
+function findHits(text: string): Hit[] {
+  const tokens: Token[] = [];
+  for (const m of text.matchAll(TOKEN)) {
+    tokens.push({
+      text: m[0],
+      lower: m[0].toLowerCase(),
+      start: m.index,
+    });
+  }
+  const hits: Hit[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    const form = FORMS.get(token.lower)?.find((f) => formAt(f, tokens, i, text));
+    if (form) {
+      const last = tokens[i + form.tokens.length - 1]!;
+      const rule = form.slugs.length === 1 ? RULES[form.slugs[0]!]?.[form.key] : undefined;
+      hits.push({
+        start: form.leadingDot ? token.start - 1 : token.start,
+        end: endOf(last),
+        slugs: form.slugs,
+        rule,
+        accepted: !rule,
+      });
+      i += form.tokens.length - 1;
+      continue;
+    }
+    const stem = compoundStem(token.lower);
+    if (stem === null) continue;
+    const slugs =
+      stem === "net"
+        ? text[token.start - 1] === "."
+          ? ["dotnet"]
+          : null
+        : FORMS.get(stem)?.find((f) => f.tokens.length === 1)?.slugs;
+    if (slugs)
+      hits.push({ start: token.start, end: endOf(token), slugs, rule: undefined, accepted: true });
+  }
+  return hits;
+}
+
+/** Only separators and conjunctions between two mentions: they belong to one list. */
+const LIST_GAP =
+  /^[\s,/|&+·•*()-]{0,8}(?:(?:and\/or|och\/eller|and|or|och|eller|samt)\b)?[\s,/|&+·•*(-]{0,6}$/iu;
+
+function judge(text: string, hits: Hit[]): void {
+  const inAd = new Set(hits.filter((h) => h.accepted).flatMap((h) => h.slugs));
+  // Accepting one mention can vouch for its neighbour, so repeat until nothing changes.
+  for (let changed = true; changed;) {
+    changed = false;
+    hits.forEach((hit, i) => {
+      if (hit.accepted || !hit.rule) return;
+      const lineStart = text.lastIndexOf("\n", hit.start) + 1;
+      const newline = text.indexOf("\n", hit.end);
+      const lineEnd = newline < 0 ? text.length : newline;
+      const inList = (wanted?: ReadonlySet<string>) =>
+        [-1, 1].some((step) => {
+          let previous = hit;
+          for (let j = i + step; j >= 0 && j < hits.length; j += step) {
+            const other = hits[j]!;
+            const [a, b] = step < 0 ? [other, previous] : [previous, other];
+            if (!LIST_GAP.test(text.slice(a.end, b.start))) return false;
+            if (
+              other.accepted &&
+              other.slugs.some((s) => (!wanted || wanted.has(s)) && !hit.slugs.includes(s))
+            ) {
+              return true;
+            }
+            previous = other;
+          }
+          return false;
+        });
+      const mention: Mention = {
+        raw: text.slice(hit.start, hit.end),
+        before: text.slice(Math.max(lineStart, hit.start - 60), hit.start),
+        after: text.slice(hit.end, Math.min(lineEnd, hit.end + 60)),
+        inList,
+        inAd: (wanted) => [...wanted].some((s) => inAd.has(s)),
+      };
+      if (hit.rule(mention)) {
+        hit.accepted = true;
+        changed = true;
+        for (const s of hit.slugs) inAd.add(s);
+      }
+    });
+  }
+}
+
+/** Ends of sentences inside a line; common abbreviations do not end one. */
+const SENTENCE_END =
+  /(?<![\s(](?:e\.g|i\.e|t\.ex|bl\.a|m\.fl|s\.k|etc|resp|inkl|ca|vs))[.!?]+["')\]]*\s+(?=[\p{Lu}\p{N}"'(•*-])/gu;
+
+interface Sentence {
+  start: number;
+  end: number;
+  section: Section;
+  contact: boolean | null;
+}
+
+function sentencesOf(text: string): Sentence[] {
+  const sentences: Sentence[] = [];
+  let section: Section = "other";
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const opened = headingOf(line);
+    if (opened) section = opened;
+    let from = 0;
+    if (line.length > 40) {
+      for (const m of line.matchAll(SENTENCE_END)) {
+        sentences.push({
+          start: offset + from,
+          end: offset + m.index + m[0].length,
+          section,
+          contact: null,
+        });
+        from = m.index + m[0].length;
+      }
+    }
+    sentences.push({ start: offset + from, end: offset + line.length, section, contact: null });
+    offset += line.length + 1;
+  }
+  return sentences;
+}
+
+/** At most `SNIPPET_MAX_LENGTH` characters around the mention, cut between words. */
+export function snippetOf(sentence: string, at: number, length: number): string {
+  let from = 0;
+  let to = sentence.length;
+  if (to > SNIPPET_MAX_LENGTH) {
+    const room = SNIPPET_MAX_LENGTH - 2;
+    from = Math.max(0, Math.min(at - Math.floor((room - length) / 2), sentence.length - room));
+    to = Math.min(sentence.length, from + room);
+    if (from > 0) {
+      const space = sentence.indexOf(" ", from - 1);
+      if (space >= 0 && space < at) from = space + 1;
+    }
+    if (to < sentence.length) {
+      const space = sentence.lastIndexOf(" ", to);
+      if (space >= at + length) to = space;
+    }
+  }
+  const body = sentence
+    .slice(from, to)
+    .replace(/^\s*(?:##|[-*•·▪◦‣–])\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cut = `${from > 0 ? "…" : ""}${body}${to < sentence.length ? "…" : ""}`;
+  return redactContacts(cut).slice(0, SNIPPET_MAX_LENGTH);
+}
+
+const OTHER_COMPANIES =
+  /(?<![\p{L}])(?:customers?,? (?:including|such as|like)|(?:companies|brands|organi[sz]ations|teams) (?:like|such as)|trusted by|backed by|(?:leading )?investors|bland (?:våra )?kunder|kunder som)(?![\p{L}])/iu;
+
+const RANK: Record<Requirement, number> = { required: 2, preferred: 1, unknown: 0 };
+
+export function extract(input: ExtractInput): ExtractedSkill[] {
+  const found = new Map<string, ExtractedSkill>();
+  const own = ownProducts(input.company ?? undefined);
+  const title = input.title.replace(/\s+/g, " ").trim();
+  const body = input.text.replace(/\r\n?/g, "\n");
+  // The title is the first line, so that list and in-ad rules see title and body together.
+  const text = `${title}\n${body}`;
+  const hits = findHits(text);
+  if (hits.length === 0) return [];
+  judge(text, hits);
+
+  const sentences = sentencesOf(text);
+  let s = 0;
+  for (const hit of hits) {
+    if (!hit.accepted) continue;
+    while (s < sentences.length - 1 && hit.start >= sentences[s]!.end) s++;
+    const sentence = sentences[s]!;
+    const inTitle = hit.start < title.length;
+    const raw = text.slice(sentence.start, sentence.end);
+    sentence.contact ??= isContactSentence(raw);
+    if (sentence.contact) continue;
+    const section: Section = inTitle ? "other" : sentence.section;
+    const requirement = requirementOf(raw, hit.start - sentence.start, section);
+    // Customer and investor lists name companies, not the stack.
+    if (OTHER_COMPANIES.test(raw)) continue;
+    const employer =
+      /^(?:['’]s\b|\s+(?:Labs|Inc|AB)\b)/.test(text.slice(hit.end, hit.end + 6)) ||
+      /\b(?:At|Join)\s+$/.test(text.slice(Math.max(0, hit.start - 6), hit.start));
+    for (const slug of hit.slugs) {
+      if (own.has(slug) && (section === "other" || employer)) continue;
+      const current = found.get(slug);
+      if (current && RANK[current.requirement] >= RANK[requirement]) {
+        // A body sentence is better evidence than the bare title.
+        if (current.requirement !== requirement || current.snippet !== redactContacts(title))
+          continue;
+      }
+      const snippet = snippetOf(raw, hit.start - sentence.start, hit.end - hit.start);
+      if (snippet) found.set(slug, { slug, requirement, snippet });
+    }
+  }
+  return [...found.values()];
+}
