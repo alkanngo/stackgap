@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
-import { eligibility } from "./geo";
+import { eligibility, limitsRegion } from "./geo";
 import { fetchGreenhouse } from "./greenhouse";
 import { htmlToText } from "./html";
 import { createFetchJson } from "./http";
@@ -45,13 +45,16 @@ describe("greenhouse", () => {
           job(3, "Backend Engineer", "New York, NY"),
           job(4, "Data Engineer - contact Test Testsson", "Remote", ["Europe (Remote)"]),
           job(5, "Software Engineer", "Hybrid", ["Dubai"]),
+          job(6, "Software Engineer", "Remote, US", ["Germany (Remote)"]),
+          job(7, "Software Engineer", "Remote UK", ["Remote UK", "Remote Spain"]),
+          job(8, "Software Engineer", "Remote UK", ["Remote UK"]),
         ],
-        meta: { total: 5 },
+        meta: { total: 8 },
       }),
       board("greenhouse"),
     );
-    expect(result).toMatchObject({ fetched: 5, apiTotal: 5, complete: true, invalid: 0 });
-    expect(result.ads.map((a) => a.externalId)).toEqual(["1", "4", "5"]);
+    expect(result).toMatchObject({ fetched: 8, apiTotal: 8, complete: true, invalid: 0 });
+    expect(result.ads.map((a) => a.externalId)).toEqual(["1", "4", "5", "7"]);
     expect(result.ads[0]).toMatchObject({
       city: "Madrid",
       country: "ES",
@@ -124,6 +127,9 @@ describe("location rule", () => {
     [["Remote, Germany"], true, "DE"],
     [["Home based - EMEA"], true, null],
     [["Remote"], true, null],
+    [["Europe or US"], true, null],
+    [["Remote, US", "Remote, Germany"], true, "DE"],
+    [["Home based - Worldwide"], true, null],
     [["London; Barcelona"], false, "ES"],
   ])("accepts %j (remote %s)", (locations, remote, country) => {
     expect(eligibility({ locations, remote })).toEqual({ country });
@@ -136,8 +142,41 @@ describe("location rule", () => {
     [["Cambridge, MA"], true],
     [["Valencia, CA"], false],
     [["Remote, APAC"], true],
+    [["Remote, US"], true],
+    [["Remote, UK"], true],
+    [["Remote - Switzerland"], true],
+    [["Remote", "United States"], true],
+    [["Anywhere in the United States"], true],
+    [["Remote, Anywhere in LATAM"], true],
   ])("rejects %j (remote %s)", (locations, remote) => {
     expect(eligibility({ locations, remote })).toBeNull();
+  });
+});
+
+describe("a bare Remote", () => {
+  test.each([
+    "You must be based in the US.",
+    "This role is remote within the United States.",
+    "Candidates should be authorized to work in Canada.",
+    "US only.",
+    "We are looking for US-based candidates.",
+    "Backend Engineer (Remote - US)",
+    "You must work Pacific Time hours.",
+  ])("is limited by %s", (text) => {
+    expect(limitsRegion(text)).toBe(true);
+    expect(eligibility({ locations: ["Remote"], remote: true, text })).toBeNull();
+  });
+
+  test.each([
+    "We are a US-based company with a team across the world.",
+    "Work from anywhere. Our customers are in the US.",
+    "You can be based in Europe or in the US.",
+    "Remote, anywhere.",
+    "For US-based applicants: this role is covered by a union agreement.",
+    "The pay range for applicants based within the United States is higher.",
+    "We target time zones between UTC-8 and UTC+3, with overlap with US Eastern Time.",
+  ])("stays open with %s", (text) => {
+    expect(eligibility({ locations: ["Remote"], remote: true, text })).toEqual({ country: null });
   });
 });
 

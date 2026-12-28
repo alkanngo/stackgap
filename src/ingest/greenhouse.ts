@@ -1,7 +1,7 @@
 /** Greenhouse job board API: one request returns every open job of a board. */
 import { decodeHTML } from "entities";
 import { z } from "zod";
-import { cityOf, eligibility, isPlaceless, isRemoteText } from "./geo";
+import { cityOf, eligibility, isOutsideEurope, isPlaceless, isRemoteText } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
 import { toResult, type Draft } from "./normalize";
@@ -34,11 +34,18 @@ function toDraft(job: GreenhouseJob, board: Board): Draft | null {
   const department = (job.departments ?? []).map((d) => d.name ?? "").join(" ");
   if (!isTechRole(job.title, department)) return null;
   const main = job.location?.name ?? "";
-  // Offices name the region a remote job is open to, and the place when the location only says
-  // "Hybrid" or "In-Office". Otherwise the location is the fact.
   const remote = isRemoteText(main) || isRemoteText(job.title);
-  const offices = remote || isPlaceless(main) ? (job.offices ?? []).map((o) => o.name ?? "") : [];
-  const place = eligibility({ locations: [main, ...offices].filter(Boolean), remote });
+  // Offices list the other countries a remote role is open to ("Remote UK", offices UK, Spain),
+  // but never widen a location outside Europe.
+  const widen = (remote || isPlaceless(main)) && !isOutsideEurope(main);
+  const offices = widen ? (job.offices ?? []).map((o) => o.name ?? "") : [];
+  // The API escapes the HTML itself, so decode once before parsing it.
+  const text = htmlToText(decodeHTML(job.content ?? ""));
+  const place = eligibility({
+    locations: [main, ...offices].filter(Boolean),
+    remote,
+    text: `${job.title}\n${text}`,
+  });
   if (!place) return null;
   return {
     source: "greenhouse",
@@ -53,8 +60,7 @@ function toDraft(job: GreenhouseJob, board: Board): Draft | null {
     language: job.language?.slice(0, 2).toLowerCase() || null,
     url: job.absolute_url,
     publishedAt: job.first_published ? new Date(job.first_published).toISOString() : null,
-    // The API escapes the HTML itself, so decode once before parsing it.
-    text: htmlToText(decodeHTML(job.content ?? "")),
+    text,
   };
 }
 
