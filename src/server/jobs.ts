@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { getSql } from "@/db/client";
+import { cleanSnippet } from "@/lib/snippet";
 import {
   HALF_WEIGHT,
   LINE_DENOMINATOR,
@@ -321,7 +322,8 @@ export async function findJobSkills(adIds: readonly string[]): Promise<Map<strin
       skill_slug`;
   for (const { adId, slug, requirement, snippet } of rows) {
     const skill = findSkill(slug);
-    if (skill) result.get(adId)?.push({ ...skill, requirement, snippet });
+    // Rows stored before ingest cleaned them are cleaned here.
+    if (skill) result.get(adId)?.push({ ...skill, requirement, snippet: cleanSnippet(snippet) });
   }
   return result;
 }
