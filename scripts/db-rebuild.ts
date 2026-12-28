@@ -1,6 +1,7 @@
 /** `npm run db:rebuild`: from an empty Postgres to a complete database. Safe to run again. */
 import { spawnSync } from "node:child_process";
 import { migrateDatabase } from "../src/db/migrate";
+import { loadTrends } from "../src/history/load";
 import { ensureDatabase } from "./db-rebuild-core";
 
 const url = process.env.DATABASE_URL;
@@ -23,7 +24,13 @@ const steps: [string, () => void | Promise<void>][] = [
     async () => console.log((await ensureDatabase(url)) ? "created" : "already there"),
   ],
   ["apply migrations and sync the skill taxonomy", () => migrateDatabase(url)],
-  ["load the committed monthly history", () => script("scripts/history-load.ts")],
+  [
+    "load the committed monthly history",
+    async () => {
+      const { months, rows } = await loadTrends(url);
+      console.log(`trends loaded: ${months} months, ${rows} skill rows`);
+    },
+  ],
   ["ingest the live ads", () => script("scripts/ingest.ts")],
   ["verify the data", () => script("scripts/verify-data.ts")],
 ];

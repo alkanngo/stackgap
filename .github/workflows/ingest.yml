@@ -41,7 +41,7 @@ jobs:
       - run: npm run db:migrate
         if: steps.config.outputs.ready == 'true'
       # Idempotent. It brings a newly committed history quarter into the database.
-      - run: npx tsx scripts/history-load.ts
+      - run: npm run history -- load
         if: steps.config.outputs.ready == 'true'
       - run: npm run ingest
         if: steps.config.outputs.ready == 'true'

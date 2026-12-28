@@ -79,9 +79,14 @@ The last two store one report each in the database. Also open `/`, `/jobs`, `/tr
 When Arbetsförmedlingen publishes a new file under
 `https://data.arbetsformedlingen.se/annonser/historiska/`:
 
-1. Add its name (for example `2026-Q4`) to `SOURCE_FILES` in `src/history/download.ts`, and extend
-   the covered range where the history code and tests state it.
-2. Run `npm run history download`, then the aggregation step. The download skips files that are
-   already cached and unchanged.
-3. Check the new months in `data/trends/` (a low total means a partial month), commit and push.
-4. The next `Ingest` workflow run loads them into the deployed database.
+1. Add its name (for example `2026-Q4`) to `SOURCE_FILES` in `src/history/download.ts`, and move
+   `LAST_MONTH` in `src/history/months.ts` to its last month.
+2. `npm run history -- download`. It keeps a cache under `evidence/history-cache/` and skips files
+   that are cached and unchanged. On a new machine it fetches every file, several gigabytes, one
+   at a time. It needs `curl`.
+3. `npm run history -- aggregate` rewrites `data/trends/trends.json` from the whole cache.
+4. Check the new months (`status` and `reason` in that file) and whether the sentence removal
+   described at `REDACTED_PERIODS` in `src/history/months.ts` still applies; extend or end it.
+5. `npm run history -- load` puts the file into the database in `DATABASE_URL`. Run `npm test`
+   and `npm run verify:numbers`, then commit and push.
+6. The next `Ingest` workflow run loads it into the deployed database.
