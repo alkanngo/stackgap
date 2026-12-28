@@ -41,11 +41,16 @@ const LANGUAGE_BEFORE =
   /(?:\b(?:in|with|using|i|med|write|writing|written|language|languages|programming|programmering|språk)\s*[:(]?\s*)$/i;
 /** "Go developer", "R programming", "Go-utvecklare". */
 const DEVELOPER_AFTER =
-  /^[\s-]*(?:developers?|engineers?|programmers?|programming|utvecklare[n]?|programmering|programmerare|backend|back-end|services|codebase|code\b|kod\b)/i;
+  /^[\s-]*(?:developers?|engineers?|programmers?|programming|skills\b|based\b|for (?:cli|backend|back-end)\b|utvecklare[n]?|programmering|programmerare|backend|back-end|services|codebase|code\b|kod\b)/i;
 const ENDS_PHRASE = /^\s*(?:$|[.,;:!?)/|]|(?:and|or|och|eller)\b)/i;
 
+/** "Our stack: Go and Ruby" */
+const STACK_BEFORE =
+  /(?:stack|languages?|språk)\s*(?:is|are)?\s*:\s*(?:\p{Lu}[\p{L}#+.]*(?:\s*,\s*|\s+(?:and|och)\s+))*$/iu;
 const asLanguage = (m: Mention) =>
-  DEVELOPER_AFTER.test(m.after) || (LANGUAGE_BEFORE.test(m.before) && ENDS_PHRASE.test(m.after));
+  STACK_BEFORE.test(m.before) ||
+  DEVELOPER_AFTER.test(m.after) ||
+  (LANGUAGE_BEFORE.test(m.before) && ENDS_PHRASE.test(m.after));
 
 export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention) => boolean>>>> = {
   go: {
@@ -69,7 +74,7 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
       !/^\s*\/\s*CE\b/.test(m.after) &&
       !/(?:\b[ABD],\s*|vitamin\s+|category\s+|[&-])$/i.test(m.before) &&
       (m.inList(C_FAMILY) ||
-        /^\s+(?:programming|programmering|language)\b/i.test(m.after) ||
+        /^\s+(?:programming|programmering|language|development)\b/i.test(m.after) ||
         /\b(?:programming in|written in|coding in|programmering i)\s+$/i.test(m.before)),
   },
   swift: {
@@ -130,6 +135,8 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   cassandra: { cassandra: (m) => m.inList() },
   spark: {
     spark: (m) =>
+      // Lower case only in a list of data tools.
+      (m.raw !== "spark" || m.inList(set("dbt airflow kafka hadoop databricks flink"))) &&
       !/^\s+(?:your|a|an|the|joy|innovation|new|ideas|interest|curiosity)\b/i.test(m.after),
   },
   "microsoft-fabric": {
@@ -223,7 +230,7 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   doors: { doors: (m) => !shouted(m) && !/(?:open(?:s|ing)?|our) $/i.test(m.before) },
   cad: {
     cad: (m) =>
-      !/Developer \($/.test(m.before) &&
+      !/Developer \($|\bCSA\b[^.]{0,20}$/.test(m.before) &&
       !/[\d$][\s)]*$|\bUSD\b/.test(m.before) &&
       !/^\s*[\d$]/.test(m.after),
   },
@@ -252,4 +259,6 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
       !/^\s+(?:in|within|into|with|as|throughout|across|our|the|a|an)\b/i.test(m.after) &&
       !/\b(?:be|are|is|being|have|has|we['’]ve|you(?:['’]re)?|fully|deeply)\s+$/i.test(m.before),
   },
+  macos: { mac: (m) => m.inList(set("windows linux ios ubuntu")) },
+  "ai-agents": { agents: (m) => m.inList(set("llm rag mcp langgraph")) },
 };

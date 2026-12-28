@@ -13,10 +13,10 @@ import { ALIASES, COMBINED, COMPOUND_STEMS, COMPOUND_SUFFIXES } from "./aliases"
 import { ownProducts } from "./employer";
 import { isNoise } from "./noise";
 import { RULES, type Mention } from "./rules";
-import { headingOf, requirementOf, type Section } from "./sections";
+import { headingOf, isBullet, leadInOf, requirementOf, type Section } from "./sections";
 
 /** Bump whenever the same input can give a different result. */
-export const EXTRACTOR_VERSION = 5;
+export const EXTRACTOR_VERSION = 6;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;
@@ -233,11 +233,32 @@ interface Sentence {
 
 function sentencesOf(text: string): Sentence[] {
   const sentences: Sentence[] = [];
-  let section: Section = "other";
+  // The heading's section, and what the latest lead-in sentence says about the lines after it.
+  let heading: Section = "other";
+  let lead: "preferred" | "required" | "self" | null = null;
+  let listed = false;
   let offset = 0;
-  for (const line of text.split("\n")) {
+  const lines = text.split("\n");
+  for (const [index, line] of lines.entries()) {
     const opened = headingOf(line);
-    if (opened) section = opened;
+    const intro = leadInOf(line, isBullet(lines[index + 1] ?? ""));
+    if (intro === "preferred" || intro === "roster") {
+      [lead, listed] = [intro === "roster" ? "self" : "preferred", false];
+    } else if (opened && opened !== "other") {
+      [heading, lead] = [opened, null];
+    } else if (intro === "required") {
+      [lead, listed] = [heading === "preferred" ? null : "required", false];
+    } else if (opened) {
+      [heading, lead] = [opened, null];
+    } else if (intro === "plain") {
+      lead = null;
+    } else if (lead && isBullet(line)) {
+      listed = true;
+    } else if (lead && listed && line.trim()) {
+      // The list the lead-in announced has ended.
+      lead = null;
+    }
+    const section: Section = lead ?? heading;
     let from = 0;
     if (line.length > 40) {
       for (const m of line.matchAll(SENTENCE_END)) {
@@ -283,7 +304,7 @@ export function snippetOf(sentence: string, at: number, length: number): string 
 }
 
 const OTHER_COMPANIES =
-  /(?<![\p{L}])(?:customers?,? (?:including|such as|like)|(?:companies|brands|organi[sz]ations|teams) (?:like|such as)|trusted by|backed by|(?:leading )?investors|bland (?:våra )?kunder|kunder som)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:customers?,? (?:including|such as|like)|(?:companies|brands|organi[sz]ations|teams) (?:like|such as)|(?:teams|roles) at [^.]{0,60}(?:e\.g\.|such as|like)|(?:teams|roles) at [^.]{0,60}(?:e\\.g\\.|such as|like)|trusted by|backed by|(?:leading )?investors|bland (?:våra )?kunder|kunder som)(?![\p{L}])/iu;
 
 function inUrl(text: string, start: number, end: number): boolean {
   let from = start;
@@ -297,9 +318,15 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
   const found = new Map<string, ExtractedSkill>();
   const own = ownProducts(input.company ?? undefined);
   const title = input.title.replace(/\s+/g, " ").trim();
-  const body = removeSignOffs(input.text.replace(/\r\n?/g, "\n"));
+  // Some boards collapse a list into one paragraph: "…automation.- Experience with…".
+  const body = removeSignOffs(input.text.replace(/\r\n?/g, "\n")).replace(
+    /([.:!?])[ \t]?- (?=\p{Lu})/gu,
+    "$1\n- ",
+  );
+  // The same collapse can leave the next lead-in at the end of the last item.
+  const unfolded = body.replace(/^(- .*[.!?]) (\p{Lu}[^.!?\n]*:)$/gmu, "$1\n$2");
   // The title is the first line, so that list and in-ad rules see title and body together.
-  const text = `${title}\n${body}`;
+  const text = `${title}\n${unfolded}`;
   const hits = findHits(text);
   if (hits.length === 0) return [];
   judge(text, hits);

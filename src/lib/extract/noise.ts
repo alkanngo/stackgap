@@ -15,6 +15,8 @@ const FACTS = bounded(
     // Funding and history.
     "series [a-f]|seed round|backed by|investors|valuation|founded in|grundades|headquartered",
     "live on (?:github|hugging ?face)",
+    // The colleagues one would sit next to.
+    "alongside (?:[\\p{L}]+,? ){0,6}(?:engineers|developers)",
     // Mergers, and where colleagues happen to come from.
     "acquired by|merger|during (?:this|the) transition|(?:engineers|colleagues) (?:switched|came|joined) from",
     // Screening notices.
@@ -35,7 +37,7 @@ const BLURB = bounded(
     "thousands of (?:customers|companies|organi[sz]ations|teams)|millions of (?:users|developers|people)",
     "fortune \\d+|worldwide|teams (?:around the world )?depend on|used by",
     "is now (?:in (?:private|public) preview|generally available|available)|is available (?:on|across)",
-    "(?:is|are) committed to",
+    "(?:is|are) committed to|the era of|the future of|customers rely on|helps? organi[sz]ations",
     "apps? (?:on|for) (?:every|all) (?:major )?platforms?|^behind the",
   ].join("|"),
 );
