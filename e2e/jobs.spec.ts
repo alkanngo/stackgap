@@ -409,7 +409,14 @@ function labelFaults(page: Page) {
       const box = e.getBoundingClientRect();
       const crossed =
         box.left < x && box.right > x && box.top < rule.bottom && box.bottom > rule.top;
-      if (crossed || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
+      // A name keeps clear of the line, not merely off it.
+      const near =
+        e.matches("[data-block-name]") &&
+        box.left - 4 < x &&
+        box.right + 4 > x &&
+        box.top < rule.bottom &&
+        box.bottom > rule.top;
+      if (crossed || near || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
     }
     // One way for the whole bar: all names, or all numbers, or (thin blocks only) neither.
     const blocks = [...main.querySelectorAll("[data-bar] [data-block]")];
@@ -630,4 +637,38 @@ test("on a phone an ad reads title, company, score, actions, whose skills, bar",
       tops.push((await part.boundingBox())!.y);
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
   }
+});
+
+test("an ad has its rule at the bar alone, not down the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await ready(page);
+  await titles(page).first().getByRole("link").click();
+  await page.waitForURL(/\/jobs\/./);
+  await expect(page.locator("[data-bar] [data-rule]")).toBeVisible();
+  expect(
+    await page.locator("#main").evaluate((main) => getComputedStyle(main, "::before").display),
+  ).toBe("none");
+});
+
+test("a row gives the count beside the percentage, and the list says its order once", async ({
+  page,
+}) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs");
+    await ready(page);
+    const figure = rows(page).first().locator("[data-figure]");
+    const percent = (await figure.locator(":scope > :first-child").boundingBox())!;
+    const count = (await figure.getByText(/^\d+ of \d+ skills$/).boundingBox())!;
+    expect(count.x - (percent.x + percent.width)).toBeLessThan(24);
+    expect(count.y).toBeLessThan(percent.y + percent.height);
+    await expect(
+      page.getByText("Best match first, then most of your skills, then newest", { exact: true }),
+    ).toHaveCount(1);
+    const save = (await rows(page).first().getByRole("button").boundingBox())!;
+    expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
+  }
+  await page.goto("/jobs?sort=newest");
+  await expect(page.getByText("Newest first", { exact: true })).toBeVisible();
 });
