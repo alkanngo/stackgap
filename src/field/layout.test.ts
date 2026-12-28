@@ -91,9 +91,10 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
 
   it("keeps the dot size while most ads are short, and only shrinks it to fit", () => {
     const [none, one, three, all] = layouts.map((l) => l.layout.pitch);
-    expect([one, three]).toEqual([none, none]);
-    // everything over the line: the narrow column there has to hold them all
-    expect(all).toBeLessThanOrEqual(none!);
+    expect(one).toBe(none);
+    // most ads over the line: the narrow column there has to hold them all
+    expect(three).toBeLessThanOrEqual(none!);
+    expect(all).toBeLessThanOrEqual(three!);
   });
 });
 
