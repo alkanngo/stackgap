@@ -40,14 +40,14 @@ describe("simulator slice", () => {
     for (const slug of EXAMPLE_SKILLS) expect(SKILLS_BY_SLUG.has(slug)).toBe(true);
   });
 
-  it("adds, removes and toggles, keeping order", () => {
+  it("adds, removes and toggles, keeping order, and the example stays one", () => {
     const { run, state } = make();
     run(a.add("c"));
     run(a.toggle("a"));
     run(a.toggle("d"));
     run(a.remove("b"));
     expect(state().skills).toEqual(["c", "d"]);
-    expect(state().isExample).toBe(false);
+    expect(state().isExample).toBe(true);
   });
 
   it("records nothing when nothing changes", () => {
@@ -70,6 +70,27 @@ describe("simulator slice", () => {
     expect(state().isExample).toBe(false);
   });
 
+  it("is the visitor's own once they say so, undoably", () => {
+    const { run, state } = make();
+    run(a.addAll(["c", "a", "d"]));
+    expect(state()).toMatchObject({ skills: ["a", "b", "c", "d"], isExample: true });
+    run(a.keep());
+    expect(state()).toMatchObject({ skills: ["a", "b", "c", "d"], isExample: false });
+    run(a.keep());
+    expect(state().past).toHaveLength(2);
+    run(a.undo());
+    expect(state().isExample).toBe(true);
+  });
+
+  it("stops being the example when emptied one skill at a time", () => {
+    const { run, state } = make();
+    run(a.remove("a"));
+    run(a.toggle("b"));
+    expect(state()).toMatchObject({ skills: [], isExample: false });
+    run(a.add("c"));
+    expect(state().isExample).toBe(false);
+  });
+
   it("can empty the stack and undo that", () => {
     const { run, state } = make();
     run(a.setAll([]));
@@ -86,7 +107,7 @@ describe("simulator slice", () => {
     run(a.reset());
     expect(state()).toMatchObject({ skills: ["a", "b"], isExample: true });
     run(a.undo());
-    expect(state()).toMatchObject({ skills: ["a", "b", "c"], isExample: false });
+    expect(state()).toMatchObject({ skills: ["a", "b", "c"], isExample: true });
   });
 
   it("clears redo on a new change but not on a no-op", () => {
@@ -146,7 +167,8 @@ describe("simulator slice", () => {
             const toggled = skills.includes(slug)
               ? skills.filter((s) => s !== slug)
               : [...skills, slug];
-            after = `${toggled.join(",")}|false`;
+            const flag = now.split("|")[1] === "true" && toggled.length > 0;
+            after = `${toggled.join(",")}|${flag}`;
           }
           if (after !== now) {
             past = [...past, now].slice(-HISTORY_LIMIT);

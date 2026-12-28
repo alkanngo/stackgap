@@ -139,7 +139,9 @@ test("keyboard focus rings the whole field, and the note keeps off the totals", 
   await dots(page).focus();
   await page.keyboard.press("Home");
   await expect(dots(page)).toHaveCSS("outline-style", "none");
-  await expect(dots(page)).toHaveCSS("box-shadow", /0px 0px 0px 3px inset/);
+  const ring = () =>
+    page.locator(".stage").evaluate((stage) => getComputedStyle(stage, "::after").borderTopWidth);
+  expect(await ring()).toBe("3px");
   const note = (await page.getByTestId("dot-note").boundingBox())!;
   const total = (await over(page).boundingBox())!;
   expect(note.y).toBeGreaterThanOrEqual(total.y + total.height);
@@ -189,7 +191,7 @@ async function firstScreen(page: Page, shownRows = 2) {
       page.locator(`.field-row[data-slot="${slot}"]`),
       page.locator(`[data-dots="row${slot}"]`),
     ]).flat(),
-    page.locator('[data-dots="over"]'),
+    page.locator("[data-phone-pile]"),
   ];
 }
 

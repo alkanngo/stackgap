@@ -18,7 +18,7 @@
   --over-dot: #e2480c;
   --dot-short: #7b848b;
   --dot-quiet: #aab1b6;
-  --dot-far: #979fa5; /* more than one change from the line: calmer */
+  --dot-far: #b6bdc2; /* more than one change from the line: calmer */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,7 +35,7 @@
     --over-dot: #ff6a2b;
     --dot-short: #78828a;
     --dot-quiet: #596168;
-    --dot-far: #5d656c;
+    --dot-far: #474e54;
   }
 }
 
@@ -196,6 +196,17 @@
   .skills {
     padding-top: 0.75rem;
   }
+  .skills-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+  }
+  /* parts of a phone's head only */
+  .head-pile,
+  .head-undo {
+    display: none;
+  }
   .skills-head {
     display: flex;
     flex-wrap: wrap;
@@ -259,16 +270,28 @@
     z-index: 1;
     padding-block: 0.75rem;
   }
-  .further {
+  .away {
     grid-area: far;
+    min-width: 0;
+  }
+  .further,
+  .noscore {
     min-width: 0;
     padding-block: 0.75rem 0;
     border-top: 1px solid var(--hairline);
+    color: var(--ink-3);
+  }
+  .noscore {
+    margin-top: 1rem;
+  }
+  .noscore .column-head {
+    color: var(--ink-2);
   }
   .band {
     padding-top: 0.25rem;
   }
-  .further .field-caption {
+  .further .field-caption,
+  .noscore .field-caption {
     text-align: left;
     text-wrap: balance;
   }
@@ -290,9 +313,10 @@
   }
   /* room for what was done, so that saying it moves nothing */
   .field-how {
+    display: flex;
+    align-items: flex-end;
     min-height: 4.75rem;
-    padding-block: 0.5rem 0.25rem;
-    text-align: right;
+    padding-block: 0.5rem 0.375rem;
   }
   .field-how button {
     position: relative;
@@ -371,11 +395,11 @@
     background: var(--raised);
     font-size: var(--text-sm);
   }
-  .field-pill:hover {
+  .field-pill:hover:not([aria-disabled]) {
     border-color: var(--ink);
   }
-  .field-row[data-best] .field-pill {
-    border: 2px solid var(--ink);
+  .field-pill[aria-disabled] {
+    cursor: default;
   }
   .field-see {
     font-size: var(--text-xs);
@@ -397,14 +421,6 @@
   .field-failed {
     grid-area: best;
     padding-right: var(--gap);
-  }
-  /* the totals of a phone, once those on the page have scrolled away */
-  .totals-bar {
-    position: fixed;
-    z-index: 20;
-    inset: 0 0 auto;
-    border-bottom: 1px solid var(--edge);
-    background: var(--raised);
   }
   .flyer {
     position: fixed;
@@ -452,23 +468,33 @@
     .share button {
       padding-inline: 0.875rem;
     }
-    .totals-bar {
-      display: none;
-    }
     .field-how {
       min-height: 3.5rem;
     }
     .field-row {
       min-height: 4.75rem;
     }
+    /* the link beside its button; the note about shared ads under both */
     .field-words {
-      flex-direction: row;
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: start;
       align-items: center;
-      gap: 0.75rem;
+      column-gap: 0.5rem;
       flex: 1;
     }
     .field-words > div {
-      flex: 1;
+      display: contents;
+    }
+    .field-words .field-pill {
+      grid-area: 1 / 1;
+      justify-self: start;
+    }
+    .field-see {
+      grid-area: 1 / 2;
+    }
+    .field-shared {
+      grid-area: 2 / 1 / 3 / -1;
     }
     .field-bar {
       width: calc(var(--lm) * 10px);
@@ -492,6 +518,129 @@
     }
   }
   @media (max-width: 639px) {
+    /*
+     * One column under a head that stays on screen: what is one skill away, the line, and what is
+     * over it with its pile. The rows and matches have the full width.
+     */
+    .stage {
+      --head: 9.25rem;
+      grid-template-areas: none;
+      grid-template-rows: auto var(--head) auto auto auto auto;
+    }
+    .short-column,
+    .over-column {
+      display: contents;
+    }
+    .words {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    .head-short,
+    .head-over {
+      grid-row: 2 / -1;
+      align-self: start;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      height: var(--head);
+      overflow: hidden;
+      background: var(--surface);
+      border-bottom: 1px solid var(--edge);
+    }
+    .head-short {
+      grid-column: 1;
+      border-right: 1.5px solid var(--line);
+    }
+    .head-over {
+      grid-area: 2 / 2 / -1 / 3;
+      /* its line's name stands over the left edge */
+      overflow: visible;
+    }
+    .choices {
+      grid-area: 3 / 1 / 4 / -1;
+      padding-right: 0;
+    }
+    .pile {
+      grid-area: 4 / 1 / 5 / -1;
+      padding-left: 0;
+    }
+    .pile > .dots {
+      display: none;
+    }
+    .share {
+      margin-top: 0;
+    }
+    .best {
+      grid-area: 5 / 1 / 6 / -1;
+    }
+    .away {
+      grid-area: 6 / 1 / 7 / -1;
+    }
+    .head-pile {
+      display: block;
+      width: 100%;
+      height: 3rem;
+      padding: 0.125rem 0;
+      cursor: pointer;
+    }
+    .head-pile > canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      color: var(--over-dot);
+    }
+    .head-undo {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+      cursor: pointer;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    /* what takes focus further down must not end up under the head */
+    html:has(.stage) {
+      scroll-padding-top: 10rem;
+    }
+    /*
+     * The heading and "keep these" on one line, the other actions on the next: two lines of a
+     * fixed height, so that a change of skills moves nothing.
+     */
+    .skills-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-rows: repeat(2, minmax(2.75rem, auto));
+      align-items: center;
+      gap: 0;
+    }
+    .skills-head h2 {
+      grid-area: 1 / 1 / 2 / 3;
+      line-height: 1.2;
+    }
+    .skills-actions {
+      display: contents;
+    }
+    .skills-start {
+      grid-area: 2 / 1;
+      justify-self: start;
+    }
+    .skills-head:has(.skills-keep) h2 {
+      grid-area: 1 / 1 / 2 / 3;
+      padding-right: 0.5rem;
+    }
+    .skills-head:not(:has(.skills-keep)) h2 {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    .skills-keep {
+      grid-area: 1 / 3;
+      padding-inline: 0.25rem;
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+    .skills-history {
+      grid-area: 2 / 3;
+    }
     /* room for two lines of what was done, and no more */
     .field-how {
       min-height: 2.75rem;
@@ -681,5 +830,38 @@
 @media (max-width: 379px) {
   .hero data {
     font-size: 10vw;
+  }
+}
+
+/* unlayered, as they must win over the utilities of the parts they restyle */
+.field-next [aria-labelledby="starters"] button {
+  color: var(--ink);
+}
+
+/* the field's focus: a whole ring a little outside its words, and nothing through them */
+.stage:has(> [data-field]:focus-visible)::after {
+  content: "";
+  position: absolute;
+  z-index: 11;
+  inset: 0 -0.5rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.5rem;
+  pointer-events: none;
+}
+
+/* a list of ads on a wide screen: on the field, left of the line, the pile still in sight */
+@media (min-width: 1180px) {
+  dialog.ad-panel {
+    margin: auto 0 0 var(--panel-left);
+    width: var(--panel-width);
+    max-width: none;
+    max-height: 70dvh;
+    border: 1px solid var(--ink);
+    border-bottom: 0;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    box-shadow: 0 -0.5rem 2rem rgb(0 0 0 / 0.2);
+  }
+  dialog.ad-panel::backdrop {
+    background: transparent;
   }
 }

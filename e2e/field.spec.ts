@@ -41,7 +41,8 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before + gain));
   await expect.poll(short).toBe(were - gain);
   await expect(page.getByRole("status").filter({ hasText: "crossed the line" })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "Your skills", exact: true })).toBeVisible();
+  // the rest of the stack is still the example's
+  await expect(page.getByRole("heading", { name: /^Example, with .+ added$/ })).toBeVisible();
   // focus stays on the row, which now offers the next skill
   await expect(rows(page).first()).toBeFocused();
 
@@ -75,7 +76,7 @@ test("a searched skill is added and remembered", async ({ page }) => {
   await expect(chips(page)).toHaveCount(total + 1);
   await page.reload();
   await expect(chips(page)).toHaveCount(total + 1);
-  await expect(page.getByRole("heading", { name: "Your skills", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Example, with Kubernetes added" })).toBeVisible();
 });
 
 test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ page }) => {

@@ -1,7 +1,6 @@
 /** Keeps the stack in localStorage and imports `?skills=a,b` links. Browser only. */
-import { z } from "zod";
 import { SKILLS_BY_SLUG } from "../lib/skills/taxonomy";
-import { simulatorActions, type Stack } from "./slice";
+import { EXAMPLE_SKILLS, simulatorActions, type Stack } from "./slice";
 import type { SimulatorStore } from "./store";
 
 export const STORAGE_KEY = "stackgap:simulator:v1";
@@ -10,7 +9,21 @@ export const URL_PARAM = "skills";
 export type StackStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type KnownSkills = { has(slug: string): boolean };
 
-const savedSchema = z.object({ v: z.literal(1), skills: z.array(z.unknown()) });
+type Saved = {
+  v: 1;
+  skills: unknown[];
+  /** The example with changes of the visitor's, not yet called their own. */
+  example?: boolean;
+};
+
+/** Read by hand, as a validator would be most of what the first page loads. */
+function isSaved(value: unknown): value is Saved {
+  if (typeof value !== "object" || value === null) return false;
+  const { v, skills, example } = value as Record<string, unknown>;
+  return (
+    v === 1 && Array.isArray(skills) && (example === undefined || typeof example === "boolean")
+  );
+}
 
 const knownOnly = (values: readonly unknown[], known: KnownSkills) => [
   ...new Set(values.filter((v): v is string => typeof v === "string" && known.has(v))),
@@ -25,21 +38,30 @@ export function loadStack(
   known: KnownSkills = SKILLS_BY_SLUG,
 ): Stack | null {
   try {
-    const saved = savedSchema.safeParse(JSON.parse(storage.getItem(STORAGE_KEY) ?? "null"));
-    if (!saved.success) return null;
-    const skills = knownOnly(saved.data.skills, known);
-    if (skills.length === 0 && saved.data.skills.length > 0) return null;
-    return { skills, isExample: false };
+    const saved: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "null");
+    if (!isSaved(saved)) return null;
+    const skills = knownOnly(saved.skills, known);
+    if (skills.length === 0 && saved.skills.length > 0) return null;
+    return { skills, isExample: saved.example === true };
   } catch {
     return null;
   }
 }
 
-/** The example is not saved: a visitor who never changed it keeps getting the current one. */
-export function saveStack(storage: StackStorage, { skills, isExample }: Stack): void {
+/**
+ * The untouched example is not saved: a visitor who never changed it keeps getting the current one.
+ */
+export function saveStack(
+  storage: StackStorage,
+  { skills, isExample }: Stack,
+  example: readonly string[] = EXAMPLE_SKILLS,
+): void {
   try {
-    if (isExample) storage.removeItem(STORAGE_KEY);
-    else storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills }));
+    if (isExample && skills.join() === example.join()) storage.removeItem(STORAGE_KEY);
+    else {
+      const saved = { v: 1, skills, ...(isExample && { example: true }) };
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    }
   } catch {
     // Storage full or blocked: the simulator keeps working for this visit.
   }
@@ -84,7 +106,7 @@ export function connectPersistence(
     const state = store.getState().simulator;
     if (state.skills === saved.skills && state.isExample === saved.isExample) return;
     saved = state;
-    if (storage) saveStack(storage, state);
+    if (storage) saveStack(storage, state, state.example);
   });
 
   const linked = first ? skillsFromSearch(search, known) : null;

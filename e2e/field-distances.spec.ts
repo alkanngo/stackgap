@@ -226,27 +226,32 @@ test("an ad opened from a list is one step back from the field", async ({ page }
 test.describe("on a phone, further down the rows", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  const bar = (page: Page) => page.getByRole("group", { name: "Totals" });
+  const head = (page: Page) => page.locator(".head-short, .head-over");
 
   async function tapFourth(page: Page) {
     await open(page);
-    await expect(bar(page)).toHaveCount(0);
     await row(page, 3).evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await expect(bar(page)).toBeInViewport();
     const before = await count(page);
     const promised = Number(await row(page, 3).locator("[data-metric]").getAttribute("data-value"));
+    // the totals stay at the top of the screen
+    for (const part of await head(page).all()) await expect(part).toBeInViewport({ ratio: 1 });
     await row(page, 3).locator(".field-pill").tap();
     return { before, promised };
   }
 
   test("the totals follow, with what was done and its way back", async ({ page }) => {
     const { before, promised } = await tapFourth(page);
-    // dots set out for the count in the bar
+    // dots set out for the pile under the count in the head
     await expect(page.locator(".flyer").first()).toBeAttached();
-    await expect(bar(page)).toContainText(`${before + promised} over the line`);
-    await expect(bar(page)).toContainText(`+${promised}`);
+    await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
+    await expect(page.locator(".head-over")).toContainText(`+${promised}`);
     await expect(page.locator(".flyer")).toHaveCount(0);
-    const undo = bar(page).getByRole("button", { name: "Undo from the bar" });
+    await expect(page.locator("[data-phone-pile]")).toHaveAttribute(
+      "data-dots-drawn",
+      String(before + promised),
+    );
+    for (const part of await head(page).all()) await expect(part).toBeInViewport({ ratio: 1 });
+    const undo = page.getByRole("button", { name: "Undo from the head" });
     expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await undo.tap();
     await expect(over(page)).toHaveAttribute("data-value", String(before));
@@ -255,7 +260,7 @@ test.describe("on a phone, further down the rows", () => {
   test("with reduced motion nothing flies", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const { before, promised } = await tapFourth(page);
-    await expect(bar(page)).toContainText(`${before + promised} over the line`);
+    await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
     await expect(page.locator(".flyer")).toHaveCount(0);
   });
 });
