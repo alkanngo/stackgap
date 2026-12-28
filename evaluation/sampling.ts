@@ -1,7 +1,8 @@
 /** Seeded, stratified choice of ads. The same seed and the same live ads give the same sample. */
 import { createHash } from "node:crypto";
 
-export const SEED = "stackgap-eval-1";
+/** Round 2, the published one. Round 1 ("stackgap-eval-1") is under evaluation/development/. */
+export const SEED = "stackgap-eval-2";
 
 export interface Candidate {
   id: string;

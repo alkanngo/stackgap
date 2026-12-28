@@ -18,6 +18,7 @@ import {
   type Labels,
 } from "./labels";
 import { agreement, presence, qualitySummary, requirementScores } from "./metrics";
+import { PROVENANCE } from "./provenance";
 import { manifestSchema, predictionsPath, predictionsSchema, SAMPLE_MANIFEST } from "./sample-file";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
@@ -63,7 +64,7 @@ const results = {
   seed: manifest.seed,
   sampledAt: manifest.sampledAt,
   extractorVersion: output.extractorVersion,
-  labellers: "two independent blind labellers and an adjudicator",
+  ...PROVENANCE,
   sampleSize: ids.length,
   precision: scores.micro.precision,
   recall: scores.micro.recall,
@@ -95,3 +96,4 @@ console.log(
 );
 console.log(`requirement accuracy ${pct(results.requirement.accuracy)} %`);
 console.log(`labeller agreement F1 ${pct(results.agreement.presence.f1)} %`);
+for (const caveat of PROVENANCE.caveats) console.log(`note: ${caveat}`);

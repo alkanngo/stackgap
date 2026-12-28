@@ -114,6 +114,7 @@ describe("scores", () => {
     });
     expect(summary).toMatchObject({ precision: 0.5, recall: 1 / 3, n: 3, labelledBy: "AI" });
     expect(summary.date).toBe("2000-01-02");
+    expect(summary.caveats.join(" ")).toMatch(/same AI model.*overstates.*development round/s);
     expect(summary.recallInterval).not.toBeNull();
   });
 
@@ -154,9 +155,15 @@ test("labellers see no contact details or contact persons", () => {
   );
   expect(text).toContain("You know React.");
   expect(text).not.toMatch(/Anna|Testsson|@|070/);
+  const listed = scrubForLabelling(
+    "## Vid frågor, kontakta:\nAnna Testsson,\n## Business Manager: Bo Testsson\nBest regards,\nCi Testsson",
+  );
+  expect(listed).not.toMatch(/Testsson/);
 });
 
 test("the labelling guidelines list every skill in the taxonomy", () => {
   const guide = readFileSync("evaluation/LABELLING.md", "utf8");
-  expect(TAXONOMY.filter((s) => !guide.includes(`\`${s.slug}\``)).map((s) => s.slug)).toEqual([]);
+  expect(
+    TAXONOMY.filter((s) => !guide.includes(`\`${s.slug}\`: ${s.name}`)).map((s) => s.slug),
+  ).toEqual([]);
 });
