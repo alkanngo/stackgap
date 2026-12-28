@@ -448,7 +448,7 @@ export const ALIASES: Readonly<Record<string, string>> = {
   chatgpt: "chatgpt",
   langgraph: "langgraph",
   jax: "=JAX",
-  vllm: "vllm|tensorrt",
+  vllm: "vllm",
   nvidia: "=NVIDIA|=Nvidia",
   "embedded-systems": "=Embedded|=embedded|inbyggda system|inbyggda systemen|inbyggd programvara",
   rtos: "=RTOS|freertos|=Zephyr",

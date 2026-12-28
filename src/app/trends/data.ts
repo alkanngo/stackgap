@@ -18,7 +18,10 @@ export type TrendsData = {
   months: Month[];
   series: Series[];
   counts: { ok: number; partial: number; gap: number; ads: number };
-  /** Share of the open Platsbanken ads per skill; a skill in none of them is missing. */
+  /**
+   * Share of the open Platsbanken ads per skill, copies counted once as in the months; a skill
+   * in none of them is missing.
+   */
   live: Record<string, number>;
   liveAds: number;
   comparison: Comparison | null;
@@ -58,29 +61,30 @@ async function movers({ before, after }: Comparison): Promise<Mover[]> {
 
 async function liveShares() {
   const sql = getSql();
-  const rows = await sql<{ slug: string; share: number; total: number }[]>`
+  const rows = await sql<{ slug: string; share: number }[]>`
     with open as (
-      select id from ads where closed_at is null and source = 'platsbanken'
+      select distinct on (company, coalesce(text_hash, id)) id
+      from ads
+      where closed_at is null and source = 'platsbanken'
+      order by company, coalesce(text_hash, id), published_at, id
     ),
     total as (select count(*)::int as n from open)
-    select k.skill_slug as slug, count(*)::float8 / total.n as share, total.n as total
+    select k.skill_slug as slug, count(*)::float8 / total.n as share
     from open join ad_skills k on k.ad_id = open.id cross join total
     group by k.skill_slug, total.n`;
-  return {
-    live: Object.fromEntries(rows.map((r) => [r.slug, r.share])),
-    liveAds: rows[0]?.total ?? 0,
-  };
+  return Object.fromEntries(rows.map((r) => [r.slug, r.share]));
 }
 
 export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsData> {
   const status = (s: string) => runMetric("trend.months.status", { status: s }).then(Number);
-  const [series, ok, partial, gap, ads, live] = await Promise.all([
+  const [series, ok, partial, gap, ads, live, liveAds] = await Promise.all([
     getTrends(skills.length ? skills : [ANY_SKILL]),
     status("ok"),
     status("partial"),
     status("gap"),
     runMetric("trends.ads").then(Number),
     liveShares(),
+    runMetric("ads.live.platsbanken").then(Number),
   ]);
   const months = series[0] ? toMonths(series[0]) : [];
   const comparison = comparablePeriods(months);
@@ -88,7 +92,8 @@ export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsD
     months,
     series: skills.length ? series.map(toSeries) : [],
     counts: { ok, partial, gap, ads },
-    ...live,
+    live,
+    liveAds,
     comparison,
     movers: comparison ? await movers(comparison) : [],
   };

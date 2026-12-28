@@ -16,7 +16,7 @@ import { RULES, type Mention } from "./rules";
 import { headingOf, requirementOf, type Section } from "./sections";
 
 /** Bump whenever the same input can give a different result. */
-export const EXTRACTOR_VERSION = 4;
+export const EXTRACTOR_VERSION = 5;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;

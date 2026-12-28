@@ -151,7 +151,7 @@ export function Readout({
           </>
         )}
         Today: <Metric id="ads.live.platsbanken" value={liveAds} /> Platsbanken ads open at the last
-        check, with complete texts.
+        check, with complete texts; an employer&apos;s copies of one text count once in the shares.
       </p>
     </section>
   );

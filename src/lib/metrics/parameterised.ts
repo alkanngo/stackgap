@@ -276,12 +276,18 @@ where month between $1::text and $2::text and status = 'ok'`,
     "trend.live.share",
     "Share of open Platsbanken ads",
     "Platsbanken ads open at the last ingest that ask for the skill, divided by all of them, " +
-      "0 to 1. Their texts are complete.",
+      "0 to 1. As in the history, an employer's copies of one text count once. Their texts are " +
+      "complete.",
     z.object({ skill }),
-    `select count(k.ad_id)::float8 / nullif(count(*), 0) as value
-from ads a
-left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text
-where a.closed_at is null and a.source = 'platsbanken'`,
+    `with open as (
+  select distinct on (company, coalesce(text_hash, id)) id
+  from ads
+  where closed_at is null and source = 'platsbanken'
+  order by company, coalesce(text_hash, id), published_at, id
+)
+select count(k.ad_id)::float8 / nullif(count(*), 0) as value
+from open a
+left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text`,
   ),
   metric(
     "boards.live.source",

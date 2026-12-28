@@ -237,6 +237,16 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   spi: { spi: (m) => m.inList(BUSES) || m.inAd(DEVICE) },
   claude: { claude: (m) => m.inList(AI_TOOLS) || m.inAd(set("llm copilot cursor chatgpt mcp")) },
   cursor: { cursor: (m) => m.inList(AI_TOOLS) || m.inAd(set("claude copilot")) },
+  // Also Microsoft Certified Professional, years before the protocol.
+  mcp: {
+    mcp: (m) =>
+      !/MCSA|MCSE|MSCE|MCTS|MCITP|\bMTA\b|certifi/i.test(m.before + m.after) &&
+      (/^[\s-]*servers?\b/i.test(m.after) ||
+        m.inList(AI_TOOLS) ||
+        m.inAd(set("llm ai-agents rag langchain langgraph generative-ai prompt-engineering"))),
+  },
+  // JAX-RS, JAX-WS and JAX-RPC are Java APIs.
+  jax: { jax: (m) => !/^[\s-]?(?:RS|WS|RPC)\b/i.test(m.after) },
   "embedded-systems": {
     embedded: (m) =>
       !/^\s+(?:in|within|into|with|as|throughout|across|our|the|a|an)\b/i.test(m.after) &&
