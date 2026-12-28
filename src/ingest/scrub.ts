@@ -83,7 +83,39 @@ export function isContactSentence(sentence: string): boolean {
   return full !== null && !NOT_A_NAME.has(full[1]!) && !NOT_A_NAME.has(full[2]!);
 }
 
-export function redactContacts(text: string): string {
+const SIGN_OFF =
+  /^[ \t]*(?:##[ \t]*)?(?:(?:med[ \t]+)?(?:vänlig(?:a)?|varma|bästa)[ \t]+hälsning(?:ar)?|hälsningar|mvh|(?:(?:best|kind|warm)(?:est)?[ \t]+)?regards|sincerely|best wishes|un saludo|atentamente)(?![\p{L}])[ \t]*[,!:.]?/imu;
+/** "Anna", "Anna von Testsson, Recruiter": one to four capitalised words and an optional role. */
+const NAME_LINE =
+  /^[ \t]*(?:\/{0,2}[ \t]*)?\p{Lu}[\p{L}'’.-]*(?:[ \t]+(?:(?:von|van|de|af|del)[ \t]+)?\p{Lu}[\p{L}'’.-]*){0,3}(?:[ \t]*[,|/–-].{0,80})?[ \t]*$/u;
+
+/** Drops the names signed under a closing greeting; the greeting and the rest stay. */
+export function removeSignOffs(text: string): string {
+  if (!SIGN_OFF.test(text)) return text;
+  const out: string[] = [];
+  let names = 0;
+  for (const line of text.split("\n")) {
+    const greeting = SIGN_OFF.exec(line);
+    if (greeting) {
+      const rest = line.slice(greeting[0].length);
+      // A greeting that goes on as a sentence is not a signature.
+      const signed = !rest.trim() || NAME_LINE.test(rest);
+      names = signed ? 3 : 0;
+      out.push(signed ? greeting[0] : line);
+    } else if (names > 0 && !line.trim()) {
+      out.push(line);
+    } else if (names > 0 && NAME_LINE.test(line)) {
+      names--;
+    } else {
+      names = 0;
+      out.push(line);
+    }
+  }
+  return out.join("\n");
+}
+
+export function redactContacts(input: string): string {
+  const text = removeSignOffs(input);
   const found = findContacts(text).sort((a, b) => a.index - b.index);
   if (found.length === 0) return text;
   let out = "";

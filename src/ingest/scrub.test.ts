@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { findContacts, isContactSentence, redactContacts, scrubTitle } from "./scrub";
+import {
+  findContacts,
+  isContactSentence,
+  redactContacts,
+  scrubTitle,
+  removeSignOffs,
+} from "./scrub";
 
 // Made-up addresses and numbers; no real person or ad.
 describe("scrub", () => {
@@ -54,5 +60,31 @@ describe("scrub", () => {
     expect(scrubTitle("Senior Developer (.NET) - Stockholm")).toBe(
       "Senior Developer (.NET) - Stockholm",
     );
+  });
+});
+
+describe("sign-offs", () => {
+  // Invented names.
+  test.each([
+    "Med vänliga hälsningar\nAnna Testsson",
+    "## Med vänliga hälsningar\n\nAnna Testsson\nRekryterare, Testbolaget",
+    "Vänliga hälsningar, Anna Testsson",
+    "Mvh Anna",
+    "Kind regards,\nAnna von Testsson | Talent Partner",
+    "Best regards\nAnna\nBo Testsson",
+  ])("names are removed: %j", (text) => {
+    const out = redactContacts(`We use Java.\n${text}`);
+    expect(out).toContain("We use Java.");
+    expect(out).not.toMatch(/Anna|Testsson|Bo /);
+  });
+
+  test("the text after a signature stays", () => {
+    const out = removeSignOffs("Mvh\nAnna Testsson\nom du har frågor om Java så hör vi av oss.");
+    expect(out).toBe("Mvh\nom du har frågor om Java så hör vi av oss.");
+  });
+
+  test("ordinary text is untouched", () => {
+    const text = "Regards to safety are part of the job.\nJava\nSpring Boot";
+    expect(removeSignOffs(text)).toBe(text);
   });
 });

@@ -8,7 +8,7 @@ import {
   type ExtractorInput,
   type Requirement,
 } from "../../contract";
-import { isContactSentence, redactContacts } from "../../ingest/scrub";
+import { isContactSentence, redactContacts, removeSignOffs } from "../../ingest/scrub";
 import { ALIASES, COMBINED, COMPOUND_STEMS, COMPOUND_SUFFIXES } from "./aliases";
 import { ownProducts } from "./employer";
 import { isNoise } from "./noise";
@@ -16,7 +16,7 @@ import { RULES, type Mention } from "./rules";
 import { headingOf, requirementOf, type Section } from "./sections";
 
 /** Bump whenever the same input can give a different result. */
-export const EXTRACTOR_VERSION = 3;
+export const EXTRACTOR_VERSION = 4;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;
@@ -95,7 +95,7 @@ interface Hit {
 }
 
 function gapFits(expected: string, actual: string): boolean {
-  if (expected === ".") return actual === ".";
+  if (expected === "." || expected === "&") return actual === expected;
   if (expected === "/") return /^ ?\/ ?$/.test(actual);
   // Space and hyphen are interchangeable; line breaks never join words.
   return /^[ \t\u00a0\u2010-\u2013-]{1,3}$/.test(actual);
@@ -297,7 +297,7 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
   const found = new Map<string, ExtractedSkill>();
   const own = ownProducts(input.company ?? undefined);
   const title = input.title.replace(/\s+/g, " ").trim();
-  const body = input.text.replace(/\r\n?/g, "\n");
+  const body = removeSignOffs(input.text.replace(/\r\n?/g, "\n"));
   // The title is the first line, so that list and in-ad rules see title and body together.
   const text = `${title}\n${body}`;
   const hits = findHits(text);
@@ -331,7 +331,10 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
       /^(?:['’]s\b|\s+(?:Labs|Inc|AB)\b)/.test(text.slice(hit.end, hit.end + 6)) ||
       /\b(?:At|Join)\s+$/.test(text.slice(Math.max(0, hit.start - 6), hit.start));
     for (const slug of hit.slugs) {
-      if (own.has(slug) && (section === "other" || section === "self" || employer)) continue;
+      // In the title the product is what the job is on; elsewhere outside the requirements it
+      // is the employer talking about itself.
+      const talk = !inTitle && (section === "other" || section === "self");
+      if (own.has(slug) && (talk || employer)) continue;
       const current = found.get(slug);
       if (current && RANK[current.requirement] >= RANK[requirement]) {
         // A body sentence is better evidence than the bare title.

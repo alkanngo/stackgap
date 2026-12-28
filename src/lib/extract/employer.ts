@@ -16,7 +16,7 @@ const VENDOR_PRODUCTS: readonly (readonly [company: RegExp, slugs: string])[] = 
   [/\bclickhouse\b/i, "clickhouse"],
   [/\bredis\b/i, "redis"],
   [/\bdocker\b/i, "docker"],
-  [/^sap\b/i, "sap sap-hana abap"],
+  [/^sap\b/i, "sap sap-hana abap sap-s4hana sap-fiori sap-ewm"],
   [/\bsalesforce\b/i, "salesforce"],
   [/\boracle\b/i, "oracle-database"],
   [/\bopenai\b/i, "openai-api"],
@@ -33,7 +33,14 @@ const VENDOR_PRODUCTS: readonly (readonly [company: RegExp, slugs: string])[] = 
   [/\bunity (?:technologies|software)\b|^unity$/i, "unity"],
   [/\batlassian\b/i, "jira confluence bitbucket"],
   [/\bamazon\b/i, "aws"],
-  [/\bmicrosoft\b/i, "azure"],
+  [/\bmicrosoft\b/i, "azure windows microsoft-365 microsoft-office microsoft-teams copilot"],
+  [/\bcanonical\b/i, "ubuntu juju lxd"],
+  [/\bred ?hat\b/i, "rhel"],
+  [/\bcisco\b/i, "cisco"],
+  [/\bnvidia\b/i, "nvidia"],
+  [/\banthropic\b/i, "claude mcp"],
+  [/\banysphere\b|^cursor$/i, "cursor"],
+  [/\bcrowdstrike\b/i, "crowdstrike"],
 ];
 
 const LEGAL_FORM = /[\s,]+(?:ab|aktiebolag|inc|ltd|llc|gmbh|group|sweden)\.?$/i;
