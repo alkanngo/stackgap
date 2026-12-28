@@ -51,6 +51,23 @@ export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {
   };
 }
 
+/**
+ * The ads that look like an earlier one in the list: same employer, title and skills, often one
+ * text posted for several places. They stay in the list, so that counts and pages are exactly what
+ * the server says, and are marked.
+ */
+export function copiesIn(jobs: readonly JobRow[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const copies = new Set<string>();
+  for (const job of jobs) {
+    const skills = job.skills.map((s) => `${s.slug}:${s.requirement}`).sort();
+    const key = JSON.stringify([job.company, job.title, skills]);
+    if (seen.has(key)) copies.add(job.id);
+    else seen.add(key);
+  }
+  return copies;
+}
+
 /** The match of one ad in whole percent, rounded down like the `job.match` query. */
 export function matchOf(skills: readonly JobRowSkill[], mine: ReadonlySet<string>) {
   const result = scoreAd(skills, mine);

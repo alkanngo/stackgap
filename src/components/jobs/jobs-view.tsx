@@ -21,7 +21,7 @@ import {
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { Metric } from "@/components/metric";
-import { fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
+import { copiesIn, fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
 import { useRestorePlace } from "./place";
 import {
   dependsOnSkills,
@@ -118,7 +118,7 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
       return {
         all: data.all.totalCount,
         over: data.over.totalCount,
-        short: filter.over ? 0 : data.short.totalCount,
+        short: data.short.totalCount,
         mine,
         params,
       };
@@ -188,12 +188,12 @@ function Header({
         </div>
         {params.view === "all" && (
           <p data-match className="flex flex-col items-end text-right text-ink-2">
-            {data && !data.params.over ? (
+            {data ? (
               <Metric
                 id="jobs.count"
                 params={countParams(false)}
                 value={data.short}
-                className={big}
+                className={data.params.over ? `${big} text-ink-3` : big}
               />
             ) : (
               <span aria-hidden="true" className={`${big} text-hairline`}>
@@ -321,6 +321,7 @@ function List({
     }
     return [...byId.values()];
   }, [query.data]);
+  const copies = useMemo(() => copiesIn(jobs), [jobs]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
   const sentinel = useRef<HTMLDivElement>(null);
@@ -367,12 +368,18 @@ function List({
         data-testid="job-list"
       >
         {jobs.map((job) => (
-          <JobRowItem key={job.id} job={job} mine={mineSet} saved={saved} />
+          <JobRowItem
+            key={job.id}
+            job={job}
+            mine={mineSet}
+            saved={saved}
+            copy={copies.has(job.id)}
+          />
         ))}
       </ol>
       <div ref={sentinel} />
-      <div className="split">
-        <div className="short-side flex flex-col items-start gap-2 py-6">
+      <div className="split max-sm:bg-surface">
+        <div className="short-side flex flex-col items-start gap-2 py-6 max-sm:pr-0">
           {isError && (
             <p role="alert" className="text-sm font-medium">
               More ads did not load.

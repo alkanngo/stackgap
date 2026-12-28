@@ -144,7 +144,7 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   );
   await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
 
-  const java = page.getByRole("button", { name: "I have it: Java", exact: true });
+  const java = page.getByRole("button", { name: /^(You have it|Add to my skills): Java$/ });
   await expect(java).toHaveAttribute("aria-pressed", "false");
   await java.click();
   await expect(java).toHaveAttribute("aria-pressed", "true");
@@ -236,6 +236,72 @@ for (const width of [1440, 390]) {
     }
   });
 }
+
+test("with only the ads over the line, the number of the others still shows", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  const short = page.locator('main [data-metric="jobs.count"]').first();
+  const all = await short.getAttribute("data-value");
+  await page.getByRole("checkbox", { name: /Over.*only/ }).check();
+  await expect(page.getByText("short ones hidden")).toBeVisible();
+  await expect(short).toHaveAttribute("data-value", all!);
+  await page.reload();
+  await expect(short).toHaveAttribute("data-value", all!);
+});
+
+test("an ad that repeats an earlier one says so, and is still counted", async ({ page }) => {
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  const note = rows(page).getByText("Same employer, title and skills as an ad above.");
+  await expect(async () => {
+    if ((await note.count()) === 0) {
+      await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+    }
+    expect(await note.count()).toBeGreaterThan(0);
+  }).toPass();
+  const row = rows(page)
+    .filter({ has: page.getByText("as an ad above") })
+    .first();
+  const title = await row.getByRole("heading", { level: 2 }).innerText();
+  expect(await titles(page).filter({ hasText: title }).count()).toBeGreaterThan(1);
+});
+
+/** The ad with the most skills that the list can reach: the hardest one to label. */
+async function adWithMostSkills(page: Page) {
+  const res = await page.request.post("/api/graphql", {
+    data: {
+      query: `{ jobs(sort: NEWEST, first: 50) {
+        edges { node { id skills { name } } } } }`,
+    },
+  });
+  const { data } = await res.json();
+  const nodes: { id: string; skills: { name: string }[] }[] = data.jobs.edges.map(
+    (e: { node: unknown }) => e.node,
+  );
+  return nodes.sort((a, b) => b.skills.length - a.skills.length)[0]!;
+}
+
+test("on a phone every skill of a long ad is named in full, clear of the line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  const ad = await adWithMostSkills(page);
+  expect(ad.skills.length).toBeGreaterThanOrEqual(11);
+  await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
+  const bar = page.locator("[data-bar]");
+  await expect(bar.locator("[data-block]")).toHaveCount(ad.skills.length);
+  const legend = page.locator("[data-legend]");
+  await expect(legend.getByRole("listitem", { includeHidden: true })).toHaveCount(ad.skills.length);
+  const faults = await legend.evaluate((list) => {
+    const rule = document.querySelector("[data-bar] [data-rule]")!.getBoundingClientRect();
+    return [...list.querySelectorAll("li > span:last-child")]
+      .filter((e) => e.getBoundingClientRect().right > rule.x || e.scrollWidth > e.clientWidth)
+      .map((e) => e.textContent);
+  });
+  expect(faults).toEqual([]);
+  await expect(bar).toHaveText("70%");
+});
 
 for (const scheme of ["light", "dark"] as const) {
   test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {

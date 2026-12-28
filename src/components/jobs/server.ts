@@ -44,7 +44,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
       first: PAGE_SIZE,
     }),
     count(true),
-    filter.over ? null : count(false),
+    count(false),
   ]);
   return {
     page: {
@@ -53,7 +53,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
       endCursor: found.pageInfo.endCursor,
       hasNextPage: found.pageInfo.hasNextPage,
     },
-    counts: { all: found.totalCount, over: over.totalCount, short: short?.totalCount ?? 0 },
+    counts: { all: found.totalCount, over: over.totalCount, short: short.totalCount },
   };
 }
 
