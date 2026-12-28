@@ -46,6 +46,7 @@ async function states(pages: PagePath[]): Promise<State[]> {
   const slugs = top.map((s) => s.slug);
   return [
     ...pages.map(({ name, path }) => ({ name, path })),
+    { name: "/ empty", path: "/", stack: [] },
     { name: "/ 1 skill", path: "/", stack: slugs.slice(0, 1) },
     { name: "/ 12 skills", path: "/", stack: slugs.slice(0, 12) },
     {

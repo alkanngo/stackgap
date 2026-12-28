@@ -103,7 +103,6 @@ export function LearnNext({
                   </span>{" "}
                   <span className="text-ink-2 max-sm:sr-only">
                     {plural(step.count, "ad", "ads")}
-                    {step.metric.id === "skill.ads" && " ask"}
                   </span>
                 </span>
               </button>
