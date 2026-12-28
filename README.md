@@ -3,7 +3,7 @@
 Which skills do developer job ads really ask for, and which one should you learn next?
 
 Stackgap reads live job ads, records which technologies each one asks for, and shows how your
-match changes if you learn one more. An ad is "over the line" when your skills cover at least 70 %
+match changes if you learn one more. An ad is "over the line" when your skills cover at least 70%
 of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
 which 1.5. An ad with fewer than two tracked technologies gets no score.
 
@@ -16,10 +16,10 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | The field: every live ad is a dot, on one side of the line or the other |
-| `/jobs` | Ads with filters, your match and saved jobs |
-| `/trends` | Monthly share of Swedish IT ads per skill since January 2016 |
-| `/r/[id]` | A shared report, frozen at the moment it was made |
+| `/` | Every live ad is a dot: over the line, one skill away, or further away |
+| `/jobs` | Ads with filters, your match, saved jobs, and each ad with its evidence |
+| `/trends` | What Swedish IT ads ask for then and now, and month by month since January 2016 |
+| `/r/[id]` | A frozen report to share: counts, best matching ads by name, next skills |
 | `/methods` | Definitions, the SQL behind each number, accuracy, known faults, privacy |
 | `/data` | The public API, its limits, sources and licences |
 
@@ -52,16 +52,17 @@ history, reads the live ads from their sources and checks the result. It is safe
 | `npm run format:check` | Formatting |
 | `npm run e2e` | Playwright in Chromium and WebKit, against the production build |
 | `npm run ingest` | Read the live ads again |
-| `npm run history` | Download and aggregate the historical ads (several gigabytes) |
+| `npm run history -- download` | Fetch the historical ads (several gigabytes); then `aggregate`, `load` |
 | `npm run codegen` | Regenerate the typed GraphQL client |
 | `npm run verify:data` | Check counts, duplicates and contact details in the database |
 | `npm run verify:numbers` | Check each number on each page against its query (running app) |
 | `npm run verify:lighthouse` | Lighthouse on each page (running app) |
 | `npm run verify:axe` | Accessibility check on each page (running app) |
+| `npm run verify:layout` | No overlapping, cut or overflowing text, 320 to 1920 pixels (running app) |
 | `npm run eval:sample`, `npm run eval:score` | Draw ads for labelling; score the extractor against the labels |
 
-For the browsers used by the tests: `npx playwright install --with-deps chromium webkit`.
-Deploying is described in [DEPLOY.md](DEPLOY.md).
+Test browsers: `npx playwright install --with-deps chromium webkit`. Deploying:
+[DEPLOY.md](DEPLOY.md).
 
 ## Architecture
 
@@ -97,9 +98,8 @@ keeps metadata, the skills found and one short quote for each, with contact deta
 | [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Data/IT ads from 2016 to September 2026, stored as monthly totals |
 
 Reuse terms, as read on 28 December 2026: Arbetsförmedlingen says its open data and APIs are free
-for anyone to use, but the pages read name no licence. The Greenhouse and Ashby documentation
-states no licence or reuse terms for third parties, and the ads belong to the employers. `/data`
-says more. Check the terms yourself before reusing anything.
+to use, but the pages read name no licence. Greenhouse and Ashby state no terms for third parties,
+and the ads belong to the employers. `/data` says more. Check them before reusing anything.
 
 ## History
 
@@ -140,7 +140,7 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Many ads get no score: they name fewer than two tracked technologies. The current count is on
   `/methods`.
 - The same job can be counted twice, from a company board and from Platsbanken.
-- Some Platsbanken ads are not labelled Data/IT, about 5 % of what its field filter returns. They
+- Some Platsbanken ads are not labelled Data/IT, about 5% of what its field filter returns. They
   are kept.
 - Which board jobs are kept is decided by rules on title, department and location.
 - Older history is classified differently: before 2020 by occupation code, not field label.

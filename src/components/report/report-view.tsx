@@ -23,9 +23,10 @@ export function ReportView({ report }: { report: Report }) {
     value: payload.counts[name],
   });
   return (
-    <main className="pb-8 [print-color-adjust:exact]">
-      <header className="split pt-6 md:pt-10">
-        <div className="short-side">
+    <main className="[print-color-adjust:exact]">
+      {/* On a phone the line starts at the totals: what is above and below them covers it. */}
+      <header className="split pt-6 pb-8 max-sm:block max-sm:bg-surface md:pt-10">
+        <div className="short-side max-sm:pr-0">
           <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
@@ -107,8 +108,8 @@ export function ReportView({ report }: { report: Report }) {
         </section>
       )}
 
-      <div className="split mt-10">
-        <div className="short-side max-w-prose space-y-2 text-sm text-ink-2">
+      <div className="split pt-10 pb-8 max-sm:block max-sm:bg-surface">
+        <div className="short-side max-sm:pr-0 max-w-prose space-y-2 text-sm text-ink-2">
           <p>
             These numbers do not change. The ads were read on{" "}
             <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
@@ -159,7 +160,7 @@ function Field({ id, payload }: { id: string; payload: ReportPayload }) {
   const pitch = over <= 60 ? 14 : over <= 250 ? 10 : over <= 900 ? 7 : 5;
   const band = (bucket: number) => ({ id, bucket, n: payload.histogram[bucket] ?? 0 });
   return (
-    <section aria-label="Every scored ad, by how much of it the skills cover" className="mt-8">
+    <section aria-label="Every scored ad, by how much of it the skills cover">
       <div className="split items-end">
         <h2 className="short-side text-right text-ink-2">
           <Metric

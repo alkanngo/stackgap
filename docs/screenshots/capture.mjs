@@ -27,9 +27,23 @@ async function reportPath() {
   return `/r/${body.data.createReport.id}`;
 }
 
+/** The newest ad at the top of /jobs, through the public API. */
+async function adPath() {
+  const response = await fetch(new URL("/api/graphql", base), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: "{ jobs(first: 1, sort: NEWEST) { edges { node { id } } } }" }),
+  });
+  const body = await response.json();
+  const id = body.data?.jobs.edges[0]?.node.id;
+  if (!id) throw new Error(`no ad: ${JSON.stringify(body.errors)}`);
+  return `/jobs/${encodeURIComponent(id)}`;
+}
+
 const pages = {
   field: "/",
   jobs: "/jobs",
+  ad: await adPath(),
   trends: "/trends",
   report: await reportPath(),
   data: "/data",
