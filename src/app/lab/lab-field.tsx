@@ -6,7 +6,6 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/button";
 import { fieldPayloadSchema, type FieldPayload } from "@/contract";
 import type { Variant } from "@/field/layout";
-import { SimulatorProvider } from "@/simulator";
 
 const never = () => () => {};
 
@@ -17,13 +16,7 @@ export function LabField({ variant }: { variant: Variant }) {
     () => true,
     () => false,
   );
-  return client ? (
-    <SimulatorProvider>
-      <Loaded variant={variant} />
-    </SimulatorProvider>
-  ) : (
-    <LoadingState label="Reading live job ads" />
-  );
+  return client ? <Loaded variant={variant} /> : <LoadingState label="Reading live job ads" />;
 }
 
 function Loaded({ variant }: { variant: Variant }) {
