@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Line } from "./chart";
-import { ParamMetric } from "./metric";
+import { Metric } from "@/components/metric";
 import { monthName, percent, shareAt, type Month } from "./model";
 
 const TEXT = { ok: "complete", partial: "incomplete", gap: "no data" } as const;
@@ -69,7 +69,7 @@ export function TrendTable({
                           {share === null ? (
                             "no data"
                           ) : (
-                            <ParamMetric
+                            <Metric
                               id="trend.month.share"
                               params={{ skill: series.slug, month }}
                               value={share}

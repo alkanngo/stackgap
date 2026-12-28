@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/button";
+import { PAGE_TITLE } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import type { Skill } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
@@ -19,7 +20,7 @@ import {
 } from "@/simulator";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
-import { ParamMetric } from "./metric";
+import { Metric } from "@/components/metric";
 import { fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
 import {
   dependsOnSkills,
@@ -165,12 +166,10 @@ function Header({
   );
   const big = "narrow text-display font-bold";
   return (
-    <div className="split items-end pt-4 pb-4 sm:pt-6">
+    <div className="split items-end pt-8 pb-4 md:pt-12">
       <div className="short-side flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div>
-          <h1 className="wide text-xl font-bold">
-            {params.view === "saved" ? "Saved jobs" : "Jobs"}
-          </h1>
+          <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
           <nav aria-label="Lists" className="mt-1">
             <ul className="flex">
               {tab("all", "All live ads")}
@@ -189,7 +188,7 @@ function Header({
         {params.view === "all" && (
           <p data-match className="flex flex-col items-end text-right text-ink-2">
             {data && !data.params.over ? (
-              <ParamMetric
+              <Metric
                 id="jobs.count"
                 params={countParams(false)}
                 value={data.short}
@@ -200,8 +199,8 @@ function Header({
                 –
               </span>
             )}
-            <span className="mt-1 text-sm font-semibold sm:text-lg">
-              {data?.params.over ? "short ones hidden" : "ads short of it"}
+            <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
+              {data?.params.over ? "short ones hidden" : "ads short of the line"}
             </span>
           </p>
         )}
@@ -209,28 +208,31 @@ function Header({
       {params.view === "all" && (
         <p data-match className="over-side flex flex-col items-start text-over">
           {data ? (
-            <ParamMetric
-              id="jobs.count"
-              params={countParams(true)}
-              value={data.over}
-              className={big}
-            />
+            <Metric id="jobs.count" params={countParams(true)} value={data.over} className={big} />
           ) : (
             <span aria-hidden="true" className={big}>
               –
             </span>
           )}
-          <span className="mt-1 text-sm font-semibold sm:text-lg">
-            over<span className="max-sm:sr-only"> the line</span>
+          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
+            <span className="max-md:sr-only">ads </span>over the line
           </span>
+        </p>
+      )}
+      {params.view === "saved" && (
+        <p data-match className="over-side flex flex-col items-start">
+          <span className={big} data-number-source="your saved ads">
+            {savedCount}
+          </span>
+          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">saved</span>
         </p>
       )}
       <p role="status" className="sr-only">
         {hydrated && data && params.view === "all" && (
           <>
-            <ParamMetric id="jobs.count" params={countParams()} value={data.all} /> ads match the
-            filters, <ParamMetric id="jobs.count" params={countParams(true)} value={data.over} />{" "}
-            over the line.
+            <Metric id="jobs.count" params={countParams()} value={data.all} /> ads match the
+            filters, <Metric id="jobs.count" params={countParams(true)} value={data.over} /> over
+            the line.
           </>
         )}
       </p>

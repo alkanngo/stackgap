@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
+import { Figure, PageHeader } from "@/components/page-header";
 import { SkillCombobox } from "@/components/skill-combobox";
 import { EmptyState } from "@/components/states";
 import type { TrendsData } from "@/app/trends/data";
@@ -14,7 +15,6 @@ import { TrendsQuery } from "@/graphql/operations";
 import type { SkillWithAds } from "@/server/skills";
 import { TrendChart, type Line } from "./chart";
 import { Mark } from "./mark";
-import { ParamMetric } from "./metric";
 import {
   assignSlots,
   DEFAULT_SKILLS,
@@ -134,41 +134,42 @@ export function TrendsView({
 
   return (
     <main className={styles.palette}>
-      <div className="split pt-8 pb-6">
-        <div className="short-side">
-          <h1 className="wide text-xl font-extrabold">What Swedish IT job ads ask for</h1>
-          <p className="mt-2 max-w-prose text-ink-2">
+      <PageHeader
+        title="What Swedish IT job ads ask for"
+        intro={
+          <p>
             The share of Data/IT ads on Platsbanken that name each skill, month by month,{" "}
             {monthName(first)} to {monthName(last)}. An employer&apos;s repeated copies of an ad
             within a month count once.
           </p>
-        </div>
-        <div className="over-side self-end text-sm text-ink-2">
-          <p>
-            <b className="text-ink">
-              <ParamMetric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />
-            </b>{" "}
-            months complete
-          </p>
-          <p>
-            <ParamMetric
-              id="trend.months.status"
-              params={{ status: "partial" }}
-              value={counts.partial}
-            />{" "}
-            incomplete
-          </p>
-          {counts.gap > 0 && (
-            <p>
-              <ParamMetric id="trend.months.status" params={{ status: "gap" }} value={counts.gap} />{" "}
-              without data
-            </p>
-          )}
-          <p className="mt-1 text-xs text-ink-3">
-            <Metric id="trends.ads" value={counts.ads} /> ads
-          </p>
-        </div>
-      </div>
+        }
+        figure={
+          <Figure
+            value={<Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />}
+          >
+            <p>months complete</p>
+            <div className="text-sm font-normal text-ink-3">
+              <p>
+                <Metric
+                  id="trend.months.status"
+                  params={{ status: "partial" }}
+                  value={counts.partial}
+                />{" "}
+                incomplete
+              </p>
+              {counts.gap > 0 && (
+                <p>
+                  <Metric id="trend.months.status" params={{ status: "gap" }} value={counts.gap} />{" "}
+                  without data
+                </p>
+              )}
+              <p>
+                <Metric id="trends.ads" value={counts.ads} /> ads
+              </p>
+            </div>
+          </Figure>
+        }
+      />
 
       <section aria-label="Choose what to compare" className="split pb-4">
         <div className="short-side">
@@ -204,6 +205,8 @@ export function TrendsView({
                 <SkillCombobox
                   label="Add a skill"
                   options={searching ? skills : []}
+                  // A skill no open ad names still has its history.
+                  also={data.historical}
                   owned={new Set(selection.skills)}
                   onAdd={add}
                 />

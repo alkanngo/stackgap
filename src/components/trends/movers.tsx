@@ -2,7 +2,7 @@
 
 import type { Comparison, Mover } from "@/app/trends/data";
 import { Mark } from "./mark";
-import { ParamMetric } from "./metric";
+import { Metric } from "@/components/metric";
 import { monthName, percent, points } from "./model";
 
 const SHOWN = 6;
@@ -79,14 +79,14 @@ export function Movers({
             <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>
           </button>
           <span className="pl-4.5 text-xs text-ink-2 md:pl-0 md:text-sm">
-            <ParamMetric
+            <Metric
               id="trend.period.share"
               params={{ skill: m.slug, from: before.from, to: before.to }}
               value={m.before}
               format={percent}
             />
             {" → "}
-            <ParamMetric
+            <Metric
               id="trend.period.share"
               params={{ skill: m.slug, from: after.from, to: after.to }}
               value={m.after}
@@ -107,7 +107,7 @@ export function Movers({
           className="absolute top-1/2 -translate-y-1/2 px-1.5 text-sm font-bold whitespace-nowrap"
           style={up ? { left: `calc(70% + ${width})` } : { right: `calc(30% + ${width})` }}
         >
-          <ParamMetric
+          <Metric
             id="trend.period.change"
             params={changeParams(m.slug)}
             value={m.change}
@@ -132,7 +132,7 @@ export function Movers({
           </p>
           <p className="mt-2 max-w-prose text-sm text-ink-3">
             The later period is only{" "}
-            <ParamMetric
+            <Metric
               id="trend.period.months"
               params={{ from: after.from, to: after.to }}
               value={after.months}

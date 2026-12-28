@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getSql } from "@/db/client";
 import { bindParams, type MetricParams } from "./bind";
-import { METRICS, QUALITY_FILE, type Metric } from "./registry";
+import { METRICS, type Metric } from "./registry";
 
 /** Null when there is nothing to show (no ingest yet, no evaluation file): never a made-up value. */
 export type MetricValue = number | string | null;
@@ -16,7 +16,8 @@ export function getMetric(id: string): Metric {
 async function fromFile(key: string): Promise<MetricValue> {
   let text: string;
   try {
-    text = await readFile(join(process.cwd(), QUALITY_FILE), "utf8");
+    // Spelled out: the build traces exactly this file, not the whole project (QUALITY_FILE).
+    text = await readFile(join(process.cwd(), "data/quality/extraction.json"), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;

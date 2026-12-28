@@ -2,7 +2,7 @@ import { LINE_DENOMINATOR, LINE_NUMERATOR, MIN_SKILLS_FOR_SCORE } from "@/contra
 
 /**
  * How far one ad's match reaches, measured against the line. The bar is a split
- * grid itself, so its tick sits at 70 % of whatever width it is given; placed
+ * grid itself, so its tick sits at 70% of whatever width it is given; placed
  * across a full-width row it lands on the page rule.
  */
 export function MatchBar({
@@ -21,7 +21,7 @@ export function MatchBar({
   const percent = scored ? Math.floor((100 * have) / total) : 0;
   const text = !scored
     ? "No score: fewer than 2 skills"
-    : `${percent} % match, ${over ? "over" : "short of"} the 70 % line`;
+    : `${percent}% match, ${over ? "over" : "short of"} the 70% line`;
   return (
     <div className={className}>
       <div role="img" aria-label={text} className="relative h-4">

@@ -13,7 +13,7 @@ import {
 const BUCKETS = 10 satisfies typeof report.HISTOGRAM_BUCKETS;
 
 /**
- * Scored ads by ratio: bucket `i` holds [i*10 %, (i+1)*10 %), the last also 100 %. Buckets 7 and
+ * Scored ads by ratio: bucket `i` holds [i*10%, (i+1)*10%), the last also 100%. Buckets 7 and
  * up are exactly the ads over the line.
  */
 export function histogram(index: FieldIndex, scores: FieldScores): number[] {
@@ -61,7 +61,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function describeSummary(summary: MatchSummary): string {
   const { mySkills, scored, over, short, unscored, nextBest } = summary;
   const sentences = [
-    `With ${plural(mySkills, "skill", "skills")}, ${over} of ${plural(scored, "scored ad", "scored ads")} ${over === 1 ? "is" : "are"} over the 70 % line and ${short} ${short === 1 ? "is" : "are"} short of it.`,
+    `With ${plural(mySkills, "skill", "skills")}, ${over} of ${plural(scored, "scored ad", "scored ads")} ${over === 1 ? "is" : "are"} over the 70% line and ${short} ${short === 1 ? "is" : "are"} short of it.`,
     `${plural(unscored, "ad has", "ads have")} no score because ${unscored === 1 ? "it lists" : "they list"} fewer than 2 skills.`,
   ];
   if (nextBest?.basis === "line") {

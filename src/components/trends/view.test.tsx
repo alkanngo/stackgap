@@ -25,6 +25,7 @@ const data: TrendsData = {
   liveAds: 100,
   comparison: null,
   movers: [],
+  historical: [],
 };
 
 const view = () =>

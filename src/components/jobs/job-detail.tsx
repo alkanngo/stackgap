@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/button";
+import { PAGE_TITLE } from "@/components/page-header";
 import { type Requirement } from "@/contract";
 import { isOver } from "@/lib/match";
 import {
@@ -12,7 +13,8 @@ import {
   useUndoRedoShortcuts,
 } from "@/simulator";
 import { BackLink } from "./back-link";
-import { ParamMetric } from "./metric";
+import { Metric } from "@/components/metric";
+import { formatPercent } from "@/lib/format";
 import {
   formatDate,
   matchOf,
@@ -55,11 +57,11 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
 
   const score = match.percent !== null && (
     <p data-match className={match.over ? "text-over" : "text-right text-ink"}>
-      <ParamMetric
+      <Metric
         id="job.match"
         params={{ id: job.id, skills: mineList }}
         value={match.percent}
-        format={(v) => `${v}%`}
+        format={formatPercent}
         className="narrow block text-display font-bold"
       />
       <span className="text-sm font-semibold sm:text-lg">
@@ -90,7 +92,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               id="job-title"
               lang={job.language ?? undefined}
               data-number-source="ad title"
-              className="wide text-xl font-bold break-words hyphens-auto"
+              className={`${PAGE_TITLE} hyphens-auto`}
             >
               {job.title}
             </h1>
@@ -195,7 +197,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                       </div>
                       <div data-match className="over-side flex items-start py-2">
                         <Button
-                          className={`needs-js px-2.5! sm:px-3.5! ${have ? "border-ink! bg-raised" : ""}`}
+                          className={`needs-js px-2.5! whitespace-nowrap max-[359px]:gap-1! max-[359px]:px-1! max-[359px]:text-xs sm:px-3.5! ${have ? "border-ink! bg-raised" : ""}`}
                           aria-pressed={have}
                           aria-label={`I have it: ${s.name}`}
                           onClick={() =>

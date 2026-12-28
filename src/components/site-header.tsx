@@ -7,6 +7,7 @@ const NAV = [
   { href: "/", label: "Field" },
   { href: "/jobs", label: "Jobs" },
   { href: "/trends", label: "Trends" },
+  { href: "/data", label: "Data" },
   { href: "/methods", label: "Methods" },
 ] as const;
 
@@ -16,12 +17,12 @@ export function SiteHeader() {
     <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline">
       <Link
         href="/"
-        className="wide -ml-1 flex min-h-14 items-center px-1 text-base font-extrabold sm:text-lg"
+        className="wide -ml-1 flex min-h-14 items-center px-1 text-base font-extrabold max-[359px]:min-h-11 sm:text-lg"
       >
         Stackgap
       </Link>
-      <nav aria-label="Main">
-        <ul className="-mr-1.5 flex sm:gap-2">
+      <nav aria-label="Main" className="max-[359px]:w-full">
+        <ul className="-mr-1.5 flex max-[359px]:-mx-1 max-[359px]:justify-between sm:gap-2">
           {NAV.map(({ href, label }) => {
             const current =
               href === "/" ? path === "/" || path.startsWith("/r/") : path.startsWith(href);
@@ -30,7 +31,7 @@ export function SiteHeader() {
                 <Link
                   href={href}
                   aria-current={current ? "page" : undefined}
-                  className="flex min-h-14 min-w-11 items-center justify-center px-1.5 text-sm font-medium max-[359px]:px-0.5 max-[359px]:text-xs text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 sm:px-3"
+                  className="flex min-h-14 min-w-11 items-center justify-center px-1.5 text-sm font-medium max-[359px]:min-h-11 max-[359px]:px-1 text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 sm:px-3"
                 >
                   {label}
                 </Link>

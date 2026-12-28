@@ -34,6 +34,11 @@ describe("searchSkills", () => {
     expect(slugs("ja", ["javascript"])).toEqual(["java", "django"]);
     expect(slugs("cobol")).toEqual([]);
   });
+
+  it("offers a skill no live ad names when the caller has its history", () => {
+    const found = searchSkills(options, "cobol", new Set(), ["cobol"]);
+    expect(found.map((o) => o.slug)).toEqual(["cobol"]);
+  });
 });
 
 describe("SkillCombobox", () => {
@@ -86,8 +91,8 @@ describe("Chip", () => {
 
 describe("MatchBar", () => {
   it.each([
-    [{ have: 7, total: 10, skillCount: 3 }, "70 % match, over the 70 % line"],
-    [{ have: 9, total: 13, skillCount: 4 }, "69 % match, short of the 70 % line"],
+    [{ have: 7, total: 10, skillCount: 3 }, "70% match, over the 70% line"],
+    [{ have: 9, total: 13, skillCount: 4 }, "69% match, short of the 70% line"],
     [{ have: 3, total: 3, skillCount: 1 }, "No score: fewer than 2 skills"],
   ])("names %o in words", (props, name) => {
     render(<MatchBar {...props} />);

@@ -70,7 +70,7 @@ where a.closed_at is null and k.skill_slug = $1::text`,
   metric(
     "stack.over",
     "Ads over the line",
-    "Scored live ads where the stack covers at least 70 % of the weight.",
+    "Scored live ads where the stack covers at least 70% of the weight.",
     z.object({ skills: stack }),
     `${SCORED}
 select count(*)::int as value from scored where 10 * have >= 7 * total`,
@@ -78,7 +78,7 @@ select count(*)::int as value from scored where 10 * have >= 7 * total`,
   metric(
     "stack.short",
     "Ads short of the line",
-    "Scored live ads where the stack covers less than 70 % of the weight.",
+    "Scored live ads where the stack covers less than 70% of the weight.",
     z.object({ skills: stack }),
     `${SCORED}
 select count(*)::int as value from scored where 10 * have < 7 * total`,
@@ -350,7 +350,7 @@ where reports.id = $1::text and entry ->> 'slug' = $2::text`,
   metric(
     "report.histogram",
     "A bar of a report's histogram",
-    "Scored ads in one 10 % band of match, bucket 0 to 9, as frozen in the report.",
+    "Scored ads in one 10% band of match, bucket 0 to 9, as frozen in the report.",
     z.object({ id, bucket: z.number().int().min(0).max(9) }),
     REPORT("array['histogram', $2::text]"),
   ),

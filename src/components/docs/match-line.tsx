@@ -35,7 +35,7 @@ export function MatchLine({
                 held.has(s.slug) ? filled : "border-dashed border-edge text-ink-2"
               }`}
             >
-              <span className="truncate">{names.get(s.slug) ?? s.slug}</span>
+              <span className="relative z-10 truncate">{names.get(s.slug) ?? s.slug}</span>
             </div>
           ))}
         </div>

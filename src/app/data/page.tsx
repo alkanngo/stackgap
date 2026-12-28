@@ -6,7 +6,6 @@ import {
   DocSection,
   Entry,
   Ledger,
-  Sub,
   type Contents,
 } from "@/components/docs/layout";
 import { QueryRunner } from "@/components/docs/query-runner";
@@ -15,6 +14,7 @@ import { pageMetadata, siteUrl } from "@/components/docs/site";
 import { Fixed, formatDay } from "@/components/docs/values";
 import { buttonClass } from "@/components/button";
 import { Metric, formatCount } from "@/components/metric";
+import { Figure } from "@/components/page-header";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
 import { MAX_PAGE_SIZE } from "@/server/jobs";
@@ -43,7 +43,11 @@ const LIMIT_ROWS: readonly [term: string, value: string, detail?: string][] = [
   ["Requests from this site's own pages", `${LIMITS.page.limit} a minute`, "Per address."],
   ["New reports", `${LIMITS.report.limit} an hour`, "Per address."],
   ["Query depth", `${MAX_DEPTH}`],
-  ["Query cost", formatCount(MAX_COST), "Lists multiply, and fields that reach the database weigh more."],
+  [
+    "Query cost",
+    formatCount(MAX_COST),
+    "Lists multiply, and fields that reach the database weigh more.",
+  ],
   ["Aliases in a request", `${MAX_ALIASES}`],
   ["Tokens in a document", formatCount(MAX_TOKENS)],
   ["Request body", `${MAX_BODY_BYTES / 1024} KB`],
@@ -55,20 +59,33 @@ const LIMIT_ROWS: readonly [term: string, value: string, detail?: string][] = [
 
 const LINK = "underline underline-offset-4";
 
+const PATHS = [
+  ["/trends.csv?skills=react,python", "The history, limited to chosen skills."],
+  [
+    "/api/field",
+    "Every live ad with its skills, compact JSON with an ETag, used by the front page.",
+  ],
+  ["/api/health", "Whether the database answers."],
+] as const;
+
+/** What the source states stays short of the line; what it leaves open sits past it. */
 function Source({
   name,
   href,
   link,
+  unclear,
   children,
 }: {
   name: string;
   href: string;
   link: string;
+  unclear: string;
   children: React.ReactNode;
 }) {
   return (
-    <Sub title={name}>
-      <div className="space-y-2 [&>p]:max-w-prose">
+    <div className="split border-b border-hairline max-md:block">
+      <div className="short-side space-y-2 py-4 [&>p]:max-w-prose">
+        <h3 className="text-lg font-semibold">{name}</h3>
         {children}
         <p>
           <a href={href} rel="noopener" className={`${LINK} inline-block py-2`}>
@@ -76,7 +93,10 @@ function Source({
           </a>
         </p>
       </div>
-    </Sub>
+      <p className="over-side pb-4 text-sm text-ink-2 max-md:pl-0 md:py-4">
+        <strong className="text-ink">Unclear:</strong> {unclear}
+      </p>
+    </div>
   );
 }
 
@@ -91,39 +111,55 @@ export default async function DataPage() {
       <DocHeader
         title="Data and API"
         contents={CONTENTS}
-        aside={
-          typeof last === "string" && (
-            <p>
-              Data from <time dateTime={last}>{formatDay(last)}</time>
-            </p>
-          )
+        figure={
+          <Figure value={<Metric id="ads.live" value={live} />}>
+            <p>live ads</p>
+            {typeof last === "string" && (
+              <p className="text-sm font-normal text-ink-3">
+                read <time dateTime={last}>{formatDay(last)}</time>
+              </p>
+            )}
+          </Figure>
         }
       >
         <p>
-          The <Metric id="ads.live" value={live} /> live ads behind this site, their skills and the
-          monthly history can be read by anyone. No key and no sign up.
+          The live ads behind this site, their skills and the monthly history can be read by anyone.
+          No key and no sign up.
         </p>
       </DocHeader>
 
       <DocSection
         id="try"
         title="Try a query"
-        note={
+        wide={
           <>
-            <p>
-              The query runs against the live API when you press Run, or Ctrl or Command and Enter.
-            </p>
-            <p className="mt-2">Queries from this page count towards this site&apos;s own limit.</p>
+            <QueryRunner />
+            <noscript>
+              <p>
+                Running a query here needs JavaScript. The endpoint below works from any HTTP
+                client.
+              </p>
+            </noscript>
           </>
         }
       >
-        <QueryRunner />
-        <noscript>
-          <p>Running a query here needs JavaScript. The endpoint below works from any HTTP client.</p>
-        </noscript>
+        <p>
+          The query runs against the live API when you press Run, or Ctrl or Command and Enter, and
+          counts towards this site&apos;s own limit. The reply appears past the line.
+        </p>
       </DocSection>
 
-      <DocSection id="endpoint" title="Endpoint">
+      <DocSection
+        id="endpoint"
+        title="Endpoint"
+        note={
+          <p>
+            Any web page may read it from a browser, without cookies. The changes (saving a job,
+            making a report) need a JSON POST from this site, or from a client that sends no Origin
+            header.
+          </p>
+        }
+      >
         <p>
           One GraphQL endpoint at <code className="wrap-break-word">/api/graphql</code>. Send a POST
           with a JSON body, or a GET for a query. Introspection is on, so GraphQL tools can read the
@@ -132,13 +168,24 @@ export default async function DataPage() {
         <Code label="Example with curl">{`curl -s ${endpoint} \\
   -H 'content-type: application/json' \\
   -d '{"query":"{ stats { liveAds dataDate } }"}'`}</Code>
-        <p>
-          Any web page may read it from a browser, without cookies. The changes (saving a job, making
-          a report) need a JSON POST from this site, or from a client that sends no Origin header.
-        </p>
       </DocSection>
 
-      <DocSection id="files" title="Files to download">
+      <DocSection
+        id="files"
+        title="Files to download"
+        note={
+          <dl className="space-y-3">
+            {PATHS.map(([path, what]) => (
+              <div key={path}>
+                <dt>
+                  <code className="text-ink wrap-break-word">{path}</code>
+                </dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
+        }
+      >
         <p>
           The monthly history as CSV: one row per month and skill, with the status of the month, the
           ads asking for the skill, all ads of the month and the share. A gap has empty values, not
@@ -152,11 +199,6 @@ export default async function DataPage() {
           <a href="/trends.csv" download className={buttonClass()}>
             Download the history as CSV
           </a>
-        </p>
-        <p>
-          <code>/trends.csv?skills=react,python</code> limits it to chosen skills.{" "}
-          <code>/api/field</code> is a compact JSON list of every live ad with its skills, with an
-          ETag, used by the front page. <code>/api/health</code> says whether the database answers.
         </p>
       </DocSection>
 
@@ -172,9 +214,8 @@ export default async function DataPage() {
             .
           </p>
         }
-      >
-        <SchemaOverview />
-      </DocSection>
+        wide={<SchemaOverview />}
+      />
 
       <DocSection
         id="limits"
@@ -195,69 +236,70 @@ export default async function DataPage() {
         after={
           <>
             <p>
-              Over a rate limit the reply is HTTP <Fixed source="HTTP status code">429</Fixed> with a{" "}
-              <code>Retry-After</code> header in seconds. Which of the two request limits applies is
-              judged from headers the caller sends, so it is a courtesy, not a security boundary.
+              Over a rate limit the reply is HTTP <Fixed source="HTTP status code">429</Fixed> with
+              a <code>Retry-After</code> header in seconds. Which of the two request limits applies
+              is judged from headers the caller sends, so it is a courtesy, not a security boundary.
             </p>
             <p>
-              The limits are per address only where the host tells the app each caller&apos;s address.
-              Otherwise all callers share them.
+              The limits are per address only where the host tells the app each caller&apos;s
+              address. Otherwise all callers share them.
             </p>
           </>
         }
       />
 
-      <DocSection id="sources" title="Sources and licences">
+      <DocSection
+        id="sources"
+        title="Sources and licences"
+        wide={
+          <div className="border-t border-ink">
+            <Source
+              name="Platsbanken and the historical ads (Arbetsförmedlingen)"
+              link="Arbetsförmedlingen: APIs and open data"
+              href="https://arbetsformedlingen.se/om-webbplatsen/apier-och-oppna-data"
+              unclear="The pages we read name no licence. Others describe the ads as CC0, which we could not confirm from the publisher. Ad texts are written by employers."
+            >
+              <p>
+                Arbetsförmedlingen states that its open data and open APIs are free for anyone to
+                use, and its data portal that the data may be used and shared for any purpose.
+              </p>
+            </Source>
+            <Source
+              name="Greenhouse job boards"
+              link="Greenhouse Job Board API documentation"
+              href="https://docs.greenhouse.io/job-board.html"
+              unclear="Its documentation states no licence or reuse terms for third parties. The ads belong to the employers who publish them."
+            >
+              <p>
+                The Job Board API gives a company&apos;s published jobs, needs no authentication for
+                reading and may be rate limited.
+              </p>
+            </Source>
+            <Source
+              name="Ashby job boards"
+              link="Ashby job posting API documentation"
+              href="https://developers.ashbyhq.com/docs/public-job-posting-api"
+              unclear="Its documentation says nothing about display by others, and states no licence. The ads belong to the employers who publish them."
+            >
+              <p>
+                The public job posting API is documented as a way for a company to show its jobs on
+                its own careers page.
+              </p>
+            </Source>
+          </div>
+        }
+        after={
+          <p>
+            For that reason this API carries no full ad text: titles, company names, places, links
+            to the original, the skills and one short quote for each. If you reuse it, link to the
+            original ad, and check the terms above yourself.
+          </p>
+        }
+      >
         <p>
-          We checked each source&apos;s public pages on <time dateTime="2026-12-28">28 December 2026</time>.
-          This is what they say and do not say. It is not legal advice.
-        </p>
-        <Source
-          name="Platsbanken and the historical ads (Arbetsförmedlingen)"
-          link="Arbetsförmedlingen: APIs and open data"
-          href="https://arbetsformedlingen.se/om-webbplatsen/apier-och-oppna-data"
-        >
-          <p>
-            Arbetsförmedlingen states that its open data and open APIs are free for anyone to use,
-            and its data portal that the data may be used and shared for any purpose.
-          </p>
-          <p>
-            <strong>Unclear:</strong> the pages we read name no licence. Others describe the ads as
-            CC0, which we could not confirm from the publisher. Ad texts are written by employers.
-          </p>
-        </Source>
-        <Source
-          name="Greenhouse job boards"
-          link="Greenhouse Job Board API documentation"
-          href="https://docs.greenhouse.io/job-board.html"
-        >
-          <p>
-            The Job Board API gives a company&apos;s published jobs, needs no authentication for
-            reading and may be rate limited.
-          </p>
-          <p>
-            <strong>Unclear:</strong> its documentation states no licence or reuse terms for third
-            parties. The ads belong to the employers who publish them.
-          </p>
-        </Source>
-        <Source
-          name="Ashby job boards"
-          link="Ashby job posting API documentation"
-          href="https://developers.ashbyhq.com/docs/public-job-posting-api"
-        >
-          <p>
-            The public job posting API is documented as a way for a company to show its jobs on its
-            own careers page.
-          </p>
-          <p>
-            <strong>Unclear:</strong> its documentation says nothing about display by others, and
-            states no licence. The ads belong to the employers who publish them.
-          </p>
-        </Source>
-        <p>
-          For that reason this API carries no full ad text: titles, company names, places, links to
-          the original, the skills and one short quote for each. If you reuse it, link to the original
-          ad, and check the terms above yourself.
+          We checked each source&apos;s public pages on{" "}
+          <time dateTime="2026-12-28">28 December 2026</time>. This is what they say and do not say.
+          It is not legal advice.
         </p>
       </DocSection>
     </main>

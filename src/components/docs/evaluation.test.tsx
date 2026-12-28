@@ -27,7 +27,7 @@ describe("Evaluation", () => {
     const { container } = render(<Evaluation quality={{ summary, results: null }} />);
     const metric = (id: string) => container.querySelector(`[data-metric="${id}"]`);
     expect(metric("quality.precision")?.getAttribute("data-value")).toBe("0.5");
-    expect(metric("quality.recall")?.textContent).toBe("25.0\u00a0%");
+    expect(metric("quality.recall")?.textContent).toBe("25.0%");
     expect(screen.queryByRole("note", { name: "" })).toBeNull();
   });
 
