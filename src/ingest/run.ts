@@ -13,6 +13,7 @@ import {
 import type { Database } from "../db/client";
 import { adSkills, ads, ingestRuns } from "../db/schema";
 import { extract, EXTRACTOR_VERSION } from "../lib/extract";
+import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
 import { fetchGreenhouse } from "./greenhouse";
@@ -102,7 +103,7 @@ function toRows(ad: NormalizedAd, now: Date) {
       adId: id,
       skillSlug: skill.slug,
       requirement: skill.requirement,
-      snippet: skill.snippet,
+      snippet: cleanSnippet(skill.snippet),
     })),
   };
 }
