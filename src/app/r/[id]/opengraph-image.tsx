@@ -88,12 +88,13 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               ...column,
               position: "absolute",
               right: size.width - BOX.left - BOX.width + right,
-              top: BOX.top - 26,
-              fontSize: 18,
+              top: BOX.top - 48,
               alignItems: "flex-end",
+              lineHeight: 1.15,
             }}
           >
-            {`${formatCount(n)} ${g.short}`}
+            <div style={{ fontSize: 24 }}>{formatCount(n)}</div>
+            <div style={{ fontSize: 16, color: "#474f55" }}>{g.short}</div>
           </div>
         );
       })}

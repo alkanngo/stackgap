@@ -6,11 +6,18 @@ import { Button } from "@/components/button";
 import { SegmentedFilter } from "@/components/filters";
 import { EXAMPLES } from "./examples";
 import { describeReply, runQuery } from "./run-query";
+import { formatInstant } from "./values";
 
-export function QueryRunner() {
+/** `first` is the default example's reply, as the server got it while rendering the page. */
+export function QueryRunner({ first }: { first: { body: string; at: string } }) {
   const [example, setExample] = useState(EXAMPLES[0]!.id);
   const [query, setQuery] = useState(EXAMPLES[0]!.query);
-  const run = useMutation({ mutationFn: (text: string) => runQuery(text) });
+  // The reply on show, and the query it answers.
+  const [answer, setAnswer] = useState({ ...first, query: EXAMPLES[0]!.query });
+  const run = useMutation({
+    mutationFn: (text: string) => runQuery(text),
+    onSuccess: ({ body }, text) => setAnswer({ body, query: text, at: new Date().toISOString() }),
+  });
 
   const choose = (id: string) => {
     setExample(id);
@@ -24,7 +31,7 @@ export function QueryRunner() {
       ? "The request did not reach the server. Check your connection and run it again."
       : run.data
         ? describeReply(run.data)
-        : "Run the query to see the reply.";
+        : "";
 
   return (
     <div className="md:grid md:grid-cols-2 md:gap-x-6">
@@ -72,26 +79,26 @@ export function QueryRunner() {
         </div>
       </form>
       <div className="mt-4 flex min-w-0 flex-col gap-3 md:mt-0">
-        <p role="status" className="text-sm font-medium" data-number-source="the reply">
-          {status}
-        </p>
-        {!run.data && (
-          // Holds the reply's place, so that the column is not bare before the first run.
-          <div
-            aria-hidden="true"
-            className="min-h-40 flex-1 rounded-control border border-dashed border-edge max-md:hidden"
-          />
-        )}
-        {run.data && (
-          <pre
-            tabIndex={0}
-            role="region"
-            aria-label="Reply"
-            className="max-h-96 overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs"
-          >
-            <code>{run.data.body}</code>
-          </pre>
-        )}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p className="text-sm font-semibold">
+            {answer.query === query ? "Reply" : "Reply to the previous query"}
+            <span className="font-normal text-ink-3">
+              , <time dateTime={answer.at}>{formatInstant(answer.at)}</time>
+            </span>
+          </p>
+          <p role="status" className="text-sm font-medium" data-number-source="the reply">
+            {status}
+          </p>
+        </div>
+        <pre
+          tabIndex={0}
+          role="region"
+          aria-label="Reply"
+          data-number-source="the API's reply to the query"
+          className="max-h-96 overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs leading-[1.25] md:max-h-none md:min-h-40 md:flex-1 md:basis-0"
+        >
+          <code>{answer.body}</code>
+        </pre>
       </div>
     </div>
   );

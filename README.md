@@ -16,7 +16,7 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | Every live ad is a dot: over the line, one skill away, or further away |
+| `/` | "How far do your skills reach?": a dot per ad; ads you match, and 1, 2, 3 or more skills short |
 | `/jobs` | Ads with filters, your match, saved jobs, and each ad with its evidence |
 | `/trends` | What Swedish IT ads ask for then and now, and month by month since January 2016 |
 | `/r/[id]` | A frozen report to share: counts, best matching ads by name, next skills |
