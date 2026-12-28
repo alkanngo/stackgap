@@ -66,7 +66,7 @@ test("history downloads as CSV and rejects unknown skills", async ({ request }) 
   const csv = await request.get("/trends.csv?skills=react");
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-type"]).toContain("text/csv");
-  expect(await csv.text()).toMatch(/^month,skill,status,ads,total_ads,share\r\n/);
+  expect(await csv.text()).toMatch(/^month,skill,status,ads,total_ads,share,reason\r\n/);
   expect((await request.get("/trends.csv?skills=no-such-skill")).status()).toBe(400);
 });
 

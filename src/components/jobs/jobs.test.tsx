@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SimulatorProvider } from "@/simulator";
+import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchLine } from "./match-line";
 import { matchOf, placeOf } from "./model";
@@ -97,6 +97,8 @@ describe("job page", () => {
   });
 
   it("takes an ad over the line when a missing skill is added, and back", async () => {
+    // A stack of the test's own: the example stack changes with the data.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["react"] }));
     page(<JobDetail job={job} saved={[]} />);
     expect(screen.getByText("short of the line")).toBeTruthy();
     const go = screen.getByRole("button", { name: "I have it: Go" });
