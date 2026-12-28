@@ -241,61 +241,63 @@ left join trend_months m on m.month = t.month and m.skill_slug = $1::text
 where t.month between $2::text and $3::text and t.status = 'ok'`,
   ),
   metric(
-    "trend.period.change",
-    "Change in share between two periods",
-    "Share in the complete months of the second period minus the share in those of the first, " +
-      "0 to 1. Incomplete months are never compared.",
-    z.object({
-      skill,
-      from: monthSchema,
-      to: monthSchema,
-      sinceFrom: monthSchema,
-      sinceTo: monthSchema,
-    }),
-    `with shares as (
-  select p.period,
-    sum(coalesce(m.ads, 0))::float8 / nullif(sum(t.total_ads), 0) as share
-  from (values (1, $2::text, $3::text), (2, $4::text, $5::text)) as p(period, lo, hi)
-  join trend_totals t on t.month between p.lo and p.hi and t.status = 'ok'
+    "trend.live.change",
+    "Change from a period to today",
+    "The share of open Platsbanken ads that ask for the skill minus its share of the ads of the " +
+      "complete months of the period, both 0 to 1.",
+    z.object({ skill, from: monthSchema, to: monthSchema }),
+    `with open as (
+  select distinct on (company, coalesce(text_hash, id)) id
+  from ads
+  where closed_at is null and source = 'platsbanken'
+  order by company, coalesce(text_hash, id), published_at, id
+),
+now as (
+  select count(k.ad_id)::float8 / nullif(count(*), 0) as share
+  from open a
+  left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text
+),
+then_ as (
+  select coalesce(sum(m.ads), 0)::float8 / nullif(sum(t.total_ads), 0) as share
+  from trend_totals t
   left join trend_months m on m.month = t.month and m.skill_slug = $1::text
-  group by p.period
+  where t.status = 'ok' and t.month between $2::text and $3::text
 )
-select b.share - a.share as value
-from shares a join shares b on a.period = 1 and b.period = 2`,
+select now.share - then_.share as value from now cross join then_`,
   ),
   metric(
     "trend.growth.top",
     "Largest growth of a skill's share",
     "The largest factor by which any skill's share of ads grew from the complete months of the " +
-      "first period to those of the second, among skills in at least 1 % of the ads of the first " +
-      "and 5 % of the second.",
-    z.object({ from: monthSchema, to: monthSchema, sinceFrom: monthSchema, sinceTo: monthSchema }),
-    `with totals as (
-  select
-    sum(total_ads) filter (where month between $1::text and $2::text)::float8 as a,
-    sum(total_ads) filter (where month between $3::text and $4::text)::float8 as b
-  from trend_totals
-  where status = 'ok'
+      "period to the Platsbanken ads open now, among skills in at least 1 % of the ads then and " +
+      "5 % now.",
+    z.object({ from: monthSchema, to: monthSchema }),
+    `with open as (
+  select distinct on (company, coalesce(text_hash, id)) id
+  from ads
+  where closed_at is null and source = 'platsbanken'
+  order by company, coalesce(text_hash, id), published_at, id
 ),
-shares as (
-  select
-    coalesce(sum(m.ads) filter (where t.month between $1::text and $2::text), 0) / x.a as before,
-    coalesce(sum(m.ads) filter (where t.month between $3::text and $4::text), 0) / x.b as after
+past as (
+  select m.skill_slug, sum(m.ads)::float8 / (
+    select sum(total_ads) from trend_totals
+    where status = 'ok' and month between $1::text and $2::text
+  ) as share
   from trend_months m
   join trend_totals t on t.month = m.month and t.status = 'ok'
-  cross join totals x
-  group by m.skill_slug, x.a, x.b
+  where t.month between $1::text and $2::text
+  group by m.skill_slug
+),
+present as (
+  select k.skill_slug, count(*)::float8 / (select count(*) from open) as share
+  from open a
+  join ad_skills k on k.ad_id = a.id
+  group by k.skill_slug
 )
-select max(after / before) as value from shares where before >= 0.01 and after >= 0.05`,
-  ),
-  metric(
-    "trend.period.months",
-    "Complete months in a period",
-    "Months from from to to (inclusive) with complete texts.",
-    z.object({ from: monthSchema, to: monthSchema }),
-    `select count(*)::int as value
-from trend_totals
-where month between $1::text and $2::text and status = 'ok'`,
+select max(present.share / past.share) as value
+from past
+join present using (skill_slug)
+where past.share >= 0.01 and present.share >= 0.05`,
   ),
   metric(
     "trend.live.share",

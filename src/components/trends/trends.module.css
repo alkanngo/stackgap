@@ -36,8 +36,7 @@
 
 .chart {
   --y: 2rem;
-  --labels: 4.75rem;
-  --live: 0rem;
+  --labels: 4.5rem;
   --top: 2.75rem;
   --bottom: 1.75rem;
   position: relative;
@@ -48,16 +47,14 @@
 @media (min-width: 48rem) {
   .chart {
     --y: 2.5rem;
-    --labels: 6.75rem;
-    --live: 3.5rem;
+    --labels: 9.5rem;
     height: 28rem;
     font-size: 0.75rem;
   }
 }
 
 .plot,
-.gutter,
-.live {
+.gutter {
   position: absolute;
   top: var(--top);
   bottom: var(--bottom);
@@ -65,24 +62,22 @@
 
 .plot {
   left: var(--y);
-  right: calc(var(--labels) + var(--live));
+  right: calc(var(--labels) + 0.75rem);
 }
 
 .gutter {
-  right: var(--live);
+  right: 0;
   width: var(--labels);
 }
 
-.live {
-  right: 0;
-  width: var(--live);
-  display: none;
-}
-
-@media (min-width: 48rem) {
-  .live {
-    display: block;
-  }
+/* From today's marker to its label, where labels had to move apart. */
+.leaders {
+  position: absolute;
+  top: 0;
+  left: 0.75rem;
+  width: 0.625rem;
+  height: 100%;
+  overflow: visible;
 }
 
 .svg {
@@ -101,16 +96,11 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* Calmer than a complete month, but full strength, so that it can be followed in the dark. */
 .line[data-status="partial"] {
-  stroke-width: 1px;
-  opacity: 0.45;
-}
-
-@media (prefers-color-scheme: dark) {
-  /* Faint lines sink further on a dark surface. */
-  .line[data-status="partial"] {
-    opacity: 0.6;
-  }
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 3;
+  stroke-linecap: butt;
 }
 
 .draw {
@@ -138,7 +128,7 @@
 }
 
 .keyPartial {
-  border-top: 2px dashed var(--ink-3);
+  border-top: 2px dashed var(--ink-2);
 }
 
 .zero {

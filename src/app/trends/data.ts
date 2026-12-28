@@ -1,6 +1,7 @@
 /** What /trends reads on the server. Numbers follow the queries in src/lib/metrics. */
 import "server-only";
 import { getSql } from "@/db/client";
+import { getDataDate } from "@/server/data-date";
 import { getTrends } from "@/server/trends";
 import { runMetric } from "@/lib/metrics/run";
 import {
@@ -13,7 +14,8 @@ import {
   type Series,
 } from "@/components/trends/model";
 
-export type Mover = { slug: string; before: number; after: number; change: number };
+/** A skill's share in the first complete period, in the latest one and among today's open ads. */
+export type Mover = { slug: string; before: number; middle: number; today: number; change: number };
 export type Comparison = NonNullable<ReturnType<typeof comparablePeriods>>;
 
 export type TrendsData = {
@@ -28,6 +30,8 @@ export type TrendsData = {
   liveAds: number;
   comparison: Comparison | null;
   movers: Mover[];
+  /** The day the open ads were last read, `YYYY-MM-DD`. */
+  readOn: string | null;
   /** The finding the page opens with; null without two complete periods. */
   lead: (Mover & { multiple: number }) | null;
   /** The skills on the chart when the address names none. */
@@ -39,9 +43,9 @@ export type TrendsData = {
 /** A calendar month list even with no skill chosen. */
 const ANY_SKILL = "java";
 
-async function movers({ before, after }: Comparison): Promise<Mover[]> {
+async function periodShares({ before, after }: Comparison) {
   const sql = getSql();
-  return sql<Mover[]>`
+  return sql<{ slug: string; before: number; middle: number }[]>`
     with periods as (
       select p.period, sum(t.total_ads) as total
       from (values (1, ${before.from}::text, ${before.to}::text),
@@ -57,14 +61,11 @@ async function movers({ before, after }: Comparison): Promise<Mover[]> {
       join trend_totals t on t.month = m.month and t.status = 'ok'
       group by m.skill_slug
     )
-    select slug,
-      a::float8 / x.total as before,
-      b::float8 / y.total as after,
-      b::float8 / y.total - a::float8 / x.total as change
+    select slug, a::float8 / x.total as before, b::float8 / y.total as middle
     from counts
     join periods x on x.period = 1
     join periods y on y.period = 2
-    order by change desc, slug`;
+    order by slug`;
 }
 
 async function liveShares() {
@@ -89,24 +90,30 @@ async function historicalSkills(): Promise<string[]> {
   return rows.map((r) => r.slug);
 }
 
-/** The comparison, everything that moved across it and the finding to open with. */
+/** What moved from the first complete period to today, and the finding to open with. */
 async function findings() {
   const months = toMonths((await getTrends([ANY_SKILL]))[0]!);
   const comparison = comparablePeriods(months);
-  const moved = comparison ? await movers(comparison) : [];
-  const found = leadingRiser(moved);
+  const [shares, live, liveAds] = await Promise.all([
+    comparison ? periodShares(comparison) : [],
+    liveShares(),
+    runMetric("ads.live.platsbanken").then(Number),
+  ]);
+  // With no open ads there is no "today" to compare with.
+  const movers: Mover[] = liveAds
+    ? shares.map((m) => {
+        const today = live[m.slug] ?? 0;
+        return { ...m, today, change: today - m.before };
+      })
+    : [];
+  const found = leadingRiser(movers);
   let lead: TrendsData["lead"] = null;
   if (comparison && found) {
-    const { before, after } = comparison;
-    const multiple = await runMetric("trend.growth.top", {
-      from: before.from,
-      to: before.to,
-      sinceFrom: after.from,
-      sinceTo: after.to,
-    });
-    lead = { ...found, multiple: Number(multiple) };
+    const { from, to } = comparison.before;
+    lead = { ...found, multiple: Number(await runMetric("trend.growth.top", { from, to })) };
   }
-  return { months, comparison, movers: moved, lead, defaults: defaultSkills(found?.slug ?? null) };
+  const defaults = defaultSkills(found?.slug ?? null);
+  return { months, comparison, movers, lead, defaults, live, liveAds };
 }
 
 /** `choose` reads the address once the default skills are known. */
@@ -116,22 +123,20 @@ export async function loadTrendsPage(
   const found = await findings();
   const skills = choose(found.defaults);
   const status = (s: string) => runMetric("trend.months.status", { status: s }).then(Number);
-  const [series, ok, partial, gap, ads, live, historical, liveAds] = await Promise.all([
+  const [series, ok, partial, gap, ads, historical, dataDate] = await Promise.all([
     skills.length ? getTrends(skills) : [],
     status("ok"),
     status("partial"),
     status("gap"),
     runMetric("trends.ads").then(Number),
-    liveShares(),
     historicalSkills(),
-    runMetric("ads.live.platsbanken").then(Number),
+    getDataDate(getSql()),
   ]);
   return {
     ...found,
     series: series.map(toSeries),
     counts: { ok, partial, gap, ads },
-    live,
-    liveAds,
     historical,
+    readOn: dataDate?.slice(0, 10) ?? null,
   };
 }

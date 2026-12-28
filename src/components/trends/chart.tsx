@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment, useState } from "react";
+import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import { Mark } from "./mark";
 import {
@@ -11,6 +13,7 @@ import {
   shareAt,
   spans,
   spread,
+  yearlyMeans,
   type Month,
   type Series,
 } from "./model";
@@ -18,7 +21,7 @@ import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
 
-/** Smallest distance between two end labels, as a share of the plot height. */
+/** Smallest distance between two labels of today's shares, as a share of the plot height. */
 const LABEL_GAP = 0.062;
 
 const SPAN_WORD = { ok: "complete", partial: "incomplete", gap: "no data" } as const;
@@ -34,6 +37,7 @@ export function TrendChart({
   cursor,
   onCursor,
   still,
+  picked,
 }: {
   months: readonly Month[];
   range: [number, number];
@@ -42,7 +46,11 @@ export function TrendChart({
   onCursor: (index: number) => void;
   /** Lines already there; the others are drawn in. */
   still: ReadonlySet<string>;
+  /** Whether the visitor chose the month; until then no month is marked on the plot. */
+  picked: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
+  const marked = picked || focused;
   const n = to - from + 1;
   const all = lines.flatMap(({ series, live }) => [
     live,
@@ -57,12 +65,8 @@ export function TrendChart({
     ...line,
     segments: segments(line.series, months, from, to),
   }));
-  const ends = drawn.flatMap((line) => {
-    const last = line.segments[line.segments.length - 1]?.points.at(-1);
-    return last ? [{ ...line, end: last }] : [];
-  });
   const labelY = spread(
-    ends.map((e) => y(e.end.share) / 100),
+    lines.map((l) => y(l.live) / 100),
     LABEL_GAP,
     0,
     1,
@@ -116,6 +120,9 @@ export function TrendChart({
                   }`}
                 >
                   {SPAN_WORD[s.status]}
+                  {s.status === "partial" && (
+                    <span className="hidden @min-[7.5rem]:inline">, minimum</span>
+                  )}
                 </span>
               )}
               <span
@@ -187,7 +194,7 @@ export function TrendChart({
                 className={styles.line}
                 data-status={part.status}
                 stroke={`var(--s${slot})`}
-                d={part.points
+                d={(part.status === "partial" ? yearlyMeans(part, series, months) : part.points)
                   .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
                   .join("")
                   // A single month has no length: a zero-length stroke with round caps is a dot.
@@ -196,78 +203,76 @@ export function TrendChart({
             ))}
           </svg>
         ))}
-        <div
-          className="absolute inset-y-0 w-[1.5px] -translate-x-1/2 bg-ink"
-          style={{ left: `${x(cursor)}%` }}
-        />
-        {lines.map(({ series, slot }) => {
-          const share = shareAt(series, months, cursor);
-          return share === null ? null : (
-            <span
-              key={series.slug}
-              className={`absolute flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface p-0.5`}
-              style={{ left: `${x(cursor)}%`, top: top(share) }}
-            >
-              <Mark slot={slot} />
-            </span>
-          );
-        })}
+        {marked && (
+          <>
+            <div
+              data-cursor
+              className="absolute inset-y-0 w-[1.5px] -translate-x-1/2 bg-ink"
+              style={{ left: `${x(cursor)}%` }}
+            />
+            {lines.map(({ series, slot }) => {
+              const share = shareAt(series, months, cursor);
+              return share === null ? null : (
+                <span
+                  key={series.slug}
+                  className="absolute flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface p-0.5"
+                  style={{ left: `${x(cursor)}%`, top: top(share) }}
+                >
+                  <Mark slot={slot} />
+                </span>
+              );
+            })}
+          </>
+        )}
       </div>
 
-      <div aria-hidden="true" className={styles.gutter}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.svg}>
-          {ends.map((e, i) => (
+      {/* Where the lines lead: each skill's share of the ads open now. */}
+      <div aria-hidden="true" data-live className={styles.gutter}>
+        <span
+          className="narrow absolute left-0 block font-semibold whitespace-nowrap"
+          style={{ bottom: "calc(100% + 0.625rem)" }}
+        >
+          Open today
+        </span>
+        {/* Complete texts, so the same solid bar as the complete months. */}
+        <span
+          className="absolute inset-x-0 h-1.5 bg-ink"
+          style={{ bottom: "calc(100% + 0.25rem)" }}
+        />
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.leaders}>
+          {lines.map(({ series, slot, live }, i) => (
             <line
-              key={e.series.slug}
+              key={series.slug}
               x1={0}
-              y1={y(e.end.share)}
-              x2={9}
+              y1={y(live)}
+              x2={100}
               y2={labelY[i]! * 100}
-              stroke={`var(--s${e.slot})`}
+              stroke={`var(--s${slot})`}
               vectorEffect="non-scaling-stroke"
             />
           ))}
         </svg>
-        {ends.map((e, i) => (
-          <span
-            key={e.series.slug}
-            data-end-label={e.series.slug}
-            className={`absolute right-0.5 flex -translate-y-1/2 items-center gap-1`}
-            style={{ top: `${labelY[i]! * 100}%`, left: "10%" }}
-          >
-            <Mark slot={e.slot} size={9} />
-            <span className="narrow truncate font-semibold">{e.series.name}</span>
-          </span>
-        ))}
-      </div>
-
-      <div aria-hidden="true" data-live className={`${styles.live} border-l border-ink bg-surface`}>
-        <span
-          className="narrow absolute inset-x-0 block text-center font-semibold"
-          style={{ bottom: "calc(100% + 0.625rem)" }}
-        >
-          <span className="hidden md:inline">Open </span>today
-        </span>
-        {/* Complete texts, so the same solid bar as the complete months. */}
-        <span
-          className="absolute inset-x-0.5 h-1.5 bg-ink"
-          style={{ bottom: "calc(100% + 0.25rem)" }}
-        />
-        {scale.ticks.map((t) => (
-          <span
-            key={t}
-            className={`absolute inset-x-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
-            style={{ top: top(t) }}
-          />
-        ))}
-        {lines.map(({ series, slot, live }) => (
-          <span
-            key={series.slug}
-            className={`absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2`}
-            style={{ top: top(live) }}
-          >
-            <Mark slot={slot} size={12} />
-          </span>
+        {lines.map(({ series, slot, live }, i) => (
+          <Fragment key={series.slug}>
+            <span className="absolute left-0 flex -translate-y-1/2" style={{ top: top(live) }}>
+              <Mark slot={slot} size={11} />
+            </span>
+            <span
+              data-end-label={series.slug}
+              className="absolute right-0 left-6 flex -translate-y-1/2 items-baseline gap-1"
+              style={{ top: `${labelY[i]! * 100}%` }}
+            >
+              <span className="narrow truncate font-semibold max-md:hidden">{series.name}</span>
+              <span className="narrow shrink-0 font-bold md:ml-auto md:font-normal">
+                <Metric
+                  id="trend.live.share"
+                  params={{ skill: series.slug }}
+                  value={live}
+                  format={percent}
+                />
+              </span>
+            </span>
+          </Fragment>
         ))}
       </div>
 
@@ -307,6 +312,8 @@ export function TrendChart({
           aria-valuenow={cursor - from}
           aria-valuetext={`${monthName(month.month)}, ${quality}. ${values}`}
           className={styles.slider}
+          onFocus={(e) => setFocused(e.currentTarget.matches(":focus-visible"))}
+          onBlur={() => setFocused(false)}
           onPointerDown={(e) => move(e.clientX, e.currentTarget.getBoundingClientRect())}
           onPointerMove={(e) => {
             // A mouse reads by hovering; a finger or pen while it is down.
@@ -328,6 +335,7 @@ export function TrendChart({
             const by = moves[e.key];
             if (by === undefined) return;
             e.preventDefault();
+            setFocused(true);
             step(by);
           }}
         />

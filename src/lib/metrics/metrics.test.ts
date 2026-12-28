@@ -160,40 +160,29 @@ test("period, change and month-status values use complete months only", async ()
   expect(
     await runMetric("trend.period.share", { ...react, from: "2026-03", to: "2026-03" }),
   ).toBeNull();
-  const change = { ...react, ...period, sinceFrom: "2026-02", sinceTo: "2026-02" };
-  expect(await runMetric("trend.period.change", change)).toBe(0);
-  expect(
-    await runMetric("trend.period.change", { ...change, sinceFrom: "2026-03", sinceTo: "2026-03" }),
-  ).toBeNull();
-  expect(await runMetric("trend.period.months", period)).toBe(1);
   for (const status of ["ok", "partial", "gap"]) {
     expect(await runMetric("trend.months.status", { status })).toBe(1);
   }
 });
 
-test("largest growth counts only skills common enough in both periods", async () => {
+test("growth and change to today compare the period with the open ads", async () => {
   const sql = getSql();
-  for (const [month, total] of [
-    ["2020-01", 1000],
-    ["2020-02", 1000],
-  ] as const) {
-    await sql`insert into trend_totals values (${month}, ${total}, 'ok')`;
-  }
-  // react doubles from 2 %; go grows 90 times from 0.1 %; python stays under 5 %.
-  for (const [month, slug, n] of [
-    ["2020-01", "react", 20],
-    ["2020-02", "react", 60],
-    ["2020-01", "go", 1],
-    ["2020-02", "go", 90],
-    ["2020-01", "python", 10],
-    ["2020-02", "python", 49],
-  ] as const) {
-    await sql`insert into trend_months values (${month}, ${slug}, ${n})`;
-  }
-  const periods = { from: "2020-01", to: "2020-01", sinceFrom: "2020-02", sinceTo: "2020-02" };
-  expect(await runMetric("trend.growth.top", periods)).toBe(3);
-  await sql`delete from trend_months where month like '2020-%'`;
-  await sql`delete from trend_totals where month like '2020-%'`;
+  await sql`insert into trend_totals values ('2020-01', 1000, 'ok')`;
+  const share = (skill: string) => runMetric("trend.live.share", { skill }) as Promise<number>;
+  const [react, css] = [await share("react"), await share("css")];
+  // react had a tenth of today's share; css had less than 1 %, so it cannot lead.
+  const then = Math.round((react / 10) * 1000);
+  await sql`insert into trend_months values ('2020-01', 'react', ${then}), ('2020-01', 'css', 1)`;
+  expect(react).toBeGreaterThanOrEqual(0.1);
+  expect(css).toBeGreaterThanOrEqual(0.05);
+  const period = { from: "2020-01", to: "2020-01" };
+  expect(await runMetric("trend.growth.top", period)).toBeCloseTo(react / (then / 1000), 10);
+  expect(await runMetric("trend.live.change", { skill: "react", ...period })).toBeCloseTo(
+    react - then / 1000,
+    10,
+  );
+  await sql`delete from trend_months where month = '2020-01'`;
+  await sql`delete from trend_totals where month = '2020-01'`;
 });
 
 test("share of open Platsbanken ads ignores other sources and closed ads", async () => {
