@@ -73,12 +73,13 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", mine: s })))(
       }
     });
 
-    test("sort MATCH orders by ratio, unscored last", async () => {
+    test("sort MATCH orders by ratio then matched skills, unscored last", async () => {
       const expected = results();
       const jobs = await all({ sort: "MATCH", mySkills: mine });
       expect(jobs).toHaveLength(adSkills.size);
-      const ratios = jobs.map((j) => expected.get(j.id)!.ratio ?? -1);
-      expect(ratios).toEqual([...ratios].sort((a, b) => b - a));
+      const held = (id: string) => adSkills.get(id)!.filter((s) => mine.includes(s.slug)).length;
+      const keys = jobs.map((j) => [expected.get(j.id)!.ratio ?? -1, held(j.id)] as const);
+      expect(keys).toEqual([...keys].sort((a, b) => b[0] - a[0] || b[1] - a[1]));
     });
   },
 );

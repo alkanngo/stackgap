@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MatchLine } from "./match-line";
-import { formatDate, jobPath, matchOf, placeOf, SOURCE_NAMES, type JobRow } from "./model";
+import { formatDate, jobPath, placeOf, SOURCE_NAMES, type JobRow } from "./model";
 import { rememberPlace } from "./place";
 import { SaveButton } from "./save-button";
 
@@ -33,23 +33,21 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
 export function JobRowItem({
   job,
   mine,
-  mineList,
   saved,
 }: {
   job: JobRow;
   mine: ReadonlySet<string>;
-  mineList: readonly string[];
   saved: JobRow[];
 }) {
-  const match = matchOf(job.skills, mine);
   const headingId = `job-${job.id}`;
   return (
-    <li data-job={job.id} className="border-b border-hairline">
+    // Below `sm` the row takes the full width: it covers the page's rule and draws its own.
+    <li data-job={job.id} className="border-b border-hairline pb-3 max-sm:bg-surface">
       <article aria-labelledby={headingId}>
-        <div className="split">
+        <div className="split max-sm:relative max-sm:block">
           {/* The whole block opens the ad: the title's link is stretched over it. */}
-          <div className="short-side group relative pt-3.5 pb-2.5">
-            <h2 className="text-base leading-snug font-bold sm:text-lg">
+          <div className="short-side group relative pt-3.5 pb-2.5 max-sm:pr-0">
+            <h2 className="text-base leading-snug font-bold max-sm:pr-12 sm:text-lg">
               <Link
                 id={headingId}
                 href={jobPath(job.id)}
@@ -64,7 +62,7 @@ export function JobRowItem({
                 {job.title}
               </Link>
             </h2>
-            <p className="mt-0.5 text-sm text-ink-2" data-number-source="ad">
+            <p className="mt-0.5 text-sm text-ink-2 max-sm:pr-12" data-number-source="ad">
               <span className="font-medium">{job.company}</span>
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
@@ -80,11 +78,11 @@ export function JobRowItem({
             </p>
             <SkillLine job={job} mine={mine} />
           </div>
-          <div className="over-side flex flex-col items-start pt-3.5 pb-2.5">
-            <SaveButton job={job} initial={saved} />
+          <div className="over-side flex flex-col items-start pt-3.5 pb-2.5 max-sm:absolute max-sm:top-2 max-sm:right-0 max-sm:z-10 max-sm:items-end max-sm:p-0">
+            <SaveButton job={job} initial={saved} iconOnPhone />
           </div>
         </div>
-        <MatchLine id={job.id} mine={mineList} percent={match.percent} over={match.over} />
+        <MatchLine id={job.id} mine={mine} skills={job.skills} />
       </article>
     </li>
   );

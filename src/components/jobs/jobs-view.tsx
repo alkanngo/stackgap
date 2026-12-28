@@ -87,7 +87,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
         hydrated={hydrated}
       />
       {savedView ? (
-        <SavedList initial={saved} mine={mineSet} mineList={mine} />
+        <SavedList initial={saved} mine={mineSet} />
       ) : (
         <>
           <FilterForm params={params} skills={skills} countries={countries} apply={apply} />
@@ -367,7 +367,7 @@ function List({
         data-testid="job-list"
       >
         {jobs.map((job) => (
-          <JobRowItem key={job.id} job={job} mine={mineSet} mineList={mine} saved={saved} />
+          <JobRowItem key={job.id} job={job} mine={mineSet} saved={saved} />
         ))}
       </ol>
       <div ref={sentinel} />

@@ -11,15 +11,7 @@ import { SaveNote } from "./save-note";
 import { useSavedJobs } from "./use-saved";
 
 /** Saved ads, newest first. One you remove stays until you leave, so it can be put back. */
-export function SavedList({
-  initial,
-  mine,
-  mineList,
-}: {
-  initial: JobRow[];
-  mine: ReadonlySet<string>;
-  mineList: readonly string[];
-}) {
+export function SavedList({ initial, mine }: { initial: JobRow[]; mine: ReadonlySet<string> }) {
   const current = useSavedJobs(initial).data;
   useRestorePlace(current);
   const [shown, setShown] = useState(current);
@@ -51,7 +43,7 @@ export function SavedList({
     <section aria-label="Saved ads">
       <ol className="border-t border-ink" data-testid="job-list">
         {shown.map((job) => (
-          <JobRowItem key={job.id} job={job} mine={mine} mineList={mineList} saved={initial} />
+          <JobRowItem key={job.id} job={job} mine={mine} saved={initial} />
         ))}
       </ol>
       <div className="split">

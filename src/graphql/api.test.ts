@@ -119,6 +119,24 @@ describe("queries", () => {
     for (const size of [1, 4, 7]) expect(await walk(variables, size)).toEqual(whole);
   });
 
+  test("of equal matches, more matched skills come first, then the newer ad", async () => {
+    // Every scored ad is a full match: three skills held (i % 3 == 1) or two (i % 3 == 0).
+    const variables = { sort: "MATCH", mySkills: ["react", "typescript", "python", "sql"] };
+    const order = (ids: string[]) =>
+      ids.map((id) => {
+        const i = Number(id.split(":")[1]);
+        return { skills: [2, 3, 0][i % 3]!, published: [0, 1, 2][i % 3]! };
+      });
+    const whole = await walk(variables, 50);
+    expect(order(whole).map((a) => a.skills)).toEqual([
+      ...Array<number>(10).fill(3),
+      ...Array<number>(10).fill(2),
+      ...Array<number>(10).fill(0),
+    ]);
+    // Cursors carry the tie-break: a page boundary inside a tie loses nothing.
+    expect(await walk(variables, 3)).toEqual(whole);
+  });
+
   test("an ad published between two pages does not shift the next page", async () => {
     const before = await walk({}, 50);
     const page = await gql<Page>(JOBS, { sort: "NEWEST", first: 5 });
