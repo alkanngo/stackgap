@@ -11,7 +11,7 @@ import {
   type Box,
   type Run,
 } from "./verify-layout-core";
-import { collect, hitTest, inkUnder } from "./verify-layout-probe";
+import { collect, hitTest, inkUnder, type Probe } from "./verify-layout-probe";
 
 export const KINDS = ["overlap", "covered", "cut", "overflow"] as const;
 
@@ -24,11 +24,97 @@ const show = (b: Box) =>
   `[${[b.left, b.top, b.right, b.bottom].map((n) => Math.round(n)).join(",")}]`;
 const quote = (text: string) => JSON.stringify(text.length > 60 ? `${text.slice(0, 57)}...` : text);
 
-export async function findFaults(page: Page): Promise<Fault[]> {
+/**
+ * Lets the page be held still (window.layoutHeld): what loads on coming into view then does not,
+ * so that the probe's own scrolling cannot grow an endless list under it. Counts fetches too.
+ */
+const HOLD = `{
+  const Real = window.IntersectionObserver;
+  window.IntersectionObserver = class extends Real {
+    constructor(callback, options) {
+      super((entries, observer) => window.layoutHeld || callback(entries, observer), options);
+    }
+  };
+  const real = window.fetch;
+  window.layoutPending = 0;
+  window.fetch = (...args) => {
+    window.layoutPending++;
+    return real(...args).finally(() => window.layoutPending--);
+  };
+}`;
+
+/** Must be called before the page is loaded. */
+export const prepare = (page: Page) => page.addInitScript({ content: HOLD });
+
+/** Until no fetch is pending and the page's height and text have been the same for 400 ms. */
+async function waitQuiet(page: Page, timeout: number) {
+  await page.evaluate("window.layoutQuiet = undefined");
+  await page
+    .waitForFunction(
+      () => {
+        const state = window as unknown as {
+          layoutPending: number;
+          layoutQuiet?: { signature: string; since: number };
+        };
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let runs = 0;
+        let length = 0;
+        while (walker.nextNode()) {
+          runs++;
+          length += walker.currentNode.textContent!.length;
+        }
+        const signature = `${document.documentElement.scrollHeight} ${runs} ${length}`;
+        const now = performance.now();
+        if (state.layoutPending > 0 || state.layoutQuiet?.signature !== signature) {
+          state.layoutQuiet = { signature, since: now };
+          return false;
+        }
+        return now - state.layoutQuiet.since >= 400;
+      },
+      undefined,
+      { polling: 100, timeout },
+    )
+    .catch((error: Error) => {
+      throw new Error(`page never settled: ${page.url()} (${error.message.split("\n")[0]})`);
+    });
+}
+
+const ATTEMPTS = 5;
+
+/**
+ * The faults of the page. A measurement counts only if the page was the same before and after
+ * it; otherwise it is taken again, and a page that never holds still is an error, not a pass.
+ */
+export async function findFaults(page: Page, timeout = 30_000): Promise<Fault[]> {
   // tsx names inner functions through a helper that the page does not have
   await page.evaluate("globalThis.__name = (f) => f");
-  await page.evaluate(() => scrollTo({ left: 0, top: 0, behavior: "instant" }));
-  const probe = await page.evaluate(collect);
+  await page.evaluate("window.layoutHeld = true");
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    await waitQuiet(page, timeout);
+    await page.evaluate(() => {
+      scrollTo({ left: 0, top: 0, behavior: "instant" });
+      const state = window as unknown as { layoutChanges: number; layoutWatch?: MutationObserver };
+      state.layoutWatch?.disconnect();
+      state.layoutChanges = 0;
+      state.layoutWatch = new MutationObserver(
+        (records) => (state.layoutChanges += records.length),
+      );
+      state.layoutWatch.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    });
+    const before = await page.evaluate(collect);
+    const faults = await measure(page, before);
+    const after = await page.evaluate(collect);
+    const changes = await page.evaluate("window.layoutChanges");
+    if (changes === 0 && JSON.stringify(before) === JSON.stringify(after)) return faults;
+  }
+  throw new Error(`page never settled: ${page.url()} changed during ${ATTEMPTS} measurements`);
+}
+
+async function measure(page: Page, probe: Probe): Promise<Fault[]> {
   const faults: Fault[] = [];
   const runs: (Run & { element: number })[] = [];
   for (const raw of probe.runs) {
@@ -85,4 +171,19 @@ export async function findFaults(page: Page): Promise<Fault[]> {
     });
   }
   return faults;
+}
+
+/** Down the page a screen at a time, so that what renders only when seen is there. */
+export async function scrollThrough(page: Page) {
+  // a bound: the job list loads more for as long as it is scrolled
+  for (let step = 1; step <= 12; step++) {
+    const end = await page.evaluate((n) => {
+      scrollTo({ top: n * innerHeight * 0.8, behavior: "instant" });
+      return scrollY + innerHeight >= document.documentElement.scrollHeight;
+    }, step);
+    await page.waitForTimeout(60);
+    if (end) break;
+  }
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
 }
