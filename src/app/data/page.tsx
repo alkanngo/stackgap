@@ -14,7 +14,6 @@ import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay } from "@/components/docs/values";
 import { buttonClass } from "@/components/button";
 import { Metric, formatCount } from "@/components/metric";
-import { Figure } from "@/components/page-header";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
 import { requestSiteUrl } from "@/lib/site-url";
@@ -69,7 +68,7 @@ const PATHS = [
   ["/api/health", "Whether the database answers."],
 ] as const;
 
-/** What the source states stays short of the line; what it leaves open sits past it. */
+/** What the source states, and beside it what it leaves open. */
 function Source({
   name,
   href,
@@ -84,19 +83,21 @@ function Source({
   children: React.ReactNode;
 }) {
   return (
-    <div className="split border-b border-hairline max-md:block">
-      <div className="short-side space-y-2 py-4 [&>p]:max-w-prose">
-        <h3 className="text-lg font-semibold">{name}</h3>
-        {children}
-        <p>
-          <a href={href} rel="noopener" className={`${LINK} inline-block py-2`}>
-            {link}
-          </a>
+    <div className="border-b border-hairline py-4">
+      <h3 className="text-lg font-semibold">{name}</h3>
+      <div className="md:grid md:grid-cols-2 md:gap-x-10">
+        <div className="mt-2 max-w-prose space-y-2">
+          {children}
+          <p>
+            <a href={href} rel="noopener" className={`${LINK} inline-block py-2`}>
+              {link}
+            </a>
+          </p>
+        </div>
+        <p className="mt-2 max-w-prose text-sm text-ink-2">
+          <strong className="text-ink">Unclear:</strong> {unclear}
         </p>
       </div>
-      <p className="over-side pb-4 text-sm text-ink-2 max-md:pl-0 md:py-4">
-        <strong className="text-ink">Unclear:</strong> {unclear}
-      </p>
     </div>
   );
 }
@@ -108,24 +109,18 @@ export default async function DataPage() {
   const endpoint = new URL("/api/graphql", await requestSiteUrl()).href;
 
   return (
-    <main>
-      <DocHeader
-        title="Data and API"
-        contents={CONTENTS}
-        figure={
-          <Figure value={<Metric id="ads.live" value={live} />}>
-            <p>live ads</p>
-            {typeof last === "string" && (
-              <p className="text-sm font-normal text-ink-3">
-                read <time dateTime={last}>{formatDay(last)}</time>
-              </p>
-            )}
-          </Figure>
-        }
-      >
+    <main data-own-line>
+      <DocHeader title="Data and API" contents={CONTENTS}>
         <p>
-          The live ads behind this site, their skills and the monthly history can be read by anyone.
-          No key and no sign up.
+          The <Metric id="ads.live" value={live} className="font-semibold text-ink" /> live ads
+          behind this site
+          {typeof last === "string" && (
+            <>
+              {" "}
+              (read <time dateTime={last}>{formatDay(last)}</time>)
+            </>
+          )}
+          , their skills and the monthly history can be read by anyone. No key and no sign up.
         </p>
       </DocHeader>
 
@@ -146,7 +141,7 @@ export default async function DataPage() {
       >
         <p>
           The query runs against the live API when you press Run, or Ctrl or Command and Enter, and
-          counts towards this site&apos;s own limit. The reply appears past the line.
+          counts towards this site&apos;s own limit.
         </p>
       </DocSection>
 
@@ -203,29 +198,25 @@ export default async function DataPage() {
         </p>
       </DocSection>
 
-      <DocSection
-        id="schema"
-        title="Schema"
-        note={
-          <p>
-            What each number means is on the{" "}
-            <Link href="/methods" className={`${LINK} inline-block py-2 text-ink`}>
-              methods page
-            </Link>
-            .
-          </p>
-        }
-        wide={<SchemaOverview />}
-      />
+      <DocSection id="schema" title="Schema" wide={<SchemaOverview />}>
+        <p>
+          What each number means is on the{" "}
+          <Link href="/methods" className={`${LINK} inline-block py-2`}>
+            methods page
+          </Link>
+          .
+        </p>
+      </DocSection>
 
       <DocSection
         id="limits"
         title="Limits"
         wide={
-          <Ledger testId="limits">
+          <Ledger testId="limits" columns>
             {LIMIT_ROWS.map(([term, value, detail]) => (
               <Entry
                 key={term}
+                compact
                 term={term}
                 value={<Fixed source="the server's configuration">{value}</Fixed>}
               >

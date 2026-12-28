@@ -27,13 +27,13 @@ export function QueryRunner() {
         : "Run the query to see the reply.";
 
   return (
-    <div className="md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+    <div className="md:grid md:grid-cols-2 md:gap-x-6">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           run.mutate(query);
         }}
-        className="min-w-0 space-y-3 md:pr-6"
+        className="min-w-0 space-y-3"
       >
         <SegmentedFilter
           legend="Example"
@@ -71,10 +71,17 @@ export function QueryRunner() {
           </Button>
         </div>
       </form>
-      <div className="mt-4 min-w-0 space-y-3 md:mt-0 md:pl-6">
+      <div className="mt-4 flex min-w-0 flex-col gap-3 md:mt-0">
         <p role="status" className="text-sm font-medium" data-number-source="the reply">
           {status}
         </p>
+        {!run.data && (
+          // Holds the reply's place, so that the column is not bare before the first run.
+          <div
+            aria-hidden="true"
+            className="min-h-40 flex-1 rounded-control border border-dashed border-edge max-md:hidden"
+          />
+        )}
         {run.data && (
           <pre
             tabIndex={0}

@@ -21,7 +21,7 @@ import {
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { Metric } from "@/components/metric";
-import { copiesIn, fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
+import { copiesIn, fromGraphQL, matchOf, type Counts, type JobRow, type JobsPage } from "./model";
 import { useRestorePlace } from "./place";
 import {
   dependsOnSkills,
@@ -83,7 +83,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
         params={params}
         initial={initial}
         mine={mine}
-        savedCount={savedRows.length}
+        savedRows={savedRows}
         hydrated={hydrated}
       />
       {savedView ? (
@@ -133,13 +133,13 @@ function Header({
   params,
   initial,
   mine,
-  savedCount,
+  savedRows,
   hydrated,
 }: {
   params: JobsParams;
   initial: JobsViewProps["initial"];
   mine: string[];
-  savedCount: number;
+  savedRows: JobRow[];
   hydrated: boolean;
 }) {
   const counts = useCounts(params, initial, mine);
@@ -166,6 +166,11 @@ function Header({
     </li>
   );
   const big = "narrow text-display font-bold";
+  const savedCount = savedRows.length;
+  const mineSet = new Set(mine);
+  const savedMatches = savedRows.map((job) => matchOf(job.skills, mineSet));
+  const savedOver = savedMatches.filter((m) => m.over).length;
+  const savedUnscored = savedMatches.filter((m) => m.percent === null).length;
   return (
     <div className="split items-end pt-8 pb-4 md:pt-12">
       <div className="short-side flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
@@ -186,6 +191,21 @@ function Header({
             </ul>
           </nav>
         </div>
+        {params.view === "saved" && savedCount > 0 && (
+          <p data-match className="flex flex-col items-end text-right text-ink-2">
+            <span className={big} data-number-source="your saved ads">
+              {savedCount - savedOver - savedUnscored}
+            </span>
+            <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
+              saved, short of the line
+            </span>
+            {savedUnscored > 0 && (
+              <span className="text-sm text-ink-3" data-number-source="your saved ads">
+                {savedUnscored} more without a score
+              </span>
+            )}
+          </p>
+        )}
         {params.view === "all" && (
           <p data-match className="flex flex-col items-end text-right text-ink-2">
             {data ? (
@@ -220,12 +240,14 @@ function Header({
           </span>
         </p>
       )}
-      {params.view === "saved" && (
-        <p data-match className="over-side flex flex-col items-start">
+      {params.view === "saved" && savedCount > 0 && (
+        <p data-match className="over-side flex flex-col items-start text-over">
           <span className={big} data-number-source="your saved ads">
-            {savedCount}
+            {savedOver}
           </span>
-          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">saved</span>
+          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
+            <span className="max-md:sr-only">saved, </span>over the line
+          </span>
         </p>
       )}
       <p role="status" className="sr-only">

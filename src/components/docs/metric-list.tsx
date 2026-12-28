@@ -15,7 +15,6 @@ const GROUPS: readonly { title: string; match: (id: string) => boolean }[] = [
 
 /** The value today, or why there is not one figure to show. */
 async function Current({ metric }: { metric: Definition }) {
-  if (metric.params) return <span className="text-ink-3">per query</span>;
   if (metric.kind === "file") return <span className="text-ink-3">see Accuracy</span>;
   const value = await runMetric(metric.id);
   if (value === null) return <span className="text-ink-3">No value yet</span>;
@@ -29,29 +28,37 @@ async function Current({ metric }: { metric: Definition }) {
   );
 }
 
-/** A row across the line: which number it is short of it, its value past it. */
+/**
+ * One number. A number with parameters has no value to show here, so its row is only its name,
+ * and such rows stand two abreast; opened, one takes the whole width for its SQL.
+ */
 function Entry({ metric }: { metric: Definition }) {
   const params = metric.params ? Object.keys(metric.params.shape) : [];
+  const perQuery = params.length > 0;
   return (
-    <li>
+    <li className="min-w-0 has-[details[open]]:col-span-full">
       <details className="group border-b border-hairline">
-        <summary className="split min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <span className="short-side flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 wrap-break-word">
-              <span className="block font-medium">{metric.label}</span>
-              <code className="block text-xs text-ink-3">{metric.id}</code>
-            </span>
-            <span aria-hidden="true" className="text-lg text-ink-3 group-open:rotate-45">
-              +
-            </span>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-4 py-1.5 [&::-webkit-details-marker]:hidden">
+          <span
+            className={`min-w-0 flex-1 wrap-break-word ${perQuery ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-baseline lg:gap-x-4"}`}
+          >
+            <span className="block font-medium">{metric.label}</span>
+            <code className="block text-xs text-ink-3">{metric.id}</code>
           </span>
-          <span className="over-side py-2 text-sm wrap-break-word max-md:border-l-[1.5px] max-md:border-ink">
-            <Current metric={metric} />
+          {!perQuery && (
+            <span className="max-w-36 text-right text-sm wrap-break-word lg:w-56 lg:max-w-none">
+              <Current metric={metric} />
+            </span>
+          )}
+          <span aria-hidden="true" className="text-lg text-ink-3 group-open:rotate-45">
+            +
           </span>
         </summary>
-        <div className="space-y-3 pb-4 md:w-[70%] md:pr-6">
-          <p data-number-source="src/lib/metrics/registry.ts">{metric.description}</p>
-          {params.length > 0 && (
+        <div className="space-y-3 pb-4">
+          <p className="max-w-prose" data-number-source="src/lib/metrics/registry.ts">
+            {metric.description}
+          </p>
+          {perQuery && (
             <p className="text-sm text-ink-2">
               Parameters: <code>{params.map((p, i) => `$${i + 1} = ${p}`).join(", ")}</code>
             </p>
@@ -66,15 +73,34 @@ function Entry({ metric }: { metric: Definition }) {
 export function MetricList() {
   return (
     <>
-      {GROUPS.map((group) => (
-        <Sub key={group.title} title={group.title}>
-          <ul className="border-t border-ink">
-            {METRICS.filter((m) => group.match(m.id)).map((metric) => (
-              <Entry key={metric.id} metric={metric} />
-            ))}
-          </ul>
-        </Sub>
-      ))}
+      {GROUPS.map((group) => {
+        const metrics = METRICS.filter((m) => group.match(m.id));
+        const fixed = metrics.filter((m) => !m.params);
+        const perQuery = metrics.filter((m) => m.params);
+        return (
+          <Sub key={group.title} title={group.title}>
+            {fixed.length > 0 && (
+              <ul className="border-t border-ink">
+                {fixed.map((metric) => (
+                  <Entry key={metric.id} metric={metric} />
+                ))}
+              </ul>
+            )}
+            {perQuery.length > 0 && (
+              <>
+                <h4 className="mt-4 border-b border-ink pb-1 text-sm text-ink-3">
+                  Counted per query
+                </h4>
+                <ul className="lg:grid lg:grid-cols-2 lg:content-start lg:gap-x-12">
+                  {perQuery.map((metric) => (
+                    <Entry key={metric.id} metric={metric} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </Sub>
+        );
+      })}
     </>
   );
 }
