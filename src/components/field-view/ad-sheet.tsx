@@ -93,7 +93,12 @@ export function AdSheet({
           {skills.length === 0 && (
             <p className="text-sm text-ink-3">The text names no technology we track.</p>
           )}
-          <Link href={jobPath(payload.ids[ad]!)} prefetch={false} className={`mt-1 ${link}`}>
+          <Link
+            href={jobPath(payload.ids[ad]!)}
+            prefetch={false}
+            replace
+            className={`mt-1 ${link}`}
+          >
             Ad details
           </Link>
         </div>

@@ -11,7 +11,6 @@ export type FieldColors = {
   ink: string;
   surface: string;
   /** Ads that have just crossed the line. */
-  newOver: string;
 };
 
 /*
@@ -23,12 +22,14 @@ const WAVE_MS = 540;
 const TRAVEL_MS = 580;
 export const DURATION_MS = WAVE_MS + TRAVEL_MS;
 const BATCH = 250;
+/** How long the ring round a dot that has just crossed takes to fade. */
+const PULSE_MS = 900;
 const FADE_MS = 240;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 
-type Kind = "short" | "far" | "over" | "quiet" | "newOver";
+type Kind = "short" | "far" | "over" | "quiet";
 
 export type Listeners = {
   /** The share of the flying dots that have arrived, from 0 to 1. */
@@ -120,8 +121,6 @@ export class FieldRenderer {
     this.layout = layout;
     this.zone = zone;
     this.index = null;
-    // a new layout of the same stack (a resize) keeps the marks
-    const wasMarked = this.marked;
     const changed: number[] = [];
     if (beforeZone.length === zone.length) {
       for (let i = 0; i < zone.length; i++) if (zone[i] !== beforeZone[i]) changed.push(i);
@@ -155,11 +154,11 @@ export class FieldRenderer {
     const into = layer();
     // places filled before and after, by position, size and colour
     type Place = { kind: Kind; x: number; y: number; size: number };
-    const places = (l: FieldLayout, z: Uint8Array, marked: Set<number>, skip: Set<number>) => {
+    const places = (l: FieldLayout, z: Uint8Array, skip: Set<number>) => {
       const map = new Map<string, Place>();
       for (let i = 0; i < l.x.length; i++) {
         if (skip.has(i)) continue;
-        const kind = this.kind(l, z, i, marked);
+        const kind = this.kind(l, z, i);
         const [x, y, size] = [l.x[i]!, l.y[i]!, l.size[i]!];
         const key = `${kind} ${size} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`;
         map.set(key, { kind, x, y, size });
@@ -168,8 +167,8 @@ export class FieldRenderer {
     };
     const movers = flying?.movers ?? changed.filter((i) => before.flies[i] && layout.flies[i]);
     const skip = new Set(movers);
-    const were = places(before, beforeZone, wasMarked, skip);
-    const are = places(layout, zone, this.marked, skip);
+    const were = places(before, beforeZone, skip);
+    const are = places(layout, zone, skip);
     for (const [key, at] of are)
       this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y, at.size);
     for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y, at.size);
@@ -243,15 +242,56 @@ export class FieldRenderer {
       this.move = null;
       this.draw();
       this.finish();
+      this.pulse();
       return;
     }
     this.paint(elapsed);
     this.frame = requestAnimationFrame(this.step);
   };
 
-  private kind(layout: FieldLayout, zone: Uint8Array, i: number, marked: Set<number>): Kind {
+  /** A ring round each dot that has just crossed, fading: then it is a dot like the others. */
+  private pulse() {
+    const layout = this.layout;
+    // a listener may have started another move
+    if (!layout || !this.colors || this.move) return;
+    const crossed = [...this.marked].filter((i) => this.zone[i] === ZONE.over && layout.size[i]);
+    if (crossed.length === 0) return;
+    const { ctx, canvas } = this;
+    const rest = document.createElement("canvas");
+    rest.width = canvas.width;
+    rest.height = canvas.height;
+    rest.getContext("2d")!.drawImage(canvas, 0, 0);
+    const { dpr } = layout;
+    const started = performance.now();
+    const ring = () => {
+      const share = (performance.now() - started) / PULSE_MS;
+      if (share >= 1) {
+        this.frame = 0;
+        this.draw();
+        return;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(rest, 0, 0);
+      const rings = new Path2D();
+      for (const i of crossed) {
+        const radius = layout.size[i]! / 2 + (1 + 2 * share) * dpr;
+        const [x, y] = [layout.x[i]! * dpr, layout.y[i]! * dpr];
+        rings.moveTo(x + radius, y);
+        rings.arc(x, y, radius, 0, Math.PI * 2);
+      }
+      ctx.globalAlpha = 1 - share;
+      ctx.lineWidth = dpr;
+      ctx.strokeStyle = this.colors!.over;
+      ctx.stroke(rings);
+      ctx.globalAlpha = 1;
+      this.frame = requestAnimationFrame(ring);
+    };
+    ring();
+  }
+
+  private kind(layout: FieldLayout, zone: Uint8Array, i: number): Kind {
     if (zone[i] === ZONE.unscored) return "quiet";
-    if (zone[i] === ZONE.over) return marked.has(i) ? "newOver" : "over";
+    if (zone[i] === ZONE.over) return "over";
     return layout.far[i] ? "far" : "short";
   }
 
@@ -313,7 +353,7 @@ export class FieldRenderer {
       move.atX[k] = atX;
       move.atY[k] = atY;
       // waiting dots still look as they did; flying ones are in the accent
-      let kind = this.kind(layout, this.zone, i, this.marked);
+      let kind = this.kind(layout, this.zone, i);
       if (raw === 0) kind = this.zone[i] === ZONE.over ? "short" : "over";
       else if (raw < 1) kind = "over";
       let path = paths.get(kind);
@@ -366,7 +406,7 @@ export class FieldRenderer {
       const dot = layout.size[i]!;
       // an ad without a box on the page is not drawn
       if (!dot) continue;
-      const kind = this.kind(layout, this.zone, i, this.marked);
+      const kind = this.kind(layout, this.zone, i);
       let batch = paths.get(kind);
       if (!batch) paths.set(kind, (batch = { path: new Path2D(), dots: 0 }));
       // on the same whole device pixels as the stamps

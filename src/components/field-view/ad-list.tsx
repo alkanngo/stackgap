@@ -11,11 +11,21 @@ import { jobPath } from "./ad-sheet";
 const PAGE = 30;
 
 /** One ad as a link: title, company and how much of it the stack covers. */
-export function AdLink({ ad, fresh = false }: { ad: AdLine; fresh?: boolean }) {
+export function AdLink({
+  ad,
+  fresh = false,
+  replace = false,
+}: {
+  ad: AdLine;
+  fresh?: boolean;
+  /** From a sheet: its step in the history becomes the ad's. */
+  replace?: boolean;
+}) {
   return (
     <Link
       href={jobPath(ad.id)}
       prefetch={false}
+      replace={replace}
       data-number-source="ad"
       className="group flex min-h-12 items-baseline gap-2 py-1 sm:py-1.5"
     >
@@ -73,7 +83,7 @@ export function AdList({
       <ul className="divide-y divide-hairline">
         {Array.from({ length: Math.min(shown, total) }, (_, n) => (
           <li key={n}>
-            <AdLink ad={ad(n)} />
+            <AdLink ad={ad(n)} replace />
           </li>
         ))}
       </ul>

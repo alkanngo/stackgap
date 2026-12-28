@@ -132,14 +132,14 @@ test("rows line up, say their sentence, and explain shared ads", async ({ page }
   ).toBeVisible();
 });
 
-test("keyboard focus on the field draws no upright rules, and the note keeps off the totals", async ({
+test("keyboard focus rings the whole field, and the note keeps off the totals", async ({
   page,
 }) => {
   await open(page);
   await dots(page).focus();
   await page.keyboard.press("Home");
   await expect(dots(page)).toHaveCSS("outline-style", "none");
-  await expect(dots(page)).not.toHaveCSS("box-shadow", "none");
+  await expect(dots(page)).toHaveCSS("box-shadow", /0px 0px 0px 3px inset/);
   const note = (await page.getByTestId("dot-note").boundingBox())!;
   const total = (await over(page).boundingBox())!;
   expect(note.y).toBeGreaterThanOrEqual(total.y + total.height);

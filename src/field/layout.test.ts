@@ -105,11 +105,12 @@ describe.each(screens)("layout at $name", (screen) => {
     }
   });
 
-  it("draws the far short denser and the ads over the line the largest", () => {
+  it("draws the far short denser, and one skill away as large as over the line", () => {
     const { model, layout } = place(["a", "b", "c", "d"], screen);
     const rest = restGroups(model);
     expect(layout.size[rest.more[0]!]).toBeLessThan(layout.size[model.rows[0]!.ads[0]!]!);
-    expect(layout.size[model.over[0]!]).toBeGreaterThan(layout.size[model.rows[0]!.ads[0]!]!);
+    // counts either side of the line compare by eye
+    expect(layout.size[model.over[0]!]).toBe(layout.size[model.rows[0]!.ads[0]!]!);
   });
 
   it("repacks the ads over the line after every change, without a hole", () => {

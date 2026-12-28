@@ -74,16 +74,26 @@ export function ReportView({ report }: { report: Report }) {
 
         <div className="report-field">
           <div aria-hidden="true" className="report-line" />
-          <p className="report-short flex flex-col items-end pt-2 text-right text-ink-2">
-            <Metric {...count("short")} className="narrow text-display font-bold" />
-            <span className="text-sm font-semibold sm:text-lg">ads short of the line</span>
-          </p>
-          <p className="report-over flex flex-col items-start pt-2 text-over">
-            <Metric {...count("over")} className="narrow text-display font-bold" />
-            <span className="text-sm font-semibold sm:text-lg">
-              <span className="max-sm:sr-only">ads </span>over the line
-            </span>
-          </p>
+          <span data-number-source="definition" className="line-label report-label">
+            {formatPercent(70)}
+          </span>
+          {/* the same two headings, on one line, as on the Field */}
+          <div className="report-short pt-6 text-right text-ink-2">
+            <h2 className="column-head text-left text-ink min-[1180px]:text-right">
+              Short of the line
+            </h2>
+            <p className="flex flex-wrap items-baseline justify-end gap-x-1.5 pt-1">
+              <Metric {...count("short")} className="narrow text-3xl font-bold sm:text-4xl" />
+              <span className="text-xs font-semibold sm:text-sm">ads</span>
+            </p>
+          </div>
+          <div className="report-over pt-6 text-over">
+            <h2 className="column-head text-ink">Over the line</h2>
+            <p className="flex flex-col items-start pt-1">
+              <Metric {...count("over")} className="narrow text-display font-bold" />
+              <span className="text-sm font-semibold sm:text-lg">ads match</span>
+            </p>
+          </div>
 
           <section aria-labelledby="short-bands" className="report-bands">
             <h2 id="short-bands" className="sr-only">
