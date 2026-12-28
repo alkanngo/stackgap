@@ -1,7 +1,7 @@
 # Progress
 
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
-Rounds used: 2.
+Rounds used: 3.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
@@ -32,3 +32,4 @@ Rounds used: 2.
 - 12-28 19:55 95d7b03: polish and aligned masses merged; verify:layout waits for a still page (CI false alarms gone, all widths in CI). CI on 3d886df red: one WebKit dark contrast flake on /jobs, with p-jobs. Reviewers 10-12 look at 95d7b03 on port 3150 (evidence/review-serve.sh). Then p-jobs merge, push, README pictures (docs2), round 3.
 - 12-28 20:10 Reviewers 10-12 on 95d7b03: 7, 7, 7 (phone 6). Decisions: / as three distances (further away, one skill away, over the line), sticky count on the phone, no loss message on "Start with mine", Back closes the sheet; /trends chart fitted and attached; /jobs no bar at 100 %, ad page tighter. Briefed design, p-trends, p-jobs (first the WebKit contrast flake).
 - 12-28 21:00 CI green on main at c94b0e0 and on the branch at 57a010f. Merged b6cd4a0: three distances with a count each (sum = live ads), sticky totals on the phone, pairs for a thin first step, fitted month chart, bars only where something is missing. Reviewers 13-15 look at b6cd4a0. Watch TBT on / (421 ms under load). Next: README pictures, round 3.
+- 12-28 21:20 ROUND 3 on 3c9a84f: unit 873/873, e2e 244/244 (CI=1, 0 skipped/flaky), data (Platsbanken 3147/3147, duplicates 0, contacts 0), numbers 154, axe 0, layout 0 faults, Lighthouse mobile perf 90-100, a11y 100. Branch CI green, main fast-forwarded to 3c9a84f. G4 FAIL only on design score: fresh reviewers 13-15 gave 7, 7, 7. In work: design (/), p-trends, p-jobs, docs2 (/r).
