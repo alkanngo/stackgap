@@ -4,7 +4,8 @@
  */
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
-import { mass, pile, rows } from "@/lib/dot-grid";
+import { labelTracks, mass, pile, rows } from "@/lib/dot-grid";
+import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
 export type Group = {
@@ -20,13 +21,7 @@ export type Group = {
 export function groupsOf({ id, payload, named }: Report): Group[] {
   const groups = named?.groups;
   if (groups) {
-    return (
-      [
-        ["more", "3 or more short", "3+ short"],
-        ["two", "2 short", "2 short"],
-        ["one", "1 skill short", "1 short"],
-      ] as const
-    ).map(([key, label, short]) => ({
+    return SHORT_GROUPS.map(([key, label, short]) => ({
       key,
       n: groups[key],
       label,
@@ -83,17 +78,9 @@ export function Mass({ groups }: { groups: Group[] }) {
     const shown = groups.flatMap((g, i) =>
       g.n > 0 ? [{ ...g, i, cols: layout.blocks[i]!.cols }] : [],
     );
-    // A label ends where its group does; a narrow group lends the label room from the others.
-    const tracks = [
-      `minmax(0,${layout.spare}fr)`,
-      ...shown.flatMap((g, k) => [
-        ...(k ? [`minmax(0.5rem,${gap}fr)`] : []),
-        `minmax(max-content,${g.cols}fr)`,
-      ]),
-    ].join(" ");
     return (
       <div key={name} className={show}>
-        <ul className="grid items-end" style={{ gridTemplateColumns: tracks }}>
+        <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout, gap) }}>
           {shown.map((g, k) => (
             <li key={g.key} className="text-right leading-tight" style={{ gridColumn: 2 + 2 * k }}>
               <Metric
