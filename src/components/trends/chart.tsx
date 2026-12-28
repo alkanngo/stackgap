@@ -6,7 +6,6 @@ import { formatPercent } from "@/lib/format";
 import { Mark } from "./mark";
 import {
   axis,
-  AXIS_FLOOR,
   monthName,
   percent,
   segments,
@@ -22,7 +21,7 @@ import styles from "./trends.module.css";
 export type Line = { series: Series; slot: number; live: number };
 
 /** Smallest distance between two labels of today's shares, as a share of the plot height. */
-const LABEL_GAP = 0.062;
+const LABEL_GAP = 0.066;
 
 const SPAN_WORD = { ok: "complete", partial: "incomplete", gap: "no data" } as const;
 
@@ -56,7 +55,7 @@ export function TrendChart({
     live,
     ...series.ads.slice(from, to + 1).map((_, i) => shareAt(series, months, from + i) ?? 0),
   ]);
-  const scale = axis(Math.max(AXIS_FLOOR, ...all));
+  const scale = axis(Math.max(0, ...all));
   const x = (index: number) => ((index - from + 0.5) / n) * 100;
   const y = (share: number) => (1 - share / scale.max) * 100;
   const top = (share: number) => `${y(share)}%`;
@@ -68,8 +67,8 @@ export function TrendChart({
   const labelY = spread(
     lines.map((l) => y(l.live) / 100),
     LABEL_GAP,
-    0,
-    1,
+    0.02,
+    0.98,
   );
 
   const move = (clientX: number, box: DOMRect) => {
@@ -98,7 +97,7 @@ export function TrendChart({
 
   return (
     <div className={styles.chart}>
-      {/* Which months can be compared, above the plot: a solid bar or a broken one. */}
+      {/* Which months can be compared, above the plot: a thin solid band or a broken one. */}
       <div
         aria-hidden="true"
         className={styles.plot}
@@ -116,7 +115,7 @@ export function TrendChart({
               {width >= 17 && (
                 <span
                   className={`narrow hidden @min-[3.25rem]:block ${
-                    s.status === "ok" ? "font-semibold" : "text-ink-3"
+                    s.status === "ok" ? "text-ink-2" : "text-ink-3"
                   }`}
                 >
                   {SPAN_WORD[s.status]}
@@ -129,8 +128,8 @@ export function TrendChart({
                 className="mx-px block"
                 style={
                   s.status === "ok"
-                    ? { height: 6, background: "var(--ink)" }
-                    : { height: 0, borderTop: "2px dashed var(--ink-3)", marginBlock: 2 }
+                    ? { height: 2, background: "var(--ink-3)" }
+                    : { height: 0, borderTop: "2px dotted var(--ink-3)" }
                 }
               />
             </div>
@@ -155,7 +154,10 @@ export function TrendChart({
         )}
       </div>
 
-      {/* Grid and scale, across the plot and the live column. */}
+      {/* Today's own column, apart from the months: same scale, so the heights compare. */}
+      <div aria-hidden="true" className={`${styles.gutter} ${styles.column}`} />
+
+      {/* Grid and scale, across the plot and today's column. */}
       <div
         aria-hidden="true"
         data-number-source="axis scale"
@@ -229,16 +231,11 @@ export function TrendChart({
       {/* Where the lines lead: each skill's share of the ads open now. */}
       <div aria-hidden="true" data-live className={styles.gutter}>
         <span
-          className="narrow absolute left-0 block font-semibold whitespace-nowrap"
+          className="narrow absolute inset-x-0 block text-center font-semibold whitespace-nowrap"
           style={{ bottom: "calc(100% + 0.625rem)" }}
         >
           Open today
         </span>
-        {/* Complete texts, so the same solid bar as the complete months. */}
-        <span
-          className="absolute inset-x-0 h-1.5 bg-ink"
-          style={{ bottom: "calc(100% + 0.25rem)" }}
-        />
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.leaders}>
           {lines.map(({ series, slot, live }, i) => (
             <line
@@ -254,16 +251,20 @@ export function TrendChart({
         </svg>
         {lines.map(({ series, slot, live }, i) => (
           <Fragment key={series.slug}>
-            <span className="absolute left-0 flex -translate-y-1/2" style={{ top: top(live) }}>
+            <span
+              data-point={series.slug}
+              className="absolute left-1 flex -translate-y-1/2"
+              style={{ top: top(live) }}
+            >
               <Mark slot={slot} size={11} />
             </span>
+            {/* The figure sits against its point; the name follows where there is room. */}
             <span
               data-end-label={series.slug}
               className="absolute right-0 left-6 flex -translate-y-1/2 items-baseline gap-1"
               style={{ top: `${labelY[i]! * 100}%` }}
             >
-              <span className="narrow truncate font-semibold max-md:hidden">{series.name}</span>
-              <span className="narrow shrink-0 font-bold md:ml-auto md:font-normal">
+              <span className="narrow shrink-0 font-bold">
                 <Metric
                   id="trend.live.share"
                   params={{ skill: series.slug }}
@@ -271,6 +272,7 @@ export function TrendChart({
                   format={percent}
                 />
               </span>
+              <span className="narrow truncate max-md:hidden">{series.name}</span>
             </span>
           </Fragment>
         ))}

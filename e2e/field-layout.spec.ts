@@ -113,3 +113,63 @@ for (const [name, skills] of Object.entries(STACKS)) {
     });
   }
 }
+
+for (const dpr of [1, 2]) {
+  test.describe(`at ${dpr} device pixels per pixel`, () => {
+    test.use({ deviceScaleFactor: dpr });
+
+    test("a mass of dots starts at its label's edge and fills its column", async ({ page }) => {
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/");
+        await page.locator('[data-flight="landed"]').waitFor();
+        const masses = await page.evaluate(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(".stage canvas")!;
+          const ctx = canvas.getContext("2d")!;
+          const origin = canvas.getBoundingClientRect();
+          const scale = canvas.width / origin.width;
+          return [...document.querySelectorAll<HTMLElement>(".dots-mass")].map((box) => {
+            const at = box.getBoundingClientRect();
+            const label = box.previousElementSibling!.getBoundingClientRect();
+            const column = box.parentElement!;
+            const style = getComputedStyle(column);
+            const frame = column.getBoundingClientRect();
+            const left = frame.left + parseFloat(style.paddingLeft);
+            const right =
+              frame.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+            const start = getComputedStyle(box.previousElementSibling!).textAlign !== "right";
+            const w = Math.round(at.width * scale);
+            const { data } = ctx.getImageData(
+              Math.round((at.left - origin.left) * scale),
+              Math.round((at.top - origin.top) * scale),
+              w,
+              Math.round(at.height * scale),
+            );
+            // the columns of pixels that hold ink
+            const inked = [...Array(w).keys()].filter((x) => {
+              for (let i = x * 4 + 3; i < data.length; i += w * 4) if (data[i]! > 60) return true;
+              return false;
+            });
+            const starts = inked.filter((x, i) => i === 0 || inked[i - 1] !== x - 1);
+            const pitch = (starts[1]! - starts[0]!) / scale;
+            const first = at.left + inked[0]! / scale;
+            const last = at.left + (inked.at(-1)! + 1) / scale;
+            return {
+              group: box.dataset.dots,
+              edge: start ? first - label.left : label.right - last,
+              rest: start ? right - last : first - left,
+              pitch,
+            };
+          });
+        });
+        expect(masses.map((m) => m.group)).toEqual(["one", "two", "more", "unscored"]);
+        for (const m of masses) {
+          const where = `${m.group} at ${width}: ${JSON.stringify(m)}`;
+          // to a hundredth: the boxes of a flexible grid are not whole numbers
+          expect(Math.round(Math.abs(m.edge) * 100) / 100, where).toBeLessThanOrEqual(1);
+          expect(m.rest, where).toBeLessThan(m.pitch + 1 / dpr);
+        }
+      }
+    });
+  });
+}

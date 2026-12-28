@@ -36,7 +36,7 @@
 
 .chart {
   --y: 2rem;
-  --labels: 4.5rem;
+  --labels: 4.25rem;
   --top: 2.75rem;
   --bottom: 1.75rem;
   position: relative;
@@ -47,7 +47,7 @@
 @media (min-width: 48rem) {
   .chart {
     --y: 2.5rem;
-    --labels: 9.5rem;
+    --labels: 9rem;
     height: 24rem;
     font-size: 0.75rem;
   }
@@ -70,12 +70,16 @@
   width: var(--labels);
 }
 
+.column {
+  background: var(--band);
+}
+
 /* From today's marker to its label, where labels had to move apart. */
 .leaders {
   position: absolute;
   top: 0;
-  left: 0.75rem;
-  width: 0.625rem;
+  left: 0.9375rem;
+  width: 0.5625rem;
   height: 100%;
   overflow: visible;
 }
@@ -96,18 +100,13 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* Much quieter than a complete month; the dash and its colour are enough to follow it. */
+/*
+ * Thinner than a complete month and broken, at full strength: 3:1 or better on both surfaces.
+ */
 .line[data-status="partial"] {
-  stroke-width: 1px;
-  stroke-dasharray: 3 3;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 3;
   stroke-linecap: butt;
-  opacity: 0.8;
-}
-
-@media (prefers-color-scheme: dark) {
-  .line[data-status="partial"] {
-    opacity: 1;
-  }
 }
 
 .draw {
@@ -131,7 +130,7 @@
 }
 
 .keyComplete {
-  border-top: 3px solid var(--ink);
+  border-top: 2px solid var(--ink-2);
 }
 
 .keyPartial {

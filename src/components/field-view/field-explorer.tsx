@@ -10,18 +10,19 @@ import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
-import { boxShape, type GroupKey, type Mode } from "@/field/layout";
+import { boxShape, isMass, type GroupKey, type Mode } from "@/field/layout";
 import { restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
 import {
   adLine,
   bestAds,
   BEST_SHOWN,
+  fieldIndex,
   fieldModel,
   summarize,
   type FieldSummary,
   type SkillName,
 } from "@/field/summary";
-import { createFieldIndex, skillAdCounts } from "@/lib/match";
+import { skillAdCounts } from "@/lib/match";
 import {
   selectCanRedo,
   selectCanUndo,
@@ -83,7 +84,14 @@ function Dots({ group, n }: { group: GroupKey; n: number }) {
       ];
     }),
   );
-  return <div aria-hidden="true" data-dots={group} className="dots" style={style} />;
+  return (
+    <div
+      aria-hidden="true"
+      data-dots={group}
+      className={isMass(group) ? "dots dots-mass" : "dots"}
+      style={style}
+    />
+  );
 }
 
 /** The Field page body. Needs the providers above it. */
@@ -97,7 +105,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const canUndo = useAppSelector(selectCanUndo);
   const canRedo = useAppSelector(selectCanRedo);
 
-  const index = useMemo(() => payload && createFieldIndex(payload), [payload]);
+  const index = useMemo(() => payload && fieldIndex(payload), [payload]);
   const model = useMemo(
     // not before the saved stack is read: the dots would set out from the example
     () => (payload && hydrated ? fieldModel(payload, owned) : null),
@@ -348,7 +356,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <h1 className="wide text-xl font-extrabold max-sm:text-base min-[1180px]:text-lg">
             Add your skills. Ads you match move over the line.
           </h1>
-          <p className="mt-2 text-sm text-ink-2 max-sm:mt-1 max-sm:text-xs min-[1180px]:text-base">
+          <p className="mt-2 text-sm text-balance text-ink-2 max-sm:mt-1 max-sm:text-xs">
             Match: you have {formatPercent(70)} or more of what an ad asks for.
           </p>
           <section
@@ -551,13 +559,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                           onClick={(e) => !tooSoon(e) && setList(`skill:${row.slug}`)}
                           className="field-see"
                         >
-                          See the{" "}
-                          <Metric
-                            id="stack.moved"
-                            params={{ ...params, skill: row.slug }}
-                            value={row.moved}
-                          />{" "}
-                          {plural(row.moved, "ad", "ads")}
+                          <span>
+                            See the{" "}
+                            <Metric
+                              id="stack.moved"
+                              params={{ ...params, skill: row.slug }}
+                              value={row.moved}
+                            />{" "}
+                            {plural(row.moved, "ad", "ads")}
+                          </span>
                         </button>
                       </div>
                       <div className="field-bar">
@@ -639,7 +649,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         </div>
 
         <div data-flow className="field-quiet border-t border-hairline">
-          <p className="max-w-xl text-sm text-ink-2">
+          <p className="max-w-xl text-sm text-balance text-ink-2">
             <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> of{" "}
             <Metric id="ads.live" value={shown.live} /> live {plural(shown.live, "ad", "ads")}, read{" "}
             <time dateTime={shown.generatedAt}>

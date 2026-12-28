@@ -194,7 +194,9 @@ describe("the line through incomplete months", () => {
 });
 
 describe("drawing", () => {
-  it("rounds the axis up to at most five steps", () => {
+  it("fits the axis to the shares, rounded up to at most six steps", () => {
+    expect(axis(0.105).max).toBe(0.12);
+    expect(axis(0.078).max).toBe(0.08);
     expect(axis(0.194)).toEqual({ max: 0.2, ticks: [0, 0.05, 0.1, 0.15, 0.2] });
     expect(axis(0).max).toBe(0.01);
   });
