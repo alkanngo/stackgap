@@ -43,6 +43,7 @@ describe("scrub", () => {
     expect(isContactSentence("Kontakta Testa Testsson för frågor.")).toBe(true);
     expect(isContactSentence("Contact our recruiter Alex for details.")).toBe(true);
     expect(isContactSentence("Questions? Talk to Alex Example.")).toBe(true);
+    expect(isContactSentence("Hör av dig till Testa om du undrar något.")).toBe(true);
     expect(isContactSentence("You are the main contact for our AWS platform.")).toBe(false);
     expect(isContactSentence("Questions about Apache Kafka come up daily.")).toBe(false);
   });
