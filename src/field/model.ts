@@ -36,6 +36,8 @@ export type FieldModel = Scores & {
   matched: Uint8Array;
   /** Set while a change is on its way: the groups as they stood, see `holdModel`. */
   held?: { rest: ReturnType<typeof restGroups> };
+  /** Set when drawing it is a change of places only: no dot crosses, nothing is counted. */
+  calm?: boolean;
 };
 
 /**

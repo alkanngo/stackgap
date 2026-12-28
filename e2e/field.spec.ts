@@ -43,8 +43,8 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect(page.getByRole("status").filter({ hasText: "crossed the line" })).toBeAttached();
   // the rest of the stack is still the example's
   await expect(page.getByRole("heading", { name: /^Example, with .+ added$/ })).toBeVisible();
-  // focus stays on the row, which now offers the next skill
-  await expect(rows(page).first()).toBeFocused();
+  // focus stays on the row that was pressed, which says what it did
+  await expect(page.locator(".field-row .field-pill").first()).toBeFocused();
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before));

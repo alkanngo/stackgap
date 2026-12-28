@@ -251,7 +251,7 @@ test.describe("on a phone, further down the rows", () => {
       String(before + promised),
     );
     for (const part of await head(page).all()) await expect(part).toBeInViewport({ ratio: 1 });
-    const undo = page.getByRole("button", { name: "Undo from the head" });
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
     expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await undo.tap();
     await expect(over(page)).toHaveAttribute("data-value", String(before));

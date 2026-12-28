@@ -7,6 +7,7 @@ const count = async (page: Page) => Number(await over(page).getAttribute("data-v
 const pill = (page: Page, slot: number) =>
   page.locator(`.field-row[data-slot="${slot}"] .field-pill`);
 const pills = (page: Page) => page.locator(".field-row .field-pill");
+const crossed = (page: Page) => page.locator(".field-crossed");
 const landed = (page: Page) => expect(dots(page)).toHaveAttribute("data-flight", "landed");
 
 async function open(page: Page) {
@@ -18,8 +19,9 @@ async function open(page: Page) {
 const rows = (page: Page) =>
   page.locator(".field-row").evaluateAll((all) =>
     all.map((row) => {
-      const box = row.querySelector("[data-dots]")!.getBoundingClientRect();
-      return `${row.querySelector(".field-see")!.textContent} ${box.width}`;
+      // the pressed row, afterwards, has neither dots nor a link
+      const box = row.querySelector("[data-dots]")?.getBoundingClientRect();
+      return `${row.querySelector(".field-see")?.textContent} ${box?.width}`;
     }),
   );
 
@@ -42,8 +44,8 @@ test("the rows stay as they were read until the last dot has landed", async ({ p
   await expect(page.getByTestId("delta")).toHaveText(`+${promised}`);
   expect(await count(page)).toBe(total + promised);
   await expect(pill(page, 0)).toContainText(`${name} added`);
-  // then the rows move up, one skill more than before and no other
-  await expect(pill(page, 0)).not.toContainText("added");
+  // then the other rows are counted anew, one skill more than before and no other
+  await expect(pill(page, 1)).toContainText("best");
   expect(await rows(page)).not.toEqual(before);
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(7);
   await expect(pill(page, 0)).toBeFocused();
@@ -52,10 +54,11 @@ test("the rows stay as they were read until the last dot has landed", async ({ p
 test("with reduced motion the new rows are there at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  const first = await pill(page, 0).textContent();
+  const second = await pill(page, 1).textContent();
   await pill(page, 0).click();
-  await expect(pill(page, 0)).not.toHaveText(first!);
-  await expect(page.locator(".field-row", { hasText: "added" })).toHaveCount(0);
+  await expect(pill(page, 0)).toContainText("added");
+  await expect(crossed(page)).toBeVisible();
+  await expect(pill(page, 1)).not.toHaveText(second!);
   await expect(page.getByTestId("delta")).toBeVisible();
 });
 
@@ -162,7 +165,7 @@ test.describe("on a wide screen", () => {
       if (await dots(page).evaluate((e) => e === document.activeElement)) break;
     }
     await expect(dots(page)).toBeFocused();
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(400);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const ring = await page.locator(".stage").evaluate((stage) => {
       const style = getComputedStyle(stage, "::after");
@@ -225,3 +228,88 @@ test.describe("on a slow phone", () => {
     );
   });
 });
+
+test("the pressed row stays where it was: a second tap adds nothing", async ({ page }) => {
+  await open(page);
+  const at = (await pill(page, 0).boundingBox())!;
+  await pill(page, 0).click();
+  await expect(crossed(page)).toBeVisible();
+  await expect(pill(page, 1)).toContainText("best");
+  const owned = await page.getByRole("button", { name: /^Remove / }).count();
+  // later than any guard against a double tap
+  await page.waitForTimeout(800);
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(owned);
+  await expect(pill(page, 0)).toContainText("added");
+  // the next action ends it
+  await pill(page, 1).click();
+  await expect(pill(page, 1)).toContainText("added");
+  await expect(crossed(page)).toHaveCount(1);
+  await expect(pill(page, 0)).not.toContainText("added");
+  // and undo and redo do not bring an ended one back
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(crossed(page)).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [768, 900],
+  [1440, 900],
+]) {
+  test(`the list of skills to choose from is over everything, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width: width!, height: height! });
+    await open(page);
+    await page.getByRole("combobox", { name: "Add a skill you know" }).fill("a");
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    // every point of it that is on the screen belongs to it
+    const covered = await list.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const found: string[] = [];
+      for (let y = box.top + 4; y < Math.min(box.bottom, innerHeight) - 4; y += 6) {
+        for (let x = box.left + 4; x < box.right - 4; x += 12) {
+          const hit = document.elementFromPoint(x, y)!;
+          if (!element.contains(hit)) found.push(`${hit.className} at ${x},${y}`);
+        }
+      }
+      return found.slice(0, 3);
+    });
+    expect(covered).toEqual([]);
+    // and it does reach over the head, where the line and its name are
+    const head = (await page.locator(".head-over").boundingBox())!;
+    const box = (await list.boundingBox())!;
+    if (width! < 640) expect(box.y + box.height).toBeGreaterThan(head.y);
+    const over = await page.locator(".words").evaluate((e) => Number(getComputedStyle(e).zIndex));
+    for (const under of [".head-over", ".head-short", ".line-label"]) {
+      const z = await page.locator(under).evaluate((e) => Number(getComputedStyle(e).zIndex) || 0);
+      expect(over).toBeGreaterThan(z);
+    }
+  });
+}
+
+test("on a phone there is one undo, at the top and further down", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const undo = page.getByRole("button", { name: /^Undo/ });
+  await expect(undo).toHaveCount(0);
+  await pill(page, 0).click();
+  await expect(page.getByTestId("done")).toBeVisible();
+  await expect(undo).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(undo).toHaveCount(1);
+  await expect(undo).toBeInViewport({ ratio: 1 });
+});
+
+for (const width of [1180, 1280, 1440]) {
+  test(`no button of a row or a pair breaks its words, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const heights = () =>
+      pills(page).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height));
+    for (const height of await heights()) expect(height).toBeLessThanOrEqual(46);
+    await pill(page, 0).click();
+    await expect(crossed(page)).toBeVisible();
+    for (const height of await heights()) expect(height).toBeLessThanOrEqual(46);
+  });
+}

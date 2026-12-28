@@ -209,7 +209,7 @@ export function FieldCanvas({
         const back = () => window.scrollTo({ top: at, behavior: "instant" });
         window.addEventListener("scroll", back, { once: true });
         requestAnimationFrame(back);
-        window.setTimeout(() => window.removeEventListener("scroll", back), 250);
+        window.setTimeout(() => window.removeEventListener("scroll", back), 1000);
       }
     };
     window.addEventListener("keydown", onTab, true);
