@@ -33,7 +33,14 @@ export function ShareButton({ skills, className }: { skills: string[]; className
         onClick={() => !busy && !empty && create.mutate()}
         className="aria-disabled:opacity-50"
       >
-        {busy ? "Making report" : "Share as report"}
+        {busy ? (
+          "Making report"
+        ) : (
+          // one line beside the line of a phone; the name stays whole
+          <span className="whitespace-nowrap">
+            Share<span className="max-sm:sr-only"> as report</span>
+          </span>
+        )}
       </Button>
       {create.isError && (
         <p role="alert" className="mt-1 text-sm">

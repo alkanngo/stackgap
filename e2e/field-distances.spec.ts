@@ -36,7 +36,51 @@ test("three distances, left to right, under headings of one rank", async ({ page
     page
       .locator(`main p [data-metric="${id}"]`)
       .evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  expect(await size("stack.over")).toBeGreaterThan(1.5 * (await size("stack.short")));
+  expect(await size("stack.over")).toBeGreaterThan(1.5 * (await size("stack.reach.one")));
+  expect(await size("stack.reach.further")).toBe(await size("stack.reach.one"));
+});
+
+test("the three counts and the ads without a score are all the live ads", async ({ page }) => {
+  await open(page);
+  const read = async (id: string) =>
+    Number(await page.locator(`main p [data-metric="${id}"]`).first().getAttribute("data-value"));
+  const whole = async () => {
+    const counts = await Promise.all(
+      ["stack.reach.further", "stack.reach.one", "stack.over", "ads.unscored"].map(read),
+    );
+    expect(counts.reduce((sum, n) => sum + n)).toBe(await read("ads.live"));
+  };
+  await whole();
+  await row(page, 0).locator(".field-pill").click();
+  await landed(page);
+  await whole();
+  // and with no skills at all
+  const remove = page.getByRole("button", { name: /^Remove / });
+  while (await remove.count()) await remove.first().click();
+  await landed(page);
+  await whole();
+});
+
+test("a first skill that brings little is shown beside pairs that bring more", async ({ page }) => {
+  await open(page);
+  await startWithMine(page);
+  await page
+    .getByRole("list", { name: /asked for most/ })
+    .getByRole("button", { name: "Python" })
+    .click();
+  await landed(page);
+  const rows = page.locator(".field-row");
+  const best = (await rows.count())
+    ? Number(await rows.first().locator("[data-metric]").getAttribute("data-value"))
+    : 0;
+  const pairs = page.getByRole("list", { name: /together/ }).getByRole("listitem");
+  if (best >= 5) return expect(pairs).toHaveCount(0);
+  const before = await count(page);
+  const pair = pairs.first();
+  const promised = Number(await pair.locator("[data-metric]").getAttribute("data-value"));
+  expect(promised).toBeGreaterThan(best);
+  await pair.getByRole("button").click();
+  await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
 });
 
 test("one skill away and over the line have dots of one size, further away smaller", async ({

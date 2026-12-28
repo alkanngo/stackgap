@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const value = (page: Page, id: "stack.over" | "stack.short") =>
-  page.locator(`main p [data-metric="${id}"]`).first();
-const count = async (page: Page, id: "stack.over" | "stack.short") =>
+type Count = "stack.over" | "stack.reach.one" | "stack.reach.further";
+const value = (page: Page, id: Count) => page.locator(`main p [data-metric="${id}"]`).first();
+const count = async (page: Page, id: Count) =>
   Number(await value(page, id).getAttribute("data-value"));
 const rows = (page: Page) =>
   page
@@ -31,13 +31,15 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await open(page);
   await expect(page.getByRole("heading", { name: /^Example/ })).toBeVisible();
   const before = await count(page, "stack.over");
-  const short = await count(page, "stack.short");
+  const short = async () =>
+    (await count(page, "stack.reach.one")) + (await count(page, "stack.reach.further"));
+  const were = await short();
   const gain = await promised(page);
   expect(gain).toBeGreaterThan(0);
 
   await rows(page).first().click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before + gain));
-  await expect(value(page, "stack.short")).toHaveAttribute("data-value", String(short - gain));
+  await expect.poll(short).toBe(were - gain);
   await expect(page.getByRole("status").filter({ hasText: "crossed the line" })).toBeAttached();
   await expect(page.getByRole("heading", { name: "Your skills", exact: true })).toBeVisible();
   // focus stays on the row, which now offers the next skill

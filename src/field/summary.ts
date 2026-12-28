@@ -128,7 +128,10 @@ export type Closest = {
   ads: { ad: number; missing: number[] }[];
 };
 
-/** The nearest step over the line for a stack that no single skill takes there. */
+/** A single skill that brings fewer ads than this is a poor next step on its own. */
+export const FEW = 5;
+
+/** The next step over the line for a stack that no single skill takes far. */
 export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5): Closest {
   const owned = new Set(model.owned);
   const missingOf = (ad: number) => {
@@ -142,23 +145,51 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
     return missing;
   };
   const size = payload.skills.length;
-  const counts = new Map<number, number>();
+  const keyOf = (a: number, b: number) => Math.min(a, b) * size + Math.max(a, b);
+  /** Ads that need both skills of a pair. */
+  const both = new Map<number, number>();
+  /** Ads that one skill alone takes over, and those that either of two would. */
+  const alone = new Array<number>(size).fill(0);
+  const either = new Map<number, number>();
+  /** The same for the ads that already ask for something the visitor has. */
+  const near = new Map<number, number>();
+  const add = (map: Map<number, number>, key: number) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let ad = 0; ad < model.n; ad++) {
-    if (model.zone[ad] !== ZONE.short || model.need[ad] !== 2) continue;
+    if (model.zone[ad] !== ZONE.short || model.need[ad]! > 2) continue;
     const missing = missingOf(ad);
+    const enough = missing.filter((m) => isOver(model.have[ad]! + m.weight, model.total[ad]!));
+    enough.forEach((a, i) => {
+      alone[a.skill]!++;
+      for (const b of enough.slice(i + 1)) add(either, keyOf(a.skill, b.skill));
+    });
+    if (model.need[ad] !== 2) continue;
     for (let i = 0; i < missing.length; i++) {
       for (let j = i + 1; j < missing.length; j++) {
         const [a, b] = [missing[i]!, missing[j]!];
         if (!isOver(model.have[ad]! + a.weight + b.weight, model.total[ad]!)) continue;
-        const key = Math.min(a.skill, b.skill) * size + Math.max(a.skill, b.skill);
-        counts.set(key, (counts.get(key) ?? 0) + 1);
+        add(both, keyOf(a.skill, b.skill));
+        if (model.have[ad]! > 0) add(near, keyOf(a.skill, b.skill));
       }
     }
   }
-  const pairs = [...counts]
-    .sort(([a, x], [b, y]) => y - x || a - b)
+  // a pair is worth naming when it takes ads that neither skill takes alone, and more of them
+  // than the best single skill
+  const single = Math.max(0, ...alone);
+  const pairs = [...both]
+    .map(([key, together]) => {
+      const [first, second] = [Math.floor(key / size), key % size];
+      const ads = together + alone[first]! + alone[second]! - (either.get(key) ?? 0);
+      return { key, first, second, ads };
+    })
+    .filter((pair) => pair.ads > single && (near.size === 0 || near.has(pair.key)))
+    // pairs that build on what the visitor has come first
+    .sort(
+      (a, b) => (near.get(b.key) ?? 0) - (near.get(a.key) ?? 0) || b.ads - a.ads || a.key - b.key,
+    )
     .slice(0, most)
-    .map(([key, ads]) => ({ first: Math.floor(key / size), second: key % size, ads }));
+    // and are read from the most ads down
+    .sort((a, b) => b.ads - a.ads)
+    .map(({ first, second, ads }) => ({ first, second, ads }));
   if (pairs.length > 0) return { pairs, ads: [] };
   const short = [...model.zone.keys()]
     .filter((ad) => model.zone[ad] === ZONE.short)

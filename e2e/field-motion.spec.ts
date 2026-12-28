@@ -183,7 +183,7 @@ async function firstScreen(page: Page, shownRows = 2) {
   return [
     page.getByRole("heading", { level: 1 }),
     chips(page),
-    page.locator('main p [data-metric="stack.short"]'),
+    page.locator('main p [data-metric="stack.reach.one"]'),
     over(page),
     ...Array.from({ length: shownRows }, (_, slot) => [
       page.locator(`.field-row[data-slot="${slot}"]`),

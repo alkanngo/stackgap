@@ -165,10 +165,11 @@
     grid-template-columns: minmax(0, 72fr) minmax(0, 28fr);
     grid-template-areas:
       "words words"
-      "headS headO"
-      "rows pile"
+      "short headO"
+      "short pile"
       "best best"
       "far far";
+    grid-template-rows: auto auto 1fr auto auto;
     align-content: start;
     isolation: isolate;
   }
@@ -183,7 +184,12 @@
     z-index: 2;
     padding-block: 0.75rem 0.5rem;
   }
-  .short-column,
+  /* the short side flows on its own: the height of the pile's head opens no gap in it */
+  .short-column {
+    grid-area: short;
+    min-width: 0;
+    border-right: 1.5px solid var(--line);
+  }
   .over-column {
     display: contents;
   }
@@ -203,15 +209,6 @@
     max-width: 24rem;
     margin-top: 0.25rem;
   }
-  /* the grey total is read in one line, and is plainly the smaller of the two */
-  .hero.short-total {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 0 0.375rem;
-    text-align: right;
-  }
   /* the headings of the three distances are of one rank and on one line */
   .column-head {
     font-family: var(--font-sans);
@@ -223,9 +220,6 @@
   .head-over {
     position: relative;
     padding-top: 1.5rem;
-  }
-  .head-short {
-    grid-area: headS;
   }
   .head-over {
     grid-area: headO;
@@ -243,9 +237,6 @@
     font-size: var(--text-xs);
     font-weight: 700;
     color: var(--ink-2);
-  }
-  .choices {
-    grid-area: rows;
   }
   .pile {
     grid-area: pile;
@@ -281,9 +272,8 @@
     text-align: left;
     text-wrap: balance;
   }
-  /* what stands on the line: its right border is a piece of it */
+  /* what stands on the line: it keeps off it */
   .on-field {
-    border-right: 1.5px solid var(--line);
     padding-right: var(--gap);
     min-width: 0;
   }
@@ -292,6 +282,11 @@
     flex-direction: column;
     line-height: 1.2;
     padding-top: 0.25rem;
+  }
+  .hero.count-row {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.375rem;
   }
   /* room for what was done, so that saying it moves nothing */
   .field-how {
@@ -400,7 +395,7 @@
     display: none;
   }
   .field-failed {
-    grid-area: rows;
+    grid-area: best;
     padding-right: var(--gap);
   }
   /* the totals of a phone, once those on the page have scrolled away */
@@ -497,6 +492,11 @@
     }
   }
   @media (max-width: 639px) {
+    /* room for two lines of what was done, and no more */
+    .field-how {
+      min-height: 2.75rem;
+      padding-block: 0.25rem 0;
+    }
     .words {
       padding-bottom: 0;
     }
@@ -509,10 +509,9 @@
     .stage {
       grid-template-areas:
         "words words"
-        "headS over"
-        "rows over"
+        "short over"
         "far far";
-      grid-template-rows: auto auto 1fr auto;
+      grid-template-rows: auto auto auto;
     }
     .over-column {
       display: block;
@@ -581,15 +580,6 @@
     }
     .words {
       padding-right: 2rem;
-    }
-    .short-column {
-      display: block;
-      grid-area: short;
-      border-right: 1.5px solid var(--line);
-      min-width: 0;
-    }
-    .short-column > .on-field {
-      border-right: 0;
     }
     .short-column > .head-short,
     .short-column > .choices {

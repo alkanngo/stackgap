@@ -16,6 +16,7 @@ import {
   adLine,
   bestAds,
   closestSteps,
+  FEW,
   BEST_SHOWN,
   fieldIndex,
   fieldModel,
@@ -97,6 +98,19 @@ function Dots({ group, n }: { group: GroupKey; n: number }) {
   );
 }
 
+/** The counts under the three headings, as written while the dots are on their way. */
+const COUNTED = ["stack.over", "stack.reach.one", "stack.reach.further"] as const;
+type Counts = Record<(typeof COUNTED)[number], number>;
+
+function countsOf(model: FieldModel): Counts {
+  const { short, over } = zoneCounts(model);
+  let further = 0;
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] === ZONE.short && model.need[i]! >= 2) further++;
+  }
+  return { "stack.over": over, "stack.reach.one": short - further, "stack.reach.further": further };
+}
+
 /** The Field page body. Needs the providers above it. */
 export function FieldExplorer({ payload, initial, names, failed }: FieldExplorerProps) {
   const dispatch = useAppDispatch();
@@ -139,11 +153,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const chips = useRef<HTMLUListElement>(null);
   const totals = useRef<HTMLDivElement>(null);
   /** What the two totals say, and what they said when the dots set out. */
-  const written = useRef<{ over: number; short: number } | null>(null);
-  const counted = useRef({ over: 0, short: 0 });
+  const written = useRef<Counts | null>(null);
+  const counted = useRef<Counts>({
+    "stack.over": 0,
+    "stack.reach.one": 0,
+    "stack.reach.further": 0,
+  });
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
-  if (written.current === null) written.current = { over: initial.over, short: initial.short };
+  if (written.current === null) {
+    const further = initial.rest.two + initial.rest.more;
+    written.current = {
+      "stack.over": initial.over,
+      "stack.reach.one": initial.short - further,
+      "stack.reach.further": further,
+    };
+  }
   const closeList = useSheetHistory(list !== null, () => setList(null));
   const closeAd = useSheetHistory(opened >= 0, () => {
     setOpened(-1);
@@ -182,9 +207,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   // the totals count with the dots as they land; written straight into their text, as this
   // happens on every frame
   const onProgress = useCallback((to: FieldModel, share: number) => {
-    const goal = { over: to.over.length, short: zoneCounts(to).short };
-    for (const id of ["over", "short"] as const) {
-      const node = totals.current?.querySelector(`[data-metric="stack.${id}"]`)?.firstChild;
+    const goal = countsOf(to);
+    for (const id of COUNTED) {
+      const node = main.current?.querySelector(`.hero [data-metric="${id}"]`)?.firstChild;
       if (!node) continue;
       if (share === 0) counted.current[id] = written.current![id];
       const from = counted.current[id];
@@ -322,6 +347,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     },
   ] as const;
   const params = { skills: shown.owned };
+  const further = shown.rest.two + shown.rest.more;
+  const oneAway = shown.short - further;
   // every bar gets the room of the longest, so that rows line up
   const longest = Object.fromEntries(
     MODE_NAMES.map(([mode, short]) => [
@@ -333,11 +360,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const common = [...options].sort((a, b) => b.ads - a.ads).slice(0, 6);
   // when no single skill moves an ad, the nearest step that does
   const stuck = shown.rows.length === 0;
+  const thin = stuck || shown.rows[0]!.moved < FEW;
   const next = useMemo(
-    () => (payload && model && stuck ? closestSteps(payload, model) : null),
-    [payload, model, stuck],
+    () => (payload && model && thin ? closestSteps(payload, model) : null),
+    [payload, model, thin],
   );
   const skillName = (skill: number) => payload!.skills[skill]!.name;
+  const ownedNames = new Intl.ListFormat("en-GB").format(shown.owned.map(nameOf));
   /** Where the dots of a row were when it was tapped, for the bar to send after them. */
   const originRef = useRef<DOMRect | null>(null);
   const overTotal = useRef<HTMLDivElement>(null);
@@ -444,15 +473,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <div className="short-column">
             <div data-flow data-line className="on-field head-short">
               <h2 className="column-head">One skill away</h2>
-              <p className="hero short-total text-ink-2">
+              <p className="hero count-row text-ink-2">
                 <Metric
-                  id="stack.short"
+                  id="stack.reach.one"
                   params={params}
-                  value={shown.short}
+                  value={oneAway}
                   className="narrow text-3xl font-bold sm:text-4xl"
                 />
                 <span className="text-xs font-semibold sm:text-sm">
-                  {plural(shown.short, "ad", "ads")} short of the line
+                  {plural(oneAway, "ad", "ads")}
                 </span>
               </p>
             </div>
@@ -534,7 +563,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   {next.pairs.length > 0 ? (
                     <>
                       <p id="pairs" className="mt-4 text-sm text-ink-2">
-                        No single skill takes an ad over the line yet. Two together do:
+                        {stuck
+                          ? "No single skill takes an ad over the line yet. Two together do:"
+                          : `With ${shown.owned.length > 3 ? "your skills" : ownedNames}, two more together do more:`}
                       </p>
                       <ul aria-labelledby="pairs" className="mt-1">
                         {next.pairs.map((pair) => {
@@ -556,8 +587,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                               </button>
                               <span className="text-sm whitespace-nowrap text-ink-2">
                                 <Metric
-                                  id="stack.moved"
-                                  params={{ skills: [...shown.owned, a], skill: b }}
+                                  id="stack.pair"
+                                  params={{ ...params, first: a, second: b }}
                                   value={pair.ads}
                                   className="font-bold text-ink"
                                 />{" "}
@@ -569,6 +600,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                       </ul>
                     </>
                   ) : (
+                    stuck &&
                     next.ads.length > 0 && (
                       <>
                         <p id="closest" className="mt-4 text-sm text-ink-2">
@@ -730,6 +762,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <h2 id="further" className="column-head">
             Further away <span className="text-xs font-normal text-ink-3">smaller dots</span>
           </h2>
+          <p className="hero count-row text-ink-2">
+            <Metric
+              id="stack.reach.further"
+              params={params}
+              value={further}
+              className="narrow text-3xl font-bold sm:text-4xl"
+            />
+            <span className="text-xs font-semibold sm:text-sm">{plural(further, "ad", "ads")}</span>
+          </p>
           <div className="band">{caption(two)}</div>
           <div className="band">{caption(more)}</div>
           <div className="band">
