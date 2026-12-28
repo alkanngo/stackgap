@@ -6,6 +6,7 @@ import { Metric } from "@/components/metric";
 import { Fixed, formatDay } from "./values";
 
 const DEVELOPMENT_URL = "https://github.com/alkanngo/stackgap/tree/main/evaluation/development";
+const LABELS_URL = "https://github.com/alkanngo/stackgap/blob/main/evaluation/labels/README.md";
 
 const percent = (share: number) => formatPercent((100 * share).toFixed(1));
 
@@ -139,6 +140,16 @@ export function Evaluation({ quality }: { quality: Quality }) {
           ? "The published round, a fresh sample that contains none of those ads, has not been scored yet, so no figure is given here."
           : "The figures here come from a fresh sample that contains none of those ads."}
       </p>
+      {summary?.precision != null && (
+        <p>
+          In that sample one agent entered the labels of two ads under each other&apos;s id, which
+          lowers the agreement figure (
+          <a href={LABELS_URL} rel="noopener" className="underline underline-offset-4">
+            note on the labels
+          </a>
+          ).
+        </p>
+      )}
     </DocSection>
   );
 }

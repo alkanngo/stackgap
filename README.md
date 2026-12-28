@@ -110,12 +110,23 @@ descriptions for long stretches, so those months undercount skills (see known fa
 
 ## Accuracy
 
-Precision and recall are measured against labels made by AI, not by people. Two instances of the
-same model label a sample of real ads separately, so their agreement overstates how reliable the
-labels are, and a third pass settles their disagreements. Two earlier samples were development rounds that the extractor was tuned on
-([evaluation/development/](evaluation/development/)). The published
-figures come from a fresh sample without their ads; until that is scored, none are given. The method
-is in [evaluation/LABELLING.md](evaluation/LABELLING.md), the current figures on `/methods`.
+**The labels are AI-made. No person has checked them.** Two instances of the same model labelled a
+sample of 60 real ads separately, and a third pass settled their disagreements. Extractor version 6
+was scored against the result:
+
+| Figure | Value |
+| --- | --- |
+| Precision: of the skills found, how many are right | 95.4% |
+| Recall: of the skills asked for, how many are found | 95.2% |
+| Requirement class (required, preferred or not said) | 86.5% |
+| Agreement between the two labellers (F1) | 95.5% |
+
+Because both labellers are the same model, their agreement overstates how reliable the labels are,
+and mistakes they share are counted as correct. One of them entered the labels of two ads under each
+other's id, which lowers the agreement figure ([evaluation/labels/](evaluation/labels/README.md)).
+The sample contains none of the ads of the two earlier rounds that the extractor was tuned on
+([evaluation/development/](evaluation/development/)). The method is in
+[evaluation/LABELLING.md](evaluation/LABELLING.md), intervals are on `/methods`.
 
 ## Limits
 
