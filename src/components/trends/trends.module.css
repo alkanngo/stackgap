@@ -160,6 +160,27 @@
   font-size: 0.875rem;
 }
 
+/* Small to see, 44 px to touch. */
+.remove {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 2.75rem;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+@media (pointer: coarse) {
+  .remove {
+    width: 2.75rem;
+    margin-inline: -0.625rem;
+  }
+}
+
 .then,
 .arrow,
 .mid,
