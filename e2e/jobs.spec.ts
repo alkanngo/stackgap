@@ -360,23 +360,137 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   const faults = await legend.evaluate((list) => {
     const rule = document.querySelector("[data-bar] [data-rule]")!.getBoundingClientRect();
     return [...list.querySelectorAll("li > span:last-child")]
-      .filter((e) => e.getBoundingClientRect().right > rule.x || e.scrollWidth > e.clientWidth)
+      .filter((e) => {
+        // The line ends below the bar: names under it may use the full width.
+        const box = e.getBoundingClientRect();
+        const crossed = box.right > rule.x && box.left < rule.x && box.top < rule.bottom;
+        return crossed || e.scrollWidth > e.clientWidth;
+      })
       .map((e) => e.textContent);
   });
   expect(faults).toEqual([]);
-  await expect(bar).toHaveText("70%");
+  await expect(bar.getByText("70%")).toBeVisible();
 });
 
-test("full matches have no bar, ads that miss something do", async ({ page }) => {
+test("every row has one format, and only one that misses something has a bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
   await ready(page);
-  const full = rows(page).filter({ has: page.locator('[data-figure] data[data-value="100"]') });
-  await expect(full.first()).toContainText(/(\d+) of \1 skills/);
-  await expect(full.first().locator("[data-bar]")).toHaveCount(0);
+  const full = rows(page)
+    .filter({ has: page.locator('[data-figure] data[data-value="100"]') })
+    .first();
+  await expect(full.locator("[data-figure] > :first-child")).toHaveText("100%");
+  await expect(full.locator("[data-figure]")).toContainText(/(\d+) of \1 skills/);
+  await expect(full.locator("[data-bar]")).toHaveCount(0);
+  const at = async (row: Locator) =>
+    (await row.locator("[data-figure] > :first-child").boundingBox())!.x;
+  const x = await at(full);
   await page.goto("/jobs?sort=newest");
   await ready(page);
-  const short = rows(page).filter({ hasText: "match, short of the line" });
-  await expect(short.first().locator("[data-bar]")).toHaveCount(1);
+  const short = rows(page).filter({ hasText: "match, short of the line" }).first();
+  await expect(short.locator("[data-bar]")).toHaveCount(1);
+  expect(await at(short)).toBeCloseTo(x, 0);
+});
+
+/**
+ * Faults of the labels on the ad's bar and in its legend: cut, or crossed by the line, and blocks
+ * that show neither a name nor a number.
+ */
+function labelFaults(page: Page) {
+  return page.locator("main").evaluate((main) => {
+    const rule = main.querySelector("[data-bar] [data-rule]")!.getBoundingClientRect();
+    const x = rule.x + rule.width / 2;
+    const shown = (e: Element) => getComputedStyle(e).display !== "none";
+    const faults: string[] = [];
+    for (const e of main.querySelectorAll(
+      "[data-block-name], [data-block-number], [data-legend] li > span",
+    )) {
+      if (!shown(e) || !e.textContent) continue;
+      const box = e.getBoundingClientRect();
+      const crossed =
+        box.left < x && box.right > x && box.top < rule.bottom && box.bottom > rule.top;
+      if (crossed || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
+    }
+    for (const block of main.querySelectorAll("[data-bar] [data-block]")) {
+      const labels = [...block.querySelectorAll("[data-block-name], [data-block-number]")];
+      if (labels.filter(shown).length !== 1) faults.push("unlabelled block");
+    }
+    return faults;
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`at ${width} every block of a long ad and a short one is labelled, clear of the line`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?sort=newest");
+    await ready(page);
+    const long = await adWithMostSkills(page);
+    await page.goto(`/jobs/${encodeURIComponent(long.id)}`);
+    expect(await labelFaults(page)).toEqual([]);
+    await page.goto("/jobs");
+    await ready(page);
+    await titles(page).first().getByRole("link").click();
+    await page.waitForURL(/\/jobs\/./);
+    await expect(page.locator("[data-bar]")).toBeVisible();
+    expect(await labelFaults(page)).toEqual([]);
+    if (width >= 1440) await expect(page.locator("[data-block-name]").first()).toBeVisible();
+  });
+}
+
+test("on a phone the line ends below the bar and the caption has the full width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  await titles(page).first().getByRole("link").click();
+  await page.waitForURL(/\/jobs\/./);
+  const rule = (await page.locator("[data-bar] [data-rule]").boundingBox())!;
+  const caption = page.getByText(/^One block per skill/);
+  const text = (await caption.boundingBox())!;
+  expect(rule.y + rule.height).toBeLessThan(text.y);
+  expect(text.width).toBeGreaterThan(300);
+  // Nothing of the page's rule shows through behind the caption.
+  const onTop = await caption.evaluate((p) => {
+    const box = p.getBoundingClientRect();
+    return (
+      getComputedStyle(p.closest(".split")!).backgroundColor !== "rgba(0, 0, 0, 0)" && box.width
+    );
+  });
+  expect(onTop).toBeTruthy();
+});
+
+test("an ad says whose skills it is matched against, and starting with yours lands in the field", async ({
+  page,
+}) => {
+  await page.goto("/jobs");
+  await ready(page);
+  await titles(page).first().getByRole("link").click();
+  await expect(page.getByText(/^Matched against an example stack:/)).toBeVisible();
+  await page.getByRole("button", { name: "Start with mine" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("section[aria-labelledby=skills-heading] input")).toBeFocused();
+  await expect(page.getByRole("heading", { level: 2, name: "Your skills" })).toBeVisible();
+});
+
+test("on a phone the over-the-line switch is one line, and an empty list has no line beside it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  const label = page.getByText("Over the line only", { exact: true });
+  expect((await label.boundingBox())!.height).toBeLessThan(30);
+  for (const path of ["/jobs?q=zzqqxx-no-such-ad", "/jobs?view=saved"]) {
+    await page.goto(path);
+    const heading = page.getByRole("heading", { level: 2 });
+    await expect(heading).toBeVisible();
+    const rule = () =>
+      page.evaluate(() => getComputedStyle(document.getElementById("main")!, "::before").display);
+    expect(await rule()).toBe("none");
+  }
 });
 
 for (const [query, side] of [
