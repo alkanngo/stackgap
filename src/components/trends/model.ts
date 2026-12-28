@@ -173,15 +173,12 @@ export function periodName({ from, to }: { from: string; to: string }): string {
 }
 
 /**
- * The least the axis reaches. Nearly every skill stays under it, so adding one to the chart
- * leaves the lines already there where they are.
+ * From zero to a round maximum just above the largest share shown (a fraction), with at most six
+ * steps, so that the lines use the height.
  */
-export const AXIS_FLOOR = 0.2;
-
-/** A round axis maximum (a fraction) with at most five steps above zero. */
 export function axis(max: number): { max: number; ticks: number[] } {
   const percent = Math.max(max * 100, 1);
-  const step = [1, 2, 5, 10, 20, 25].find((s) => percent / s <= 5) ?? 25;
+  const step = [1, 2, 5, 10, 20, 25].find((s) => percent / s <= 6) ?? 25;
   const count = Math.ceil(percent / step - 1e-9);
   return {
     max: (count * step) / 100,

@@ -78,7 +78,7 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
   expect(await path("java").getAttribute("d")).toBe(before);
 });
 
-test("draws incomplete months as a quiet line, and compares what moved with today", async ({
+test("draws incomplete months as a thinner broken line, and compares what moved with today", async ({
   page,
 }) => {
   await page.goto("/trends?skills=java");
@@ -88,7 +88,8 @@ test("draws incomplete months as a quiet line, and compares what moved with toda
   for (const d of await calm.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")!))) {
     expect(d.split("L").length).toBeLessThanOrEqual(6);
   }
-  await expect(calm.first()).toHaveCSS("stroke-width", "1px");
+  await expect(calm.first()).toHaveCSS("stroke-width", "1.5px");
+  await expect(calm.first()).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-band]")).toHaveCount(0);
   const row = page.locator("[data-mover]").nth(1);
   await expect(row.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
@@ -175,6 +176,28 @@ test("keeps figures clear of every upright rule", async ({ page }) => {
     });
     expect(crowded).toEqual([]);
   }
+});
+
+test("fits the chart to its skills and keeps today's labels apart", async ({ page }) => {
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
+    const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
+      all
+        .map((el) => el.getBoundingClientRect())
+        .sort((a, b) => a.top - b.top)
+        .map((box) => [box.top, box.bottom]),
+    );
+    expect(labels).toHaveLength(6);
+    for (const [i, [top]] of labels.slice(1).entries()) {
+      expect(top, `at ${width}`).toBeGreaterThanOrEqual(labels[i]![1]! - 0.5);
+    }
+  }
+  // One skill alone: its largest figure comes close to the top of the scale.
+  await page.goto("/trends?skills=kubernetes");
+  const plot = (await page.locator('svg[data-line="kubernetes"]').boundingBox())!;
+  const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
+  expect((point.y + point.height / 2 - plot.y) / plot.height).toBeLessThan(0.2);
 });
 
 test("has no upright page rule", async ({ page }) => {
