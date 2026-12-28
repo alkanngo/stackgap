@@ -198,6 +198,35 @@ for (const way of ["Back", "Escape", "Close"] as const) {
   });
 }
 
+test("a list of ads never reads as closed while its step is still in history", async ({ page }) => {
+  await page.goto("/methods");
+  await open(page);
+  // Recorded at the moment the dialog closes, however soon the traversal would have finished.
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const state = history.state as { sheet?: boolean } | null;
+      if (state?.sheet && !document.querySelector("dialog[open]"))
+        document.body.dataset.stray = "true";
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
+  });
+  const see = row(page, 0).getByRole("button", { name: /^See the / });
+  const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
+  for (const way of ["Escape", "Escape twice", "Close twice"]) {
+    await see.click();
+    await expect(dialog).toBeVisible();
+    // Its step is in, so there is something to take out.
+    await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBe(true);
+    if (way === "Close twice") await dialog.getByRole("button", { name: "Close" }).dblclick();
+    else await page.keyboard.press("Escape");
+    if (way === "Escape twice") await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+  }
+  await expect(page.locator("body")).not.toHaveAttribute("data-stray");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/methods$/);
+});
+
 test("Back closes the sheet of one dot", async ({ page }) => {
   await open(page);
   await dots(page).focus();
