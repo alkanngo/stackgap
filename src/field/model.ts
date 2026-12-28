@@ -16,6 +16,8 @@ export type Row = {
   ads: number[];
   /** The one row above that drew the others, or -1 when several did (or none). */
   also: number;
+  /** All of `moved`, best first by the order of the ads. */
+  all: number[];
 };
 
 export type FieldModel = Scores & {
@@ -28,8 +30,10 @@ export type FieldModel = Scores & {
   need: Uint8Array;
   /** The skills that move most ads, the next best skill first. */
   rows: Row[];
-  /** Ads over the line, best match first. */
+  /** Ads over the line, best match first, then by how many of their skills are owned. */
   over: number[];
+  /** For the ads over the line: how many of their skills are owned. */
+  matched: Uint8Array;
 };
 
 /** What the layout and the page need, from the shared scores. */
@@ -80,8 +84,18 @@ export function buildModel(
       else carriers.set(m.skill, [i]);
     }
   }
-  // compared by cross-multiplication: no rounding
-  over.sort((a, b) => scores.have[b]! * index.totals[a]! - scores.have[a]! * index.totals[b]!);
+  const matched = new Uint8Array(n);
+  for (const i of over) {
+    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
+      if (owned.has(payload.skills[payload.skillIndexes[k]!]!.slug)) matched[i]!++;
+    }
+  }
+  // as on the job list; shares are compared by cross-multiplication: no rounding
+  over.sort(
+    (a, b) =>
+      scores.have[b]! * index.totals[a]! - scores.have[a]! * index.totals[b]! ||
+      matched[b]! - matched[a]!,
+  );
 
   const slug = (skill: number) => payload.skills[skill]!.slug;
   const ranked = [...carriers].sort(
@@ -103,6 +117,7 @@ export function buildModel(
       skill,
       moved: ads.length,
       ads: free,
+      all: ads,
       also: above.size === 1 ? [...above][0]! : -1,
     });
   }
@@ -117,6 +132,7 @@ export function buildModel(
     need,
     rows,
     over,
+    matched,
   };
 }
 

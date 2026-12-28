@@ -109,21 +109,19 @@ describe.each(screens)("layout at $name", (screen) => {
       );
       // on a phone the column at the right also holds up to three titles under the block
       const titles =
-        screen.mode === "phone"
-          ? layout.overBottom(0) + 76 + Math.min(3, model.over.length) * 56
-          : 0;
+        screen.mode === "phone" ? layout.overBottom + 76 + Math.min(3, model.over.length) * 56 : 0;
       expect(layout.main - Math.max(lowest, titles)).toBeLessThan(24);
     }
   });
 
-  it("pushes those over the line outwards in their dot row, newcomers at the line", () => {
+  it("keeps those over the line in place, newcomers joining at the outer end", () => {
     const { layout } = layouts[2]!;
     const more = fieldModel(data, ["a", "b", "c", "d"]);
     const next = layoutField(more, { width, dpr, mode: screen.mode }, layout);
     expect(next.overRows.flat().sort()).toEqual([...more.over].sort());
     layout.overRows.forEach((row, r) => {
       const stay = row.filter((i) => more.zone[i] === ZONE.over);
-      expect(next.overRows[r]!.slice(next.overRows[r]!.length - stay.length)).toEqual(stay);
+      expect(next.overRows[r]!.slice(0, stay.length)).toEqual(stay);
     });
     const lengths = next.overRows.map((row) => row.length);
     expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2);

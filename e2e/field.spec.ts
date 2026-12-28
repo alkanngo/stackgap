@@ -6,7 +6,9 @@ const value = (page: Page, id: "stack.over" | "stack.short") =>
 const count = async (page: Page, id: "stack.over" | "stack.short") =>
   Number(await value(page, id).getAttribute("data-value"));
 const rows = (page: Page) =>
-  page.getByRole("list", { name: "Skills that move ads over the line" }).getByRole("button");
+  page
+    .getByRole("list", { name: "Skills that move ads over the line" })
+    .getByRole("button", { name: /^Add / });
 const chips = (page: Page) =>
   page.getByRole("list", { name: "Skills counted as yours" }).getByRole("button");
 const dots = (page: Page) => page.getByRole("application");
@@ -19,15 +21,15 @@ async function open(page: Page, path = "/") {
 
 /** The count the first row promises, read before choosing it. */
 async function promised(page: Page) {
-  const row = rows(page).first();
-  return Number(await row.locator("[data-metric]").getAttribute("data-value"));
+  const row = page.locator('.field-row[data-slot="0"] [data-metric="stack.moved"]');
+  return Number(await row.getAttribute("data-value"));
 }
 
 test("adding the next skill moves exactly the promised ads, and undo, redo, reset", async ({
   page,
 }) => {
   await open(page);
-  await expect(page.getByRole("heading", { name: /^Example skills/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Example/ })).toBeVisible();
   const before = await count(page, "stack.over");
   const short = await count(page, "stack.short");
   const gain = await promised(page);
@@ -36,14 +38,14 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await rows(page).first().click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before + gain));
   await expect(value(page, "stack.short")).toHaveAttribute("data-value", String(short - gain));
-  await expect(page.getByRole("status").filter({ hasText: "more over the line" })).toBeAttached();
+  await expect(page.getByRole("status").filter({ hasText: "crossed the line" })).toBeAttached();
   await expect(page.getByRole("heading", { name: "Your skills", exact: true })).toBeVisible();
   // focus stays on the row, which now offers the next skill
   await expect(rows(page).first()).toBeFocused();
 
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before));
-  await page.getByRole("button", { name: "Redo" }).click();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before + gain));
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(value(page, "stack.over")).toHaveAttribute("data-value", String(before));
@@ -140,7 +142,7 @@ test.describe("by touch", () => {
 
   test("a tap on a group of dots lists its ads", async ({ page }) => {
     await open(page);
-    const label = page.getByText(/ads are two skills short/);
+    const label = page.getByText(/ads need two more skills/);
     // mid-screen: the dots below the label must be on the screen too
     await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const box = (await label.boundingBox())!;
