@@ -38,7 +38,7 @@ Env: `DATABASE_URL` (required), `IP_HASH_SALT`, `NEXT_PUBLIC_SITE_URL`. See `.en
 - `ingest_runs(id, source, board, started_at, finished_at, status, api_total, fetched, inserted, updated, closed, error)`
 - `saved_ads(visitor_id uuid, ad_id, created_at, pk both)`
 - `reports(id nanoid, created_at, payload jsonb)`; payload is versioned and never recomputed
-- `trend_months(month, skill_slug, ads)` and `trend_totals(month, total_ads, status ok|gap|partial)`
+- `trend_months(month, skill_slug, ads)` and `trend_totals(month, total_ads, status ok|gap|partial, reason)`
 - `rate_buckets(key, window_start, count)`; key = salted hash of IP
 
 ## 5. Data sources
@@ -46,6 +46,7 @@ Env: `DATABASE_URL` (required), `IP_HASH_SALT`, `NEXT_PUBLIC_SITE_URL`. See `.en
 - **Greenhouse** `boards-api.greenhouse.io/v1/boards/{x}/jobs?content=true` and **Ashby** `api.ashbyhq.com/posting-api/job-board/{x}`: 25+ boards. Keep tech roles that are remote and open to Europe, or located in Spain or Dubai. Ashby: use `workplaceType`, never `isRemote`.
 - Close ads missing from a *complete* fetch of that source/board. A failed or suspiciously small fetch (< 50 % of previous) closes nothing. Rerun = 0 inserted when nothing changed upstream.
 - **History** `data.arbetsformedlingen.se/annonser/historiska/`: 2016..2025 yearly, 2026-Q1..Q3. One zip at a time, stream, same field, dedupe by id, month = publication month, delete the zip after. Only `data/trends/` is committed. Same extractor as live ads.
+  **Verified fault in the source (2026-12-28):** the archive drops whole sentences from descriptions in 2020-01..2022-07 and 2023-01..2026-09. Checked on raw files: for 128 ads found both live and in 2026-Q3, archive text is 20 % shorter and Linux mentions fall 24 -> 4, Docker 16 -> 7, React 16 -> 15. Those months are `partial` with a reason. The UI must show them as such, must not compute rises/falls across a break, and must explain it on /trends and /methods.
 - `scrub.ts` removes emails, phone numbers and named-contact sentences before anything reaches the database.
 
 ## 6. GraphQL (`/api/graphql`, public)

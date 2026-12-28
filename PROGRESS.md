@@ -15,3 +15,4 @@ Rounds used: 0.
 - 12-28 13:40-14:00 Merged: simulator, API + parameterised metrics, ops tooling, design system, ingest. Real ingest on the main database: 3,749 live ads, Platsbanken 3128/3128, 0 duplicates, contact scan 0.
 - 12-28 13:57 Field variants scored by 3 fresh reviewers (overall): A 5, 6, 5.5; B 5, 5, 5; C 7, 7.5, 7. Chosen: C (skills queue at the line). Mandatory fixes: evidence/briefs/field-final.md.
 - 12-28 14:05 Phase 2 started: wt/design = p-field (/, /r), wt/p-jobs, wt/p-docs, wt/p-trends (after history), wt/ingest follow-up (more boards). wt/ops to be resumed after history (db:rebuild, eval sample, CI).
+- 12-28 14:10 History merged: 475,793 IT ads, 129 months (53 ok, 76 partial, 0 gap). Source cuts sentences from texts in 76 months; verified by the orchestrator on the raw 2026-Q3 file against the live API (see SPEC 5). Cache kept in /home/user/wt/history/evidence/history-cache.
