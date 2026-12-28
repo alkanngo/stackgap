@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { openedFromList } from "./back-link";
 import { MatchLine } from "./match-line";
 import { formatDate, jobPath, matchOf, placeOf, SOURCE_NAMES, type JobRow } from "./model";
+import { rememberPlace } from "./place";
 import { SaveButton } from "./save-button";
 
 /** The ad's skills: the ones you have in ink, the rest quieter and named as missing. */
@@ -44,7 +44,7 @@ export function JobRowItem({
   const match = matchOf(job.skills, mine);
   const headingId = `job-${job.id}`;
   return (
-    <li className="border-b border-hairline [content-visibility:auto] [contain-intrinsic-size:auto_9rem]">
+    <li data-job={job.id} className="border-b border-hairline">
       <article aria-labelledby={headingId}>
         <div className="split">
           {/* The whole block opens the ad: the title's link is stretched over it. */}
@@ -54,7 +54,10 @@ export function JobRowItem({
                 id={headingId}
                 href={jobPath(job.id)}
                 prefetch={false}
-                onClick={openedFromList}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  rememberPlace(job.id, jobPath(job.id), e.currentTarget.closest("li")!);
+                }}
                 data-number-source="ad title"
                 className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
               >

@@ -70,7 +70,8 @@ test("a visitor's own skills decide the numbers", async ({ page }) => {
   await expect(rows(page).filter({ hasText: "short of the line" })).toHaveCount(0);
 });
 
-test("more ads load, and going back from an ad keeps the place", async ({ page }) => {
+/** Loads a second page of the list and opens an ad from it; returns the way to check the place. */
+async function openFromSecondPage(page: Page) {
   await page.goto("/jobs?sort=newest");
   await ready(page);
   const first = await rows(page).count();
@@ -80,21 +81,52 @@ test("more ads load, and going back from an ad keeps the place", async ({ page }
   const target = titles(page)
     .nth(first + 2)
     .getByRole("link");
-  // off screen a row is not rendered and has no text: bring it in before reading it
   await target.scrollIntoViewIfNeeded();
   await expect(target).not.toHaveText("");
   const title = ((await target.textContent()) ?? "").trim();
-  const before = await page.evaluate(() => window.scrollY);
+  const top = () => target.evaluate((link) => link.getBoundingClientRect().top);
+  const before = await top();
+  const scrolled = await page.evaluate(() => window.scrollY);
   await target.click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
-  await page.getByRole("link", { name: "Jobs" }).last().click();
-  await expect(page).toHaveURL(/\/jobs\?sort=newest$/);
-  await expect(titles(page).nth(first + 2)).toBeInViewport();
-  await expect
-    .poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), before))
-    .toBeLessThan(200);
+  return async () => {
+    await expect(page).toHaveURL(/\/jobs\?sort=newest$/);
+    await expect(titles(page).nth(first + 2)).toHaveText(title);
+    await expect(titles(page).nth(first + 2)).toBeInViewport();
+    await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(50);
+    await expect
+      .poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), scrolled))
+      .toBeLessThan(200);
+  };
+}
+
+/** The ad's own link back to the list; the header has a link of the same name. */
+const backLink = (page: Page) => page.getByRole("main").getByRole("link", { name: "Jobs" });
+
+test("more ads load, and going back from an ad keeps the place", async ({ page }) => {
+  const expectSamePlace = await openFromSecondPage(page);
+  await backLink(page).click();
+  await expectSamePlace();
 });
+
+test("the browser's back button keeps the place too", async ({ page }) => {
+  const expectSamePlace = await openFromSecondPage(page);
+  await page.goBack();
+  await expectSamePlace();
+});
+
+// A reload drops everything the page held in memory, as a failed client navigation would.
+for (const way of ["the back link", "the back button"] as const) {
+  test(`after a full load of the ad, ${way} still returns to the place`, async ({ page }) => {
+    const expectSamePlace = await openFromSecondPage(page);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (way === "the back link") await backLink(page).click();
+    else await page.goBack();
+    await expectSamePlace();
+  });
+}
 
 test("an ad shows its skills, evidence, source and original", async ({ page }) => {
   // A stack without Python, so that the button starts unpressed.
