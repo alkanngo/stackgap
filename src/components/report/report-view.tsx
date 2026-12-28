@@ -1,4 +1,5 @@
 import { buttonClass } from "@/components/button";
+import { formatPercent } from "@/lib/format";
 import { Metric } from "@/components/metric";
 import type { ReportPayload } from "@/contract";
 import type { Report } from "@/server/reports";
@@ -112,8 +113,9 @@ export function ReportView({ report }: { report: Report }) {
             Try these skills now
           </a>
           <p className="max-w-prose text-sm text-ink-3">
-            An ad is over the line when the skills cover at least 70 % of what it asks for. Of{" "}
-            <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
+            An ad is over the line when the skills cover at least {formatPercent(70)} of what it
+            asks for. Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} />{" "}
+            live ads,{" "}
             <Metric
               id="report.count"
               params={{ id, count: "scored" }}
@@ -170,7 +172,7 @@ function Field({ id, payload }: { id: string; payload: ReportPayload }) {
                 <span className="sr-only"> ads cover </span>
               </span>
               <span data-number-source="definition" className="narrow block whitespace-nowrap">
-                <span className="max-md:hidden">{bandLabel(bucket)} %</span>
+                <span className="max-md:hidden">{formatPercent(bandLabel(bucket))}</span>
                 <span className="md:hidden">{bucket * 10}</span>
                 <span className="sr-only md:hidden"> to {bandLabel(bucket)} percent</span>
               </span>

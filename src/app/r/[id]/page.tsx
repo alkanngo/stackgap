@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { formatCount } from "@/components/metric";
+import { formatCount } from "@/lib/format";
 import { longDate, ReportView } from "@/components/report/report-view";
 import { findReport } from "@/server/reports";
 

@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { notFound } from "next/navigation";
-import { formatCount } from "@/components/metric";
+import { formatCount } from "@/lib/format";
 import { longDate } from "@/components/report/report-view";
 import { snapshot } from "@/components/report/snapshot";
 import { findReport } from "@/server/reports";
@@ -8,7 +8,7 @@ import { findReport } from "@/server/reports";
 export const dynamic = "force-dynamic";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "A frozen Stackgap report: ads over and short of the 70 % line";
+export const alt = "A frozen Stackgap report: ads over and short of the 70% line";
 
 const INK = "#121517";
 const OVER = "#bd3806";

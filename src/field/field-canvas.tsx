@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Direction } from "./hit";
-import { layoutField, type FieldLayout, type GroupKey } from "./layout";
+import {
+  layoutField,
+  TABLET_FROM,
+  WIDE_FROM,
+  type FieldLayout,
+  type GroupKey,
+  type Screen,
+} from "./layout";
 import type { FieldModel } from "./model";
 import { FieldRenderer, type FieldColors } from "./renderer";
 
@@ -13,8 +20,13 @@ const KEYS: Record<string, Direction> = {
   ArrowDown: "down",
 };
 
-/** Matches the `.field` breakpoint in globals.css. */
-const NARROW = "(max-width: 767px)";
+/** The same breakpoints as `.field` in globals.css. */
+const mode = () =>
+  window.matchMedia(`(min-width: ${WIDE_FROM}px)`).matches
+    ? "wide"
+    : window.matchMedia(`(min-width: ${TABLET_FROM}px)`).matches
+      ? "tablet"
+      : "phone";
 
 function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
@@ -27,8 +39,6 @@ function readColors(): FieldColors {
     surface: v("--surface"),
   };
 }
-
-type Box = { width: number; dpr: number; narrow: boolean };
 
 export type FieldCanvasProps = {
   model: FieldModel;
@@ -72,26 +82,24 @@ export function FieldCanvas({
   const help = useId();
   const [hover, setHover] = useState(-1);
   const [focused, setFocused] = useState(false);
-  const [box, setBox] = useState<Box | null>(null);
+  const [box, setBox] = useState<Screen | null>(null);
+  const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
 
   useLayoutEffect(() => {
     const element = host.current!;
     const field = new FieldRenderer(canvas.current!);
     renderer.current = field;
     field.setColors(readColors());
-    const narrow = window.matchMedia(NARROW);
     const measure = () => {
       const { width } = element.getBoundingClientRect();
       if (width < 1) return;
-      const next = {
+      const next: Screen = {
         width,
         dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
-        narrow: narrow.matches,
+        mode: mode(),
       };
       setBox((old) =>
-        old?.width === next.width && old.dpr === next.dpr && old.narrow === next.narrow
-          ? old
-          : next,
+        old?.width === next.width && old.dpr === next.dpr && old.mode === next.mode ? old : next,
       );
     };
     measure();
@@ -111,17 +119,16 @@ export function FieldCanvas({
     };
   }, []);
 
-  const layout = useMemo(
-    () => (box ? layoutField(model, box.width, box.dpr, box.narrow) : null),
-    [model, box],
-  );
-
   useLayoutEffect(() => {
-    if (!layout) return;
-    onLayout(layout);
+    if (!box || !renderer.current) return;
+    // those already over the line keep their places, so the new ones arrive beside them
+    const before = renderer.current.current;
+    const next = layoutField(model, box, before?.width === box.width ? before : null);
     const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    renderer.current?.setLayout(layout, model.zone, animate, () => onLand(model));
-  }, [layout, model, onLayout, onLand]);
+    setOwnLayout(next);
+    onLayout(next);
+    renderer.current.setLayout(next, model.zone, animate, () => onLand(model));
+  }, [box, model, onLayout, onLand]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;

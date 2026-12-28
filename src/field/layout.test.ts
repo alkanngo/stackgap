@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { GEOMETRY, layoutField, LINE_AT } from "./layout";
+import { layoutField, LINE_AT, THICK, type Mode } from "./layout";
 import { restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -47,17 +47,21 @@ function payload(ads: number): FieldPayload {
 
 const data = payload(3800);
 const stacks = [[], ["a"], ["a", "b", "c"], ["a", "b", "c", "d", "e", "f", "g", "h"]];
-const screens = [
-  { name: "320", width: 288, dpr: 2, narrow: true },
-  { name: "390", width: 358, dpr: 3, narrow: true },
-  { name: "1440", width: 1216, dpr: 1, narrow: false },
+const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
+  { name: "320", width: 288, dpr: 2, mode: "phone" },
+  { name: "390", width: 358, dpr: 3, mode: "phone" },
+  { name: "900", width: 828, dpr: 1, mode: "tablet" },
+  { name: "1440", width: 1216, dpr: 1, mode: "wide" },
 ];
 
-describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
-  const layouts = stacks.map((stack) => {
-    const model = fieldModel(data, stack);
-    return { model, layout: layoutField(model, width, dpr, narrow) };
-  });
+const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number]) => {
+  const model = fieldModel(data, stack);
+  return { model, layout: layoutField(model, { width, dpr, mode }) };
+};
+
+describe.each(screens)("layout at $name", (screen) => {
+  const { width, dpr } = screen;
+  const layouts = stacks.map((stack) => place(stack, screen));
 
   it("gives every ad one dot inside the field, none on top of another", () => {
     for (const { model, layout } of layouts) {
@@ -77,12 +81,11 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
   });
 
   it("puts ads over the line right of it, scored short ones left, unscored below", () => {
-    const main = GEOMETRY[narrow ? "narrow" : "wide"].main;
     for (const { model, layout } of layouts) {
       for (let i = 0; i < model.n; i++) {
-        if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(main);
+        if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(layout.main);
         else {
-          expect(layout.y[i]).toBeLessThan(main);
+          expect(layout.y[i]).toBeLessThan(layout.main);
           expect(layout.x[i]! > width * LINE_AT).toBe(model.zone[i] === ZONE.over);
         }
       }
@@ -92,10 +95,42 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
   it("keeps the dot size while most ads are short, and only shrinks it to fit", () => {
     const [none, one, three, all] = layouts.map((l) => l.layout.pitch);
     expect(one).toBe(none);
-    // most ads over the line: the narrow column there has to hold them all
     expect(three).toBeLessThanOrEqual(none!);
     expect(all).toBeLessThanOrEqual(none!);
   });
+
+  it("ends where the masses end", () => {
+    for (const { model, layout } of layouts) {
+      const lowest = Math.max(
+        ...model.zone
+          .keys()
+          .filter((i) => model.zone[i] !== ZONE.unscored)
+          .map((i) => layout.y[i]!),
+      );
+      expect(layout.main - lowest).toBeLessThan(24);
+    }
+  });
+
+  it("pushes those over the line outwards in their dot row, newcomers at the line", () => {
+    const { layout } = layouts[2]!;
+    const more = fieldModel(data, ["a", "b", "c", "d"]);
+    const next = layoutField(more, { width, dpr, mode: screen.mode }, layout);
+    expect(next.overRows.flat().sort()).toEqual([...more.over].sort());
+    layout.overRows.forEach((row, r) => {
+      const stay = row.filter((i) => more.zone[i] === ZONE.over);
+      expect(next.overRows[r]!.slice(next.overRows[r]!.length - stay.length)).toEqual(stay);
+    });
+    const lengths = next.overRows.map((row) => row.length);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2);
+  });
+});
+
+it("builds the block over the line as tall as a bar, growing outwards", () => {
+  const { model, layout } = place(["a", "b", "c"], screens[3]!);
+  const first = layout.overRows.map((row) => [layout.x[row[0]!], layout.y[row[0]!]]);
+  expect(model.over.length).toBeGreaterThan(THICK);
+  expect(new Set(first.map(([x]) => x)).size).toBe(1);
+  expect(layout.x[layout.overRows[0]![1]!]).toBeGreaterThan(first[0]![0]!);
 });
 
 describe("the groups", () => {

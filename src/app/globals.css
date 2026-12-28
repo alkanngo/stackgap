@@ -151,86 +151,164 @@
     left: -0.75px;
   }
   /*
-   * The dot field. The heights are GEOMETRY in src/field/layout.ts: fixed, so
-   * that nothing below moves when the stack changes.
+   * The dot field. Its height follows from the number of ads and the pitch, so
+   * that nothing moves when the dots arrive or the stack changes. The breakpoints
+   * and `--cols` are MODES in src/field/layout.ts.
    */
+  .stage {
+    position: relative;
+    container-type: inline-size;
+  }
+  .words {
+    padding-top: 1rem;
+    min-width: 0;
+  }
   .field {
-    --head: 3rem;
-    --row: 4.5rem;
-    --main: 50rem;
-    height: calc(var(--main) + 11.875rem);
+    --cols: 34;
+    --qcols: 50;
+    --pmax: 9px;
+    --gap: 6px;
+    --p: min(var(--pmax), calc((70cqw - var(--gap)) / var(--cols)));
+    --head: 148px;
+    --row: calc(60px + 5 * var(--p));
+    --rest: calc(var(--head) + 5 * var(--row) + 10px);
+    --quiet-head: 64px;
+    --main: calc(var(--rest) + 114px + (var(--scored) / var(--cols) + 2) * var(--p));
+    height: calc(
+      var(--main) + var(--quiet-head) + (var(--unscored) / var(--qcols) + 1) * var(--p) + 4px
+    );
     isolation: isolate;
   }
   .field-line {
     top: 0;
-    height: var(--main);
+    height: var(--foot, var(--main));
     z-index: -1;
+  }
+  .hero {
+    position: absolute;
+    top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .hero-short {
+    right: calc(30% + var(--gap) + 0.375rem);
+    align-items: flex-end;
+    text-align: right;
+  }
+  .hero-over {
+    left: calc(70% + var(--gap) + 0.125rem);
+    right: 0;
+    align-items: flex-start;
+  }
+  .field-how {
+    position: absolute;
+    right: calc(30% + var(--gap));
+    top: calc(var(--head) - 56px);
   }
   .field-row {
     position: absolute;
     left: 0;
+    width: calc(70% - var(--gap));
     top: calc(var(--head) + var(--slot) * var(--row));
     display: flex;
+    justify-content: flex-end;
     align-items: center;
-    width: 70%;
-    padding-right: 0.5rem;
     pointer-events: none;
   }
+  .field-pill {
+    max-width: 18rem;
+  }
+  .field-caption {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(70% - var(--gap));
+    text-align: right;
+    pointer-events: none;
+    line-height: 1.4;
+  }
   .field-quiet {
-    top: var(--main);
+    top: var(--foot, var(--main));
+    transition: top 660ms cubic-bezier(0.65, 0, 0.35, 1);
   }
   .over-column {
     position: absolute;
     top: 0;
-    left: calc(70% + 0.375rem);
+    left: calc(70% + var(--gap));
     right: 0;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 640px) {
     .field {
-      --row: 3.25rem;
-      --main: 40rem;
-      height: calc(var(--main) + 9.375rem);
-    }
-    .over-column {
-      left: calc(70% + 0.625rem);
+      --cols: 60;
+      --qcols: 86;
     }
   }
-  /* fades at the right edge, so that a cut-off chip reads as "there is more" */
-  .scroll-row {
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
-  }
-  .scroll-row[data-scrolled="true"] {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 2rem,
-      #000 calc(100% - 2rem),
-      transparent
-    );
-  }
-  .split {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
-  }
-  .short-side {
-    padding-right: clamp(0.625rem, 2vw, 1.5rem);
+  .chips {
+    display: flex;
     min-width: 0;
+    height: 3.25rem;
+    margin: 0.25rem -0.25rem 0;
+    padding: 0.25rem 2rem 0.25rem 0.25rem;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
   }
-  .over-side {
-    padding-left: clamp(0.625rem, 2vw, 1.5rem);
-    min-width: 0;
+  @media (max-width: 1179px) {
+    .chips {
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    }
+    .chips[data-scrolled="true"] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 2rem,
+        #000 calc(100% - 2rem),
+        transparent
+      );
+    }
   }
-  /* Opaque blocks that must cross the rule, such as dialogs and tables. */
-  .across {
-    background: var(--surface);
-  }
-  .wide {
-    font-stretch: 118%;
-    letter-spacing: -0.012em;
-  }
-  .narrow {
-    font-stretch: 82%;
+  @media (min-width: 1180px) {
+    .words {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      left: 0;
+      width: 21rem;
+    }
+    .field {
+      --cols: 84;
+      --qcols: 121;
+      --pmax: 10px;
+      --gap: 10px;
+      --head: 216px;
+      --row: 62px;
+      --rest: 540px;
+      --quiet-head: 40px;
+    }
+    .field-how {
+      top: calc(var(--head) - 40px);
+    }
+    .field-row {
+      height: calc(5 * var(--px, var(--p)));
+    }
+    /* beside its own dots: the bar's length and a little air from the line */
+    .field-pill {
+      /* never over the words at the left */
+      max-width: min(
+        18rem,
+        calc(70cqw - var(--gap) - 22rem - var(--bar) * var(--px, var(--p)) - 10px)
+      );
+      transform: translateX(calc(-1 * (var(--bar) * var(--px, var(--p)) + 10px)));
+    }
+    .chips {
+      height: 6.5rem;
+      padding-right: 0.25rem;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      overflow-y: auto;
+    }
   }
 }
 
