@@ -5,6 +5,7 @@ import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { EmptyState } from "@/components/states";
 import { JobRowItem } from "./job-row";
+import { useRestorePlace } from "./place";
 import type { JobRow } from "./model";
 import { SaveNote } from "./save-note";
 import { useSavedJobs } from "./use-saved";
@@ -20,6 +21,7 @@ export function SavedList({
   mineList: readonly string[];
 }) {
   const current = useSavedJobs(initial).data;
+  useRestorePlace(current);
   const [shown, setShown] = useState(current);
   const fresh = current.filter((j) => !shown.some((s) => s.id === j.id));
   if (fresh.length) setShown([...fresh, ...shown]);

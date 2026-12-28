@@ -98,7 +98,7 @@ describe("job page", () => {
 
   it("takes an ad over the line when a missing skill is added, and back", async () => {
     // A stack of the test's own: the example stack changes with the data.
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["react"] }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
     page(<JobDetail job={job} saved={[]} />);
     expect(screen.getByText("short of the line")).toBeTruthy();
     const go = screen.getByRole("button", { name: "I have it: Go" });

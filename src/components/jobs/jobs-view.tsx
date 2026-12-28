@@ -3,7 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -22,6 +22,7 @@ import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { Metric } from "@/components/metric";
 import { fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
+import { useRestorePlace } from "./place";
 import {
   dependsOnSkills,
   jobsHref,
@@ -334,6 +335,10 @@ function List({
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage]);
+
+  const canLoad = hasNextPage && !isFetchingNextPage && !isError && !isPlaceholderData;
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  useRestorePlace(jobs, canLoad ? loadMore : undefined);
 
   const retry = (
     <Button onClick={() => (query.data ? fetchNextPage() : query.refetch())}>Try again</Button>
