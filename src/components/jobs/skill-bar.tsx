@@ -14,31 +14,56 @@ export function inBarOrder<S extends { slug: string }>(
 const LINE = 70;
 
 /** How wide a block has to be for a name of this length, at 8 px a letter. */
-function fits(name: string) {
-  if (name.length <= 6) return { px: 64, show: "@min-[4rem]:block", hide: "@min-[4rem]:hidden" };
-  if (name.length <= 12) return { px: 112, show: "@min-[7rem]:block", hide: "@min-[7rem]:hidden" };
-  if (name.length <= 20)
-    return { px: 176, show: "@min-[11rem]:block", hide: "@min-[11rem]:hidden" };
-  return { px: 256, show: "@min-[16rem]:block", hide: "@min-[16rem]:hidden" };
-}
+const nameWidth = (name: string) => 8 * name.length + 12;
+
+/** Narrower blocks than this have no room for a number under them either. */
+const NUMBER_WIDTH = 16;
 
 /** The share of the bar that a block's label may use: all of it, or the wider side of the line. */
 const labelRoom = (start: number, end: number) =>
   start < LINE && end > LINE ? Math.max(LINE - start, end - LINE) : end - start;
 
-/** True when every block has room for its name in a bar of `width` px, so no number shows. */
-export function allNamed(
-  skills: readonly JobRowSkill[],
-  mine: ReadonlySet<string>,
-  total: number,
-  width: number,
-) {
-  let at = 0;
-  return inBarOrder(skills, mine).every((s) => {
-    const start = (100 * at) / total;
-    at += WEIGHT[s.requirement];
-    return (labelRoom(start, (100 * at) / total) / 100) * width >= fits(s.name).px;
-  });
+/**
+ * Labels the blocks under it in one way, whatever the width: every block by name if all names
+ * fit; else every block by number; and where blocks are too narrow for numbers, none, with the
+ * legend in two groups. Container queries decide, so the first paint is already right.
+ */
+export function BarLabels({
+  skills,
+  mine,
+  total,
+  children,
+}: {
+  skills: readonly JobRowSkill[];
+  mine: ReadonlySet<string>;
+  total: number;
+  children: React.ReactNode;
+}) {
+  const ordered = inBarOrder(skills, mine);
+  const before = (i: number) => ordered.slice(0, i).reduce((w, s) => w + WEIGHT[s.requirement], 0);
+  const named = Math.max(
+    ...ordered.map((s, i) => {
+      const room = labelRoom((100 * before(i)) / total, (100 * before(i + 1)) / total);
+      return Math.ceil((100 * nameWidth(s.name)) / room);
+    }),
+  );
+  const thinnest = Math.min(...skills.map((s) => WEIGHT[s.requirement]));
+  const bare = Math.min(named, Math.ceil((NUMBER_WIDTH * total) / thinnest));
+  // Numbers share one row where the blocks are wide enough not to crowd them.
+  const level = Math.ceil((24 * total) / thinnest);
+  const id = `bar-${named}-${bare}-${level}`;
+  const k = `.${id}`;
+  const noNumbers = `${k} [data-block-number],${k} [data-chip]{display:none}${k} [data-swatch]{display:block}${k} [data-bar-space]{padding-bottom:.75rem}`;
+  return (
+    <div className={`@container/match ${id}`}>
+      <style href={id} precedence="bar">
+        {`@container match (width >= ${level}px){${k} [data-block-number]{margin-top:.625rem}}` +
+          `@container match (width >= ${named}px){${k} [data-block-name]{display:block}${noNumbers}}` +
+          `@container match (width < ${bare}px){${noNumbers}${k} [data-group]{display:block;width:100%}${k} [data-group-name]{display:block}${k} [data-group] ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem}}`}
+      </style>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -73,12 +98,11 @@ function BlockLabel({
       : through || (start >= LINE && start < LINE + 3)
         ? "left-0.5"
         : "left-1/2 -translate-x-1/2";
-  const { show, hide } = fits(name);
   return (
-    <span className="@container absolute inset-y-0 flex items-center justify-center" style={box}>
+    <span className="absolute inset-y-0 flex items-center justify-center" style={box}>
       <span
         data-block-name
-        className={`relative z-10 hidden px-1 text-xs font-semibold whitespace-nowrap ${show} ${
+        className={`relative z-10 hidden px-1 text-xs font-semibold whitespace-nowrap ${
           held ? "text-surface" : "text-ink-2"
         }`}
       >
@@ -90,7 +114,7 @@ function BlockLabel({
         // Below the line's end, in two rows, so that narrow blocks do not collide.
         className={`narrow absolute top-full text-xs leading-none font-semibold text-ink ${
           number % 2 ? "mt-2.5" : "mt-6"
-        } ${lean} ${hide}`}
+        } ${lean}`}
       >
         {number}
       </span>

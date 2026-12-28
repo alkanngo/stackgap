@@ -185,12 +185,22 @@ describe("job page", () => {
     expect(all("[data-legend] li")).toEqual(["1Go", "2Python"]);
   });
 
+  it("lists held and lacking skills apart in the legend, for bars too thin for numbers", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
+    const { container } = page(<JobDetail job={job} saved={[]} />);
+    expect(
+      [...container.querySelectorAll("[data-legend] [data-group]")].map((g) => g.textContent),
+    ).toEqual(["You have1Go", "You lack2Python"]);
+  });
+
   it("says whose skills these are, and offers the visitor to start with their own", () => {
     page(<JobDetail job={job} saved={[]} />);
-    expect(screen.getByText(/^Matched against an example stack:/).textContent).toContain("Python");
+    expect(screen.getByText(/^Example stack:/).textContent).toContain("Python");
+    // The sixth skill of the example stack is counted on a phone and still read out.
+    expect(screen.getByText(/^Example stack:/).textContent).toContain("Test automation +3");
     fireEvent.click(screen.getByRole("button", { name: "Start with mine" }));
     expect(push).toHaveBeenCalledWith("/");
-    expect(screen.getByText(/^Matched against your skills:/).textContent).toContain("none yet");
+    expect(screen.getByText(/^Your skills:/).textContent).toContain("none yet");
   });
 
   it("links the original ad without handing it a window", () => {
