@@ -7,19 +7,22 @@ export interface Reply {
   body: string;
 }
 
+export function formatBody(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    // Not JSON (a proxy's error page, say): show it as it is.
+    return text;
+  }
+}
+
 export async function runQuery(query: string, url = "/api/graphql"): Promise<Reply> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ query }),
   });
-  const text = await response.text();
-  let body = text;
-  try {
-    body = JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    // Not JSON (a proxy's error page, say): show it as it is.
-  }
+  const body = formatBody(await response.text());
   const wait = Number(response.headers.get("retry-after"));
   return { status: response.status, retryAfter: wait > 0 ? wait : null, body };
 }
