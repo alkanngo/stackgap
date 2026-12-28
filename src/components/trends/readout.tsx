@@ -4,7 +4,6 @@ import { Button } from "@/components/button";
 import { Metric } from "@/components/metric";
 import type { Line } from "./chart";
 import { Mark } from "./mark";
-import { ParamMetric } from "./metric";
 import { monthName, percent, shareAt, type Month } from "./model";
 
 /** The figures of one month, next to the same skills in the ads that are open today. */
@@ -112,21 +111,22 @@ export function Readout({
                             ≥{" "}
                           </span>
                         )}
-                        <ParamMetric
+                        <Metric
                           id="trend.month.share"
                           params={params}
                           value={share}
                           format={percent}
                         />
                       </span>
-                      <span className="block text-xs text-ink-3">
-                        <ParamMetric id="trend.month.ads" params={params} value={adsAt} /> ads
+                      <span className="block text-xs whitespace-nowrap text-ink-3">
+                        <Metric id="trend.month.ads" params={params} value={adsAt} />{" "}
+                        {adsAt === 1 ? "ad" : "ads"}
                       </span>
                     </>
                   )}
                 </td>
                 <td className="border-l border-ink py-2 pl-2 text-right align-top text-base">
-                  <ParamMetric
+                  <Metric
                     id="trend.live.share"
                     params={{ skill: series.slug }}
                     value={live}
@@ -141,12 +141,7 @@ export function Readout({
       <p className="mt-2 text-xs text-ink-3">
         {month.total !== null && (
           <>
-            Of{" "}
-            <ParamMetric
-              id="trend.month.total"
-              params={{ month: month.month }}
-              value={month.total}
-            />{" "}
+            Of <Metric id="trend.month.total" params={{ month: month.month }} value={month.total} />{" "}
             ads published that month.{" "}
           </>
         )}

@@ -9,7 +9,6 @@ import {
   DocSection,
   Entry,
   Ledger,
-  Sub,
   type Contents,
 } from "@/components/docs/layout";
 import { MatchLine } from "@/components/docs/match-line";
@@ -17,8 +16,10 @@ import { MetricList } from "@/components/docs/metric-list";
 import { loadMethodsData } from "@/components/docs/methods-data";
 import { readQuality } from "@/components/docs/quality";
 import { pageMetadata } from "@/components/docs/site";
-import { Fixed, formatDay, formatInstant, QueryValue } from "@/components/docs/values";
+import { Fixed, formatDay, formatInstant } from "@/components/docs/values";
 import { Metric } from "@/components/metric";
+import { formatPercent } from "@/lib/format";
+import { Figure } from "@/components/page-header";
 import { HALF_WEIGHT, SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
 import { BOARDS } from "@/ingest/boards";
 import { EXTRACTOR_VERSION } from "@/lib/extract";
@@ -80,15 +81,18 @@ export default async function MethodsPage() {
       <DocHeader
         title="Methods"
         contents={CONTENTS}
-        aside={
-          data.sources[0]?.last ? (
-            <p>
-              Data from{" "}
-              <time dateTime={String(data.sources[0].last)}>
-                {formatDay(String(data.sources[0].last))}
-              </time>
-            </p>
-          ) : null
+        figure={
+          <Figure value={<Fixed source="SPEC.md, the line">{formatPercent(70)}</Fixed>} tone="over">
+            <p>is the line</p>
+            {data.sources[0]?.last && (
+              <p className="text-sm font-normal text-ink-3">
+                Data from{" "}
+                <time dateTime={String(data.sources[0].last)}>
+                  {formatDay(String(data.sources[0].last))}
+                </time>
+              </p>
+            )}
+          </Figure>
         }
       >
         <p>
@@ -122,15 +126,15 @@ export default async function MethodsPage() {
             <Entry term="Match">
               The share of an ad&apos;s skill weight that your skills cover.
             </Entry>
-            <Entry term="Over the line" value={<span className="text-over">70 %</span>}>
-              A match of 70 % or more. The vertical rule on every page marks it.
+            <Entry term="Over the line" value={<span className="text-over">70%</span>}>
+              A match of 70% or more. The vertical rule on every page marks it.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
             </Entry>
             <Entry term="No score" value={<Metric id="ads.unscored" value={totals.unscored} />}>
               Live ads with fewer than 2 skills: there is too little to compare. That is{" "}
-              <Fixed source="ads.unscored / ads.live">{unscoredShare} %</Fixed> of them.
+              <Fixed source="ads.unscored / ads.live">{unscoredShare}%</Fixed> of them.
             </Entry>
           </Ledger>
         }
@@ -151,11 +155,11 @@ export default async function MethodsPage() {
                   <>
                     With <span data-number-source="skill names">{stackNames}</span>:{" "}
                     <strong>
-                      <QueryValue
+                      <Metric
                         id="job.match"
                         params={exampleParams(stack)}
                         value={example.before}
-                        format={(v) => `${v}\u00a0%`}
+                        format={formatPercent}
                       />
                     </strong>
                     , short of the line.
@@ -170,11 +174,11 @@ export default async function MethodsPage() {
                   <>
                     Add <span data-number-source="skill names">{name(example.added)}</span>:{" "}
                     <strong className="text-over">
-                      <QueryValue
+                      <Metric
                         id="job.match"
                         params={exampleParams([...stack, example.added])}
                         value={example.after}
-                        format={(v) => `${v}\u00a0%`}
+                        format={formatPercent}
                       />
                     </strong>
                     , over the line.
@@ -238,7 +242,7 @@ export default async function MethodsPage() {
           the ad, with the weights above.
         </p>
         <p>
-          An ad is over the line at 70 % or more. The comparison is done in whole numbers (the
+          An ad is over the line at 70% or more. The comparison is done in whole numbers (the
           weights doubled), so an ad that sits exactly on the line counts as over it, with no
           rounding.
         </p>
@@ -246,7 +250,39 @@ export default async function MethodsPage() {
 over   = scored && 10 * have >= 7 * total`}</Code>
       </DocSection>
 
-      <DocSection id="next" title="Next best skill">
+      <DocSection
+        id="next"
+        title="Next best skill"
+        note={
+          next && (
+            <>
+              <p>Next for the example stack</p>
+              <p
+                className="wide mt-1 text-xl font-bold text-ink wrap-break-word"
+                data-number-source="skill name"
+              >
+                {next.name}
+              </p>
+              <p className="mt-1 text-ink-2">
+                {next.basis === "line" ? (
+                  <>
+                    moves{" "}
+                    <Metric
+                      id="stack.moved"
+                      params={{ skills: stack, skill: next.slug }}
+                      value={next.moved}
+                      className="font-bold text-over"
+                    />{" "}
+                    more ads over the line.
+                  </>
+                ) : (
+                  "moves no ad over the line; it gives the largest gain in match."
+                )}
+              </p>
+            </>
+          )
+        }
+      >
         <p>
           Of the skills you do not have, the one that would move the most scored ads from short of
           the line to over it. Ties go to the larger total gain in match, then to the name first in
@@ -256,22 +292,8 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         {next && (
           <p>
             For the example stack (<span data-number-source="skill names">{stackNames}</span>),{" "}
-            <QueryValue id="stack.over" params={{ skills: stack }} value={next.over} /> ads are over
-            the line today. The next best skill is{" "}
-            <strong data-number-source="skill name">{next.name}</strong>
-            {next.basis === "line" ? (
-              <>
-                , which moves{" "}
-                <QueryValue
-                  id="stack.moved"
-                  params={{ skills: stack, skill: next.slug }}
-                  value={next.moved}
-                />{" "}
-                more over it.
-              </>
-            ) : (
-              ". It moves no ad over the line; it gives the largest gain in match."
-            )}
+            <Metric id="stack.over" params={{ skills: stack }} value={next.over} /> ads are over the
+            line today.
           </p>
         )}
         <p>
@@ -284,10 +306,25 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         id="reading"
         title="How ads are read"
         note={
-          <p>
-            Extractor version <Fixed source="src/lib/extract">{EXTRACTOR_VERSION}</Fixed>. The same
-            input always gives the same result.
-          </p>
+          <>
+            <p>
+              Extractor version <Fixed source="src/lib/extract">{EXTRACTOR_VERSION}</Fixed>. The
+              same input always gives the same result.
+            </p>
+            <h3 className="mt-6 font-semibold text-ink">The list of skills</h3>
+            {SKILL_CATEGORIES.map((category) => (
+              <details key={category} className="border-b border-hairline">
+                <summary className="flex min-h-11 cursor-pointer items-center text-ink">
+                  {categoryName(category)}
+                </summary>
+                <p className="pb-3 text-ink-2" data-number-source="skill names">
+                  {TAXONOMY.filter((s) => s.category === category)
+                    .map((s) => s.name)
+                    .join(", ")}
+                </p>
+              </details>
+            ))}
+          </>
         }
       >
         <p>
@@ -315,20 +352,6 @@ over   = scored && 10 * have >= 7 * total`}</Code>
             details removed. The rest of the ad text is discarded.
           </li>
         </ul>
-        <Sub title="The list of skills">
-          {SKILL_CATEGORIES.map((category) => (
-            <details key={category} className="border-b border-hairline">
-              <summary className="flex min-h-11 cursor-pointer items-center">
-                {categoryName(category)}
-              </summary>
-              <p className="pb-3 text-sm text-ink-2" data-number-source="skill names">
-                {TAXONOMY.filter((s) => s.category === category)
-                  .map((s) => s.name)
-                  .join(", ")}
-              </p>
-            </details>
-          ))}
-        </Sub>
       </DocSection>
 
       <DocSection
@@ -356,7 +379,7 @@ over   = scored && 10 * have >= 7 * total`}</Code>
                   {s.boards !== null && (
                     <>
                       Boards with live ads:{" "}
-                      <QueryValue
+                      <Metric
                         id="boards.live.source"
                         params={{ source: s.source }}
                         value={s.boards}
@@ -368,7 +391,7 @@ over   = scored && 10 * have >= 7 * total`}</Code>
                   {s.last === null ? (
                     "never"
                   ) : (
-                    <QueryValue
+                    <Metric
                       id="ingest.last.source"
                       params={{ source: s.source }}
                       value={String(s.last)}
@@ -441,9 +464,8 @@ over   = scored && 10 * have >= 7 * total`}</Code>
             query (<code>npm run verify:numbers</code>).
           </p>
         }
-      >
-        <MetricList />
-      </DocSection>
+        wide={<MetricList />}
+      />
 
       <Evaluation quality={quality} />
 
@@ -453,15 +475,7 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         wide={
           <Ledger testId="known-faults">
             {KNOWN_FAULTS.map((fault) => (
-              <Entry
-                key={fault.id}
-                term={fault.title}
-                value={
-                  fault.id === "unscored" && (
-                    <Fixed source="ads.unscored / ads.live">{unscoredShare} %</Fixed>
-                  )
-                }
-              >
+              <Entry key={fault.id} term={fault.title} words value={fault.area}>
                 <p data-number-source="documented limitation">{fault.detail}</p>
                 {fault.id === "unscored" && (
                   <p>
@@ -475,48 +489,41 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         }
       />
 
-      <DocSection id="privacy" title="Privacy">
-        <p>There are no accounts, no analytics and no third-party scripts.</p>
-        <dl className="space-y-3">
-          <div>
-            <dt className="font-semibold">In your browser</dt>
-            <dd className="max-w-prose text-ink-2">
+      <DocSection
+        id="privacy"
+        title="Privacy"
+        wide={
+          <Ledger>
+            <Entry term="In your browser" words value="Your skills">
               The skills you pick are kept in local storage under <code>stackgap:simulator:v1</code>
               . They are sent to the server only as part of the questions the page asks, such as
               which jobs match.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">The cookie</dt>
-            <dd className="max-w-prose text-ink-2">
+            </Entry>
+            <Entry term="The cookie" words value="A random id">
               <code>sg_visitor</code> holds a random id so that saved jobs can be found again. It is
               set the first time you save a job, not before, is not readable by scripts and lasts a
               year. The database stores that id with the ids of the saved ads.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">Reports</dt>
-            <dd className="max-w-prose text-ink-2">
+            </Entry>
+            <Entry term="Reports" words value="Skills and counts">
               A shared report stores the chosen skills and the numbers at that moment, with no id of
               yours. Anyone who has its link can read it.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">Request limits</dt>
-            <dd className="max-w-prose text-ink-2">
+            </Entry>
+            <Entry term="Request limits" words value="A hashed address">
               To limit request rates, a keyed hash of your IP address is counted in the database and
               deleted after about two hours. The address itself is not stored. A host may keep its
               own server logs.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">About the ads</dt>
-            <dd className="max-w-prose text-ink-2">
+            </Entry>
+            <Entry term="About the ads" words value="No contact details">
               Full ad texts are not stored. Email addresses, phone numbers and sentences naming a
               contact person are removed before anything is saved.
-            </dd>
-          </div>
-        </dl>
+            </Entry>
+          </Ledger>
+        }
+      >
+        <p>
+          There are no accounts, no analytics and no third-party scripts. What is kept is named past
+          the line.
+        </p>
       </DocSection>
     </main>
   );

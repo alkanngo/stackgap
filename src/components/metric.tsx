@@ -1,25 +1,24 @@
-const integer = new Intl.NumberFormat("en-GB");
+import { formatCount } from "@/lib/format";
+import type { MetricParams } from "@/lib/metrics/bind";
 
-export function formatCount(n: number): string {
-  return integer.format(n);
-}
+export { formatCount };
 
 /**
- * Every number in the UI goes through here. `id` names the query in
- * src/lib/metrics/registry.ts; `data-value` is the raw, unformatted value.
+ * Every number from the database goes through here. `id` names the query in
+ * src/lib/metrics/registry.ts and `params` what verify:numbers passes to it;
+ * `data-value` is the raw, unformatted value.
  */
-export function Metric({
+export function Metric<Value extends number | string>({
   id,
   params,
   value,
-  format = formatCount,
+  format,
   className,
 }: {
   id: string;
-  /** For a parameterised query: what verify:numbers passes to it. */
-  params?: Record<string, unknown>;
-  value: number;
-  format?: (value: number) => string;
+  params?: MetricParams;
+  value: Value;
+  format?: (value: Value) => string;
   className?: string;
 }) {
   return (
@@ -30,7 +29,7 @@ export function Metric({
       data-value={value}
       className={className}
     >
-      {format(value)}
+      {format ? format(value) : typeof value === "number" ? formatCount(value) : value}
     </data>
   );
 }

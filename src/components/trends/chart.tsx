@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPercent } from "@/lib/format";
 import { Mark } from "./mark";
 import {
   axis,
@@ -104,12 +105,14 @@ export function TrendChart({
             <div
               key={s.from}
               data-span={s.status}
-              className="absolute bottom-1.5 text-center"
+              className="@container absolute bottom-1.5 text-center"
               style={{ left: `${((s.from - from) / n) * 100}%`, width: `${width}%` }}
             >
               {width >= 17 && (
                 <span
-                  className={`narrow block ${s.status === "ok" ? "font-semibold" : "text-ink-3"}`}
+                  className={`narrow hidden @min-[3.25rem]:block ${
+                    s.status === "ok" ? "font-semibold" : "text-ink-3"
+                  }`}
                 >
                   {SPAN_WORD[s.status]}
                 </span>
@@ -157,7 +160,7 @@ export function TrendChart({
               className="absolute left-0 -translate-y-1/2 text-ink-3"
               style={{ width: "calc(var(--y) - 0.375rem)", textAlign: "right" }}
             >
-              {Math.round(t * 100)}%
+              {formatPercent(Math.round(t * 100))}
             </span>
             <span
               className={`absolute right-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
@@ -265,16 +268,22 @@ export function TrendChart({
 
       <div
         aria-hidden="true"
-        className={styles.plot}
+        className={`${styles.plot} @container`}
         style={{ top: "auto", bottom: 0, height: "var(--bottom)" }}
       >
         {years.map((i, k) => {
           const label = n > 30 ? months[i]!.month.slice(0, 4) : monthName(months[i]!.month);
-          const sparse = n > 60 && k % 2 === 1;
+          // By the width of the plot: every year, every second one, or every fourth.
+          const room =
+            n <= 60 || k % 4 === 0
+              ? ""
+              : k % 2
+                ? "hidden @min-[23rem]:block"
+                : "hidden @min-[11rem]:block";
           return (
             <span
               key={i}
-              className={`absolute top-1.5 text-ink-3 ${sparse ? "hidden md:block" : ""}`}
+              className={`absolute top-1.5 text-ink-3 ${room}`}
               style={{ left: `${((i - from) / n) * 100}%` }}
             >
               {label}

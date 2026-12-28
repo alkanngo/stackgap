@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPercent } from "@/lib/format";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/button";
@@ -101,8 +102,8 @@ export function FilterForm({
       {/* A real checkbox, so the filters open on a narrow screen without script. */}
       <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
       <div className="split border-t border-hairline pt-4 peer-focus-visible:[&_[for=more-filters]]:outline-2">
-        <div className="short-side flex gap-2">
-          <label className="min-w-0 flex-1">
+        <div className="short-side flex flex-wrap content-start gap-2">
+          <label className="min-w-32 flex-1">
             <span className="sr-only">Title or company</span>
             <input
               type="search"
@@ -114,7 +115,10 @@ export function FilterForm({
               className={`${FIELD} min-h-12 px-3 placeholder:text-ink-3`}
             />
           </label>
-          <button type="submit" className={`${buttonClass("solid")} min-h-12 px-3!`}>
+          <button
+            type="submit"
+            className={`${buttonClass("solid")} min-h-12 px-3! max-[359px]:w-full`}
+          >
             Search
           </button>
         </div>
@@ -128,9 +132,7 @@ export function FilterForm({
               onChange={(e) => set("over", e.target.checked ? "1" : "")}
               className="size-5 shrink-0 accent-(--over)"
             />
-            <span>
-              Over<span className="max-sm:sr-only"> the line</span> only
-            </span>
+            <span>Over the line only</span>
           </label>
         </div>
       </div>
@@ -150,7 +152,7 @@ export function FilterForm({
       </div>
 
       <div className="split pt-3 max-md:hidden max-md:peer-checked:grid">
-        <div className="short-side grid grid-cols-1 content-start gap-2.5 min-[30rem]:grid-cols-2 md:grid-cols-4">
+        <div className="short-side grid grid-cols-1 content-start gap-2.5 min-[30rem]:grid-cols-2 lg:grid-cols-4">
           <Select label="Source" name="source" value={params.source ?? ""} onChange={set}>
             <option value="">Any source</option>
             {(Object.keys(SOURCE_NAMES) as Source[]).map((s) => (
@@ -196,7 +198,9 @@ export function FilterForm({
             {[...new Set([...MIN_MATCH_STEPS, ...(params.min ? [params.min] : [])])]
               .sort((a, b) => a - b)
               .map((m) => (
-                <option key={m} value={m}>{`${m}%`}</option>
+                <option key={m} value={m}>
+                  {formatPercent(m)}
+                </option>
               ))}
           </Select>
         </div>

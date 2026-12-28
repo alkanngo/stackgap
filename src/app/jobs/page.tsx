@@ -8,7 +8,7 @@ import { listSkills } from "@/server/skills";
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const description =
-  "Live tech job ads, each drawn against the 70 % line with your skills. Filter, save and open the original ad.";
+  "Live tech job ads, each drawn against the 70% line with your skills. Filter, save and open the original ad.";
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = parseParams(await searchParams);

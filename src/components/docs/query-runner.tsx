@@ -27,61 +27,65 @@ export function QueryRunner() {
         : "Run the query to see the reply.";
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        run.mutate(query);
-      }}
-      className="space-y-3"
-    >
-      <SegmentedFilter
-        legend="Example"
-        name="example"
-        value={example}
-        onChange={choose}
-        options={EXAMPLES.map((e) => ({ value: e.id, label: e.label }))}
-      />
-      <label className="block text-sm font-semibold" htmlFor="query">
-        Query (editable)
-      </label>
-      <textarea
-        id="query"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            run.mutate(query);
-          }
+    <div className="md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate(query);
         }}
-        rows={12}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoComplete="off"
-        autoCorrect="off"
-        className="block w-full resize-y rounded-control border border-edge bg-raised p-3 font-mono text-base md:text-sm"
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="solid" disabled={run.isPending || query.trim() === ""}>
-          Run query
-        </Button>
-        <Button variant="quiet" onClick={() => choose(example)}>
-          Reset
-        </Button>
+        className="min-w-0 space-y-3 md:pr-6"
+      >
+        <SegmentedFilter
+          legend="Example"
+          name="example"
+          value={example}
+          onChange={choose}
+          options={EXAMPLES.map((e) => ({ value: e.id, label: e.label }))}
+        />
+        <label className="block text-sm font-semibold" htmlFor="query">
+          Query (editable)
+        </label>
+        <textarea
+          id="query"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              run.mutate(query);
+            }
+          }}
+          rows={12}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          className="block w-full resize-y rounded-control border border-edge bg-raised p-3 font-mono text-base md:text-sm"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="solid" disabled={run.isPending || query.trim() === ""}>
+            Run query
+          </Button>
+          <Button variant="quiet" onClick={() => choose(example)}>
+            Reset
+          </Button>
+        </div>
+      </form>
+      <div className="mt-4 min-w-0 space-y-3 md:mt-0 md:pl-6">
+        <p role="status" className="text-sm font-medium" data-number-source="the reply">
+          {status}
+        </p>
+        {run.data && (
+          <pre
+            tabIndex={0}
+            role="region"
+            aria-label="Reply"
+            className="max-h-96 overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs"
+          >
+            <code>{run.data.body}</code>
+          </pre>
+        )}
       </div>
-      <p role="status" className="text-sm font-medium" data-number-source="the reply">
-        {status}
-      </p>
-      {run.data && (
-        <pre
-          tabIndex={0}
-          role="region"
-          aria-label="Reply"
-          className="max-h-96 overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs"
-        >
-          <code>{run.data.body}</code>
-        </pre>
-      )}
-    </form>
+    </div>
   );
 }

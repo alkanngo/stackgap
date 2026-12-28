@@ -23,6 +23,8 @@ export type TrendsData = {
   liveAds: number;
   comparison: Comparison | null;
   movers: Mover[];
+  /** Skills that some month of the history names. */
+  historical: string[];
 };
 
 /** A calendar month list even with no skill chosen. */
@@ -72,15 +74,22 @@ async function liveShares() {
   };
 }
 
+async function historicalSkills(): Promise<string[]> {
+  const rows = await getSql()<{ slug: string }[]>`
+    select distinct skill_slug as slug from trend_months where ads > 0 order by 1`;
+  return rows.map((r) => r.slug);
+}
+
 export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsData> {
   const status = (s: string) => runMetric("trend.months.status", { status: s }).then(Number);
-  const [series, ok, partial, gap, ads, live] = await Promise.all([
+  const [series, ok, partial, gap, ads, live, historical] = await Promise.all([
     getTrends(skills.length ? skills : [ANY_SKILL]),
     status("ok"),
     status("partial"),
     status("gap"),
     runMetric("trends.ads").then(Number),
     liveShares(),
+    historicalSkills(),
   ]);
   const months = series[0] ? toMonths(series[0]) : [];
   const comparison = comparablePeriods(months);
@@ -89,6 +98,7 @@ export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsD
     series: skills.length ? series.map(toSeries) : [],
     counts: { ok, partial, gap, ads },
     ...live,
+    historical,
     comparison,
     movers: comparison ? await movers(comparison) : [],
   };

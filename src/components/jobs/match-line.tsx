@@ -1,4 +1,5 @@
-import { ParamMetric } from "./metric";
+import { Metric } from "@/components/metric";
+import { formatPercent } from "@/lib/format";
 
 /**
  * A row's match, drawn across the whole content width, so that its 70 % is the
@@ -45,11 +46,11 @@ export function MatchLine({
         } ${ends ? "-translate-x-full" : ""}`}
         style={{ left: `${percent}%` }}
       >
-        <ParamMetric
+        <Metric
           id="job.match"
           params={{ id, skills: mine }}
           value={percent}
-          format={(v) => `${v}%`}
+          format={formatPercent}
         />
         <span className="sr-only">
           {over ? " match, over the line" : " match, short of the line"}

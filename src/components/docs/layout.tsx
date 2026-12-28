@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/page-header";
+
 /**
  * The frame of a document page. From `md` up, text stays short of the line and notes sit past it.
  * Below that, text needs the full width: each section then covers the line, which stays visible
@@ -14,37 +16,32 @@ const BODY = "mt-4 space-y-4 [&>p]:max-w-prose";
 export function DocHeader({
   title,
   children,
-  aside,
+  figure,
   contents,
 }: {
   title: string;
   children: React.ReactNode;
-  /** A short fact about the whole page, past the line. */
-  aside?: React.ReactNode;
+  /** The one figure past the line. */
+  figure: React.ReactNode;
   contents: Contents;
 }) {
   return (
-    <header className="split">
-      <div className="short-side py-8 md:pt-12">
-        <h1 className="wide text-display font-extrabold max-md:text-xl">{title}</h1>
-        <div className="mt-4 max-w-prose text-base text-ink-2 md:text-lg">{children}</div>
-        <nav aria-label="On this page" className="mt-5">
-          <ul className="flex flex-wrap gap-x-5">
-            {contents.map((c) => (
-              <li key={c.id}>
-                <a
-                  href={`#${c.id}`}
-                  className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
-                >
-                  {c.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </div>
-      <div className="over-side py-8 text-sm text-ink-3 md:pt-12">{aside}</div>
-    </header>
+    <PageHeader title={title} intro={children} figure={figure}>
+      <nav aria-label="On this page" className="mt-3">
+        <ul className="flex flex-wrap gap-x-5">
+          {contents.map((c) => (
+            <li key={c.id}>
+              <a
+                href={`#${c.id}`}
+                className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
+              >
+                {c.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </PageHeader>
   );
 }
 
@@ -109,10 +106,13 @@ export function Ledger({ children, testId }: { children: React.ReactNode; testId
 export function Entry({
   term,
   value,
+  words = false,
   children,
 }: {
   term: React.ReactNode;
   value?: React.ReactNode;
+  /** The value is a phrase, not a figure, and is set smaller. */
+  words?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -123,7 +123,11 @@ export function Entry({
       </dd>
       {/* Below `md` the section covers the page's line, so the row draws its own piece. */}
       <dd className="over-side col-start-2 row-span-2 row-start-1 py-3 max-md:border-l-[1.5px] max-md:border-ink">
-        <div className="wide text-lg font-bold wrap-break-word md:text-xl">{value}</div>
+        <div
+          className={`wrap-break-word ${words ? "text-sm font-semibold" : "wide text-lg font-bold md:text-xl"}`}
+        >
+          {value}
+        </div>
       </dd>
     </div>
   );

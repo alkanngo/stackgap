@@ -13,10 +13,13 @@ export function searchSkills(
   options: readonly SkillOption[],
   query: string,
   owned: ReadonlySet<string>,
+  /** Slugs offered although no live ad names them. */
+  also: readonly string[] = [],
 ): SkillOption[] {
+  const extra = new Set(also);
   const q = query.trim().toLowerCase();
   return options
-    .filter((o) => !owned.has(o.slug) && o.ads > 0)
+    .filter((o) => !owned.has(o.slug) && (o.ads > 0 || extra.has(o.slug)))
     .map((o) => {
       const name = o.name.toLowerCase();
       const rank = !q || name.startsWith(q) ? 0 : name.includes(q) || o.slug.includes(q) ? 1 : 2;
@@ -34,18 +37,23 @@ export function SkillCombobox({
   options,
   owned,
   onAdd,
+  also,
 }: {
   label: string;
   options: readonly SkillOption[];
   owned: ReadonlySet<string>;
   onAdd: (slug: string) => void;
+  also?: readonly string[];
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const found = useMemo(() => searchSkills(options, query, owned), [options, query, owned]);
+  const found = useMemo(
+    () => searchSkills(options, query, owned, also),
+    [options, query, owned, also],
+  );
   const current = Math.min(active, Math.max(0, found.length - 1));
   const listId = `${id}-list`;
 
@@ -118,7 +126,8 @@ export function SkillCombobox({
           >
             <span className="font-medium">{o.name}</span>
             <span className="narrow shrink-0 opacity-80">
-              <Metric id="skill.ads" params={{ skill: o.slug }} value={o.ads} /> ads
+              <Metric id="skill.ads" params={{ skill: o.slug }} value={o.ads} />{" "}
+              {o.ads === 1 ? "ad" : "ads"}
             </span>
           </li>
         ))}
@@ -128,7 +137,7 @@ export function SkillCombobox({
       </p>
       {open && found.length === 0 && (
         <p className="absolute inset-x-0 top-full z-30 mt-1 rounded-control border border-ink bg-raised px-3.5 py-3 text-sm">
-          No skill matches “{query}” in the live ads.
+          No skill matches “{query}”{also ? "" : " in the live ads"}.
         </p>
       )}
     </div>

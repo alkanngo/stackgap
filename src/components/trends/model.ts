@@ -1,4 +1,5 @@
 /** Pure logic of the trends page: selection, period, line breaks, label placement. */
+import { formatPercent } from "@/lib/format";
 import type { TrendSeries, TrendStatus } from "@/contract";
 
 export const MAX_SKILLS = 6;
@@ -197,7 +198,7 @@ export function monthName(month: string): string {
 }
 
 export function percent(share: number): string {
-  return `${(share * 100).toFixed(1)}%`;
+  return formatPercent((share * 100).toFixed(1));
 }
 
 /** A change in share, in percentage points, with its sign. */

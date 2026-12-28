@@ -165,7 +165,7 @@ describe("field scoring", () => {
     expect(nextBestSkill(index, ["a", "b", "c", "d"])).toBeNull();
     expect(nextBestSkill(createFieldIndex(fieldOf([], [])), [])).toBeNull();
     expect(describeSummary(summarize(index, ["a", "b", "c", "d"]))).toBe(
-      "With 4 skills, 2 of 2 scored ads are over the 70 % line and 0 are short of it. " +
+      "With 4 skills, 2 of 2 scored ads are over the 70% line and 0 are short of it. " +
         "2 ads have no score because they list fewer than 2 skills. " +
         "No further skill would change a score.",
     );

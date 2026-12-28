@@ -1,16 +1,18 @@
 import { EXTRACTOR_VERSION } from "@/lib/extract";
+import { formatPercent } from "@/lib/format";
 import { DocSection, Entry, Ledger } from "./layout";
 import type { Quality } from "./quality";
-import { Fixed, formatDay, QueryValue } from "./values";
+import { Metric } from "@/components/metric";
+import { Fixed, formatDay } from "./values";
 
-const percent = (share: number) => `${(100 * share).toFixed(1)}\u00a0%`;
+const percent = (share: number) => formatPercent((100 * share).toFixed(1));
 
 function Range({ range }: { range: { low: number; high: number } | null }) {
   if (!range) return null;
   return (
     <span className="text-ink-3">
       {" "}
-      (95 % interval {percent(range.low)} to {percent(range.high)})
+      (95% interval {percent(range.low)} to {percent(range.high)})
     </span>
   );
 }
@@ -36,7 +38,7 @@ export function Evaluation({ quality }: { quality: Quality }) {
               summary?.precision == null ? (
                 NOT_MEASURED
               ) : (
-                <QueryValue
+                <Metric
                   id="quality.precision"
                   value={summary.precision}
                   format={(v) => percent(Number(v))}
@@ -55,7 +57,7 @@ export function Evaluation({ quality }: { quality: Quality }) {
               summary?.recall == null ? (
                 NOT_MEASURED
               ) : (
-                <QueryValue
+                <Metric
                   id="quality.recall"
                   value={summary.recall}
                   format={(v) => percent(Number(v))}

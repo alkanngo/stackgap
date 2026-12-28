@@ -4,7 +4,7 @@ playwright-report
 test-results
 next-env.d.ts
 package-lock.json
-data
+/data
 src/db/migrations
 src/graphql/generated
 *.md

@@ -39,7 +39,7 @@ export function SkillBar({
             }`}
             style={{ width: `${(100 * WEIGHT[s.requirement]) / total}%` }}
           >
-            <span className="hidden truncate px-2 text-xs font-semibold @min-[4rem]:block">
+            <span className="relative z-10 hidden truncate px-2 text-xs font-semibold @min-[4rem]:block">
               {s.name}
             </span>
           </div>

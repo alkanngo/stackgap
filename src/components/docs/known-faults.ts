@@ -30,7 +30,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     title: "Some Platsbanken ads are not labelled Data/IT",
     detail:
       "Platsbanken's Data/IT field filter also returns ads whose own field label is something " +
-      "else, about 5 % of the reply. They are kept, so the count here matches the source.",
+      "else, about 5% of the reply. They are kept, so the count here matches the source.",
   },
   {
     id: "board-rules",
@@ -57,7 +57,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "From 2020-01 to 2022-07, and from 2023-01 on, the archive's ad descriptions lack whole " +
       "sentences, so skills are undercounted in those months. They are marked partial, and a rise " +
       "or fall across such a break cannot be read as a change in demand. For 128 ads found both " +
-      "live and in the archive for July to September 2026, the archive text was 20 % shorter.",
+      "live and in the archive for July to September 2026, the archive text was 20% shorter.",
   },
   {
     id: "licences",
