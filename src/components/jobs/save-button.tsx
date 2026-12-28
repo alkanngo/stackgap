@@ -5,7 +5,16 @@ import type { JobRow } from "./model";
 import { useToggleSave } from "./use-saved";
 
 /** A toggle: the label and the mark both say the state. */
-export function SaveButton({ job, initial }: { job: JobRow; initial: JobRow[] }) {
+export function SaveButton({
+  job,
+  initial,
+  iconOnPhone = false,
+}: {
+  job: JobRow;
+  initial: JobRow[];
+  /** In list rows a phone shows the mark alone; the name stays for screen readers. */
+  iconOnPhone?: boolean;
+}) {
   const { saved, pending, toggle, failure } = useToggleSave(job, initial);
   return (
     <div className="needs-js flex flex-col items-start">
@@ -25,10 +34,10 @@ export function SaveButton({ job, initial }: { job: JobRow; initial: JobRow[] })
             fill={saved ? "currentColor" : "none"}
           />
         </svg>
-        {saved ? "Saved" : "Save"}
+        <span className={iconOnPhone ? "max-sm:sr-only" : ""}>{saved ? "Saved" : "Save"}</span>
       </button>
       {failure && (
-        <p role="alert" className="mt-1 max-w-64 text-sm font-medium text-ink">
+        <p role="alert" className="mt-1 max-w-64 bg-surface text-sm font-medium text-ink">
           {failure}
         </p>
       )}

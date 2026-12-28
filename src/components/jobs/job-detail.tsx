@@ -62,10 +62,13 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         params={{ id: job.id, skills: mineList }}
         value={match.percent}
         format={formatPercent}
-        className="narrow block text-display font-bold"
+        className="narrow block text-xl font-bold md:text-display"
       />
       <span className="text-sm font-semibold sm:text-lg">
         {match.over ? "over the line" : "short of the line"}
+      </span>
+      <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
+        {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
       </span>
     </p>
   );
@@ -86,8 +89,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         </div>
       )}
       <article aria-labelledby="job-title">
-        <div className="split">
-          <header className="short-side pt-1 pb-5">
+        {/* On a phone the title needs the width: this block covers the rule, actions go under. */}
+        <div className="split max-sm:block max-sm:bg-surface">
+          <header className="short-side pt-1 pb-5 max-sm:pr-0 max-sm:pb-2">
             <h1
               id="job-title"
               lang={job.language ?? undefined}
@@ -101,7 +105,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
           </header>
-          <div className="over-side flex flex-col items-start gap-2 pt-2 pb-5">
+          <div className="over-side flex flex-col items-start gap-2 pt-2 pb-5 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-4 max-sm:pt-0 max-sm:pb-4 max-sm:pl-0">
             <SaveButton job={job} initial={saved} />
             {link && (
               <a
@@ -110,9 +114,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 rel="noopener noreferrer"
                 className="flex min-h-11 items-center gap-1 text-sm font-semibold"
               >
-                <span className="underline underline-offset-4">
-                  Original<span className="max-sm:sr-only"> ad</span>
-                </span>
+                <span className="underline underline-offset-4">Original ad</span>
                 <span className="sr-only"> on {source}, opens in a new tab</span>
                 <span aria-hidden="true">↗</span>
               </a>
@@ -131,7 +133,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 <div className="short-side">{!match.over && score}</div>
                 <div className="over-side">{match.over && score}</div>
               </div>
-              <div data-match className="py-2">
+              <div data-match className="pt-8 pb-2">
                 <SkillBar
                   skills={job.skills}
                   mine={mine}

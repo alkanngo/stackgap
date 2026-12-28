@@ -83,8 +83,21 @@ describe("match and place", () => {
   });
 
   it("says in words which side of the line a row is on", () => {
-    const { container } = render(<MatchLine id="greenhouse:1" mine={["go"]} percent={70} over />);
-    expect(container.textContent).toBe("70% match, over the line");
+    const { container } = render(
+      <MatchLine id="greenhouse:1" mine={new Set(["go", "python"])} skills={job.skills} />,
+    );
+    expect(container.querySelector("p")?.textContent).toBe(
+      "100% match, over the line, · 2 of 2 skills",
+    );
+  });
+
+  it("shows what a figure rests on: one block per skill, filled when held", () => {
+    const { container } = render(
+      <MatchLine id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
+    );
+    expect(container.textContent).toContain("1 of 2 skills");
+    const blocks = [...container.querySelectorAll("[data-block]")];
+    expect(blocks.map((b) => b.getAttribute("data-block"))).toEqual(["held", "missing"]);
   });
 });
 

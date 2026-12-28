@@ -159,6 +159,35 @@ test("an unknown ad is a 404 with a way back", async ({ page }) => {
   await expect(page.getByRole("link", { name: "See live ads" })).toBeVisible();
 });
 
+test("on a phone rows take the full width and nothing runs past the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  const row = rows(page).first();
+  const save = row.getByRole("button", { name: /^Save:/ });
+  const box = (await save.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeLessThan(60);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // The rows' text reaches past the line: there is no rail beside it.
+  const text = (await row.locator("p[data-number-source=ad]").boundingBox())!;
+  const list = (await page.getByTestId("job-list").boundingBox())!;
+  expect(text.x + text.width).toBeGreaterThan(list.x + list.width * 0.75);
+  await expect(row).toContainText(/\d+ of \d+ skills/);
+  await expect(row.locator("[data-block]").first()).toBeVisible();
+
+  await titles(page).first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("70%", { exact: true })).toBeVisible();
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    return [...document.querySelectorAll("main p, main data, main h1, main a, main button")]
+      .filter((e) => e.getBoundingClientRect().right > width + 0.5)
+      .map((e) => e.textContent);
+  });
+  expect(overflow).toEqual([]);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
