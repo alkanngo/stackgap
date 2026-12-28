@@ -44,6 +44,14 @@ test("the data page states limits, sources and the CSV file", async ({ page }) =
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/data$/);
 });
 
+test("shows addresses on the host the visitor reached", async ({ page, baseURL, request }) => {
+  const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || baseURL!).origin;
+  await page.goto("/data");
+  await expect(page.getByText(`curl -s ${origin}/api/graphql`)).toBeVisible();
+  expect(await (await request.get("/robots.txt")).text()).toContain(`${origin}/sitemap.xml`);
+  expect(await (await request.get("/sitemap.xml")).text()).toContain(`<loc>${origin}/trends</loc>`);
+});
+
 test("methods explains the rule with a real ad and shows each query", async ({ page }) => {
   await page.goto("/methods");
   const example = page.getByTestId("worked-example");

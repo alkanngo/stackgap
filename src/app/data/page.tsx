@@ -10,13 +10,14 @@ import {
 } from "@/components/docs/layout";
 import { QueryRunner } from "@/components/docs/query-runner";
 import { SchemaOverview } from "@/components/docs/schema-overview";
-import { pageMetadata, siteUrl } from "@/components/docs/site";
+import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay } from "@/components/docs/values";
 import { buttonClass } from "@/components/button";
 import { Metric, formatCount } from "@/components/metric";
 import { Figure } from "@/components/page-header";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
+import { requestSiteUrl } from "@/lib/site-url";
 import { MAX_PAGE_SIZE } from "@/server/jobs";
 import { LIMITS } from "@/server/rate-limit";
 import { MAX_SAVED_PER_VISITOR } from "@/server/saved";
@@ -104,7 +105,7 @@ export default async function DataPage() {
   await connection();
   const [liveValue, last] = await Promise.all([runMetric("ads.live"), runMetric("ingest.last")]);
   const live = Number(liveValue);
-  const endpoint = new URL("/api/graphql", siteUrl()).href;
+  const endpoint = new URL("/api/graphql", await requestSiteUrl()).href;
 
   return (
     <main>
