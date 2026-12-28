@@ -91,6 +91,21 @@ function compareCandidates(a: NextBestSkill, b: NextBestSkill): number {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
+/** The unowned skills that move the most ads over the line, each on its own; none moves none. */
+export function topNextSkills(
+  index: FieldIndex,
+  mine: Iterable<string>,
+  limit: number,
+  scores?: FieldScores,
+): NextBestSkill[] {
+  const names = new Map(index.skills.map((skill) => [skill.slug, skill.name]));
+  return [...skillEffects(index, mine, scores)]
+    .filter(([, effect]) => effect.adsMoved > 0)
+    .map(([slug, effect]) => ({ slug, name: names.get(slug)!, ...effect, basis: "line" as const }))
+    .sort(compareCandidates)
+    .slice(0, limit);
+}
+
 /**
  * The unowned skill that moves the most ads over the line. When none moves any, the one with the
  * largest total gain, with `basis: "gain"`. Null when no skill would change any score.

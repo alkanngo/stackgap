@@ -1,16 +1,51 @@
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import type postgres from "postgres";
+import { z } from "zod";
 import { getDb, getSql } from "@/db/client";
 import { reports } from "@/db/schema";
 import { REPORT_VERSION, reportPayloadSchema, type ReportPayload, type Source } from "@/contract";
-import { createFieldIndex, scoreAll, skillAdCounts, summarize } from "@/lib/match";
+import {
+  createFieldIndex,
+  scoreAd,
+  scoreAll,
+  skillAdCounts,
+  summarize,
+  topNextSkills,
+} from "@/lib/match";
 import { getDataDate } from "./data-date";
 import { AppError } from "./errors";
 import { toFieldPayload } from "./field";
-import { loadLiveAds } from "./live-ads";
+import { loadLiveAds, type LiveAd } from "./live-ads";
 import { findSkill, MAX_REPORT_SKILLS, parseSkillSlugs } from "./skills";
 
-export type Report = { id: string; createdAt: string; payload: ReportPayload };
+const NAMED_ADS = 5;
+const NEXT_SKILLS = 3;
+
+/** Names kept with a report beside its counts. Reports made before this carry none. */
+const namedSchema = z.object({
+  /** The best matching ads over the line, best first. */
+  matches: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      company: z.string(),
+      percent: z.int(),
+      held: z.int(),
+      skills: z.int(),
+    }),
+  ),
+  /** The skills that each move the most ads over the line, most first. */
+  next: z.array(z.object({ slug: z.string(), name: z.string(), adsMoved: z.int() })),
+});
+export type ReportNamed = z.infer<typeof namedSchema>;
+
+export type Report = {
+  id: string;
+  createdAt: string;
+  payload: ReportPayload;
+  named: ReportNamed | null;
+};
 
 const ID_LENGTH = 12;
 
@@ -19,8 +54,47 @@ export function parseReportSkills(skills: readonly string[]): string[] {
   return parseSkillSlugs(skills, MAX_REPORT_SKILLS);
 }
 
+/** The job list's order: match, then skills held, then newest. One row for repeated ads. */
+async function bestMatches(
+  sql: postgres.ISql,
+  ads: readonly LiveAd[],
+  slugs: string[],
+): Promise<ReportNamed["matches"]> {
+  const mine = new Set(slugs);
+  const over = ads.flatMap((ad) => {
+    const score = scoreAd(ad.skills, mine);
+    if (!score.over) return [];
+    return [{ ad, score, held: ad.skills.filter((s) => mine.has(s.slug)).length }];
+  });
+  const dates = await sql<{ id: string; at: Date | null }[]>`
+    select id, published_at as at from ads where id = any(${over.map((m) => m.ad.id)}::text[])`;
+  const published = new Map(dates.map((d) => [d.id, d.at ? new Date(d.at).getTime() : 0]));
+  over.sort(
+    (a, b) =>
+      b.score.have * a.score.total - a.score.have * b.score.total ||
+      b.held - a.held ||
+      (published.get(b.ad.id) ?? 0) - (published.get(a.ad.id) ?? 0) ||
+      (a.ad.id < b.ad.id ? -1 : 1),
+  );
+  const seen = new Map<string, ReportNamed["matches"][number]>();
+  for (const { ad, score, held } of over) {
+    const key = JSON.stringify([ad.company, ad.title]).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.set(key, {
+      id: ad.id,
+      title: ad.title,
+      company: ad.company,
+      percent: Math.floor((100 * score.have) / score.total),
+      held,
+      skills: ad.skills.length,
+    });
+    if (seen.size === NAMED_ADS) break;
+  }
+  return [...seen.values()];
+}
+
 /** Computes the report from one consistent snapshot of the data. */
-async function compute(slugs: string[]): Promise<ReportPayload> {
+async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named: ReportNamed }> {
   // The transaction only reads; repeatable read keeps ads, skills and data date consistent.
   return getSql().begin("isolation level repeatable read read only", async (sql) => {
     const ads = await loadLiveAds(sql);
@@ -37,7 +111,11 @@ async function compute(slugs: string[]): Promise<ReportPayload> {
     const bySource: Record<Source, number> = { platsbanken: 0, greenhouse: 0, ashby: 0 };
     for (const ad of ads) bySource[ad.source] += 1;
 
-    return reportPayloadSchema.parse({
+    const named = namedSchema.parse({
+      matches: await bestMatches(sql, ads, slugs),
+      next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
+    });
+    const payload = reportPayloadSchema.parse({
       version: REPORT_VERSION,
       dataDate,
       skills: slugs.map((slug) => {
@@ -59,15 +137,17 @@ async function compute(slugs: string[]): Promise<ReportPayload> {
       },
       nextBest: summary.nextBest,
     });
+    return { payload, named };
   });
 }
 
 export async function createReport(skills: readonly string[]): Promise<Report> {
-  const payload = await compute(parseReportSkills(skills));
+  const { payload, named } = await compute(parseReportSkills(skills));
   const id = nanoid(ID_LENGTH);
-  const [row] = await getDb().insert(reports).values({ id, payload }).returning();
+  const stored = { ...payload, named };
+  const [row] = await getDb().insert(reports).values({ id, payload: stored }).returning();
   if (!row) throw new Error("report insert returned no row");
-  return { id, createdAt: row.createdAt.toISOString(), payload };
+  return { id, createdAt: row.createdAt.toISOString(), payload, named };
 }
 
 /** The stored payload as it was written; it is never recomputed. */
@@ -79,5 +159,6 @@ export async function findReport(id: string): Promise<Report | null> {
     id: row.id,
     createdAt: row.createdAt.toISOString(),
     payload: reportPayloadSchema.parse(row.payload),
+    named: z.object({ named: namedSchema.optional() }).parse(row.payload).named ?? null,
   };
 }
