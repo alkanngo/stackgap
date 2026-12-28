@@ -7,7 +7,7 @@ match changes if you learn one more. An ad is "over the line" when your skills c
 of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
 which 1.5. An ad with fewer than two tracked technologies gets no score.
 
-Skills are read from the ad text by rules (extractor version 5) against a list of 462 technologies,
+Skills are read from the ad text by rules (extractor version 6) against a list of 462 technologies,
 tools and certifications.
 
 Every number in the interface comes from a named query, listed with its SQL on `/methods`.
