@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { layoutField, MODES, THICK, type Mode } from "./layout";
-import { restGroups, ZONE } from "./model";
+import { boxShape, layoutField, type Box, type GroupKey, type Mode } from "./layout";
+import { restGroups, type FieldModel } from "./model";
 import { fieldModel, summarize } from "./summary";
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
@@ -54,86 +54,91 @@ const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
   { name: "1440", width: 1216, dpr: 1, mode: "wide" },
 ];
 
+/** The boxes a page would measure: one under the other, each as wide and tall as its shape. */
+function boxes(model: FieldModel, width: number, mode: Mode): Box[] {
+  const rest = restGroups(model);
+  const counts: [GroupKey, number][] = [
+    ...model.rows.map((row, r): [GroupKey, number] => [`row${r}`, row.ads.length]),
+    ["over", model.over.length],
+    ["one", rest.one.length],
+    ["two", rest.two.length],
+    ["more", rest.more.length],
+    ["unscored", rest.unscored.length],
+  ];
+  let top = 0;
+  return counts
+    .filter(([, n]) => n > 0)
+    .map(([key, n]) => {
+      const { cols, rows, pitch } = boxShape(key, n, mode);
+      const wide = Math.min(width * 0.7, cols * pitch);
+      const box = { key, left: 0, top, width: wide, height: (wide / cols) * rows };
+      top += box.height + 20;
+      return box;
+    });
+}
+
 const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number]) => {
   const model = fieldModel(data, stack);
-  return { model, layout: layoutField(model, { width, dpr, mode }) };
+  const measured = boxes(model, width, mode);
+  const frame = { width, height: 4000, lineX: width * 0.7, dpr, mode };
+  return { model, measured, frame, layout: layoutField(model, frame, measured) };
 };
 
 describe.each(screens)("layout at $name", (screen) => {
-  const { width, dpr } = screen;
+  const { dpr, mode } = screen;
   const layouts = stacks.map((stack) => place(stack, screen));
 
-  it("gives every ad one dot inside the field, none on top of another", () => {
-    for (const { model, layout } of layouts) {
+  it("gives every ad one dot inside its box, none on top of another", () => {
+    for (const { model, measured, layout } of layouts) {
       const seen = new Set<string>();
-      for (let i = 0; i < model.n; i++) {
-        const x = Math.round(layout.x[i]! * dpr);
-        const y = Math.round(layout.y[i]! * dpr);
-        expect(x).toBeGreaterThan(0);
-        expect(x).toBeLessThan(width * dpr);
-        expect(y).toBeGreaterThan(0);
-        expect(y).toBeLessThan(layout.height * dpr);
-        seen.add(`${x} ${y}`);
-      }
-      expect(seen.size).toBe(model.n);
-      expect(layout.dot).toBeLessThan(layout.pitch);
-    }
-  });
-
-  it("puts ads over the line right of it, scored short ones left, unscored below", () => {
-    for (const { model, layout } of layouts) {
-      for (let i = 0; i < model.n; i++) {
-        if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(layout.main);
-        else {
-          expect(layout.y[i]).toBeLessThan(layout.main);
-          expect(layout.x[i]! > width * MODES[screen.mode].line).toBe(model.zone[i] === ZONE.over);
+      for (const group of layout.groups) {
+        const box = measured.find((b) => b.key === group.key)!;
+        for (const i of group.ads) {
+          expect(layout.x[i]).toBeGreaterThan(box.left);
+          expect(layout.x[i]).toBeLessThan(box.left + box.width);
+          expect(layout.y[i]).toBeGreaterThan(box.top);
+          expect(layout.y[i]).toBeLessThan(box.top + box.height + 0.01);
+          seen.add(`${Math.round(layout.x[i]! * dpr)} ${Math.round(layout.y[i]! * dpr)}`);
         }
       }
+      expect(seen.size).toBe(model.n);
     }
   });
 
-  it("keeps the dot size while most ads are short, and only shrinks it to fit", () => {
-    const [none, one, three, all] = layouts.map((l) => l.layout.pitch);
-    expect(one).toBe(none);
-    expect(three).toBeLessThanOrEqual(none!);
-    expect(all).toBeLessThanOrEqual(none!);
+  it("draws the far short denser and the ads over the line the largest", () => {
+    const { model, layout } = place(["a", "b", "c", "d"], screen);
+    const rest = restGroups(model);
+    expect(layout.size[rest.more[0]!]).toBeLessThan(layout.size[model.rows[0]!.ads[0]!]!);
+    expect(layout.size[model.over[0]!]).toBeGreaterThan(layout.size[model.rows[0]!.ads[0]!]!);
   });
 
-  it("ends where the masses end", () => {
-    for (const { model, layout } of layouts) {
-      const lowest = Math.max(
-        ...model.zone
-          .keys()
-          .filter((i) => model.zone[i] !== ZONE.unscored)
-          .map((i) => layout.y[i]!),
-      );
-      // on a phone the column at the right also holds up to three titles under the block
-      const titles =
-        screen.mode === "phone" ? layout.overBottom + 76 + Math.min(3, model.over.length) * 56 : 0;
-      expect(layout.main - Math.max(lowest, titles)).toBeLessThan(24);
+  it("repacks the ads over the line after every change, without a hole", () => {
+    let before = layouts[2]!.layout;
+    for (const stack of [
+      ["a", "b", "c", "d", "e"],
+      ["b", "c", "d", "e"],
+      ["a", "b", "c", "d"],
+      ["a", "b", "c"],
+    ]) {
+      const model = fieldModel(data, stack);
+      const measured = boxes(model, screen.width, mode);
+      const next = layoutField(model, layouts[2]!.frame, measured, before);
+      expect(model.over.length).toBeGreaterThan(0);
+      const box = measured.find((b) => b.key === "over")!;
+      const { cols } = boxShape("over", model.over.length, mode);
+      const p = box.width / cols;
+      // the n-th dot of the pile stands in the n-th place of its box
+      next.pile.forEach((i, k) => {
+        expect(next.x[i]).toBeCloseTo(box.left + ((k % cols) + 0.5) * p, 2);
+        expect(next.y[i]).toBeCloseTo(box.top + (Math.floor(k / cols) + 0.5) * p, 2);
+      });
+      expect([...next.pile].sort()).toEqual([...model.over].sort());
+      // those that stayed over keep their order
+      const stayed = before.pile.filter((i) => next.pile.includes(i));
+      expect(next.pile.slice(0, stayed.length)).toEqual(stayed);
+      before = next;
     }
   });
-
-  it("keeps those over the line in place, newcomers joining at the outer end", () => {
-    const { layout } = layouts[2]!;
-    const more = fieldModel(data, ["a", "b", "c", "d"]);
-    const next = layoutField(more, { width, dpr, mode: screen.mode }, layout);
-    expect(next.overRows.flat().sort()).toEqual([...more.over].sort());
-    layout.overRows.forEach((row, r) => {
-      const stay = row.filter((i) => more.zone[i] === ZONE.over);
-      expect(next.overRows[r]!.slice(0, stay.length)).toEqual(stay);
-    });
-    const lengths = next.overRows.map((row) => row.length);
-    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2);
-  });
-});
-
-it("builds the block over the line as tall as a bar, growing outwards", () => {
-  const { model, layout } = place(["a", "b", "c"], screens[3]!);
-  const first = layout.overRows.map((row) => [layout.x[row[0]!], layout.y[row[0]!]]);
-  expect(model.over.length).toBeGreaterThan(THICK);
-  expect(new Set(first.map(([x]) => x)).size).toBe(1);
-  expect(layout.x[layout.overRows[0]![1]!]).toBeGreaterThan(first[0]![0]!);
 });
 
 describe("the groups", () => {

@@ -102,7 +102,7 @@ export function ReportView({ report }: { report: Report }) {
               Ads over the line, by how much of each the skills cover
             </h2>
             <ul>
-              {[7, 8, 9].map((bucket) => (
+              {[9, 8, 7].map((bucket) => (
                 <Band key={bucket} id={id} payload={payload} bucket={bucket} side="over" />
               ))}
             </ul>

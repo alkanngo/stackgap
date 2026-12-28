@@ -81,6 +81,8 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   await expect(delta(page)).toContainText(
     `added: ${added.toLocaleString("en-US")} ads crossed the line`,
   );
+  // and short, beside the total
+  await expect(page.getByTestId("delta")).toHaveText(`+${added.toLocaleString("en-US")}`);
   await expect(fresh(page).first()).toBeVisible();
 
   // and backwards
@@ -118,11 +120,13 @@ test("with reduced motion the final state and the difference are there at once",
 test("rows line up, say their sentence, and explain shared ads", async ({ page }) => {
   await open(page);
   await expect(page.getByText("Each dot is one live ad.")).toBeVisible();
-  await expect(rows(page).first()).toHaveText(/^Add /);
+  await expect(rows(page).first()).toHaveText(/^\+Add /);
   const boxes = await Promise.all((await rows(page).all()).map((row) => row.boundingBox()));
-  expect(new Set(boxes.map((box) => `${box!.x} ${box!.width}`)).size).toBe(1);
+  // the buttons are as wide as their words, and start under one another
+  expect(new Set(boxes.map((box) => box!.x)).size).toBe(1);
   await expect(
-    rows(page)
+    page
+      .locator(".field-row")
       .filter({ hasText: /\d shared with / })
       .first(),
   ).toBeVisible();
@@ -157,23 +161,37 @@ test("with no skills, six common ones are a tap away", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("chips wrap, and the crossing and its best matches are on the first screen", async ({
+  test("chips wrap, and both totals, two rows, the pile and what was done are on the first screen", async ({
     page,
   }) => {
     await open(page);
+    for (const part of await firstScreen(page)) await expect(part).toBeInViewport({ ratio: 1 });
     await rows(page).first().tap();
     await expect(dots(page)).toHaveAttribute("data-flight", "landed");
     expect(
       await chips(page).evaluate((list) => list.scrollWidth - list.clientWidth),
     ).toBeLessThanOrEqual(0);
-    await expect(delta(page)).toBeInViewport({ ratio: 1 });
-    const best = page.getByRole("list", { name: "Best matches" }).locator('li[data-slot="0"]');
-    await expect(best).toBeInViewport({ ratio: 1 });
-    for (const slot of [1, 2]) {
-      await expect(page.locator(`li[data-slot="${slot}"].best-row`)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const part of [...(await firstScreen(page)), delta(page), page.getByTestId("delta")]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
     }
   });
 });
+
+/** What a phone's first screen holds: the sentence, the skills, both totals, two rows, the pile. */
+async function firstScreen(page: Page, shownRows = 2) {
+  return [
+    page.getByRole("heading", { level: 1 }),
+    chips(page),
+    page.locator('main p [data-metric="stack.short"]'),
+    over(page),
+    ...Array.from({ length: shownRows }, (_, slot) => [
+      page.locator(`.field-row[data-slot="${slot}"]`),
+      page.locator(`[data-dots="row${slot}"]`),
+    ]).flat(),
+    page.locator('[data-dots="over"]'),
+  ];
+}
 
 /*
  * The worst case for the first screen of a phone, as fixed input: hand-made ads with titles far too
@@ -232,7 +250,7 @@ test.describe("on a phone, at its worst", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   for (const font of FONTS) {
-    test(`three chip rows and two-line titles leave three matches on the first screen, ${font}`, async ({
+    test(`with three chip rows the crossing still fits the first screen, ${font}`, async ({
       page,
     }) => {
       await useFont(page, font);
@@ -246,7 +264,8 @@ test.describe("on a phone, at its worst", () => {
       const row = (await rows(page)
         .filter({ hasText: /Add Python/ })
         .boundingBox())!;
-      expect(row.y + row.height).toBeLessThan(844);
+      // with a line of text to spare under the row
+      expect(row.y + row.height).toBeLessThanOrEqual(844 - 24);
       // the header keeps to one row
       expect((await page.locator("header").first().boundingBox())!.height).toBeLessThan(64);
       // these rows arrived with the data: a tap is taken once they have been there a moment
@@ -261,22 +280,14 @@ test.describe("on a phone, at its worst", () => {
       expect(tops).toHaveLength(7);
       expect(new Set(tops).size).toBe(3);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      for (const slot of [0, 1, 2]) {
-        const item = page.locator(`li.best-row[data-slot="${slot}"]`);
-        await expect(item).toBeInViewport({ ratio: 1 });
-        // with a line of text to spare
-        const box = (await item.boundingBox())!;
-        expect(box.y + box.height).toBeLessThanOrEqual(844 - 24);
-        // the title is cut at its second line, inside a row of fixed height
-        const title = item.getByText(LONG);
-        const lines = await title.evaluate(
-          (e) => e.clientHeight / Number.parseFloat(getComputedStyle(e).lineHeight),
-        );
-        expect(Math.round(lines)).toBe(2);
-        expect(
-          await item.evaluate((e) => e.firstElementChild!.scrollHeight - e.clientHeight),
-        ).toBeLessThanOrEqual(0);
+      // the only row has gone with its skill
+      for (const part of [...(await firstScreen(page, 0)), delta(page)]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
       }
+      // a long title is not cut: all of it is drawn
+      const title = page.locator('li.best-row[data-slot="0"]').getByText(LONG);
+      expect(await title.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     });
   }
 });
@@ -319,7 +330,7 @@ test("a row adds its skill, and a link of its own lists the ads it would move", 
 test("what was done is said where it was done, with a way back", async ({ page }) => {
   await open(page);
   const before = await count(page);
-  const name = (await rows(page).first().locator("span").first().textContent())!.slice(4);
+  const name = (await rows(page).first().locator(".font-bold").textContent())!.slice(4);
   await rows(page).first().click();
   const said = page.getByRole("status").filter({ hasText: `${name} added` });
   await expect(said).toBeInViewport();
@@ -345,4 +356,61 @@ test("a tap on rows that have just changed places is ignored", async ({ page }) 
   await page.waitForTimeout(600);
   await rows(page).first().click();
   await expect(chips(page).getByRole("button")).toHaveCount(count0 + 2);
+});
+
+test("the list behind a row says what each match is now and what the skill makes it", async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .locator('.field-row[data-slot="0"]')
+    .getByRole("button", { name: /^See the / })
+    .click();
+  const links = page.getByRole("dialog", { name: /moves over the line$/ }).getByRole("link");
+  await expect(links.first()).toBeVisible();
+  const pairs = (await links.allTextContents()).map((text) =>
+    [...text.matchAll(/(\d+)%/g)].map((m) => Number(m[1])),
+  );
+  for (const [now, then] of pairs) {
+    expect(now).toBeLessThan(70);
+    expect(then).toBeGreaterThanOrEqual(70);
+  }
+  expect(pairs.map((p) => p[1])).toEqual(pairs.map((p) => p[1]!).sort((a, b) => b - a));
+});
+
+/** Which places of the pile are drawn: one flag per place in its box, row by row. */
+const pile = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector<HTMLElement>('[data-dots="over"]')!;
+    const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
+    const cols = Number(getComputedStyle(box).getPropertyValue("--c"));
+    const rows = Number(getComputedStyle(box).getPropertyValue("--r"));
+    const at = box.getBoundingClientRect();
+    const from = canvas.getBoundingClientRect();
+    const scale = canvas.width / from.width;
+    const pitch = at.width / cols;
+    const context = canvas.getContext("2d")!;
+    return Array.from({ length: cols * rows }, (_, k) => {
+      const x = (at.left - from.left + ((k % cols) + 0.5) * pitch) * scale;
+      const y = (at.top - from.top + (Math.floor(k / cols) + 0.5) * pitch) * scale;
+      return context.getImageData(Math.round(x), Math.round(y), 1, 1).data[3]! > 0;
+    });
+  });
+
+test("after removing, undoing and redoing, the pile has no hole", async ({ page }) => {
+  await open(page);
+  const whole = async () => {
+    await expect(dots(page)).toHaveAttribute("data-flight", "landed");
+    const n = await count(page);
+    await expect.poll(async () => (await pile(page)).lastIndexOf(true)).toBe(n - 1);
+    expect((await pile(page)).slice(0, n).every(Boolean)).toBe(true);
+  };
+  await rows(page).first().click();
+  await whole();
+  await page.getByRole("button", { name: "Remove Python" }).click();
+  await whole();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await whole();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await whole();
 });

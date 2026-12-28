@@ -155,141 +155,322 @@
     left: -0.75px;
   }
   /*
-   * The dot field. Its height follows from the number of ads and the pitch, so
-   * that nothing moves when the dots arrive or the stack changes. The breakpoints
-   * and `--cols` are MODES in src/field/layout.ts.
+   * The Field: words and dots in one grid, everything in normal flow. Each group of dots has an
+   * empty box (`.dots`) that the canvas behind measures and fills. The line is the right border
+   * of the cells left of it, so it never crosses a word.
    */
   .stage {
+    --gap: 10px;
     position: relative;
-    container-type: inline-size;
-  }
-  .words {
-    padding-top: 1rem;
-    min-width: 0;
-  }
-  .field {
-    --at: 0.58;
-    --cols: 48;
-    --qcols: 71;
-    --pmax: 9px;
-    --gap: 6px;
-    --line-x: calc(var(--at) * 100%);
-    --side: calc(var(--line-x) - var(--gap));
-    --p: min(var(--pmax), calc((var(--at) * 100cqw - var(--gap)) / var(--cols)));
-    --head: 156px;
-    --row: 96px;
-    --barw: 90px;
-    --rest: calc(var(--head) + 5 * var(--row) + 10px);
-    --quiet-head: 64px;
-    --main: calc(var(--rest) + 114px + (var(--scored) / var(--cols) + 2) * var(--p));
-    height: calc(
-      var(--main) + var(--quiet-head) + (var(--unscored) / var(--qcols) + 1) * var(--p) + 4px
-    );
+    display: grid;
+    grid-template-columns: minmax(0, 72fr) minmax(0, 28fr);
+    grid-template-areas:
+      "words words"
+      "headS headO"
+      "rows pile"
+      "one pile"
+      "best best"
+      "far far"
+      "quiet quiet";
+    grid-template-rows: auto auto auto 1fr auto auto auto;
+    align-content: start;
     isolation: isolate;
   }
-  .field .field-line {
-    left: calc(var(--line-x) - 0.75px);
+  .stage > [data-field] {
+    position: absolute;
+    inset: 0;
   }
-  .field-line {
-    top: 0;
-    height: var(--foot, var(--main));
-    z-index: -1;
+  .words {
+    grid-area: words;
+    min-width: 0;
+    position: relative;
+    z-index: 2;
+  }
+  .short-column,
+  .over-column {
+    display: contents;
+  }
+  .head-short {
+    grid-area: headS;
+  }
+  .head-over {
+    grid-area: headO;
+    padding-left: var(--gap);
+  }
+  .choices {
+    grid-area: rows;
+  }
+  .pile {
+    grid-area: pile;
+    padding: 0.5rem 0 0.5rem var(--gap);
+  }
+  .best {
+    grid-area: best;
+    position: relative;
+    z-index: 1;
+    padding-block: 0.75rem;
+  }
+  .mass-one {
+    grid-area: one;
+  }
+  .mass-far {
+    grid-area: far;
+  }
+  /* what stands on the line: its right border is a piece of it */
+  .on-field {
+    border-right: 1.5px solid var(--line);
+    padding-right: var(--gap);
+    min-width: 0;
+  }
+  .mass-far {
+    border-right: 1.5px solid var(--line);
+    padding-right: var(--gap);
+    margin-right: 28%;
+    margin-right: 0;
+    width: 72%;
+    min-width: 0;
   }
   .hero {
-    position: absolute;
-    top: 0.5rem;
     display: flex;
     flex-direction: column;
     line-height: 1.2;
+    padding-top: 0.25rem;
   }
-  .hero-short {
-    right: calc(100% - var(--side) + 0.375rem);
-    align-items: flex-end;
-    text-align: right;
-  }
-  .hero-over {
-    left: calc(var(--line-x) + var(--gap) + 0.125rem);
-    right: 0;
-    align-items: flex-start;
-  }
+  /* room for what was done, so that saying it moves nothing */
   .field-how {
-    position: absolute;
-    max-width: var(--side);
-    right: calc(100% - var(--side));
-    top: calc(var(--head) - 68px);
+    min-height: 4.75rem;
+    padding-block: 0.5rem 0.25rem;
+  }
+  .field-how button {
+    position: relative;
+    z-index: 1;
+  }
+  /* the dots' box: its columns, rows and grid step for this viewport */
+  .dots {
+    --c: var(--cs);
+    --r: var(--rs);
+    --p: var(--ps);
+    width: calc(var(--c) * var(--p));
+    max-width: 100%;
+    aspect-ratio: var(--c) / var(--r);
+  }
+  .on-field > .dots,
+  .mass-far > .dots {
+    margin-left: auto;
+  }
+  .field-caption {
+    padding-block: 0.5rem 0.25rem;
+    text-align: right;
+    line-height: 1.4;
   }
   .field-row {
-    position: absolute;
-    left: 0;
-    width: var(--side);
-    top: var(--head);
-    height: calc(50px + 5 * var(--px, var(--p)));
-    /* by transform: a new ranking shifts no layout */
-    transform: translateY(calc(var(--slot) * var(--row)));
-    pointer-events: none;
-  }
-  /* one box from the words to the line holds a row's name and its dots */
-  .field-row::before {
-    content: "";
-    position: absolute;
-    inset: -2px -2px -2px 0;
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-control);
-  }
-  .field-row[data-best]::before {
-    border: 1.5px solid var(--ink);
-  }
-  .field-row:has(.field-pill:hover)::before {
-    border-color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 6rem;
+    padding-block: 0.375rem;
+    border-top: 1px solid var(--hairline);
   }
   /* a row's two actions: adding the skill, and reading its ads */
   .field-words {
-    position: relative;
     display: flex;
-    align-items: stretch;
-    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
   }
-  .field-caption {
-    position: absolute;
-    top: 0;
-    /* only as wide as its words: the column at the left can reach down to it */
-    right: calc(100% - var(--side));
-    width: max-content;
-    max-width: var(--side);
-    text-align: right;
-    pointer-events: none;
-    line-height: 1.4;
+  .field-pill,
+  .field-see {
+    position: relative;
+    z-index: 1;
+    min-height: 2.75rem;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.25;
+  }
+  .field-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+    font-size: var(--text-sm);
+  }
+  .field-pill:hover {
+    border-color: var(--ink);
+  }
+  .field-row[data-best] .field-pill {
+    border: 2px solid var(--ink);
+  }
+  .field-see {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+  }
+  .field-bar {
+    flex: none;
+    width: calc(var(--ls) * 8px);
+  }
+  .field-bar > .dots {
+    margin-left: auto;
+  }
+  .best-row:nth-child(n + 6) {
+    display: none;
   }
   .field-quiet {
-    top: var(--foot, var(--main));
+    grid-area: quiet;
+    padding-block: 0.5rem 0;
   }
-  .field-caption[data-moving] {
-    transition: transform 820ms cubic-bezier(0.65, 0, 0.35, 1);
+  .field-quiet > .dots {
+    margin-top: 0.75rem;
   }
-  .field-quiet[data-moving] {
-    transition: top 820ms cubic-bezier(0.65, 0, 0.35, 1);
+  .field-failed {
+    grid-area: rows;
+    padding-right: var(--gap);
   }
-  .over-column {
-    position: absolute;
-    top: 0;
-    left: calc(var(--line-x) + var(--gap));
-    right: 0;
-  }
-  /* the best matches, placed by transform so that a new ranking shifts nothing */
-  .best-row {
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: var(--best-row);
-    transform: translateY(calc(var(--slot) * var(--best-row)));
+  @media (max-width: 639px) {
+    .words {
+      padding-top: 0.5rem;
+    }
   }
   @media (min-width: 640px) {
-    .field {
-      --at: 0.7;
-      --cols: 60;
-      --qcols: 86;
-      --head: 148px;
-      --row: calc(60px + 5 * var(--p));
+    .stage {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+      grid-template-areas:
+        "words words"
+        "headS headO"
+        "rows pile"
+        "one pile"
+        "best best"
+        "far far"
+        "quiet quiet";
+    }
+    .dots {
+      --c: var(--cm);
+      --r: var(--rm);
+      --p: var(--pm);
+    }
+    .mass-far {
+      width: 70%;
+    }
+    .field-how {
+      min-height: 3.5rem;
+    }
+    .field-row {
+      min-height: 4.75rem;
+    }
+    .field-words {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.75rem;
+      flex: 1;
+    }
+    .field-words > div {
+      flex: 1;
+    }
+    .field-bar {
+      width: calc(var(--lm) * 10px);
+    }
+    .field-pill {
+      font-size: var(--text-base);
+    }
+    .field-see {
+      font-size: var(--text-sm);
+    }
+    .best-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 1.5rem;
+    }
+    .best-row:nth-child(6) {
+      display: list-item;
+    }
+    .best-row:nth-child(n + 7) {
+      display: none;
+    }
+  }
+  /* from here the matches have room beside the choices */
+  @media (min-width: 1024px) {
+    .stage {
+      grid-template-areas:
+        "words words"
+        "headS over"
+        "rows over"
+        "one over"
+        "far over"
+        ". over"
+        "quiet quiet";
+      grid-template-rows: auto auto auto auto auto 1fr auto;
+    }
+    .over-column {
+      display: block;
+      grid-area: over;
+      padding-left: var(--gap);
+    }
+    .head-over,
+    .pile {
+      padding-left: 0;
+    }
+    .best-list {
+      display: block;
+    }
+    .best-row:nth-child(7) {
+      display: list-item;
+    }
+    .best-row:nth-child(n + 8) {
+      display: none;
+    }
+  }
+  /* wide: the words stand beside the choices, and the far short fill the room under them */
+  @media (min-width: 1180px) {
+    .stage {
+      --gap: 12px;
+      grid-template-columns: 22rem minmax(0, calc(70% - 22rem)) minmax(0, 30%);
+      grid-template-areas:
+        "words short over"
+        "far short over"
+        "one one over"
+        ". . over"
+        "quiet quiet quiet";
+      grid-template-rows: auto 1fr auto auto auto;
+    }
+    .dots {
+      --c: var(--cw);
+      --r: var(--rw);
+      --p: var(--pw);
+    }
+    .words {
+      padding-right: 1.5rem;
+    }
+    .short-column {
+      display: block;
+      grid-area: short;
+      border-right: 1.5px solid var(--line);
+      min-width: 0;
+    }
+    .short-column > .on-field {
+      border-right: 0;
+    }
+    .mass-far {
+      width: auto;
+      border-right: 0;
+      padding-right: 1.5rem;
+    }
+    .mass-far > .dots {
+      margin-left: 0;
+    }
+    .mass-far > .field-caption {
+      text-align: left;
+    }
+    .field-row {
+      min-height: 5.5rem;
+    }
+    .field-bar {
+      width: calc(var(--lw) * 12px);
     }
   }
   /*
@@ -379,62 +560,11 @@
     gap: 0.25rem;
   }
   @media (max-width: 639px) {
-    /* two lines from the start, so that the next skill moves nothing */
+    /* lower chips, with the same room for a finger: two rows from the start */
     .chips {
-      min-height: 6rem;
-    }
-  }
-  @media (min-width: 1180px) {
-    .words {
-      position: absolute;
-      z-index: 1;
-      top: 0;
-      left: 0;
-      width: 21rem;
-    }
-    .field {
-      --cols: 84;
-      --qcols: 121;
-      --pmax: 10px;
-      --gap: 10px;
-      --head: 196px;
-      --row: 56px;
-      --rest: 486px;
-      --quiet-head: 40px;
-    }
-    .field-how {
-      top: calc(var(--head) - 56px);
-      max-width: 34rem;
-    }
-    .field-row {
-      left: max(22rem, calc(var(--side) - 30rem));
-      width: auto;
-      right: calc(100% - var(--side));
-      height: calc(5 * var(--px, var(--p)));
-    }
-    /* all as wide: they end where the longest bar of dots begins */
-    .field-words {
-      width: calc(100% - var(--bar) * var(--px, var(--p)) - 8px);
-      height: 100%;
-    }
-  }
-  /* on a phone a row's words stand beside its dots, and the first screen is short */
-  @media (max-width: 639px) {
-    .words {
-      padding-top: 0.5rem;
-    }
-    .chips {
+      min-height: 5rem;
       margin-top: 0.25rem;
-    }
-    /* a little air between the boxes */
-    .field-row {
-      top: calc(var(--head) + 4px);
-      height: calc(var(--row) - 8px);
-    }
-    .field-words {
-      flex-direction: column;
-      width: calc(100% - var(--barw) - 8px);
-      height: 100%;
+      gap: 0.5rem 0.25rem;
     }
   }
   .split {
@@ -485,5 +615,26 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* a phone's chips are drawn lower, and take a finger over the same height; unlayered, as it must
+   win over the chip's own size */
+@media (max-width: 639px) {
+  .chips button {
+    position: relative;
+    min-height: 2.25rem;
+  }
+  .chips button::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+
+/* the narrowest phones: the column right of the line holds its total whatever the font */
+@media (max-width: 379px) {
+  .hero data {
+    font-size: 10vw;
   }
 }

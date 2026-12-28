@@ -11,6 +11,8 @@ export type AdLine = {
   percent: number | null;
   /** How many of the ad's skills are owned, and how many it asks for; null without a score. */
   skills: { matched: number; asked: number } | null;
+  /** In a list behind a skill: the percent with that skill added. */
+  after?: number;
 };
 
 export type SkillName = { slug: string; name: string };

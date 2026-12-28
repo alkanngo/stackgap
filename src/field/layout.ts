@@ -1,24 +1,19 @@
 /**
- * Where every dot goes, in whole device pixels. One dot size for the whole field, so that area
- * means the same on both sides of the line; but on a phone the ads one skill short and those over
- * the line, which are few and are what moves, are drawn larger.
+ * Where every dot goes. The page lays out in normal flow, with an empty box for each group of
+ * dots; the boxes are measured and filled here. So no dot can land on words, whatever their length
+ * or font. A box's shape (columns, rows, grid step) follows from the number of its ads and the
+ * viewport, so that it has its room before a dot is drawn.
  *
- * Everything meets at the line. Left of it: one bar per skill that moves ads,
- * then the rest as blocks by how many skills they lack. Right of it: the ads
- * over the line, a solid block as tall as a bar that grows outwards, column by
- * column. Ads without a score wait below.
+ * Everything meets at the line. Left of it: one bar per skill that moves ads, then the rest by how
+ * many skills they lack, those further off drawn denser. Right of it: the ads over the line.
  */
 import { restGroups, type FieldModel } from "./model";
 
-/** Dot rows in one bar, and in the first band of the block over the line (not on a phone). */
+/** Dot rows in one band of the dots of a frozen report. */
 export const THICK = 5;
 
-/**
- * The three compositions, by viewport: where the line stands as a share of the
- * width, and the pitch as `cols` dots across the short side. `.field` in globals.css repeats these to place words before any dot.
- */
+/** The compositions of a frozen report: where its line stands and the dots across the short side. */
 export const MODES = {
-  // on a phone the line stands further left, to leave room for titles over it
   phone: { line: 0.58, cols: 48, maxPitch: 9 },
   tablet: { line: 0.7, cols: 60, maxPitch: 9 },
   wide: { line: 0.7, cols: 84, maxPitch: 10 },
@@ -29,28 +24,55 @@ export type Mode = keyof typeof MODES;
 export const WIDE_FROM = 1180;
 export const TABLET_FROM = 640;
 
-/** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
-/** The larger dots of a phone: grid step in CSS pixels, dot rows in a bar, height of a row. */
-const PHONE = { pitch: 8.5, thick: 8, row: 96, words: 96 };
-
-const PLACES = {
-  /** Words and controls sit beside the bars: captions are inline. */
-  wide: { rows: 196, row: 56, barTop: 0, restGap: 10, restTop: 440, quietHead: 40 },
-  /** Captions above each bar. */
-  stacked: { rows: 148, row: null, barTop: 48, restGap: 10, restTop: 190, quietHead: 64 },
-  /** Words beside each bar. */
-  phone: { rows: 156, row: PHONE.row, barTop: 0, restGap: 10, restTop: 198, quietHead: 64 },
+/**
+ * Grid step in CSS pixels and columns of each kind of box. Where a box is narrower than its
+ * columns at that step, the step shrinks with it. The over side has a column to itself, so its
+ * dots are the largest.
+ */
+export const SHAPES = {
+  phone: {
+    bar: { pitch: 8, cols: 12, rows: 6 },
+    over: { pitch: 10, cols: 7 },
+    one: { pitch: 8, cols: 30 },
+    far: { pitch: 5, cols: 70 },
+    quiet: { pitch: 5, cols: 90 },
+  },
+  tablet: {
+    bar: { pitch: 10, cols: 24, rows: 5 },
+    over: { pitch: 14, cols: 12 },
+    one: { pitch: 9, cols: 48 },
+    far: { pitch: 5, cols: 100 },
+    quiet: { pitch: 5, cols: 160 },
+  },
+  wide: {
+    bar: { pitch: 12, cols: 16, rows: 5 },
+    over: { pitch: 18, cols: 16 },
+    one: { pitch: 9, cols: 90 },
+    far: { pitch: 5, cols: 84 },
+    quiet: { pitch: 5, cols: 230 },
+  },
 } as const;
 
-/** The width `.words` takes at the left of a wide field. */
-const WORDS = 336;
-/** Freed height up to this is not worth moving the page for. */
-const SETTLE = 32;
-const LABEL = 26;
-const BLOCK_GAP = 12;
-const WORDS_GAP = 8;
-
 export type GroupKey = "over" | "one" | "two" | "more" | "unscored" | `row${number}`;
+
+export type Shape = { cols: number; rows: number; pitch: number };
+
+export function boxShape(key: GroupKey, n: number, mode: Mode): Shape {
+  const shapes = SHAPES[mode];
+  if (key.startsWith("row")) {
+    // a bar: filled column by column, taller once it is as long as it may be
+    const rows = Math.max(shapes.bar.rows, Math.ceil(n / shapes.bar.cols));
+    return { cols: Math.ceil(n / rows), rows, pitch: shapes.bar.pitch };
+  }
+  const { cols, pitch } =
+    shapes[key === "over" ? "over" : key === "one" ? "one" : key === "unscored" ? "quiet" : "far"];
+  return { cols, rows: Math.ceil(n / cols), pitch };
+}
+
+/** A measured box, in CSS pixels from the top left of the field. */
+export type Box = { key: GroupKey; left: number; top: number; width: number; height: number };
+
+export type Frame = { width: number; height: number; lineX: number; dpr: number; mode: Mode };
 
 export type Group = {
   key: GroupKey;
@@ -62,257 +84,75 @@ export type Group = {
   bottom: number;
 };
 
-export type FieldLayout = {
-  width: number;
-  height: number;
-  lineX: number;
-  mode: Mode;
-  dpr: number;
-  /** Grid step and dot diameter in device pixels. */
-  pitch: number;
-  dot: number;
-  /** The same for the bars and the block over the line. */
-  bigPitch: number;
-  bigDot: number;
-  /** 1 for a dot of the larger size. */
-  big: Uint8Array;
-  /** 1 for the ads more than one change from the line, drawn quieter; their dot is smaller. */
-  far: Uint8Array;
-  dotFar: number;
-  /** Dot rows in a bar and in a band of the block over the line. */
-  thick: number;
-  rowHeight: number;
-  /** Dot centres in CSS pixels. */
+export type FieldLayout = Frame & {
+  /** Dot centres in CSS pixels, and diameters in device pixels. */
   x: Float32Array;
   y: Float32Array;
+  size: Uint8Array;
+  /** 1 for the ads more than one change from the line, drawn quieter. */
+  far: Uint8Array;
+  /** 1 where no words lie between the dot and the line: only such a dot may fly over it. */
+  flies: Uint8Array;
   groups: Group[];
-  /** Where the field's composition ends and the unscored ads begin. */
-  main: number;
-  /** The ads over the line, dot row by dot row, from the line outwards. */
-  overRows: number[][];
-  /** Where the blocks of the far short begin. */
-  restTop: number;
-  /** The top of the block over the line. */
-  overTop: number;
-  /** The bottom of the block over the line. */
-  overBottom: number;
+  /** The ads over the line in the order they are drawn. */
+  pile: number[];
 };
 
-export type Screen = {
-  width: number;
-  dpr: number;
-  mode: Mode;
-  /** How far down the field the words beside it reach (wide screens), in CSS pixels. */
-  words?: number;
-};
-
-/**
- * The block over the line, dot row by dot row. Those already there keep their order and their dot
- * row; newcomers fly over them and join at the outer end, so the way is long and nothing gets in it.
- */
-function arrange(model: FieldModel, before: FieldLayout | null, thick: number): number[][] {
-  const fresh: number[][] = Array.from({ length: thick }, () => []);
-  if (!before) {
-    model.over.forEach((i, k) => fresh[k % thick]!.push(i));
-    return fresh;
-  }
-  const over = new Set(model.over);
-  const kept = before.overRows.map((row) => row.filter((i) => over.has(i)));
-  const were = new Set(kept.flat());
-  const origin = before.overTop;
-  const length = kept.map((row) => row.length);
-  const add = (i: number, row: number) => {
-    fresh[row]!.push(i);
-    length[row]!++;
-  };
-  // the nearest the line leaves first and takes the innermost free place
-  for (const i of model.over
-    .filter((i) => !were.has(i))
-    .sort((a, b) => before.x[b]! - before.x[a]!)) {
-    const step = Math.round(((before.y[i]! - origin) * before.dpr) / before.bigPitch - 0.5);
-    const own = ((step % thick) + thick) % thick;
-    const shortest = length.indexOf(Math.min(...length));
-    add(i, length[own]! - length[shortest]! > 1 ? shortest : own);
-  }
-  return fresh.map((added, r) => [...kept[r]!, ...added]);
-}
+/** A finger may miss a box by this much. */
+const REACH = 6;
 
 export function layoutField(
   model: FieldModel,
-  screen: Screen,
+  frame: Frame,
+  boxes: readonly Box[],
   before: FieldLayout | null = null,
 ): FieldLayout {
-  const { width, dpr, mode } = screen;
-  const phone = mode === "phone";
-  const g = PLACES[mode === "wide" ? "wide" : phone ? "phone" : "stacked"];
-  const thick = phone ? PHONE.thick : THICK;
+  const { dpr, mode } = frame;
   const rest = restGroups(model);
-  const snap = (v: number) => Math.round(v * dpr) / dpr;
-  const lineX = snap(width * MODES[mode].line);
-  const gap = snap(mode === "wide" ? 10 : 6);
-  const right = lineX - gap;
-  const overLeft = lineX + gap;
-  const ideal = Math.min(MODES[mode].maxPitch, right / MODES[mode].cols);
-  const overRows = arrange(model, before?.thick === thick ? before : null, thick);
-  const longest = Math.max(...overRows.map((row) => row.length));
+  // those already over keep their order and close up; newcomers join at the end
+  const over = new Set(model.over);
+  const kept = before?.pile.filter((i) => over.has(i)) ?? [];
+  const were = new Set(kept);
+  const pile = [...kept, ...model.over.filter((i) => !were.has(i))];
 
-  for (let pitchPx = Math.max(2, Math.floor(ideal * dpr)); pitchPx >= 2; pitchPx--) {
-    const p = pitchPx / dpr;
-    const cols = Math.floor(right / p);
-    // the larger dots, as large as leaves room for the words and keeps the block in the rows
-    let bigPx = pitchPx;
-    if (phone) {
-      for (let px = Math.round(PHONE.pitch * dpr); px > pitchPx; px--) {
-        const b = px / dpr;
-        const across = Math.floor((width - overLeft) / b);
-        const barsFit = model.rows.every(
-          (row) => Math.ceil(row.ads.length / thick) * b <= right - PHONE.words,
-        );
-        // one band, so that the titles under the block stay on the first screen
-        const blockFits = Math.ceil(longest / across) <= 1;
-        if (barsFit && (blockFits || longest === 0)) {
-          bigPx = px;
-          break;
-        }
-      }
-    }
-    const bp = bigPx / dpr;
-    const overCols = Math.floor((width - overLeft) / bp);
-    const quietCols = Math.floor(width / p);
-    if (cols < 1 || overCols < 1) continue;
+  const x = new Float32Array(model.n);
+  const y = new Float32Array(model.n);
+  const size = new Uint8Array(model.n);
+  const far = new Uint8Array(model.n);
+  const flies = new Uint8Array(model.n);
+  const groups: Group[] = [];
 
-    // a bar must fit between the line and the left edge (or the words, where they are beside it)
-    const room = mode === "wide" ? right - WORDS : right;
-    if (model.rows.some((row) => Math.ceil(row.ads.length / thick) * bp > room)) continue;
-
-    const rowHeight = g.row ?? 60 + THICK * p;
-    const quietHeight = g.quietHead + Math.ceil(rest.unscored.length / quietCols) * p + 4;
-    // under the rows, or under the words and controls where those are beside them
-    // their dots start under the words too, however many skills those list
-    const clear = mode === "wide" ? (screen.words ?? 0) + WORDS_GAP - LABEL : 0;
-    const restTop = snap(
-      Math.max(g.restTop, clear, g.rows + model.rows.length * rowHeight + g.restGap),
-    );
-
-    const blocks = (["one", "two", "more"] as const).map((key) => ({
+  for (const box of boxes) {
+    const { key } = box;
+    const row = key.startsWith("row");
+    const ads = row
+      ? (model.rows[Number(key.slice(3))]?.ads ?? [])
+      : key === "over"
+        ? pile
+        : rest[key as "one" | "two" | "more" | "unscored"];
+    if (!ads.length) continue;
+    const { cols, rows } = boxShape(key, ads.length, mode);
+    const p = box.width / cols;
+    const dot = Math.max(2, Math.round(p * dpr * (p < 6 ? 0.72 : 0.82)));
+    // the short side fills from the line leftwards, the rest from the left
+    const fromRight = key !== "over" && key !== "unscored";
+    ads.forEach((i, k) => {
+      const across = row ? Math.floor(k / rows) : k % cols;
+      const down = row ? k % rows : Math.floor(k / cols);
+      x[i] = fromRight ? box.left + box.width - (across + 0.5) * p : box.left + (across + 0.5) * p;
+      y[i] = box.top + (down + 0.5) * p;
+      size[i] = dot;
+      far[i] = key === "two" || key === "more" ? 1 : 0;
+      flies[i] = row || key === "one" || key === "over" ? 1 : 0;
+    });
+    groups.push({
       key,
-      ads: rest[key],
-      height: LABEL + Math.ceil(rest[key].length / cols) * p,
-    }));
-    const tall = blocks.reduce((sum, b) => sum + (b.ads.length ? b.height + BLOCK_GAP : 0), 0);
-    const barTop = phone ? snap(Math.max(0, rowHeight - thick * bp) / 2) : g.barTop;
-    const overTop = g.rows + barTop;
-    const band = thick * bp;
-    // the last band may be filled in its upper dot rows only
-    const bands = Math.ceil(longest / overCols);
-    const last = overRows.findLastIndex((row) => row.length > (bands - 1) * overCols);
-    const overBottom = overTop + (bands ? (bands - 1) * band + (last + 1) * bp : 0);
-    // the composition ends where its masses do: nothing is kept empty
-    // on a phone the first matches stand under the block, even when little stands left of them
-    const titles = phone && model.over.length ? 76 + Math.min(3, model.over.length) * 56 : 12;
-    const needed = snap(Math.max(restTop + tall, overBottom + titles));
-    // a row or two freed by a change stays as air, so what follows does not twitch
-    const slack = before ? before.main - needed : -1;
-    const main = slack >= 0 && slack <= SETTLE ? before!.main : needed;
-    const height = snap(main + quietHeight);
-    let top = restTop;
-
-    /** The place `k` steps out from the line in one dot row of the block. */
-    const place = (row: number, k: number) => ({
-      x: overLeft + ((k % overCols) + 0.5) * bp,
-      y: overTop + Math.floor(k / overCols) * band + (row + 0.5) * bp,
+      ads: key === "over" ? model.over : ads,
+      left: box.left - REACH,
+      top: box.top - REACH,
+      right: box.left + box.width + REACH,
+      bottom: box.top + box.height + REACH,
     });
-
-    const x = new Float32Array(model.n);
-    const y = new Float32Array(model.n);
-    const groups: Group[] = [];
-    const far = new Uint8Array(model.n);
-    for (const key of ["one", "two", "more"] as const) for (const i of rest[key]) far[i] = 1;
-    const big = new Uint8Array(model.n);
-    for (const i of model.over) big[i] = 1;
-    for (const row of model.rows) for (const i of row.ads) big[i] = 1;
-
-    model.rows.forEach((row, r) => {
-      const rowTop = g.rows + r * rowHeight;
-      row.ads.forEach((i, k) => {
-        x[i] = right - (Math.floor(k / thick) + 0.5) * bp;
-        y[i] = rowTop + barTop + ((k % thick) + 0.5) * bp;
-      });
-      groups.push({
-        key: `row${r}`,
-        ads: row.ads,
-        left: 0,
-        top: rowTop,
-        right: lineX,
-        bottom: rowTop + rowHeight,
-      });
-    });
-
-    for (const { key, ads, height: tallness } of blocks) {
-      if (!ads.length) continue;
-      const dotsTop = snap(top + LABEL);
-      ads.forEach((i, k) => {
-        x[i] = right - ((k % cols) + 0.5) * p;
-        y[i] = dotsTop + (Math.floor(k / cols) + 0.5) * p;
-      });
-      groups.push({ key, ads, left: 0, top, right: lineX, bottom: top + tallness });
-      top += tallness + BLOCK_GAP;
-    }
-
-    overRows.forEach((ads, row) =>
-      ads.forEach((i, k) => {
-        const at = place(row, k);
-        x[i] = at.x;
-        y[i] = at.y;
-      }),
-    );
-    groups.push({
-      key: "over",
-      ads: model.over,
-      left: lineX,
-      top: g.rows,
-      right: width,
-      bottom: overBottom + 12,
-    });
-
-    const quietTop = snap(main + g.quietHead);
-    rest.unscored.forEach((i, k) => {
-      x[i] = ((k % quietCols) + 0.5) * p;
-      y[i] = quietTop + (Math.floor(k / quietCols) + 0.5) * p;
-    });
-    groups.push({
-      key: "unscored",
-      ads: rest.unscored,
-      left: 0,
-      top: main,
-      right: width,
-      bottom: height,
-    });
-
-    return {
-      width,
-      height,
-      lineX,
-      mode,
-      dpr,
-      pitch: pitchPx,
-      dot: Math.max(2, Math.round(pitchPx * 0.8)),
-      bigPitch: bigPx,
-      bigDot: Math.max(2, Math.round(bigPx * 0.82)),
-      big,
-      far,
-      dotFar: Math.max(2, Math.round(pitchPx * 0.68)),
-      thick,
-      rowHeight,
-      x,
-      y,
-      groups,
-      main,
-      restTop,
-      overRows,
-      overTop,
-      overBottom,
-    };
   }
-  throw new RangeError("field too small for this many ads");
+  return { ...frame, x, y, size, far, flies, groups, pile };
 }
