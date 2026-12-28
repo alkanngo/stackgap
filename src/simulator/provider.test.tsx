@@ -43,7 +43,8 @@ const app = (
 );
 const shown = () => screen.getByRole("status").textContent;
 const example = `${EXAMPLE_SKILLS.join(",")} (example)`;
-const added = `${EXAMPLE_SKILLS.join(",")},rust`;
+// an added skill leaves it the example, until the visitor calls it their own
+const added = `${EXAMPLE_SKILLS.join(",")},rust (example)`;
 const press = (init: KeyboardEventInit, target: Element = document.body) =>
   fireEvent.keyDown(target, init);
 

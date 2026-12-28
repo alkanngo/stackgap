@@ -12,7 +12,7 @@ import {
   type GroupKey,
   type Mode,
 } from "./layout";
-import type { FieldModel } from "./model";
+import { ZONE, type FieldModel } from "./model";
 import { FieldRenderer, type FieldColors } from "./renderer";
 
 const KEYS: Record<string, Direction> = {
@@ -43,9 +43,11 @@ const isStart = (box: Element) => {
 function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
   const at = stage.getBoundingClientRect();
   if (at.width < 1) return null;
-  const boxes = [...stage.querySelectorAll<HTMLElement>("[data-dots]")].map((element): Box => {
+  const boxes = [...stage.querySelectorAll<HTMLElement>("[data-dots]")].flatMap((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
-    return {
+    // not shown at this width
+    if (width === 0) return [];
+    const box: Box = {
       key: element.dataset.dots as GroupKey,
       left: left - at.left,
       top: top - at.top,
@@ -53,6 +55,7 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
       height,
       start: isStart(element),
     };
+    return [box];
   });
   return {
     frame: {
@@ -93,6 +96,11 @@ export type FieldCanvasProps = {
   onOpen: (ad: number) => void;
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
+  /**
+   * The ads that have just crossed on a phone, where the pile is not part of this field: where
+   * each one was in the window, for the page to send them on from.
+   */
+  onDepart?: (from: { x: number; y: number }[]) => void;
   /** While they are on their way: the share of the crossing ones that have arrived. */
   onProgress: (model: FieldModel, share: number) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
@@ -108,6 +116,7 @@ export function FieldCanvas({
   onSelect,
   onOpen,
   onGroup,
+  onDepart,
   onProgress,
   covered,
   describe,
@@ -122,7 +131,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, onProgress });
+  const latest = useRef({ model, onProgress, onDepart });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -134,9 +143,10 @@ export function FieldCanvas({
     let width = 0;
     let timer = 0;
     let tallest = 0;
+    let zone: Uint8Array | null = null;
 
     const draw = (changed: boolean) => {
-      const { model, onProgress } = latest.current;
+      const { model, onProgress, onDepart } = latest.current;
       if (width !== stage.clientWidth) {
         width = stage.clientWidth;
         tallest = 0;
@@ -158,6 +168,18 @@ export function FieldCanvas({
         (changed || element.dataset.flight === "flying") &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const landed = () => (element.dataset.flight = "landed");
+      if (animate && before && onDepart && next.mode === "phone" && zone) {
+        const was = zone;
+        const host = element.getBoundingClientRect();
+        const gone = model.zone.reduce<{ x: number; y: number }[]>((from, z, i) => {
+          if (z === ZONE.over && was[i] !== ZONE.over && before.size[i]) {
+            from.push({ x: host.left + before.x[i]!, y: host.top + before.y[i]! });
+          }
+          return from;
+        }, []);
+        if (gone.length > 0) onDepart(gone);
+      }
+      zone = model.zone;
       setOwnLayout(next);
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
@@ -172,6 +194,26 @@ export function FieldCanvas({
       if (field.current) draw(changed);
       else timer = window.setTimeout(() => draw(changed));
     };
+
+    // Tabbing onto the field, which is taller than the screen, must not move the page under it
+    let tabbedFrom: number | null = null;
+    const onTab = (e: KeyboardEvent) => (tabbedFrom = e.key === "Tab" ? window.scrollY : null);
+    const stay = () => {
+      const at = tabbedFrom;
+      tabbedFrom = null;
+      const { top, bottom } = stage.getBoundingClientRect();
+      // only where some of the field was in sight already
+      const then = window.scrollY - (at ?? 0);
+      if (at !== null && top + then < window.innerHeight && bottom + then > 0) {
+        // the browser scrolls after the focus, in WebKit a frame or more later
+        const back = () => window.scrollTo({ top: at, behavior: "instant" });
+        window.addEventListener("scroll", back, { once: true });
+        requestAnimationFrame(back);
+        window.setTimeout(() => window.removeEventListener("scroll", back), 250);
+      }
+    };
+    window.addEventListener("keydown", onTab, true);
+    element.addEventListener("focus", stay);
 
     // whatever moves a box resizes the field or one of the blocks above it: also a font that loads
     const again = () => field.current && draw(false);
@@ -190,15 +232,17 @@ export function FieldCanvas({
       document.fonts.removeEventListener("loadingdone", again);
       theme.removeEventListener("change", recolor);
       window.removeEventListener("resize", again);
+      window.removeEventListener("keydown", onTab, true);
+      element.removeEventListener("focus", stay);
       field.destroy();
       renderer.current = null;
     };
   }, []);
 
   useLayoutEffect(() => {
-    latest.current = { model, onProgress };
+    latest.current = { model, onProgress, onDepart };
     redraw.current(true);
-  }, [model, onProgress]);
+  }, [model, onProgress, onDepart]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
@@ -210,7 +254,7 @@ export function FieldCanvas({
   };
 
   const noted = covered ? -1 : hover >= 0 ? hover : focused ? selected : -1;
-  const tip = layout && noted >= 0 && noted < layout.x.length ? noted : -1;
+  const tip = layout && noted >= 0 && layout.size[noted] ? noted : -1;
 
   return (
     <>
@@ -222,8 +266,8 @@ export function FieldCanvas({
         aria-roledescription="dot field"
         aria-label={label}
         aria-describedby={help}
-        // focus is a whole ring, inside the field, where nothing clips it
-        className="absolute inset-0 overflow-hidden cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_0_0_3px_var(--ink)] focus-visible:outline-none"
+        // focus is a whole ring round the field, drawn by the page a little outside its words
+        className="absolute inset-0 overflow-hidden cursor-crosshair touch-manipulation focus-visible:outline-none"
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
@@ -243,7 +287,7 @@ export function FieldCanvas({
             const group = layout?.groups.find(
               (g) => g.ads.length > 0 && x >= g.left && x < g.right && y >= g.top && y < g.bottom,
             );
-            if (group) onGroup(group.key);
+            if (group && !model.held) onGroup(group.key);
             return;
           }
           const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
@@ -251,8 +295,10 @@ export function FieldCanvas({
           onOpen(hit);
         }}
         onKeyDown={(e) => {
-          const first = model.over[0] ?? model.rows[0]?.ads[0] ?? 0;
-          const last = model.rows[0]?.ads[0] ?? first;
+          const drawn = (i: number) => !!renderer.current?.current?.size[i];
+          const top = model.rows[0]?.ads.find(drawn);
+          const first = model.over.find(drawn) ?? top ?? 0;
+          const last = top ?? first;
           const direction = KEYS[e.key];
           if (direction) {
             e.preventDefault();

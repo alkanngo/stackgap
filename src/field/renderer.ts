@@ -22,6 +22,7 @@ const WAVE_MS = 540;
 const TRAVEL_MS = 580;
 export const DURATION_MS = WAVE_MS + TRAVEL_MS;
 const BATCH = 250;
+const FIRST_PARTS = 4;
 /** How long the ring round a dot that has just crossed takes to fade. */
 const PULSE_MS = 900;
 const FADE_MS = 240;
@@ -134,7 +135,7 @@ export class FieldRenderer {
       this.canvas.height = h;
     }
     if (!before && this.colors) {
-      this.drawInTwo();
+      this.drawInParts();
       return;
     }
     if (!move || !this.colors) {
@@ -157,7 +158,7 @@ export class FieldRenderer {
     const places = (l: FieldLayout, z: Uint8Array, skip: Set<number>) => {
       const map = new Map<string, Place>();
       for (let i = 0; i < l.x.length; i++) {
-        if (skip.has(i)) continue;
+        if (skip.has(i) || !l.size[i]) continue;
         const kind = this.kind(l, z, i);
         const [x, y, size] = [l.x[i]!, l.y[i]!, l.size[i]!];
         const key = `${kind} ${size} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`;
@@ -239,10 +240,12 @@ export class FieldRenderer {
   private readonly step = (time: number) => {
     const elapsed = time - this.move!.startedAt;
     if (elapsed >= DURATION_MS) {
+      const crossed = this.move!.movers.length > 0;
       this.move = null;
       this.draw();
       this.finish();
-      this.pulse();
+      // nothing flew: no ring again round those of the change before
+      if (crossed) this.pulse();
       return;
     }
     this.paint(elapsed);
@@ -371,13 +374,15 @@ export class FieldRenderer {
     );
   }
 
-  /** The first paint: half the dots now and half in a task of their own, so that neither is long. */
-  private drawInTwo() {
-    const half = Math.ceil(this.layout!.x.length / 2);
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.drawDots(0, half);
+  /** The first paint: the dots a quarter at a time, each in a task of its own, so none is long. */
+  private drawInParts(part = 0) {
+    if (part === 0) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const count = this.layout!.x.length;
+    const from = Math.ceil((count * part) / FIRST_PARTS);
+    this.drawDots(from, Math.ceil((count * (part + 1)) / FIRST_PARTS));
     this.later = window.setTimeout(() => {
-      this.drawDots(half, this.layout!.x.length);
+      if (part + 2 < FIRST_PARTS) return this.drawInParts(part + 1);
+      this.drawDots(Math.ceil((count * (part + 1)) / FIRST_PARTS), count);
       if (this.selected >= 0) this.draw();
       this.finish();
     });
@@ -427,7 +432,7 @@ export class FieldRenderer {
     const layout = this.layout!;
     const colors = this.colors!;
     const { dpr } = layout;
-    if (this.selected >= 0 && this.selected < layout.x.length) {
+    if (this.selected >= 0 && this.selected < layout.x.length && layout.size[this.selected]) {
       const dot = layout.size[this.selected]!;
       for (const [width, color] of [
         [5, colors.surface],

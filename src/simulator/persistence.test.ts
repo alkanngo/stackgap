@@ -47,6 +47,12 @@ describe("loading", () => {
     expect(loadStack(memory(saved([])))).toEqual({ skills: [], isExample: false });
   });
 
+  it("remembers that a changed example is still one", () => {
+    const storage = memory();
+    saveStack(storage, { skills: ["sql", "react"], isExample: true }, ["sql"]);
+    expect(loadStack(storage)).toEqual({ skills: ["sql", "react"], isExample: true });
+  });
+
   it("survives storage that throws", () => {
     const broken: StackStorage = {
       getItem: () => {
@@ -83,10 +89,13 @@ describe("connected store", () => {
     store.dispatch(a.preview("react"));
     expect(storage.value()).toBeNull();
     store.dispatch(a.add("react"));
-    expect(storage.value()).toBe(saved(["sql", "react"]));
+    const changed = JSON.stringify({ v: 1, skills: ["sql", "react"], example: true });
+    expect(storage.value()).toBe(changed);
     store.dispatch(a.reset());
     expect(storage.value()).toBeNull();
     store.dispatch(a.undo());
+    expect(storage.value()).toBe(changed);
+    store.dispatch(a.keep());
     expect(storage.value()).toBe(saved(["sql", "react"]));
   });
 

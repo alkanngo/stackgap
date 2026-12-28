@@ -34,21 +34,21 @@ export const TABLET_FROM = 640;
  */
 export const SHAPES = {
   phone: {
-    bar: { pitch: 8, cols: 12, rows: 6 },
+    bar: { pitch: 8, cols: 20, rows: 2 },
     over: { pitch: 8, cols: 10 },
     one: { pitch: 8, cols: 30 },
     far: { pitch: 4, cols: 89 },
     quiet: { pitch: 4, cols: 89 },
   },
   tablet: {
-    bar: { pitch: 10, cols: 24, rows: 5 },
+    bar: { pitch: 10, cols: 14, rows: 2 },
     over: { pitch: 10, cols: 18 },
     one: { pitch: 10, cols: 46 },
     far: { pitch: 4, cols: 172 },
     quiet: { pitch: 4, cols: 172 },
   },
   wide: {
-    bar: { pitch: 12, cols: 16, rows: 5 },
+    bar: { pitch: 12, cols: 24, rows: 2 },
     over: { pitch: 12, cols: 24 },
     one: { pitch: 12, cols: 44 },
     far: { pitch: 4, cols: 66 },
@@ -63,7 +63,8 @@ export type Shape = { cols: number; rows: number; pitch: number };
 export function boxShape(key: GroupKey, n: number, mode: Mode): Shape {
   const shapes = SHAPES[mode];
   if (key.startsWith("row")) {
-    // a bar: filled column by column, taller once it is as long as it may be
+    // a bar: a run of dots that ends at the line, so that its length shows its size; filled column
+    // by column, and taller only once it is as long as it may be
     const rows = Math.max(shapes.bar.rows, Math.ceil(n / shapes.bar.cols));
     return { cols: Math.ceil(n / rows), rows, pitch: shapes.bar.pitch };
   }
@@ -92,7 +93,7 @@ const dotSize = (step: number, p: number) => Math.max(2, Math.round(step * (p < 
  * at which the ads fit the box when every row is as wide as the box allows. The last dot of a row
  * needs no gap after it, so what is left over is less than a step.
  */
-function fill(n: number, width: number, height: number, most: number, dpr: number) {
+export function fill(n: number, width: number, height: number, most: number, dpr: number) {
   const across = (step: number) =>
     Math.max(1, Math.floor((width + step - dotSize(step, step / dpr)) / step));
   let step = Math.round(most);
@@ -186,6 +187,8 @@ export function layoutField(
     const edge = snap((fromRight ? box.left + box.width : box.left) * dpr) / dpr;
     const top = Math.round(box.top * dpr) / dpr;
     ads.forEach((i, k) => {
+      // a place left empty by a dot on its way (see holdModel)
+      if (i < 0) return;
       const across = row ? Math.floor(k / rows) : k % cols;
       const down = row ? k % rows : Math.floor(k / cols);
       x[i] = fromRight ? edge - inset - across * p : edge + inset + across * p;
@@ -196,12 +199,14 @@ export function layoutField(
     });
     groups.push({
       key,
-      ads: key === "over" ? model.over : ads,
+      ads: key === "over" ? model.over : model.held ? ads.filter((i) => i >= 0) : ads,
       left: box.left - REACH,
       top: box.top - REACH,
       right: box.left + box.width + REACH,
       bottom: box.top + box.height + REACH,
     });
   }
+  // an ad without a box is nowhere: no pointer and no arrow key finds it
+  for (let i = 0; i < model.n; i++) if (!size[i]) x[i] = y[i] = NaN;
   return { ...frame, x, y, size, far, flies, groups, pile };
 }

@@ -15,11 +15,14 @@ export function AdLink({
   ad,
   fresh = false,
   replace = false,
+  adding,
 }: {
   ad: AdLine;
   fresh?: boolean;
   /** From a sheet: its step in the history becomes the ad's. */
   replace?: boolean;
+  /** The skill that `ad.after` counts as added. */
+  adding?: string;
 }) {
   return (
     <Link
@@ -35,29 +38,25 @@ export function AdLink({
         </span>
         <span className="block truncate text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
-          {ad.skills && ad.after === undefined && (
-            <span className="sm:hidden">
-              {ad.skills.matched} of {ad.skills.asked} ·{" "}
-            </span>
-          )}
           {ad.company}
         </span>
+        {ad.after !== undefined && (
+          // what the match is now, and what adding the skill would make it
+          <span className="block text-sm text-ink-2">
+            {formatPercent(ad.percent!)} now,{" "}
+            <strong className="text-over">{formatPercent(ad.after)}</strong> with {adding}
+          </span>
+        )}
       </span>
-      {ad.after === undefined ? (
-        <span className="shrink-0 text-right text-sm leading-tight text-ink-2 max-sm:sr-only">
+      {ad.after === undefined && (
+        <span className="shrink-0 text-right text-sm leading-tight text-ink-2">
           {ad.percent === null ? "No score" : formatPercent(ad.percent)}
           {ad.skills && (
-            <span className="block text-xs text-ink-3">
+            // the share weighs required skills more, so the count beside it can seem not to fit
+            <span className="block text-xs text-ink-3 max-sm:sr-only">
               {ad.skills.matched} of {ad.skills.asked}
             </span>
           )}
-        </span>
-      ) : (
-        // what the match is now, and what adding the skill would make it
-        <span className="shrink-0 text-sm whitespace-nowrap text-ink-2">
-          {formatPercent(ad.percent!)} <span aria-hidden="true">→</span>
-          <span className="sr-only">would become</span>{" "}
-          <strong className="text-over">{formatPercent(ad.after)}</strong>
         </span>
       )}
     </Link>
@@ -69,21 +68,38 @@ export function AdList({
   title,
   total,
   ad,
+  adding,
+  panel,
   onClose,
 }: {
   title: string;
   total: number;
   /** The n-th ad of the group. */
   ad: (n: number) => AdLine;
+  adding?: string;
+  /** On a wide screen the list stands here, left of the line. */
+  panel?: { left: number; width: number };
   onClose: () => void;
 }) {
   const [shown, setShown] = useState(PAGE);
   return (
-    <Dialog open onClose={onClose} title={title}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      className={panel && "ad-panel"}
+      style={
+        panel &&
+        ({
+          "--panel-left": `${panel.left}px`,
+          "--panel-width": `${panel.width}px`,
+        } as React.CSSProperties)
+      }
+    >
       <ul className="divide-y divide-hairline">
         {Array.from({ length: Math.min(shown, total) }, (_, n) => (
           <li key={n}>
-            <AdLink ad={ad(n)} replace />
+            <AdLink ad={ad(n)} adding={adding} replace />
           </li>
         ))}
       </ul>

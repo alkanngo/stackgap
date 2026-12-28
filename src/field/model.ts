@@ -34,7 +34,23 @@ export type FieldModel = Scores & {
   over: number[];
   /** For the ads over the line: how many of their skills are owned. */
   matched: Uint8Array;
+  /** Set while a change is on its way: the groups as they stood, see `holdModel`. */
+  held?: { rest: ReturnType<typeof restGroups> };
 };
+
+/**
+ * The model after a change, drawn in the places of the one before it, so that the rows stay as they
+ * were read while dots leave them. A dot that has left keeps its place empty (-1): nothing moves up.
+ */
+export function holdModel(from: FieldModel, to: FieldModel): FieldModel {
+  const keep = (ads: number[]) => ads.map((i) => (i >= 0 && to.zone[i] === ZONE.over ? -1 : i));
+  const { one, two, more, unscored } = restGroups(from);
+  return {
+    ...to,
+    rows: from.rows.map((row) => ({ ...row, ads: keep(row.ads) })),
+    held: { rest: { one: keep(one), two: keep(two), more: keep(more), unscored } },
+  };
+}
 
 /** What the layout and the page need, from the shared scores. */
 export function buildModel(
@@ -142,7 +158,13 @@ export function percent(model: FieldModel, ad: number): number {
 }
 
 /** The groups under the rows: ads short of the line that no row draws. */
-export function restGroups(model: FieldModel) {
+export function restGroups(model: FieldModel): {
+  one: number[];
+  two: number[];
+  more: number[];
+  unscored: number[];
+} {
+  if (model.held) return model.held.rest;
   const drawn = new Uint8Array(model.n);
   for (const row of model.rows) for (const i of row.ads) drawn[i] = 1;
   const one: number[] = [];

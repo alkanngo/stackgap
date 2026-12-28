@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
 import { Metric } from "@/components/metric";
@@ -11,11 +11,12 @@ import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
 import { boxShape, isMass, type GroupKey, type Mode } from "@/field/layout";
-import { restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
+import { holdModel, restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
 import {
   adLine,
   bestAds,
   closestSteps,
+  type Closest,
   FEW,
   BEST_SHOWN,
   fieldIndex,
@@ -40,7 +41,7 @@ import {
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet } from "./ad-sheet";
 import { FieldTable } from "./field-table";
-import { TotalsBar } from "./totals-bar";
+import { PhonePile, type Point } from "./phone-pile";
 import { useSheetHistory } from "./use-sheet-history";
 
 export type FieldExplorerProps = {
@@ -65,6 +66,11 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 type ListKey = GroupKey | `skill:${string}`;
 
 const NONE: number[] = [];
+
+/** How long the rows stay as they were once the last dot has landed: the ring round it fades. */
+const SETTLE_MS = 700;
+
+const listFormat = new Intl.ListFormat("en-GB");
 
 const MODE_NAMES: [Mode, string][] = [
   ["phone", "s"],
@@ -118,6 +124,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const skills = useAppSelector(selectSkills);
   const owned = useAppSelector(selectSkillSet);
   const isExample = useAppSelector(selectIsExample);
+  const example = useAppSelector((state) => state.simulator.example);
   const hydrated = useAppSelector(selectHydrated);
   const canUndo = useAppSelector(selectCanUndo);
   const canRedo = useAppSelector(selectCanRedo);
@@ -149,6 +156,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const [selected, setSelected] = useState(-1);
   const [opened, setOpened] = useState(-1);
   const [list, setList] = useState<ListKey | null>(null);
+  /** On a wide screen: where the field's left side is, for a list to stand on it. */
+  const [panel, setPanel] = useState<{ left: number; width: number }>();
   const sheet = useRef<HTMLElement>(null);
   const chips = useRef<HTMLUListElement>(null);
   const totals = useRef<HTMLDivElement>(null);
@@ -188,6 +197,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     main.current?.querySelector<HTMLElement>("[role=application]")?.focus({ preventScroll: true });
   };
 
+  const openList = (key: ListKey) => {
+    const line = main.current!.querySelector("[data-line]")!.getBoundingClientRect();
+    const left = main.current!.querySelector(".stage")!.getBoundingClientRect().left;
+    setPanel({ left, width: line.right - left });
+    setList(key);
+  };
+
   const addSkill = (slug: string) => {
     dispatch(simulatorActions.add(slug));
   };
@@ -204,9 +220,42 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     });
   };
 
+  /**
+   * A skill taken from a row or a pair: until its dots have landed, the rows stay as they were
+   * read, so that what moves is seen to come from the button that was pressed.
+   */
+  const [holding, setHolding] = useState<{ from: FieldModel; added: string[] } | null>(null);
+  // any other change of skills ends it
+  const hold =
+    holding && model && model.owned.join() === [...holding.from.owned, ...holding.added].join()
+      ? holding
+      : null;
+  const drawnModel = useMemo(
+    () => (hold && model ? holdModel(hold.from, model) : model),
+    [hold, model],
+  );
+  /** True while dots are on their way. */
+  const [airborne, setAirborne] = useState(false);
+  /** The model whose dots are already in place: drawing it again is no flight. */
+  const settled = useRef<FieldModel | null>(null);
+  useEffect(() => {
+    if (!hold || airborne) return;
+    const release = window.setTimeout(() => {
+      settled.current = model;
+      setHolding(null);
+    }, SETTLE_MS);
+    return () => clearTimeout(release);
+  }, [hold, airborne, model]);
+  /** Where the dots that have just crossed were, for a phone's pile to send them on from. */
+  const departedRef = useRef<Point[] | null>(null);
+  const onDepart = useCallback((from: Point[]) => {
+    departedRef.current = from;
+  }, []);
+
   // the totals count with the dots as they land; written straight into their text, as this
   // happens on every frame
   const onProgress = useCallback((to: FieldModel, share: number) => {
+    if (to !== settled.current) setAirborne(share < 1);
     const goal = countsOf(to);
     for (const id of COUNTED) {
       const node = main.current?.querySelector(`.hero [data-metric="${id}"]`)?.firstChild;
@@ -222,12 +271,20 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   // a chosen row leaves the list once its dots have landed: hand focus to the new first row
   const chose = useRef(false);
   useLayoutEffect(() => {
-    if (!chose.current) return;
+    if (!chose.current || hold) return;
     chose.current = false;
     if (document.activeElement === document.body) {
       main.current?.querySelector<HTMLElement>(".field-pill")?.focus({ preventScroll: true });
     }
-  }, [model]);
+  }, [model, hold]);
+  /** A row or a pair: one tap, one step, and the rows held until it has been seen. */
+  const take = (added: string[]) => {
+    if (model && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setHolding({ from: model, added });
+    }
+    chose.current = true;
+    dispatch(added.length === 1 ? simulatorActions.add(added[0]!) : simulatorActions.addAll(added));
+  };
 
   // What the last change did: told where it was made, until the next one.
   const [said, setSaid] = useState<{ model: FieldModel | null; was: FieldModel | null }>({
@@ -298,14 +355,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     return `One skill short: ${shown.rows[Number(key.slice(3))]?.name ?? ""}`;
   };
 
-  // rows that have just changed places would take a tap meant for another skill
-  const ranking = shown.rows.map((row) => row.slug).join();
-  const ranked = useRef({ ranking, at: -Infinity });
-  useLayoutEffect(() => {
-    if (ranked.current.ranking !== ranking) ranked.current = { ranking, at: performance.now() };
-  }, [ranking]);
-  const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - ranked.current.at < 600;
-
   const best = useMemo(() => {
     if (!payload || !model) return shown.best.map((ad) => ({ ...ad, fresh: false }));
     const isNew = new Set(change?.fresh);
@@ -314,6 +363,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       fresh: isNew.has(i),
     }));
   }, [payload, model, change, shown]);
+  // while dots are on their way, the rows and what stands between them are those before the change
+  const before = useMemo(
+    () => (payload && hold ? summarize(payload, hold.from) : null),
+    [payload, hold],
+  );
+  const view = before ?? shown;
+  const basis = hold ? hold.from : model;
+  // rows that have just changed places would take a tap meant for another skill
+  const ranking = view.rows.map((row) => row.slug).join();
+  const ranked = useRef({ ranking, at: -Infinity });
+  useLayoutEffect(() => {
+    if (ranked.current.ranking !== ranking) ranked.current = { ranking, at: performance.now() };
+  }, [ranking]);
+  const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - ranked.current.at < 600;
+
   // the list behind a row says what each match is now and what the skill would make of it
   const after = useMemo(() => {
     if (!payload || !list?.startsWith("skill:")) return null;
@@ -332,45 +396,61 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const rest = [
     {
       key: "one",
-      value: shown.rest.one,
-      text: plural(shown.rest.one, "needs", "need") + " just one rarer skill",
+      value: view.rest.one,
+      text: plural(view.rest.one, "needs", "need") + " just one rarer skill",
     },
     {
       key: "two",
-      value: shown.rest.two,
-      text: plural(shown.rest.two, "needs", "need") + " two more skills",
+      value: view.rest.two,
+      text: plural(view.rest.two, "needs", "need") + " two more skills",
     },
     {
       key: "more",
-      value: shown.rest.more,
-      text: plural(shown.rest.more, "needs", "need") + " three or more",
+      value: view.rest.more,
+      text: plural(view.rest.more, "needs", "need") + " three or more",
     },
   ] as const;
   const params = { skills: shown.owned };
+  /** What the numbers of the rows and pairs on screen were counted for. */
+  const rowParams = { skills: view.owned };
   const further = shown.rest.two + shown.rest.more;
   const oneAway = shown.short - further;
   // every bar gets the room of the longest, so that rows line up
   const longest = Object.fromEntries(
     MODE_NAMES.map(([mode, short]) => [
       `--l${short}`,
-      Math.max(1, ...shown.rows.map((row) => boxShape("row0", row.drawn, mode).cols)),
+      Math.max(1, ...view.rows.map((row) => boxShape("row0", row.drawn, mode).cols)),
     ]),
   ) as React.CSSProperties;
-  const starters = shown.owned.length === 0 && skills.length === 0;
+  const starters = view.owned.length === 0 && (skills.length === 0 || hold !== null);
   const common = [...options].sort((a, b) => b.ads - a.ads).slice(0, 6);
   // when no single skill moves an ad, the nearest step that does
-  const stuck = shown.rows.length === 0;
-  const thin = stuck || shown.rows[0]!.moved < FEW;
-  const next = useMemo(
-    () => (payload && model && thin ? closestSteps(payload, model) : null),
-    [payload, model, thin],
-  );
+  const stuck = view.rows.length === 0;
+  const thin = stuck || view.rows[0]!.moved < FEW;
+  // pairing every skill with every other takes a while: in a task of its own, and only when the
+  // rows offer little
+  const [paired, setPaired] = useState<{ steps: Closest; owned: string[] } | null>(null);
+  useEffect(() => {
+    if (!payload || !basis || !thin) return;
+    const later = window.setTimeout(() =>
+      setPaired({ steps: closestSteps(payload, basis), owned: basis.owned }),
+    );
+    return () => clearTimeout(later);
+  }, [payload, basis, thin]);
+  const next = thin ? paired?.steps : undefined;
   const skillName = (skill: number) => payload!.skills[skill]!.name;
-  const ownedNames = new Intl.ListFormat("en-GB").format(shown.owned.map(nameOf));
-  /** Where the dots of a row were when it was tapped, for the bar to send after them. */
-  const originRef = useRef<DOMRect | null>(null);
-  const overTotal = useRef<HTMLDivElement>(null);
-  const revertNow = revert && (() => dispatch(revert()));
+  const ownedNames = listFormat.format(view.owned.map(nameOf));
+  // the example is someone else's, however many skills of their own the visitor has put to it
+  const extra = skills.filter((slug) => !example.includes(slug));
+  const dropped = example.some((slug) => !skills.includes(slug));
+  const changed = extra.length > 0 || dropped;
+  const whose = !isExample
+    ? "Your skills"
+    : !changed
+      ? "Example, not yours"
+      : !dropped && extra.length <= 2
+        ? `Example, with ${listFormat.format(extra.map(nameOf))} added`
+        : "Example, changed";
   const [one, two, more] = rest;
   const caption = ({ key, value, text }: (typeof rest)[number]) =>
     value > 0 && (
@@ -390,14 +470,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     <main ref={main} data-own-line>
       <div className="stage">
         {/* first, so that the words are painted over it where they take a pointer */}
-        {model && (
+        {model && drawnModel && (
           <FieldCanvas
-            model={model}
+            model={drawnModel}
             label={`Field of live job ads. ${formatCount(model.over.length)} over the line, ${formatCount(model.n - model.over.length - initial.unscored)} short of it, ${formatCount(initial.unscored)} without a score.`}
             selected={selected}
             onSelect={setSelected}
             onOpen={open}
-            onGroup={setList}
+            onGroup={openList}
+            onDepart={onDepart}
             onProgress={onProgress}
             covered={opened >= 0 || list !== null}
             describe={describe}
@@ -416,34 +497,45 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <section aria-labelledby="skills-heading" className="skills min-w-0">
             <div className="skills-head">
               <h2 id="skills-heading" className="wide text-base font-bold">
-                {isExample ? "Example, not yours" : "Your skills"}
+                {whose}
               </h2>
-              {isExample && (
-                <Button variant="solid" onClick={startWithMine}>
-                  Start with mine
-                </Button>
-              )}
-              {(canUndo || canRedo || !isExample) && (
-                <div className="-mr-2 flex">
-                  {(
-                    [
-                      ["Undo", canUndo, simulatorActions.undo],
-                      ["Redo", canRedo, simulatorActions.redo],
-                      ["Reset", !isExample, simulatorActions.reset],
-                    ] as const
-                  ).map(([label, can, action]) => (
-                    <Button
-                      key={label}
-                      variant="quiet"
-                      aria-disabled={!can}
-                      onClick={() => can && dispatch(action())}
-                      className="px-2 aria-disabled:opacity-40"
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              )}
+              <div className="skills-actions">
+                {isExample && (
+                  <Button variant="solid" className="skills-start" onClick={startWithMine}>
+                    Start with mine
+                  </Button>
+                )}
+                {isExample && changed && (
+                  <Button
+                    variant="quiet"
+                    className="skills-keep underline underline-offset-4"
+                    onClick={() => dispatch(simulatorActions.keep())}
+                  >
+                    Keep these as mine
+                  </Button>
+                )}
+                {(canUndo || canRedo || !isExample) && (
+                  <div className="skills-history -mr-2 flex">
+                    {(
+                      [
+                        ["Undo", canUndo, simulatorActions.undo],
+                        ["Redo", canRedo, simulatorActions.redo],
+                        ["Reset", !isExample || changed, simulatorActions.reset],
+                      ] as const
+                    ).map(([label, can, action]) => (
+                      <Button
+                        key={label}
+                        variant="quiet"
+                        aria-disabled={!can}
+                        onClick={() => can && dispatch(action())}
+                        className="px-2 aria-disabled:opacity-40"
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
             <div className="skills-input">
               <SkillCombobox
@@ -478,18 +570,29 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   id="stack.reach.one"
                   params={params}
                   value={oneAway}
-                  className="narrow text-3xl font-bold sm:text-4xl"
+                  className="narrow text-xl font-bold"
                 />
                 <span className="text-xs font-semibold sm:text-sm">
                   {plural(oneAway, "ad", "ads")}
                 </span>
               </p>
+              {revert && !airborne && (
+                // the way back stays with the totals, however far down the row was
+                <button
+                  type="button"
+                  aria-label="Undo from the head"
+                  onClick={() => dispatch(revert())}
+                  className="head-undo"
+                >
+                  Undo
+                </button>
+              )}
             </div>
 
             <div data-flow className="on-field choices">
               <div className="field-how">
-                <p role="status" className="text-xs text-ink-2">
-                  {change ? (
+                <p role="status" className="text-sm text-ink-2">
+                  {change && airborne ? null : change ? (
                     <span data-testid="done">
                       <strong className="font-bold text-ink">
                         {change.added
@@ -565,30 +668,30 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                       <p id="pairs" className="mt-4 text-sm text-ink-2">
                         {stuck
                           ? "No single skill takes an ad over the line yet. Two together do:"
-                          : `With ${shown.owned.length > 3 ? "your skills" : ownedNames}, two more together do more:`}
+                          : `With ${view.owned.length > 3 ? "your skills" : ownedNames}, two more together do more:`}
                       </p>
                       <ul aria-labelledby="pairs" className="mt-1">
                         {next.pairs.map((pair) => {
                           const [a, b] = [slugOf(pair.first), slugOf(pair.second)];
+                          const added = hold?.added.join() === `${a},${b}`;
                           return (
                             <li key={`${a} ${b}`} className="field-pair">
                               <button
                                 type="button"
                                 className="field-pill"
-                                onClick={() => {
-                                  chose.current = true;
-                                  dispatch(simulatorActions.setAll([...skills, a, b]));
-                                }}
+                                aria-disabled={hold ? true : undefined}
+                                onClick={() => !hold && take([a, b])}
                               >
-                                <span aria-hidden="true">+</span>
+                                <span aria-hidden="true">{added ? "✓" : "+"}</span>
                                 <span className="min-w-0 font-bold wrap-anywhere">
                                   {skillName(pair.first)} and {skillName(pair.second)}
+                                  {added && " added"}
                                 </span>
                               </button>
                               <span className="text-sm whitespace-nowrap text-ink-2">
                                 <Metric
                                   id="stack.pair"
-                                  params={{ ...params, first: a, second: b }}
+                                  params={{ skills: paired!.owned, first: a, second: b }}
                                   value={pair.ads}
                                   className="font-bold text-ink"
                                 />{" "}
@@ -623,8 +726,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               )}
 
               <ul aria-label="Skills that move ads over the line" style={longest}>
-                {shown.rows.map((row, slot) => {
+                {view.rows.map((row, slot) => {
                   const shared = row.moved - row.drawn;
+                  const added = hold?.added.join() === row.slug;
                   return (
                     <li
                       key={row.slug}
@@ -636,20 +740,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={(e) => {
-                              if (tooSoon(e)) return;
-                              chose.current = true;
-                              originRef.current = e.currentTarget
-                                .closest("li")!
-                                .querySelector(".field-bar")!
-                                .getBoundingClientRect();
-                              addSkill(row.slug);
-                            }}
+                            aria-disabled={hold ? true : undefined}
+                            onClick={(e) => !hold && !tooSoon(e) && take([row.slug])}
                             className="field-pill"
                           >
-                            <span aria-hidden="true">+</span>
+                            <span aria-hidden="true">{added ? "✓" : "+"}</span>
                             <span className="min-w-0">
-                              <span className="mr-1.5 font-bold wrap-anywhere">Add {row.name}</span>
+                              <span className="mr-1.5 font-bold wrap-anywhere">
+                                {added ? `${row.name} added` : `Add ${row.name}`}
+                              </span>
                               {slot === 0 && (
                                 <span className="inline-block rounded-control bg-ink px-1.5 text-xs font-semibold text-surface">
                                   best
@@ -669,14 +768,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                         </div>
                         <button
                           type="button"
-                          onClick={(e) => !tooSoon(e) && setList(`skill:${row.slug}`)}
+                          onClick={(e) => !hold && !tooSoon(e) && openList(`skill:${row.slug}`)}
                           className="field-see"
                         >
                           <span>
                             See the{" "}
                             <Metric
                               id="stack.moved"
-                              params={{ ...params, skill: row.slug }}
+                              params={{ ...rowParams, skill: row.slug }}
                               value={row.moved}
                             />{" "}
                             {plural(row.moved, "ad", "ads")}
@@ -695,7 +794,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </div>
 
           <div className="over-column">
-            <div ref={overTotal} data-flow className="head-over">
+            <div data-flow className="head-over">
               <span data-number-source="definition" className="line-label">
                 {formatPercent(70)}
               </span>
@@ -708,7 +807,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     value={shown.over}
                     className="narrow text-display font-bold"
                   />
-                  {change && change.delta !== 0 && (
+                  {change && !airborne && change.delta !== 0 && (
                     <span data-testid="delta" className="text-base font-bold sm:text-xl">
                       {change.delta > 0 ? "+" : "−"}
                       <span data-number-source="difference">
@@ -717,10 +816,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     </span>
                   )}
                 </span>
-                <span className="text-sm font-semibold sm:text-lg">
+                <span className="text-sm font-semibold max-sm:sr-only sm:text-lg">
                   {plural(shown.over, "ad matches", "ads match")}
                 </span>
               </p>
+              <PhonePile n={shown.over} departedRef={departedRef} onOpen={() => openList("over")} />
             </div>
 
             <div data-flow className="pile">
@@ -747,7 +847,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 </>
               )}
               {shown.over > 0 ? (
-                <Button variant="quiet" onClick={() => setList("over")} className="-ml-3.5">
+                <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
                   <span className="max-sm:hidden">List all of them</span>
                   <span className="sm:hidden">List all</span>
                 </Button>
@@ -758,22 +858,31 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </div>
         </div>
 
-        <section data-flow aria-labelledby="further" className="further">
-          <h2 id="further" className="column-head">
-            Further away <span className="text-xs font-normal text-ink-3">smaller dots</span>
-          </h2>
-          <p className="hero count-row text-ink-2">
-            <Metric
-              id="stack.reach.further"
-              params={params}
-              value={further}
-              className="narrow text-3xl font-bold sm:text-4xl"
-            />
-            <span className="text-xs font-semibold sm:text-sm">{plural(further, "ad", "ads")}</span>
-          </p>
-          <div className="band">{caption(two)}</div>
-          <div className="band">{caption(more)}</div>
-          <div className="band">
+        <div className="away">
+          <section data-flow aria-labelledby="further" className="further">
+            <h2 id="further" className="column-head">
+              Further away <span className="text-xs font-normal">smaller dots</span>
+            </h2>
+            <p className="hero count-row">
+              <Metric
+                id="stack.reach.further"
+                params={params}
+                value={further}
+                className="narrow text-xl font-bold"
+              />
+              <span className="text-xs font-semibold sm:text-sm">
+                {plural(further, "ad", "ads")}
+              </span>
+            </p>
+            <div className="band">{caption(two)}</div>
+            <div className="band">{caption(more)}</div>
+          </section>
+
+          {/* not one of the three distances: these have no distance from the line */}
+          <section data-flow aria-labelledby="noscore" className="noscore">
+            <h2 id="noscore" className="column-head">
+              No score
+            </h2>
             <p className="field-caption text-xs text-ink-2 sm:text-sm">
               <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> of{" "}
               <Metric id="ads.live" value={shown.live} /> live {plural(shown.live, "ad", "ads")},
@@ -785,8 +894,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               {plural(shown.unscored, "gets", "get")} no score.
             </p>
             <Dots group="unscored" n={shown.unscored} />
-          </div>
-        </section>
+          </section>
+        </div>
 
         {failed && (
           <div role="alert" className="field-failed">
@@ -806,15 +915,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         </details>
       </div>
 
-      <TotalsBar
-        watch={overTotal}
-        over={shown.over}
-        short={shown.short}
-        delta={change?.delta ?? 0}
-        onUndo={revertNow}
-        originRef={originRef}
-      />
-
       <p aria-live="polite" className="sr-only">
         {selectedLine
           ? `${selectedLine.title}, ${selectedLine.company}. ${
@@ -831,6 +931,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           title={groupTitle(list)}
           total={sorted.length}
           ad={listLine}
+          adding={list.startsWith("skill:") ? nameOf(list.slice(6)) : undefined}
+          panel={panel}
           onClose={closeList}
         />
       )}

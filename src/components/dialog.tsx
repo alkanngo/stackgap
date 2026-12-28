@@ -12,11 +12,16 @@ export function Dialog({
   onClose,
   title,
   children,
+  className,
+  style,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** More classes and properties, for a dialog that stands somewhere of its own. */
+  className?: string;
+  style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -32,7 +37,8 @@ export function Dialog({
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-0 mt-auto max-h-[85dvh] w-full max-w-none border-0 border-t border-ink bg-raised p-0 text-ink backdrop:bg-black/50 open:flex open:flex-col sm:m-auto sm:max-w-lg sm:rounded-control sm:border"
+      style={style}
+      className={`m-0 mt-auto max-h-[85dvh] w-full max-w-none border-0 border-t border-ink bg-raised p-0 text-ink backdrop:bg-black/50 open:flex open:flex-col sm:m-auto sm:max-w-lg sm:rounded-control sm:border ${className ?? ""}`}
     >
       <div className="flex items-start justify-between gap-4 border-b border-hairline py-2 pr-2 pl-5">
         <h2 id={titleId} className="wide self-center text-lg font-bold">

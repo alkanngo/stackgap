@@ -38,7 +38,10 @@ export const EXAMPLE_SKILLS: readonly string[] = [
 export interface Stack {
   /** Distinct slugs, in the order the user added them. */
   skills: string[];
-  /** True while the stack is the untouched example. */
+  /**
+   * True while the stack is the example, also with skills the visitor has added to it or taken from
+   * it: the rest are still a stranger's, until the visitor says otherwise.
+   */
   isExample: boolean;
 }
 
@@ -91,11 +94,14 @@ function commit(state: SimulatorState, next: Stack) {
   show(state, next);
 }
 
-/** A change made by the user: the stack is theirs from now on. */
-function change(state: SimulatorState, skills: string[]) {
+/**
+ * A change made by the user. `isExample` says whether the stack is still the example afterwards;
+ * an emptied one never is. Nothing happens when the skills stay as they were.
+ */
+function change(state: SimulatorState, skills: string[], isExample: boolean) {
   const unchanged =
     skills.length === state.skills.length && skills.every((slug, i) => slug === state.skills[i]);
-  if (!unchanged) commit(state, { skills, isExample: false });
+  if (!unchanged) commit(state, { skills, isExample: isExample && skills.length > 0 });
 }
 
 const slice = createSlice({
@@ -108,19 +114,32 @@ const slice = createSlice({
         state.skills.includes(payload)
           ? state.skills.filter((slug) => slug !== payload)
           : [...state.skills, payload],
+        state.isExample,
       );
     },
     add(state, { payload }: PayloadAction<string>) {
-      if (!state.skills.includes(payload)) change(state, [...state.skills, payload]);
+      if (!state.skills.includes(payload)) {
+        change(state, [...state.skills, payload], state.isExample);
+      }
     },
     remove(state, { payload }: PayloadAction<string>) {
       change(
         state,
         state.skills.filter((slug) => slug !== payload),
+        state.isExample,
       );
     },
+    /** Several skills as one step, added to what is there. */
+    addAll(state, { payload }: PayloadAction<readonly string[]>) {
+      change(state, distinct([...state.skills, ...payload]), state.isExample);
+    },
+    /** A stack of the visitor's own in place of this one: a link, or a start from nothing. */
     setAll(state, { payload }: PayloadAction<readonly string[]>) {
-      change(state, distinct(payload));
+      change(state, distinct(payload), false);
+    },
+    /** These skills are the visitor's own, as they stand. */
+    keep(state) {
+      commit(state, { skills: state.skills, isExample: false });
     },
     /** Back to the example stack. Undoable like any other change. */
     reset(state) {
