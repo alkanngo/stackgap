@@ -200,45 +200,73 @@ function longPayload() {
   };
 }
 
+/**
+ * The page's own font, none (its stand-in, as when a slow network loses the race), or a wide system
+ * font, as on a machine without the stand-in's source.
+ */
+const FONTS = ["in its own font", "with the font blocked", "in a wide system font"] as const;
+
+async function useFont(page: Page, font: (typeof FONTS)[number]) {
+  if (font === FONTS[0]) return;
+  await page.route("**/*.woff2", (route) => route.abort());
+  if (font === FONTS[2]) {
+    await page.addInitScript(() =>
+      addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
+        document.head.append(style);
+      }),
+    );
+  }
+}
+
 test.describe("on a phone, at its worst", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("three chip rows and two-line titles still leave three matches on the first screen", async ({
-    page,
-  }) => {
-    await page.route("**/api/field*", (route) => route.fulfill({ json: longPayload() }));
-    await page.addInitScript(
-      (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
-      SKILLS.slice(1).map(([slug]) => slug),
-    );
-    await open(page);
-    // a finger where the row is: nothing may scroll to make room, unlike a locator's tap
-    const row = (await rows(page)
-      .filter({ hasText: /Learn Python/ })
-      .boundingBox())!;
-    expect(row.y + row.height).toBeLessThan(844);
-    await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
-    await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-    await expect(delta(page)).toHaveText("+70");
-
-    const tops = await chips(page)
-      .getByRole("button")
-      .evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
-    expect(tops).toHaveLength(7);
-    expect(new Set(tops).size).toBe(3);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    for (const slot of [0, 1, 2]) {
-      const item = page.locator(`li.best-row[data-slot="${slot}"]`);
-      await expect(item).toBeInViewport({ ratio: 1 });
-      // the title is cut at its second line, inside a row of fixed height
-      const title = item.getByText(LONG);
-      const lines = await title.evaluate(
-        (e) => e.clientHeight / Number.parseFloat(getComputedStyle(e).lineHeight),
+  for (const font of FONTS) {
+    test(`three chip rows and two-line titles leave three matches on the first screen, ${font}`, async ({
+      page,
+    }) => {
+      await useFont(page, font);
+      await page.route("**/api/field*", (route) => route.fulfill({ json: longPayload() }));
+      await page.addInitScript(
+        (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
+        SKILLS.slice(1).map(([slug]) => slug),
       );
-      expect(Math.round(lines)).toBe(2);
-      expect(
-        await item.evaluate((e) => e.firstElementChild!.scrollHeight - e.clientHeight),
-      ).toBeLessThanOrEqual(0);
-    }
-  });
+      await open(page);
+      // a finger where the row is: nothing may scroll to make room, unlike a locator's tap
+      const row = (await rows(page)
+        .filter({ hasText: /Learn Python/ })
+        .boundingBox())!;
+      expect(row.y + row.height).toBeLessThan(844);
+      // the header keeps to one row
+      expect((await page.locator("header").first().boundingBox())!.height).toBeLessThan(64);
+      await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
+      await expect(dots(page)).toHaveAttribute("data-flight", "landed");
+      await expect(delta(page)).toHaveText("+70");
+
+      const tops = await chips(page)
+        .getByRole("button")
+        .evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
+      expect(tops).toHaveLength(7);
+      expect(new Set(tops).size).toBe(3);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      for (const slot of [0, 1, 2]) {
+        const item = page.locator(`li.best-row[data-slot="${slot}"]`);
+        await expect(item).toBeInViewport({ ratio: 1 });
+        // with a line of text to spare
+        const box = (await item.boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(844 - 24);
+        // the title is cut at its second line, inside a row of fixed height
+        const title = item.getByText(LONG);
+        const lines = await title.evaluate(
+          (e) => e.clientHeight / Number.parseFloat(getComputedStyle(e).lineHeight),
+        );
+        expect(Math.round(lines)).toBe(2);
+        expect(
+          await item.evaluate((e) => e.firstElementChild!.scrollHeight - e.clientHeight),
+        ).toBeLessThanOrEqual(0);
+      }
+    });
+  }
 });

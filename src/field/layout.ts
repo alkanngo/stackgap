@@ -31,7 +31,7 @@ export const TABLET_FROM = 640;
 
 /** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
 /** The larger dots of a phone: grid step in CSS pixels, dot rows in a bar, height of a row. */
-const PHONE = { pitch: 8.5, thick: 8, row: 78, words: 96 };
+const PHONE = { pitch: 8.5, thick: 8, row: 96, words: 96 };
 
 const PLACES = {
   /** Words and controls sit beside the bars: captions are inline. */
@@ -48,6 +48,7 @@ const WORDS = 336;
 const SETTLE = 32;
 const LABEL = 26;
 const BLOCK_GAP = 12;
+const WORDS_GAP = 8;
 
 export type GroupKey = "over" | "one" | "two" | "more" | "unscored" | `row${number}`;
 
@@ -86,6 +87,8 @@ export type FieldLayout = {
   main: number;
   /** The ads over the line, dot row by dot row, from the line outwards. */
   overRows: number[][];
+  /** Where the blocks of the far short begin. */
+  restTop: number;
   /** The top of the block over the line. */
   overTop: number;
   /** The bottom of the block over the line, including `ghosts` more dots. */
@@ -94,7 +97,13 @@ export type FieldLayout = {
   overSlot: (n: number) => { x: number; y: number };
 };
 
-export type Screen = { width: number; dpr: number; mode: Mode };
+export type Screen = {
+  width: number;
+  dpr: number;
+  mode: Mode;
+  /** How far down the field the words beside it reach (wide screens), in CSS pixels. */
+  words?: number;
+};
 
 /**
  * The block over the line, dot row by dot row. Newcomers keep their dot row and
@@ -179,7 +188,11 @@ export function layoutField(
     const rowHeight = g.row ?? 60 + THICK * p;
     const quietHeight = g.quietHead + Math.ceil(rest.unscored.length / quietCols) * p + 4;
     // under the rows, or under the words and controls where those are beside them
-    const restTop = snap(Math.max(g.restTop, g.rows + model.rows.length * rowHeight + g.restGap));
+    // their dots start under the words too, however many skills those list
+    const clear = mode === "wide" ? (screen.words ?? 0) + WORDS_GAP - LABEL : 0;
+    const restTop = snap(
+      Math.max(g.restTop, clear, g.rows + model.rows.length * rowHeight + g.restGap),
+    );
 
     const blocks = (["one", "two", "more"] as const).map((key) => ({
       key,
@@ -198,7 +211,9 @@ export function layoutField(
       return overTop + (bands - 1) * band + (lowest + 1) * bp;
     };
     // the composition ends where its masses do: nothing is kept empty
-    const needed = snap(Math.max(restTop + tall, overBottom(0) + 12));
+    // on a phone the first matches stand under the block, even when little stands left of them
+    const titles = phone && model.over.length ? 76 + Math.min(3, model.over.length) * 56 : 12;
+    const needed = snap(Math.max(restTop + tall, overBottom(0) + titles));
     // a row or two freed by a change stays as air, so what follows does not twitch
     const slack = before ? before.main - needed : -1;
     const main = slack >= 0 && slack <= SETTLE ? before!.main : needed;
@@ -301,6 +316,7 @@ export function layoutField(
       y,
       groups,
       main,
+      restTop,
       overRows,
       overTop,
       overBottom,

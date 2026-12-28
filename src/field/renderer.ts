@@ -64,6 +64,8 @@ type Move = {
   /** The ads without a score move as one block when the field's height changes. */
   quiet: HTMLCanvasElement;
   rise: number;
+  /** The blocks of the far short slide from where they began, if the words pushed them. */
+  shift: number;
   startedAt: number;
 };
 
@@ -199,6 +201,17 @@ export class FieldRenderer {
       this.stamp(quiet, "quiet", layout.x[i]!, layout.y[i]!, 0);
     }
     const were = places(before, beforeZone, wasMarked, skip);
+    // where the far short moved as a block, compare them in their new place and slide them there
+    const shift = layout.restTop - before.restTop;
+    if (shift !== 0) {
+      const moved = [...were].filter(([, at]) => at.x < layout.lineX && at.y > before.restTop);
+      for (const [key] of moved) were.delete(key);
+      for (const [, at] of moved) {
+        const y = at.y + shift;
+        const px = [at.x, y].map((v) => Math.round(v * layout.dpr));
+        were.set(`${at.kind} ${at.big} ${px.join(" ")}`, { ...at, y });
+      }
+    }
     const are = places(layout, zone, this.marked, skip);
     for (const [key, at] of are)
       this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y, at.big);
@@ -221,6 +234,7 @@ export class FieldRenderer {
       into: into.canvas,
       quiet: quiet.canvas,
       rise: (before.main - layout.main) * layout.dpr,
+      shift: shift * layout.dpr,
       startedAt: performance.now(),
     };
     this.listeners.onProgress?.(0);
@@ -331,12 +345,27 @@ export class FieldRenderer {
     const { ctx, layout } = this;
     const move = this.move!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(move.stay, 0, 0);
-    ctx.drawImage(move.quiet, 0, Math.round(move.rise * (1 - ease(clamp(elapsed / DURATION_MS)))));
+    // left of the line and below the rows, a layer travels with the blocks it holds
+    const cut = Math.round(layout!.restTop * layout!.dpr);
+    const side = Math.round(layout!.lineX * layout!.dpr);
+    const left = 1 - ease(clamp(elapsed / DURATION_MS));
+    const lag = Math.round(move.shift * left);
+    const lay = (layer: HTMLCanvasElement) => {
+      if (lag === 0) {
+        ctx.drawImage(layer, 0, 0);
+        return;
+      }
+      const { width: w, height: h } = layer;
+      ctx.drawImage(layer, 0, 0, w, cut, 0, 0, w, cut);
+      ctx.drawImage(layer, side, cut, w - side, h - cut, side, cut, w - side, h - cut);
+      ctx.drawImage(layer, 0, cut, side, h - cut, 0, cut - lag, side, h - cut);
+    };
+    lay(move.stay);
+    ctx.drawImage(move.quiet, 0, Math.round(move.rise * left));
     ctx.globalAlpha = 1 - clamp((elapsed - OUT_START) / OUT_MS);
-    ctx.drawImage(move.out, 0, 0);
+    lay(move.out);
     ctx.globalAlpha = clamp((elapsed - IN_START) / (DURATION_MS - IN_START));
-    ctx.drawImage(move.into, 0, 0);
+    lay(move.into);
     ctx.globalAlpha = 1;
     const { x, y, lineX } = layout!;
     const lift = LIFT[layout!.mode];

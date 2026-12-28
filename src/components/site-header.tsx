@@ -14,7 +14,7 @@ const NAV = [
 export function SiteHeader() {
   const path = usePathname();
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline max-sm:gap-x-2">
       <Link
         href="/"
         className="wide -ml-1 flex min-h-14 items-center px-1 text-base font-extrabold max-[359px]:min-h-11 sm:text-lg"
@@ -31,7 +31,7 @@ export function SiteHeader() {
                 <Link
                   href={href}
                   aria-current={current ? "page" : undefined}
-                  className="flex min-h-14 min-w-11 items-center justify-center px-1.5 text-sm font-medium max-[359px]:min-h-11 max-[359px]:px-1 text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 sm:px-3"
+                  className="flex min-h-14 min-w-11 items-center justify-center px-1.5 text-sm font-medium max-sm:px-1 max-[359px]:min-h-11 max-[359px]:px-1 text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 sm:px-3"
                 >
                   {label}
                 </Link>

@@ -107,7 +107,12 @@ describe.each(screens)("layout at $name", (screen) => {
           .filter((i) => model.zone[i] !== ZONE.unscored)
           .map((i) => layout.y[i]!),
       );
-      expect(layout.main - lowest).toBeLessThan(24);
+      // on a phone the column at the right also holds up to three titles under the block
+      const titles =
+        screen.mode === "phone"
+          ? layout.overBottom(0) + 76 + Math.min(3, model.over.length) * 56
+          : 0;
+      expect(layout.main - Math.max(lowest, titles)).toBeLessThan(24);
     }
   });
 
