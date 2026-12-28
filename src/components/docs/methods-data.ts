@@ -1,0 +1,64 @@
+/** Everything the prose of /methods reads from the database, in one place. */
+import { getSql } from "@/db/client";
+import type { MetricParams } from "@/lib/metrics/bind";
+import { runMetric, runMetrics } from "@/lib/metrics/run";
+import { createFieldIndex, nextBestSkill } from "@/lib/match";
+import { TAXONOMY } from "@/lib/skills/taxonomy";
+import { toFieldPayload } from "@/server/field";
+import { loadLiveAds } from "@/server/live-ads";
+import { EXAMPLE_SKILLS } from "@/simulator/slice";
+import { pickExample } from "./worked-example";
+
+const count = async (id: string, params?: MetricParams) => Number(await runMetric(id, params));
+
+export async function loadMethodsData() {
+  const stack = [...EXAMPLE_SKILLS];
+  const [ads, totals] = await Promise.all([
+    loadLiveAds(getSql()),
+    runMetrics([
+      "ads.live",
+      "ads.scored",
+      "ads.unscored",
+      "companies.live",
+      "skills.tracked",
+      "trends.months",
+      "trends.ads",
+    ]),
+  ]);
+  const next = nextBestSkill(createFieldIndex(toFieldPayload(ads, "")), stack);
+  const example = pickExample(ads, stack);
+
+  const sources = await Promise.all(
+    (["platsbanken", "greenhouse", "ashby"] as const).map(async (source) => ({
+      source,
+      ads: await count(`ads.live.${source}`),
+      boards: source === "platsbanken" ? null : await count("boards.live.source", { source }),
+      last: await runMetric("ingest.last.source", { source }),
+    })),
+  );
+
+  return {
+    stack,
+    totals: {
+      live: Number(totals["ads.live"]),
+      scored: Number(totals["ads.scored"]),
+      unscored: Number(totals["ads.unscored"]),
+      companies: Number(totals["companies.live"]),
+      tracked: Number(totals["skills.tracked"]),
+      months: Number(totals["trends.months"]),
+      historical: Number(totals["trends.ads"]),
+    },
+    sources,
+    names: new Map(TAXONOMY.map((s) => [s.slug, s.name])),
+    example: example && {
+      ...example,
+      before: await count("job.match", { id: example.ad.id, skills: stack }),
+      after: await count("job.match", { id: example.ad.id, skills: [...stack, example.added] }),
+    },
+    next: next && {
+      ...next,
+      over: await count("stack.over", { skills: stack }),
+      moved: await count("stack.moved", { skills: stack, skill: next.slug }),
+    },
+  };
+}
