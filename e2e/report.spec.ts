@@ -22,6 +22,10 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
 
   // the ads are named, and the report is nobody's "current page" in the navigation
   await expect(page.locator('[data-metric="report.match.percent"]').first()).toBeVisible();
+  // the picture: three groups short of the line, each with its number
+  await expect(page.locator('[data-metric="report.reach"]').filter({ visible: true })).toHaveCount(
+    3,
+  );
   await expect(page.locator('nav[aria-label="Main"] [aria-current]')).toHaveCount(0);
   await expect(page).toHaveTitle(/ads? match/);
 
