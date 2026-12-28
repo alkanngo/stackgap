@@ -1,0 +1,177 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import {
+  INGEST_STATUSES,
+  REQUIREMENTS,
+  SKILL_CATEGORIES,
+  SOURCES,
+  TREND_STATUSES,
+  WORKPLACES,
+  type ReportPayload,
+} from "../contract";
+
+export const sourceEnum = pgEnum("source", SOURCES);
+export const workplaceEnum = pgEnum("workplace", WORKPLACES);
+export const requirementEnum = pgEnum("requirement", REQUIREMENTS);
+export const skillCategoryEnum = pgEnum("skill_category", SKILL_CATEGORIES);
+export const ingestStatusEnum = pgEnum("ingest_status", INGEST_STATUSES);
+export const trendStatusEnum = pgEnum("trend_status", TREND_STATUSES);
+
+const instant = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+
+export const skills = pgTable("skills", {
+  slug: text("slug").primaryKey(),
+  name: text("name").notNull(),
+  category: skillCategoryEnum("category").notNull(),
+});
+
+export const ads = pgTable(
+  "ads",
+  {
+    /** `source:externalId` */
+    id: text("id").primaryKey(),
+    source: sourceEnum("source").notNull(),
+    externalId: text("external_id").notNull(),
+    board: text("board").notNull(),
+    title: text("title").notNull(),
+    company: text("company").notNull(),
+    city: text("city"),
+    region: text("region"),
+    country: text("country"),
+    workplace: workplaceEnum("workplace").notNull().default("unknown"),
+    language: text("language"),
+    url: text("url").notNull(),
+    publishedAt: instant("published_at"),
+    firstSeenAt: instant("first_seen_at").notNull().defaultNow(),
+    lastSeenAt: instant("last_seen_at").notNull().defaultNow(),
+    closedAt: instant("closed_at"),
+    contentHash: text("content_hash").notNull(),
+    extractorVersion: integer("extractor_version").notNull(),
+  },
+  (t) => [
+    check("ads_id_matches", sql`${t.id} = ${t.source}::text || ':' || ${t.externalId}`),
+    // NEWEST sort and keyset pagination over live ads.
+    index("ads_live_newest_idx")
+      .on(t.publishedAt.desc().nullsLast(), t.id)
+      .where(sql`${t.closedAt} is null`),
+    // Closing ads missing from a complete fetch.
+    index("ads_live_board_idx")
+      .on(t.source, t.board)
+      .where(sql`${t.closedAt} is null`),
+    index("ads_live_country_idx")
+      .on(t.country)
+      .where(sql`${t.closedAt} is null`),
+    index("ads_live_workplace_idx")
+      .on(t.workplace)
+      .where(sql`${t.closedAt} is null`),
+    // Free text filter `q`.
+    index("ads_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
+    index("ads_company_trgm_idx").using("gin", t.company.op("gin_trgm_ops")),
+  ],
+);
+
+export const adSkills = pgTable(
+  "ad_skills",
+  {
+    adId: text("ad_id")
+      .notNull()
+      .references(() => ads.id, { onDelete: "cascade" }),
+    skillSlug: text("skill_slug")
+      .notNull()
+      .references(() => skills.slug),
+    requirement: requirementEnum("requirement").notNull(),
+    snippet: text("snippet").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.adId, t.skillSlug] }),
+    index("ad_skills_skill_idx").on(t.skillSlug, t.adId),
+  ],
+);
+
+export const ingestRuns = pgTable(
+  "ingest_runs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    source: sourceEnum("source").notNull(),
+    board: text("board").notNull(),
+    startedAt: instant("started_at").notNull(),
+    finishedAt: instant("finished_at"),
+    status: ingestStatusEnum("status").notNull(),
+    apiTotal: integer("api_total"),
+    fetched: integer("fetched").notNull().default(0),
+    inserted: integer("inserted").notNull().default(0),
+    updated: integer("updated").notNull().default(0),
+    closed: integer("closed").notNull().default(0),
+    error: text("error"),
+  },
+  (t) => [index("ingest_runs_board_idx").on(t.source, t.board, t.startedAt.desc())],
+);
+
+export const savedAds = pgTable(
+  "saved_ads",
+  {
+    visitorId: uuid("visitor_id").notNull(),
+    adId: text("ad_id")
+      .notNull()
+      .references(() => ads.id, { onDelete: "cascade" }),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.visitorId, t.adId] }),
+    index("saved_ads_recent_idx").on(t.visitorId, t.createdAt.desc()),
+  ],
+);
+
+export const reports = pgTable("reports", {
+  /** nanoid */
+  id: text("id").primaryKey(),
+  createdAt: instant("created_at").notNull().defaultNow(),
+  payload: jsonb("payload").$type<ReportPayload>().notNull(),
+});
+
+export const trendMonths = pgTable(
+  "trend_months",
+  {
+    /** `YYYY-MM` */
+    month: text("month").notNull(),
+    skillSlug: text("skill_slug")
+      .notNull()
+      .references(() => skills.slug),
+    ads: integer("ads").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.month, t.skillSlug] }),
+    index("trend_months_skill_idx").on(t.skillSlug, t.month),
+  ],
+);
+
+export const trendTotals = pgTable("trend_totals", {
+  month: text("month").primaryKey(),
+  totalAds: integer("total_ads").notNull(),
+  status: trendStatusEnum("status").notNull(),
+});
+
+export const rateBuckets = pgTable(
+  "rate_buckets",
+  {
+    /** Salted hash of the client IP; never the address itself. */
+    key: text("key").notNull(),
+    windowStart: instant("window_start").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.key, t.windowStart] }),
+    index("rate_buckets_window_idx").on(t.windowStart),
+  ],
+);

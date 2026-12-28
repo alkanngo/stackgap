@@ -1,0 +1,245 @@
+"""
+Target schema for /api/graphql. The API is built with Pothos and must match this file.
+Limits: depth 8, a cost limit, and 60 requests per minute per IP for outside callers.
+"""
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"UTC instant, ISO 8601."
+scalar DateTime
+
+enum Source {
+  PLATSBANKEN
+  GREENHOUSE
+  ASHBY
+}
+
+enum Workplace {
+  ONSITE
+  HYBRID
+  REMOTE
+  UNKNOWN
+}
+
+enum Requirement {
+  REQUIRED
+  PREFERRED
+  UNKNOWN
+}
+
+enum SkillCategory {
+  LANGUAGES
+  FRONTEND
+  BACKEND
+  DATA
+  DATABASES
+  CLOUD
+  DEVOPS
+  MOBILE
+  TESTING
+  AI_ML
+  SECURITY
+  TOOLS
+}
+
+enum TrendStatus {
+  OK
+  GAP
+  PARTIAL
+}
+
+enum JobSort {
+  MATCH
+  NEWEST
+}
+
+enum NextBestBasis {
+  LINE
+  GAIN
+}
+
+type Query {
+  stats: Stats!
+  skills: [Skill!]!
+  jobs(
+    filter: JobFilter
+    sort: JobSort! = NEWEST
+    "Skill slugs. Needed for sort MATCH and for the minMatch and over filters."
+    mySkills: [String!]
+    "At most 50."
+    first: Int! = 20
+    after: String
+  ): JobConnection!
+  job(id: ID!): Job
+  "Jobs saved by the current visitor, newest first; empty without a visitor cookie."
+  savedJobs: [Job!]!
+  "`from` and `to` are months, YYYY-MM, inclusive."
+  trends(skills: [String!]!, from: String, to: String): [TrendSeries!]!
+  report(id: ID!): Report
+}
+
+type Mutation {
+  "Creates the visitor cookie on first use."
+  saveJob(id: ID!): Job!
+  unsaveJob(id: ID!): Job!
+  "The server computes the report from current data and freezes it."
+  createReport(skills: [String!]!): Report!
+}
+
+input JobFilter {
+  q: String
+  sources: [Source!]
+  workplace: [Workplace!]
+  "Skill slugs; an ad must ask for all of them."
+  skills: [String!]
+  "ISO 3166-1 alpha-2."
+  country: String
+  "Whole percent, 0 to 100. Unscored ads never pass."
+  minMatch: Int
+  "True: only over the line. False: only scored ads short of it."
+  over: Boolean
+}
+
+type Stats {
+  liveAds: Int!
+  "Live ads with enough skills to be scored."
+  scorableAds: Int!
+  companies: Int!
+  bySource: [SourceCount!]!
+  "Null before the first successful ingest."
+  dataDate: DateTime
+}
+
+type SourceCount {
+  source: Source!
+  ads: Int!
+}
+
+type Skill {
+  slug: String!
+  name: String!
+  category: SkillCategory!
+  "Live ads asking for this skill."
+  ads: Int!
+}
+
+type JobConnection {
+  edges: [JobEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type JobEdge {
+  cursor: String!
+  node: Job!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type Job {
+  id: ID!
+  source: Source!
+  title: String!
+  company: String!
+  city: String
+  region: String
+  country: String
+  workplace: Workplace!
+  language: String
+  "The original ad."
+  url: String!
+  publishedAt: DateTime
+  firstSeenAt: DateTime!
+  lastSeenAt: DateTime!
+  closedAt: DateTime
+  saved: Boolean!
+  "Loaded through DataLoader."
+  skills: [JobSkill!]!
+  match(mySkills: [String!]!): Match!
+}
+
+type JobSkill {
+  slug: String!
+  name: String!
+  category: SkillCategory!
+  requirement: Requirement!
+  "Scrubbed evidence from the ad."
+  snippet: String!
+}
+
+"See MatchResult in the contract."
+type Match {
+  have: Int!
+  total: Int!
+  skillCount: Int!
+  scored: Boolean!
+  over: Boolean!
+  ratio: Float
+}
+
+type TrendSeries {
+  slug: String!
+  name: String!
+  points: [TrendPoint!]!
+}
+
+type TrendPoint {
+  month: String!
+  status: TrendStatus!
+  ads: Int
+  totalAds: Int
+  share: Float
+}
+
+"A frozen report; see ReportPayload in the contract."
+type Report {
+  id: ID!
+  createdAt: DateTime!
+  version: Int!
+  dataDate: DateTime!
+  skills: [ReportSkill!]!
+  counts: ReportCounts!
+  totals: ReportTotals!
+  histogram: [Int!]!
+  scores: ReportScores!
+  nextBest: NextBestSkill
+}
+
+type ReportSkill {
+  slug: String!
+  name: String!
+  category: SkillCategory!
+  ads: Int!
+}
+
+type ReportCounts {
+  scored: Int!
+  unscored: Int!
+  over: Int!
+  short: Int!
+}
+
+type ReportTotals {
+  liveAds: Int!
+  bySource: [SourceCount!]!
+}
+
+type ReportScores {
+  have: [Int!]!
+  total: [Int!]!
+}
+
+type NextBestSkill {
+  slug: String!
+  name: String!
+  adsMoved: Int!
+  totalGain: Float!
+  basis: NextBestBasis!
+}

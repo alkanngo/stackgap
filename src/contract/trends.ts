@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { countSchema, monthSchema, skillSlugSchema } from "./core";
+
+export const TREND_STATUSES = ["ok", "gap", "partial"] as const;
+export const trendStatusSchema = z.enum(TREND_STATUSES);
+export type TrendStatus = z.infer<typeof trendStatusSchema>;
+
+export const trendPointSchema = z.object({
+  month: monthSchema,
+  status: trendStatusSchema,
+  /** `ads`, `totalAds` and `share` are null for a gap: draw it as a gap, never as zero. */
+  ads: countSchema.nullable(),
+  totalAds: countSchema.nullable(),
+  share: z.number().min(0).max(1).nullable(),
+});
+export type TrendPoint = z.infer<typeof trendPointSchema>;
+
+export const trendSeriesSchema = z.object({
+  slug: skillSlugSchema,
+  name: z.string(),
+  points: z.array(trendPointSchema),
+});
+export type TrendSeries = z.infer<typeof trendSeriesSchema>;
+
+/** Format of the committed aggregate files in `data/trends/`. */
+export const trendsFileSchema = z.object({
+  version: z.literal(1),
+  extractorVersion: z.number().int(),
+  months: z.array(
+    z.object({
+      month: monthSchema,
+      status: trendStatusSchema,
+      totalAds: countSchema,
+      /** Ads per skill slug; slugs with zero ads may be omitted. */
+      skills: z.record(skillSlugSchema, countSchema),
+    }),
+  ),
+});
+export type TrendsFile = z.infer<typeof trendsFileSchema>;
