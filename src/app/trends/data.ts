@@ -5,6 +5,8 @@ import { getTrends } from "@/server/trends";
 import { runMetric } from "@/lib/metrics/run";
 import {
   comparablePeriods,
+  defaultSkills,
+  leadingRiser,
   toMonths,
   toSeries,
   type Month,
@@ -26,6 +28,10 @@ export type TrendsData = {
   liveAds: number;
   comparison: Comparison | null;
   movers: Mover[];
+  /** The finding the page opens with; null without two complete periods. */
+  lead: (Mover & { multiple: number }) | null;
+  /** The skills on the chart when the address names none. */
+  defaults: string[];
   /** Skills that some month of the history names. */
   historical: string[];
 };
@@ -83,10 +89,35 @@ async function historicalSkills(): Promise<string[]> {
   return rows.map((r) => r.slug);
 }
 
-export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsData> {
+/** The comparison, everything that moved across it and the finding to open with. */
+async function findings() {
+  const months = toMonths((await getTrends([ANY_SKILL]))[0]!);
+  const comparison = comparablePeriods(months);
+  const moved = comparison ? await movers(comparison) : [];
+  const found = leadingRiser(moved);
+  let lead: TrendsData["lead"] = null;
+  if (comparison && found) {
+    const { before, after } = comparison;
+    const multiple = await runMetric("trend.growth.top", {
+      from: before.from,
+      to: before.to,
+      sinceFrom: after.from,
+      sinceTo: after.to,
+    });
+    lead = { ...found, multiple: Number(multiple) };
+  }
+  return { months, comparison, movers: moved, lead, defaults: defaultSkills(found?.slug ?? null) };
+}
+
+/** `choose` reads the address once the default skills are known. */
+export async function loadTrendsPage(
+  choose: (defaults: readonly string[]) => readonly string[],
+): Promise<TrendsData> {
+  const found = await findings();
+  const skills = choose(found.defaults);
   const status = (s: string) => runMetric("trend.months.status", { status: s }).then(Number);
   const [series, ok, partial, gap, ads, live, historical, liveAds] = await Promise.all([
-    getTrends(skills.length ? skills : [ANY_SKILL]),
+    skills.length ? getTrends(skills) : [],
     status("ok"),
     status("partial"),
     status("gap"),
@@ -95,16 +126,12 @@ export async function loadTrendsPage(skills: readonly string[]): Promise<TrendsD
     historicalSkills(),
     runMetric("ads.live.platsbanken").then(Number),
   ]);
-  const months = series[0] ? toMonths(series[0]) : [];
-  const comparison = comparablePeriods(months);
   return {
-    months,
-    series: skills.length ? series.map(toSeries) : [],
+    ...found,
+    series: series.map(toSeries),
     counts: { ok, partial, gap, ads },
     live,
     liveAds,
     historical,
-    comparison,
-    movers: comparison ? await movers(comparison) : [],
   };
 }

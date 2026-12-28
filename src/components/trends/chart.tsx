@@ -4,6 +4,7 @@ import { formatPercent } from "@/lib/format";
 import { Mark } from "./mark";
 import {
   axis,
+  AXIS_FLOOR,
   monthName,
   percent,
   segments,
@@ -32,25 +33,25 @@ export function TrendChart({
   lines,
   cursor,
   onCursor,
-  highlight,
+  still,
 }: {
   months: readonly Month[];
   range: [number, number];
   lines: readonly Line[];
   cursor: number;
   onCursor: (index: number) => void;
-  highlight: string | null;
+  /** Lines already there; the others are drawn in. */
+  still: ReadonlySet<string>;
 }) {
   const n = to - from + 1;
   const all = lines.flatMap(({ series, live }) => [
     live,
     ...series.ads.slice(from, to + 1).map((_, i) => shareAt(series, months, from + i) ?? 0),
   ]);
-  const scale = axis(Math.max(0, ...all));
+  const scale = axis(Math.max(AXIS_FLOOR, ...all));
   const x = (index: number) => ((index - from + 0.5) / n) * 100;
   const y = (share: number) => (1 - share / scale.max) * 100;
   const top = (share: number) => `${y(share)}%`;
-  const faded = (slug: string) => (highlight && highlight !== slug ? styles.faded : "");
 
   const drawn = lines.map((line) => ({
     ...line,
@@ -171,25 +172,30 @@ export function TrendChart({
       </div>
 
       <div aria-hidden="true" className={styles.plot}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.svg}>
-          {drawn.map(({ series, slot, segments: parts }) => (
-            <g key={series.slug} className={faded(series.slug)} data-line={series.slug}>
-              {parts.map((part) => (
-                <path
-                  key={part.points[0]!.index}
-                  className={styles.line}
-                  data-status={part.status}
-                  stroke={`var(--s${slot})`}
-                  d={part.points
-                    .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                    .join("")
-                    // A single month has no length: a zero-length stroke with round caps is a dot.
-                    .concat(part.points.length === 1 ? "h0.01" : "")}
-                />
-              ))}
-            </g>
-          ))}
-        </svg>
+        {drawn.map(({ series, slot, segments: parts }) => (
+          // One drawing per line, so that a new one can be revealed without touching the rest.
+          <svg
+            key={series.slug}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className={`${styles.svg} ${still.has(series.slug) ? "" : styles.draw}`}
+            data-line={series.slug}
+          >
+            {parts.map((part) => (
+              <path
+                key={part.points[0]!.index}
+                className={styles.line}
+                data-status={part.status}
+                stroke={`var(--s${slot})`}
+                d={part.points
+                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                  .join("")
+                  // A single month has no length: a zero-length stroke with round caps is a dot.
+                  .concat(part.points.length === 1 ? "h0.01" : "")}
+              />
+            ))}
+          </svg>
+        ))}
         <div
           className="absolute inset-y-0 w-[1.5px] -translate-x-1/2 bg-ink"
           style={{ left: `${x(cursor)}%` }}
@@ -199,7 +205,7 @@ export function TrendChart({
           return share === null ? null : (
             <span
               key={series.slug}
-              className={`absolute flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface p-0.5 ${faded(series.slug)}`}
+              className={`absolute flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface p-0.5`}
               style={{ left: `${x(cursor)}%`, top: top(share) }}
             >
               <Mark slot={slot} />
@@ -213,7 +219,6 @@ export function TrendChart({
           {ends.map((e, i) => (
             <line
               key={e.series.slug}
-              className={faded(e.series.slug)}
               x1={0}
               y1={y(e.end.share)}
               x2={9}
@@ -227,7 +232,7 @@ export function TrendChart({
           <span
             key={e.series.slug}
             data-end-label={e.series.slug}
-            className={`absolute right-0.5 flex -translate-y-1/2 items-center gap-1 ${faded(e.series.slug)}`}
+            className={`absolute right-0.5 flex -translate-y-1/2 items-center gap-1`}
             style={{ top: `${labelY[i]! * 100}%`, left: "10%" }}
           >
             <Mark slot={e.slot} size={9} />
@@ -258,7 +263,7 @@ export function TrendChart({
         {lines.map(({ series, slot, live }) => (
           <span
             key={series.slug}
-            className={`absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 ${faded(series.slug)}`}
+            className={`absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2`}
             style={{ top: top(live) }}
           >
             <Mark slot={slot} size={12} />

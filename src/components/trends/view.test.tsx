@@ -25,14 +25,16 @@ const data: TrendsData = {
   liveAds: 100,
   comparison: null,
   movers: [],
+  lead: null,
+  defaults: ["go"],
   historical: [],
 };
 
-const view = () =>
+const view = (input: TrendsData = data) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TrendsView
-        data={data}
+        data={input}
         skills={[{ slug: "go", name: "Go", category: "languages", ads: 1 }]}
       />
     </QueryClientProvider>,
@@ -67,5 +69,37 @@ describe("a month without data", () => {
     expect(slider.getAttribute("aria-valuetext")).toBe(
       "May 2020, incomplete texts, shares are minimums. Go 5.0%",
     );
+  });
+});
+
+describe("the head of the page and the month shown", () => {
+  const complete: TrendsData = {
+    ...data,
+    comparison: {
+      before: { from: "2020-01", to: "2020-01", months: 1 },
+      after: { from: "2020-02", to: "2020-02", months: 1 },
+    },
+    lead: { slug: "go", before: 0.1, after: 0.12, change: 0.02, multiple: 1.2 },
+  };
+
+  it("leads with the finding, each figure traceable to its query", () => {
+    view(complete);
+    const lead = screen.getByTestId("lead");
+    expect(lead.querySelector("h1")!.textContent).toBe("Go grew fastest in Swedish IT job ads");
+    expect([...lead.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
+      "10.0%",
+      "12.0%",
+      "1.2×",
+    ]);
+    expect(screen.getByTestId("month-counts").closest("header")).toBeNull();
+  });
+
+  it("says why it shows the month it shows, until another is picked", () => {
+    view(complete);
+    const status = () => screen.getByTestId("month-status").textContent;
+    expect(status()).toContain("Latest complete month: Feb 2020");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
+    expect(status()).toContain("Complete texts");
+    expect(status()).not.toContain("Latest complete month");
   });
 });

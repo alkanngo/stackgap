@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { parseSelection } from "@/components/trends/model";
 import { TrendsView } from "@/components/trends/view";
+import { metadataBase } from "@/lib/site-url";
 import { listSkills } from "@/server/skills";
 import { loadTrendsPage } from "./data";
 
@@ -12,12 +13,8 @@ const description =
   "The share of Swedish IT job ads that name each technology, month by month from 2016 to 2026, " +
   "with the months where the source texts are incomplete marked.";
 
-function siteUrl(): URL {
-  return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
-}
-
 export const metadata: Metadata = {
-  metadataBase: siteUrl(),
+  metadataBase: metadataBase(),
   title,
   description,
   alternates: { canonical: "/trends" },
@@ -27,7 +24,7 @@ export const metadata: Metadata = {
 export default async function TrendsPage({ searchParams }: Props) {
   await connection();
   const [params, skills] = await Promise.all([searchParams, listSkills()]);
-  const selection = parseSelection(params, new Set(skills.map((s) => s.slug)));
-  const data = await loadTrendsPage(selection.skills);
+  const known = new Set(skills.map((s) => s.slug));
+  const data = await loadTrendsPage((defaults) => parseSelection(params, known, defaults).skills);
   return <TrendsView data={data} skills={skills} />;
 }

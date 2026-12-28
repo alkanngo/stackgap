@@ -171,6 +171,31 @@ test("period, change and month-status values use complete months only", async ()
   }
 });
 
+test("largest growth counts only skills common enough in both periods", async () => {
+  const sql = getSql();
+  for (const [month, total] of [
+    ["2020-01", 1000],
+    ["2020-02", 1000],
+  ] as const) {
+    await sql`insert into trend_totals values (${month}, ${total}, 'ok')`;
+  }
+  // react doubles from 2 %; go grows 90 times from 0.1 %; python stays under 5 %.
+  for (const [month, slug, n] of [
+    ["2020-01", "react", 20],
+    ["2020-02", "react", 60],
+    ["2020-01", "go", 1],
+    ["2020-02", "go", 90],
+    ["2020-01", "python", 10],
+    ["2020-02", "python", 49],
+  ] as const) {
+    await sql`insert into trend_months values (${month}, ${slug}, ${n})`;
+  }
+  const periods = { from: "2020-01", to: "2020-01", sinceFrom: "2020-02", sinceTo: "2020-02" };
+  expect(await runMetric("trend.growth.top", periods)).toBe(3);
+  await sql`delete from trend_months where month like '2020-%'`;
+  await sql`delete from trend_totals where month like '2020-%'`;
+});
+
 test("share of open Platsbanken ads ignores other sources and closed ads", async () => {
   const platsbanken = [...ads].filter(([id]) => id.startsWith("platsbanken:"));
   const react = platsbanken.filter(([, a]) => a.some((s) => s.slug === "react")).length;
@@ -192,7 +217,10 @@ test("an employer's copies of one text count once in today's share", async () =>
     expect(await share()).toBeCloseTo((withReact + 3) / (open + 3), 12);
     await sql`update ads set text_hash = 'same' where external_id = any(${copies})`;
     expect(await share()).toBeCloseTo((withReact + 1) / (open + 1), 12);
-    expect((await loadTrendsPage([])).live.react).toBeCloseTo((withReact + 1) / (open + 1), 12);
+    expect((await loadTrendsPage(() => [])).live.react).toBeCloseTo(
+      (withReact + 1) / (open + 1),
+      12,
+    );
   } finally {
     await sql`delete from ads where external_id = any(${copies})`;
   }

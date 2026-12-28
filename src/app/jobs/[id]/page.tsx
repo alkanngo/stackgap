@@ -4,7 +4,7 @@ import { cache } from "react";
 import { JobDetail } from "@/components/jobs/job-detail";
 import { jobPath, placeOf, SOURCE_NAMES } from "@/components/jobs/model";
 import { loadSaved } from "@/components/jobs/server";
-import { siteUrl } from "@/components/jobs/site";
+import { metadataBase } from "@/lib/site-url";
 import { findJob, findJobSkills } from "@/server/jobs";
 
 type Props = { params: Promise<{ id: string }> };
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .slice(0, 200);
   const url = jobPath(job.id);
   return {
-    metadataBase: siteUrl(),
+    metadataBase: metadataBase(),
     title,
     description,
     alternates: { canonical: url },

@@ -3,7 +3,8 @@ import {
   assignSlots,
   axis,
   comparablePeriods,
-  DEFAULT_SKILLS,
+  defaultSkills,
+  leadingRiser,
   defaultCursor,
   parseSelection,
   periodRange,
@@ -86,22 +87,27 @@ describe("periods", () => {
 });
 
 describe("selection", () => {
-  const known = new Set([...DEFAULT_SKILLS, "go", "rust", "sql"]);
+  const defaults = defaultSkills(null);
+  const known = new Set([...defaults, "go", "rust", "sql"]);
 
   it("reads skills and months from the URL and drops what it does not know", () => {
-    expect(parseSelection({ skills: "go,nope,go,rust", from: "2020-13" }, known)).toEqual({
-      skills: ["go", "rust"],
-      from: null,
-      to: null,
-    });
-    expect(parseSelection({}, known).skills).toEqual([...DEFAULT_SKILLS]);
-    expect(parseSelection({ skills: "" }, known).skills).toEqual([]);
-    expect(parseSelection({ skills: [...known].join() }, known).skills).toHaveLength(6);
+    expect(parseSelection({ skills: "go,nope,go,rust", from: "2020-13" }, known, defaults)).toEqual(
+      {
+        skills: ["go", "rust"],
+        from: null,
+        to: null,
+      },
+    );
+    expect(parseSelection({}, known, defaults).skills).toEqual(defaults);
+    expect(parseSelection({ skills: "" }, known, defaults).skills).toEqual([]);
+    expect(parseSelection({ skills: [...known].join() }, known, defaults).skills).toHaveLength(6);
   });
 
   it("writes the shortest URL that means the same", () => {
-    expect(toSearch({ skills: [...DEFAULT_SKILLS], from: null, to: null })).toBe("");
-    expect(toSearch({ skills: [], from: "2020-01", to: null })).toBe("?skills=&from=2020-01");
+    expect(toSearch({ skills: defaults, from: null, to: null }, defaults)).toBe("");
+    expect(toSearch({ skills: [], from: "2020-01", to: null }, defaults)).toBe(
+      "?skills=&from=2020-01",
+    );
   });
 
   it("keeps each skill's mark when another leaves", () => {
@@ -112,6 +118,26 @@ describe("selection", () => {
       ["c", 2],
       ["d", 1],
     ]);
+  });
+});
+
+describe("the finding the page opens with", () => {
+  const m = (slug: string, before: number, after: number) => ({ slug, before, after });
+
+  it("is the largest multiple among skills common enough in both periods", () => {
+    const movers = [
+      m("tiny-base", 0.001, 0.09), // 90 times, from almost nothing
+      m("still-rare", 0.01, 0.04),
+      m("big-points", 0.2, 0.4),
+      m("fastest", 0.02, 0.08),
+    ];
+    expect(leadingRiser(movers)?.slug).toBe("fastest");
+    expect(leadingRiser([m("fell", 0.2, 0.1)])).toBeNull();
+  });
+
+  it("goes first on the chart, once", () => {
+    expect(defaultSkills("rust")).toEqual(["rust", "kubernetes", "python", "java"]);
+    expect(defaultSkills("python")).toEqual(["python", "kubernetes", "java", "javascript"]);
   });
 });
 

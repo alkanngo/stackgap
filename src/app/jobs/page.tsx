@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { JobsView } from "@/components/jobs/jobs-view";
 import { parseParams, toSearch } from "@/components/jobs/params";
 import { listCountries, loadList, loadSaved } from "@/components/jobs/server";
-import { siteUrl } from "@/components/jobs/site";
+import { metadataBase } from "@/lib/site-url";
 import { listSkills } from "@/server/skills";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -15,7 +15,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const saved = params.view === "saved";
   const title = saved ? "Saved jobs" : "Jobs";
   return {
-    metadataBase: siteUrl(),
+    metadataBase: metadataBase(),
     title,
     description,
     // Filtered views are the same page to a search engine; the saved list is personal.

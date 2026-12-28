@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
-import { Figure, PageHeader } from "@/components/page-header";
 import { SkillCombobox } from "@/components/skill-combobox";
 import { EmptyState } from "@/components/states";
 import type { TrendsData } from "@/app/trends/data";
@@ -17,7 +16,6 @@ import { TrendChart, type Line } from "./chart";
 import { Mark } from "./mark";
 import {
   assignSlots,
-  DEFAULT_SKILLS,
   defaultCursor,
   MAX_SKILLS,
   monthName,
@@ -29,6 +27,7 @@ import {
   type Selection,
   type Series,
 } from "./model";
+import { Lead } from "./lead";
 import { Movers } from "./movers";
 import { Readout } from "./readout";
 import { TrendTable } from "./table";
@@ -62,9 +61,10 @@ export function TrendsView({
   const names = useMemo(() => new Map(skills.map((s) => [s.slug, s.name])), [skills]);
   // The URL is the state: the server read it for the first paint, and Back restores it.
   const searchParams = useSearchParams();
-  const selection = parseSelection(Object.fromEntries(searchParams), names);
+  const selection = parseSelection(Object.fromEntries(searchParams), names, data.defaults);
   const [picked, setPicked] = useState<number | null>(null);
-  const [highlight, setHighlight] = useState<string | null>(null);
+  // Lines that were there from the start; any other draws itself in when it arrives.
+  const [still, setStill] = useState(() => new Set(selection.skills));
   // The list of the combobox is only filled once someone goes to it.
   const [searching, setSearching] = useState(false);
   const chosen = selection.skills.join();
@@ -87,20 +87,20 @@ export function TrendsView({
   });
 
   const change = (next: Selection) => {
-    window.history.replaceState(null, "", `/trends${toSearch(next)}`);
+    window.history.replaceState(null, "", `/trends${toSearch(next, data.defaults)}`);
   };
   const add = (slug: string) => {
     if (selection.skills.length >= MAX_SKILLS || selection.skills.includes(slug)) return;
     change({ ...selection, skills: [...selection.skills, slug] });
   };
   const remove = (slug: string) => {
-    setHighlight(null);
+    setStill((previous) => new Set([...previous].filter((s) => s !== slug)));
     change({ ...selection, skills: selection.skills.filter((s) => s !== slug) });
   };
 
   if (months.length === 0) {
     return (
-      <main>
+      <main data-own-line>
         <h1 className="sr-only">Trends</h1>
         <EmptyState title="No history loaded">
           The monthly counts are not in the database.
@@ -133,46 +133,15 @@ export function TrendsView({
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
-    <main className={styles.palette}>
-      <PageHeader
-        title="What Swedish IT job ads ask for"
-        intro={
-          <p>
-            The share of Data/IT ads on Platsbanken that name each skill, month by month,{" "}
-            {monthName(first)} to {monthName(last)}. An employer&apos;s repeated copies of an ad
-            within a month count once.
-          </p>
-        }
-        figure={
-          <Figure
-            value={<Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />}
-          >
-            <p>months complete</p>
-            <div className="text-sm font-normal text-ink-3">
-              <p>
-                <Metric
-                  id="trend.months.status"
-                  params={{ status: "partial" }}
-                  value={counts.partial}
-                />{" "}
-                incomplete
-              </p>
-              {counts.gap > 0 && (
-                <p>
-                  <Metric id="trend.months.status" params={{ status: "gap" }} value={counts.gap} />{" "}
-                  without data
-                </p>
-              )}
-              <p>
-                <Metric id="trends.ads" value={counts.ads} /> ads
-              </p>
-            </div>
-          </Figure>
-        }
+    <main data-own-line className={styles.palette}>
+      <Lead
+        lead={data.lead}
+        comparison={comparison}
+        name={data.lead ? (names.get(data.lead.slug) ?? data.lead.slug) : ""}
       />
 
-      <section aria-label="Choose what to compare" className="split pb-4">
-        <div className="short-side">
+      <section aria-label="Choose what to compare" className="pb-3">
+        <div>
           <div className="flex flex-wrap items-center gap-2">
             <ul aria-label="Skills on the chart" className="contents">
               {selection.skills.map((slug) => (
@@ -180,10 +149,6 @@ export function TrendsView({
                   <button
                     type="button"
                     onClick={() => remove(slug)}
-                    onPointerEnter={() => setHighlight(slug)}
-                    onPointerLeave={() => setHighlight(null)}
-                    onFocus={() => setHighlight(slug)}
-                    onBlur={() => setHighlight(null)}
                     aria-label={`Remove ${names.get(slug)}`}
                     className="flex min-h-11 items-center gap-2 rounded-control border border-edge bg-raised px-3 text-sm font-semibold hover:border-ink"
                   >
@@ -233,7 +198,7 @@ export function TrendsView({
         <EmptyState
           title="Nothing to draw"
           action={
-            <Button onClick={() => change({ ...selection, skills: [...DEFAULT_SKILLS] })}>
+            <Button onClick={() => change({ ...selection, skills: [...data.defaults] })}>
               Show the starting four
             </Button>
           }
@@ -242,14 +207,21 @@ export function TrendsView({
         </EmptyState>
       ) : (
         <div className={styles.board}>
-          <section aria-label="Chart" className="min-w-0 bg-surface md:bg-transparent md:pr-4">
+          <section aria-label="Chart" className="min-w-0 md:pr-4">
+            {broken.length > 0 && (
+              <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
+                <span aria-hidden="true" className={styles.keyComplete} /> Complete months compare.{" "}
+                <span aria-hidden="true" className={styles.keyPartial} /> Faint months lost text in
+                the archive: real shares are higher.
+              </p>
+            )}
             <TrendChart
               months={months}
               range={[from, to]}
               lines={lines}
               cursor={cursor}
               onCursor={setPicked}
-              highlight={highlight}
+              still={still}
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
@@ -291,20 +263,21 @@ export function TrendsView({
               </div>
             </div>
           </section>
-          <div className="mt-4 bg-surface md:row-span-2 md:mt-0 md:bg-transparent md:pl-5">
+          <div className="mt-4 md:row-span-2 md:mt-0 md:pl-5">
             <Readout
               months={months}
               range={[from, to]}
               lines={lines}
               cursor={cursor}
               onCursor={setPicked}
+              automatic={cursor !== picked}
               liveAds={data.liveAds}
             />
           </div>
-          <div className="mt-4 min-w-0 bg-surface pb-2 md:bg-transparent md:pr-6">
+          <div className="mt-4 min-w-0 pb-2 md:pr-6">
             {broken.length > 0 && (
-              <div data-testid="source-note" className="max-w-prose border-l-4 border-ink pl-3">
-                <p className="font-semibold">Grey months are minimums, not levels.</p>
+              <div data-testid="source-note" className="max-w-prose">
+                <h2 className="font-semibold">Why some months are faint</h2>
                 <p className="mt-1 text-sm text-ink-2">
                   The public archive they come from has lost whole sentences from many ad texts (
                   {broken
@@ -313,9 +286,32 @@ export function TrendsView({
                         `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`,
                     )
                     .join(" and ")}
-                  ), so mentions are missed, far more for some skills than for others. Compare
-                  complete months with each other and with today’s open ads; lines are never joined
-                  across the change.
+                  ), so mentions are missed, far more for some skills than for others. Their shares
+                  are minimums: compare complete months with each other and with today’s open ads.
+                  Lines are never joined across the change.
+                </p>
+                <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
+                  <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
+                  months are complete and{" "}
+                  <Metric
+                    id="trend.months.status"
+                    params={{ status: "partial" }}
+                    value={counts.partial}
+                  />{" "}
+                  incomplete
+                  {counts.gap > 0 && (
+                    <>
+                      , with{" "}
+                      <Metric
+                        id="trend.months.status"
+                        params={{ status: "gap" }}
+                        value={counts.gap}
+                      />{" "}
+                      without data
+                    </>
+                  )}
+                  , <Metric id="trends.ads" value={counts.ads} /> ads in all. An employer&apos;s
+                  repeated copies of an ad within a month count once.
                 </p>
                 <Link
                   href="/methods"

@@ -3,7 +3,27 @@ import { formatPercent } from "@/lib/format";
 import type { TrendSeries, TrendStatus } from "@/contract";
 
 export const MAX_SKILLS = 6;
-export const DEFAULT_SKILLS = ["java", "javascript", "python", "react"] as const;
+/** Two that rose and two that fell; the skill in the headline goes first. */
+const USUAL_SKILLS = ["kubernetes", "python", "java", "javascript"];
+
+export function defaultSkills(lead: string | null): string[] {
+  return [...new Set([...(lead ? [lead] : []), ...USUAL_SKILLS])].slice(0, 4);
+}
+
+/** A skill must be this common to lead the page, so that a tiny base cannot win. */
+export const LEAD_MIN_BEFORE = 0.01;
+export const LEAD_MIN_AFTER = 0.05;
+
+/** The skill whose share grew by the largest factor between the two complete periods. */
+export function leadingRiser<T extends { slug: string; before: number; after: number }>(
+  movers: readonly T[],
+): T | null {
+  const eligible = movers.filter(
+    (m) => m.before >= LEAD_MIN_BEFORE && m.after >= LEAD_MIN_AFTER && m.after > m.before,
+  );
+  eligible.sort((a, b) => b.after / b.before - a.after / a.before || a.slug.localeCompare(b.slug));
+  return eligible[0] ?? null;
+}
 
 export type Month = {
   month: string;
@@ -82,6 +102,12 @@ export function segments(
   return out;
 }
 
+/**
+ * The least the axis reaches. Nearly every skill stays under it, so adding one to the chart
+ * leaves the lines already there where they are.
+ */
+export const AXIS_FLOOR = 0.2;
+
 /** A round axis maximum (a fraction) with at most five steps above zero. */
 export function axis(max: number): { max: number; ticks: number[] } {
   const percent = Math.max(max * 100, 1);
@@ -116,9 +142,13 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
  * `?skills=a,b&from=YYYY-MM&to=YYYY-MM`. Unknown skills and months are dropped. No `skills` at all
  * means the default comparison; `skills=` means none.
  */
-export function parseSelection(params: Params, known: { has(slug: string): boolean }): Selection {
+export function parseSelection(
+  params: Params,
+  known: { has(slug: string): boolean },
+  defaults: readonly string[],
+): Selection {
   const raw = first(params.skills);
-  const skills = raw === undefined ? [...DEFAULT_SKILLS] : raw.split(",");
+  const skills = raw === undefined ? [...defaults] : raw.split(",");
   const month = (v: string | undefined) => (v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null);
   return {
     skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
@@ -127,9 +157,9 @@ export function parseSelection(params: Params, known: { has(slug: string): boole
   };
 }
 
-export function toSearch({ skills, from, to }: Selection): string {
+export function toSearch({ skills, from, to }: Selection, defaults: readonly string[]): string {
   const parts: string[] = [];
-  if (skills.join() !== DEFAULT_SKILLS.join()) parts.push(`skills=${skills.join(",")}`);
+  if (skills.join() !== defaults.join()) parts.push(`skills=${skills.join(",")}`);
   if (from) parts.push(`from=${from}`);
   if (to) parts.push(`to=${to}`);
   return parts.length ? `?${parts.join("&")}` : "";

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { PageFrame } from "@/components/page-frame";
+import { metadataBase } from "@/lib/site-url";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -14,7 +15,7 @@ const archivo = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: metadataBase(),
   title: { default: "Stackgap", template: "%s · Stackgap" },
   description: "Which technologies live job ads ask for, and what learning one more changes.",
   icons: { icon: "/icon.svg" },
