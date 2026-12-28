@@ -60,10 +60,10 @@ export function findContacts(text: string): ContactMatch[] {
 }
 
 const CONTACT_CUE =
-  /(?<![\p{L}])(?:kontakta|kontaktperson(?:er)?|kontaktuppgifter|frågor|rekryterare|rekryteringsansvarig|ansvarig rekryterare|rekryterande chef|facklig\p{L}*|contact(?!\s*(?:cent|form|less))|reach out|get in touch|recruiter|hiring manager|talent (?:partner|acquisition)|questions?|enquiries|inquiries)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:kontakta|kontaktperson(?:er)?|kontaktuppgifter|frågor|rekryterare|rekryteringsansvarig|ansvarig rekryterare|rekryterande chef|facklig\p{L}*|contact(?!\s*(?:cent|form|less))|reach out|get in touch|prata med|hör av dig till|mejla|maila|talk to|recruiter|hiring manager|talent (?:partner|acquisition)|questions?|enquiries|inquiries)(?![\p{L}])/iu;
 /** Cue directly followed by a name: "kontakta Anna", "contact our recruiter Anna". */
 const CUE_THEN_NAME =
-  /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact|[Rr]each out to|[Gg]et in touch with|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Hh]iring [Mm]anager)\s*(?:is|är|:|,|-|–)?\s*(?:(?:our|vår|the|me,?|mig,?)\s+(?:\p{Ll}+\s+){0,2})?(\p{Lu}\p{Ll}+)/u;
+  /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact|[Rr]each out to|[Gg]et in touch with|[Pp]rata med|[Hh]ör av dig till|[Mm]ejla|[Mm]aila|[Tt]alk to|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Hh]iring [Mm]anager)\s*(?:is|är|:|,|-|–)?\s*(?:(?:our|vår|the|me,?|mig,?)\s+(?:\p{Ll}+\s+){0,2})?(\p{Lu}\p{Ll}+)/u;
 const FULL_NAME = /(?<=[\p{Ll},:]\s)(\p{Lu}\p{Ll}+)[ -](\p{Lu}\p{Ll}+)/u;
 const NOT_A_NAME = new Set(
   (

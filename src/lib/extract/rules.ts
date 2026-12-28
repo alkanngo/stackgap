@@ -110,7 +110,11 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   chef: { chef: (m) => m.inList(set("ansible puppet terraform jenkins")) },
   puppet: { puppet: (m) => m.inList() || m.inAd(set("ansible linux")) },
   jenkins: { jenkins: (m) => m.inList() || m.inAd(set("ci-cd git docker maven")) },
-  maven: { maven: (m) => m.inList() || m.inAd(JVM) },
+  maven: {
+    // Also the name of a family-health benefit.
+    maven: (m) =>
+      !/parental|family|fertility|health/i.test(m.before + m.after) && (m.inList() || m.inAd(JVM)),
+  },
   vault: { vault: (m) => m.inList(set("terraform kubernetes ansible pki iam keycloak")) },
   beam: { beam: (m) => m.inList(set("spark flink kafka airflow bigquery")) },
   flink: { flink: (m) => m.inList(set("spark beam kafka airflow hadoop java scala")) },
