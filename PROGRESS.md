@@ -1,7 +1,7 @@
 # Progress
 
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
-Rounds used: 1.
+Rounds used: 2.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
@@ -22,3 +22,4 @@ Rounds used: 1.
 - 12-28 16:15 Accuracy published on fresh sample 3 with extractor 6: P 95.4, R 95.2, class 86.5, agreement F1 95.5 (labeller A mixed up two ads, documented). Design review (3 fresh, live site): overall 7, 7, 7. Common faults: Best matches flickers, weak crossing, unclear row numbers, phone payoff hidden, thin 100 % matches rank first, trends led by caveats. Being fixed: design (/, /r), p-jobs, p-trends; history re-aggregates with extractor 6; ops removes slow tests.
 - 12-28 16:40 ROUND 1 on 01dfe12: unit 855/855, e2e 134/134 (Chromium + WebKit, CI=1), verify:data ok (3 sources, Platsbanken 3136/3136, duplicates 0, contacts 0), verify:numbers 155 ok, axe 0, Lighthouse mobile perf 91-100, a11y 100. G4 FAIL: labels cut by the line on /jobs at 1440, last design scores 7/7/7. In work: p-jobs (labels), design (phone crossing, example stack, TBT).
 - 12-28 16:55 Merged: figures beside the line on /jobs. Waiting for design (phone crossing, example stack, TBT), then build, 3 fresh design reviewers, round 2.
+- 12-28 17:15 ROUND 2 on c5dfa57: unit 855/855, e2e 140/140 locally, data/numbers/axe ok, Lighthouse perf 96-100. FAIL: CI red (phone worst case one text line too low, fallback font suspected), chips clipped at 1440 with a 7th skill. Both with design.
