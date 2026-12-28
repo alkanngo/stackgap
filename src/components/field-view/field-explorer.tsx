@@ -250,7 +250,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const roomFor = layout
     ? Math.min(
         phone ? 6 : BEST_SHOWN,
-        Math.max(phone ? 3 : 0, Math.floor((layout.main - pileBottom - 96) / (phone ? 68 : 56))),
+        Math.max(phone ? 3 : 0, Math.floor((layout.main - pileBottom - 96) / 56)),
       )
     : 0;
   const best = useMemo(() => {
@@ -273,18 +273,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const params = { skills: shown.owned };
   // the drawn pitch, once known: the captions beside the bars are placed by it
   // the longest bar decides how wide every row's name may be, so that rows line up
-  const longest = Math.max(1, ...shown.rows.map((row) => Math.ceil(row.drawn / THICK)));
+  const thick = layout?.thick ?? THICK;
+  const longest = Math.max(1, ...shown.rows.map((row) => Math.ceil(row.drawn / thick)));
   const rowList = useRef<HTMLUListElement>(null);
   const bestList = useRef<HTMLUListElement>(null);
-  useNudge(rowList, shown.rows.map((row) => row.slug).join());
-  useNudge(bestList, best.map((ad) => ad.id).join());
+  useNudge(rowList, shown.rows.map((row) => row.slug).join(), "0 0.75rem");
+  useNudge(bestList, best.map((ad) => ad.id).join(), "0.75rem 0");
   const starters = shown.owned.length === 0 && skills.length === 0;
   const common = [...options].sort((a, b) => b.ads - a.ads).slice(0, 6);
   const fieldStyle = {
     "--scored": shown.short + shown.over,
     "--unscored": shown.unscored,
     ...(layout && {
-      "--px": `${layout.pitch / layout.dpr}px`,
+      // the bars' grid step, the length of the longest bar and the height of a row
+      "--px": `${layout.bigPitch / layout.dpr}px`,
+      "--barw": `${(longest * layout.bigPitch) / layout.dpr}px`,
+      "--row": `${layout.rowHeight}px`,
       "--foot": `${layout.main}px`,
       height: layout.height,
     }),
@@ -296,7 +300,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         {/* beside the bars on wide screens, above the field otherwise */}
         <div ref={stack} className="words">
           <h1 className="wide text-xl font-extrabold">How far your skills reach</h1>
-          <p className="mt-2 text-sm text-ink-2 min-[1180px]:text-base">
+          <p className="mt-2 text-sm text-ink-2 max-sm:mt-1 min-[1180px]:text-base">
             An ad is over the line when you have at least {formatPercent(70)} of what it asks for.{" "}
             <Metric id="ads.live" value={shown.live} /> live ads, read{" "}
             <time dateTime={shown.generatedAt}>
@@ -304,7 +308,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </time>
             .
           </p>
-          <section aria-labelledby="skills-heading" className="min-w-0 pt-3 pb-2">
+          <section
+            aria-labelledby="skills-heading"
+            className="min-w-0 pt-3 pb-2 max-sm:pt-1 max-sm:pb-0"
+          >
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h2 id="skills-heading" className="wide text-base font-bold">
                 {isExample ? "Example skills" : "Your skills"}
@@ -358,7 +365,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 </li>
               ))}
               {starters && (
-                <li className="w-full">
+                <li className="w-full max-sm:pt-1">
                   <p id="starters" className="text-sm font-semibold">
                     Tap the ones you know. These are asked for most:
                   </p>
@@ -468,9 +475,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     onPointerLeave={() => setPreviewSlug(null)}
                     onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
                     onBlur={() => setPreviewSlug(null)}
-                    className="field-pill pointer-events-auto flex min-h-11 items-center gap-2 rounded-control px-2.5 text-left text-sm leading-tight sm:px-3.5"
+                    className="field-pill pointer-events-auto flex min-h-11 items-center gap-2 rounded-control px-2.5 text-left text-sm leading-tight max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0.5 max-sm:px-2 sm:px-3.5"
                   >
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 max-sm:flex-none">
                       <span className="font-bold">Learn {row.name}</span>{" "}
                       {slot === 0 && (
                         <span className="ml-2 rounded-control bg-ink px-1.5 text-xs font-semibold text-surface max-sm:sr-only">
@@ -520,7 +527,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           })}
 
           {layout && (
-            <div className="over-column" style={{ transform: `translateY(${pileBottom + 12}px)` }}>
+            <div
+              className="over-column"
+              style={{ transform: `translateY(${pileBottom + (phone ? 8 : 12)}px)` }}
+            >
               {best.length > 0 && (
                 <div>
                   <h2 className="text-sm font-bold">
@@ -529,7 +539,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   <ul
                     ref={bestList}
                     aria-label="Best matches"
-                    className="relative [--best-row:4.25rem] sm:[--best-row:3.5rem]"
+                    className="relative [--best-row:3.5rem]"
                     style={{ height: `calc(${best.length} * var(--best-row))` }}
                   >
                     {/* in the order of the ids, so that the document never reorders */}

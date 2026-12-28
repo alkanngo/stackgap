@@ -1,6 +1,7 @@
 /**
- * Where every dot goes. One pitch and one dot size for the whole field, in whole
- * device pixels, so that area means the same on both sides of the line.
+ * Where every dot goes, in whole device pixels. One dot size for the whole field, so that area
+ * means the same on both sides of the line; but on a phone the ads one skill short and those over
+ * the line, which are few and are what moves, are drawn larger.
  *
  * Everything meets at the line. Left of it: one bar per skill that moves ads,
  * then the rest as blocks by how many skills they lack. Right of it: the ads
@@ -9,7 +10,7 @@
  */
 import { restGroups, type FieldModel } from "./model";
 
-/** Dot rows in one bar, and in the first band of the block over the line. */
+/** Dot rows in one bar, and in the first band of the block over the line (not on a phone). */
 export const THICK = 5;
 
 /**
@@ -29,11 +30,16 @@ export const WIDE_FROM = 1180;
 export const TABLET_FROM = 640;
 
 /** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
+/** The larger dots of a phone: grid step in CSS pixels, dot rows in a bar, height of a row. */
+const PHONE = { pitch: 8.5, thick: 8, row: 78, words: 96 };
+
 const PLACES = {
   /** Words and controls sit beside the bars: captions are inline. */
   wide: { rows: 196, row: 56, barTop: 0, restGap: 10, restTop: 440, quietHead: 40 },
   /** Captions above each bar. */
   stacked: { rows: 148, row: null, barTop: 48, restGap: 10, restTop: 190, quietHead: 64 },
+  /** Words beside each bar. */
+  phone: { rows: 156, row: PHONE.row, barTop: 0, restGap: 10, restTop: 198, quietHead: 64 },
 } as const;
 
 /** The width `.words` takes at the left of a wide field. */
@@ -64,6 +70,14 @@ export type FieldLayout = {
   /** Grid step and dot diameter in device pixels. */
   pitch: number;
   dot: number;
+  /** The same for the bars and the block over the line. */
+  bigPitch: number;
+  bigDot: number;
+  /** 1 for a dot of the larger size. */
+  big: Uint8Array;
+  /** Dot rows in a bar and in a band of the block over the line. */
+  thick: number;
+  rowHeight: number;
   /** Dot centres in CSS pixels. */
   x: Float32Array;
   y: Float32Array;
@@ -87,10 +101,10 @@ export type Screen = { width: number; dpr: number; mode: Mode };
  * their order, take the places at the line and push the others outwards, so a bar
  * crosses as one solid thing and no dot passes through another.
  */
-function arrange(model: FieldModel, before: FieldLayout | null): number[][] {
-  const rows: number[][] = Array.from({ length: THICK }, () => []);
+function arrange(model: FieldModel, before: FieldLayout | null, thick: number): number[][] {
+  const rows: number[][] = Array.from({ length: thick }, () => []);
   if (!before) {
-    model.over.forEach((i, k) => rows[k % THICK]!.push(i));
+    model.over.forEach((i, k) => rows[k % thick]!.push(i));
     return rows;
   }
   const over = new Set(model.over);
@@ -106,8 +120,8 @@ function arrange(model: FieldModel, before: FieldLayout | null): number[][] {
   for (const i of model.over
     .filter((i) => !were.has(i))
     .sort((a, b) => before.x[a]! - before.x[b]!)) {
-    const step = Math.round(((before.y[i]! - origin) * before.dpr) / before.pitch - 0.5);
-    const own = ((step % THICK) + THICK) % THICK;
+    const step = Math.round(((before.y[i]! - origin) * before.dpr) / before.bigPitch - 0.5);
+    const own = ((step % thick) + thick) % thick;
     const shortest = length.indexOf(Math.min(...length));
     add(i, length[own]! - length[shortest]! > 1 ? shortest : own);
   }
@@ -120,7 +134,9 @@ export function layoutField(
   before: FieldLayout | null = null,
 ): FieldLayout {
   const { width, dpr, mode } = screen;
-  const g = PLACES[mode === "wide" ? "wide" : "stacked"];
+  const phone = mode === "phone";
+  const g = PLACES[mode === "wide" ? "wide" : phone ? "phone" : "stacked"];
+  const thick = phone ? PHONE.thick : THICK;
   const rest = restGroups(model);
   const snap = (v: number) => Math.round(v * dpr) / dpr;
   const lineX = snap(width * MODES[mode].line);
@@ -128,19 +144,37 @@ export function layoutField(
   const right = lineX - gap;
   const overLeft = lineX + gap;
   const ideal = Math.min(MODES[mode].maxPitch, right / MODES[mode].cols);
-  const overRows = arrange(model, before);
+  const overRows = arrange(model, before?.thick === thick ? before : null, thick);
   const longest = Math.max(...overRows.map((row) => row.length));
 
   for (let pitchPx = Math.max(2, Math.floor(ideal * dpr)); pitchPx >= 2; pitchPx--) {
     const p = pitchPx / dpr;
     const cols = Math.floor(right / p);
-    const overCols = Math.floor((width - overLeft) / p);
+    // the larger dots, as large as leaves room for the words and keeps the block in the rows
+    let bigPx = pitchPx;
+    if (phone) {
+      for (let px = Math.round(PHONE.pitch * dpr); px > pitchPx; px--) {
+        const b = px / dpr;
+        const across = Math.floor((width - overLeft) / b);
+        const barsFit = model.rows.every(
+          (row) => Math.ceil(row.ads.length / thick) * b <= right - PHONE.words,
+        );
+        // one band, so that the titles under the block stay on the first screen
+        const blockFits = Math.ceil(longest / across) <= 1;
+        if (barsFit && (blockFits || longest === 0)) {
+          bigPx = px;
+          break;
+        }
+      }
+    }
+    const bp = bigPx / dpr;
+    const overCols = Math.floor((width - overLeft) / bp);
     const quietCols = Math.floor(width / p);
     if (cols < 1 || overCols < 1) continue;
 
     // a bar must fit between the line and the left edge (or the words, where they are beside it)
     const room = mode === "wide" ? right - WORDS : right;
-    if (model.rows.some((row) => Math.ceil(row.ads.length / THICK) * p > room)) continue;
+    if (model.rows.some((row) => Math.ceil(row.ads.length / thick) * bp > room)) continue;
 
     const rowHeight = g.row ?? 60 + THICK * p;
     const quietHeight = g.quietHead + Math.ceil(rest.unscored.length / quietCols) * p + 4;
@@ -153,10 +187,16 @@ export function layoutField(
       height: LABEL + Math.ceil(rest[key].length / cols) * p,
     }));
     const tall = blocks.reduce((sum, b) => sum + (b.ads.length ? b.height + BLOCK_GAP : 0), 0);
-    const overTop = g.rows + g.barTop;
-    const band = THICK * p;
-    const overBottom = (ghosts: number) =>
-      overTop + Math.ceil((longest + Math.ceil(ghosts / THICK)) / overCols) * band;
+    const barTop = phone ? snap(Math.max(0, rowHeight - thick * bp) / 2) : g.barTop;
+    const overTop = g.rows + barTop;
+    const band = thick * bp;
+    const overBottom = (ghosts: number) => {
+      const bands = Math.ceil((longest + Math.ceil(ghosts / thick)) / overCols);
+      if (ghosts > 0 || bands === 0) return overTop + bands * band;
+      // the last band may be filled in its upper dot rows only
+      const lowest = overRows.findLastIndex((row) => row.length > (bands - 1) * overCols);
+      return overTop + (bands - 1) * band + (lowest + 1) * bp;
+    };
     // the composition ends where its masses do: nothing is kept empty
     const needed = snap(Math.max(restTop + tall, overBottom(0) + 12));
     // a row or two freed by a change stays as air, so what follows does not twitch
@@ -167,8 +207,8 @@ export function layoutField(
 
     /** The place `k` steps out from the line in one dot row of the block. */
     const place = (row: number, k: number) => ({
-      x: overLeft + ((k % overCols) + 0.5) * p,
-      y: overTop + Math.floor(k / overCols) * band + (row + 0.5) * p,
+      x: overLeft + ((k % overCols) + 0.5) * bp,
+      y: overTop + Math.floor(k / overCols) * band + (row + 0.5) * bp,
     });
     const overSlot = (n: number) => {
       const length = overRows.map((row) => row.length);
@@ -183,12 +223,15 @@ export function layoutField(
     const x = new Float32Array(model.n);
     const y = new Float32Array(model.n);
     const groups: Group[] = [];
+    const big = new Uint8Array(model.n);
+    for (const i of model.over) big[i] = 1;
+    for (const row of model.rows) for (const i of row.ads) big[i] = 1;
 
     model.rows.forEach((row, r) => {
       const rowTop = g.rows + r * rowHeight;
       row.ads.forEach((i, k) => {
-        x[i] = right - (Math.floor(k / THICK) + 0.5) * p;
-        y[i] = rowTop + g.barTop + ((k % THICK) + 0.5) * p;
+        x[i] = right - (Math.floor(k / thick) + 0.5) * bp;
+        y[i] = rowTop + barTop + ((k % thick) + 0.5) * bp;
       });
       groups.push({
         key: `row${r}`,
@@ -249,6 +292,11 @@ export function layoutField(
       dpr,
       pitch: pitchPx,
       dot: Math.max(2, Math.round(pitchPx * 0.8)),
+      bigPitch: bigPx,
+      bigDot: Math.max(2, Math.round(bigPx * 0.82)),
+      big,
+      thick,
+      rowHeight,
       x,
       y,
       groups,

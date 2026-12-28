@@ -1,5 +1,5 @@
 import { buildHitIndex, neighbour, type Direction, type HitIndex } from "./hit";
-import { THICK, type FieldLayout } from "./layout";
+import type { FieldLayout } from "./layout";
 import { ZONE } from "./model";
 
 export type FieldColors = {
@@ -26,7 +26,7 @@ const OUT_START = 80;
 const OUT_MS = 300;
 const IN_START = 520;
 /** How high the stream arcs where there is air above it, and how much larger its dots are. */
-const LIFT = { wide: 24, tablet: 6, phone: 6 };
+const LIFT = { wide: 24, tablet: 6, phone: 14 };
 const SWELL = 1.6;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
@@ -57,6 +57,7 @@ type Move = {
   atY: Float32Array;
   fromX: Float32Array;
   fromY: Float32Array;
+  fromBig: Uint8Array;
   stay: HTMLCanvasElement;
   out: HTMLCanvasElement;
   into: HTMLCanvasElement;
@@ -77,7 +78,8 @@ export class FieldRenderer {
   private preview: number[] = [];
   private selected = -1;
   private colors: FieldColors | null = null;
-  private sprites: Record<Kind, HTMLCanvasElement> | null = null;
+  /** Stamps for the small and for the larger dots. */
+  private sprites: Record<Kind, HTMLCanvasElement>[] | null = null;
   private move: Move | null = null;
   private frame = 0;
   private index: HitIndex | null = null;
@@ -127,7 +129,8 @@ export class FieldRenderer {
     this.zone = zone;
     this.index = null;
     this.preview = [];
-    if (!before || before.dot !== layout.dot || before.dpr !== layout.dpr) this.sprites = null;
+    if (!before || before.dot !== layout.dot || before.bigDot !== layout.bigDot)
+      this.sprites = null;
     // a new layout of the same stack (a resize) keeps the marks
     const wasMarked = this.marked;
     const changed: number[] = [];
@@ -160,20 +163,21 @@ export class FieldRenderer {
     const into = layer();
     const quiet = layer();
     // places filled before and after, by position and colour
-    type Place = { kind: Kind; x: number; y: number };
+    type Place = { kind: Kind; x: number; y: number; big: number };
     const places = (l: FieldLayout, z: Uint8Array, marked: Set<number>, skip: Set<number>) => {
       const map = new Map<string, Place>();
       for (let i = 0; i < l.x.length; i++) {
         if (skip.has(i)) continue;
         const kind = this.kind(z, i, marked);
-        const [x, y] = [l.x[i]!, l.y[i]!];
-        map.set(`${kind} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`, { kind, x, y });
+        const [x, y, big] = [l.x[i]!, l.y[i]!, l.big[i]!];
+        const key = `${kind} ${big} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`;
+        map.set(key, { kind, x, y, big });
       }
       return map;
     };
     const crossers = changed;
     const crossing = new Set(crossers);
-    const height = THICK * (layout.pitch / layout.dpr);
+    const height = layout.thick * (layout.bigPitch / layout.dpr);
     const band = (y: number) => Math.floor((y - layout.overTop) / height);
     const pushed: number[] = [];
     for (let i = 0; i < layout.x.length; i++) {
@@ -182,7 +186,7 @@ export class FieldRenderer {
         !crossing.has(i) &&
         fromX[i] !== layout.x[i] &&
         band(fromY[i]!) === band(layout.y[i]!) &&
-        before.pitch === layout.pitch
+        before.bigPitch === layout.bigPitch
       ) {
         pushed.push(i);
       }
@@ -192,12 +196,13 @@ export class FieldRenderer {
     for (let i = 0; i < layout.x.length; i++) {
       if (zone[i] !== ZONE.unscored) continue;
       skip.add(i);
-      this.stamp(quiet, "quiet", layout.x[i]!, layout.y[i]!);
+      this.stamp(quiet, "quiet", layout.x[i]!, layout.y[i]!, 0);
     }
     const were = places(before, beforeZone, wasMarked, skip);
     const are = places(layout, zone, this.marked, skip);
-    for (const [key, at] of are) this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y);
-    for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y);
+    for (const [key, at] of are)
+      this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y, at.big);
+    for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y, at.big);
 
     // the wave: nearest the line leaves first; those already over make way at once
     const away = crossers.map((i) => Math.abs(fromX[i]! - layout.lineX));
@@ -210,6 +215,7 @@ export class FieldRenderer {
       atY: Float32Array.from(movers, (i) => fromY[i]!),
       fromX,
       fromY,
+      fromBig: before.big,
       stay: stay.canvas,
       out: out.canvas,
       into: into.canvas,
@@ -223,12 +229,15 @@ export class FieldRenderer {
   }
 
   setSelected(i: number) {
+    // every dot is drawn again, so only for a change
+    if (i === this.selected) return;
     this.selected = i;
     if (!this.move) this.draw();
   }
 
   /** Outlines the ads that would cross, and their places over the line. */
   setPreview(ads: number[]) {
+    if (ads.length === this.preview.length && ads.every((i, k) => i === this.preview[k])) return;
     this.preview = ads;
     if (!this.move) this.draw();
   }
@@ -299,20 +308,21 @@ export class FieldRenderer {
     return sprite;
   }
 
-  private stamp(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number) {
-    const { dot, dpr } = this.layout!;
+  private stamp(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number, big: number) {
+    const { dot, bigDot, dpr } = this.layout!;
     const colors = this.colors!;
-    this.sprites ??= {
-      short: this.sprite(colors.short, dot),
-      over: this.sprite(colors.over, dot),
-      quiet: this.sprite(colors.quiet, dot),
-      would: this.sprite(colors.over, dot, true),
-      newOver: this.sprite(colors.newOver, dot),
-      newShort: this.sprite(colors.newShort, dot),
-      flying: this.sprite(colors.over, Math.round(dot * SWELL)),
-    };
+    this.sprites ??= [dot, bigDot].map((px) => ({
+      short: this.sprite(colors.short, px),
+      over: this.sprite(colors.over, px),
+      quiet: this.sprite(colors.quiet, px),
+      would: this.sprite(colors.over, px, true),
+      newOver: this.sprite(colors.newOver, px),
+      newShort: this.sprite(colors.newShort, px),
+      // in the air every dot is one of those that move
+      flying: this.sprite(colors.over, Math.round(bigDot * SWELL)),
+    }));
     // whole device pixels, so every dot has the same edge
-    const sprite = this.sprites[kind];
+    const sprite = this.sprites[big]![kind];
     const half = sprite.width / 2;
     ctx.drawImage(sprite, Math.round(x * dpr - half), Math.round(y * dpr - half));
   }
@@ -353,7 +363,8 @@ export class FieldRenderer {
       if (crosses && raw < 1) {
         kind = raw > 0 ? "flying" : this.zone[i] === ZONE.over ? "short" : "over";
       }
-      this.stamp(ctx, kind, atX, atY);
+      // on its way it has the size of where it is going
+      this.stamp(ctx, kind, atX, atY, raw === 0 ? move.fromBig[i]! : layout!.big[i]!);
     }
     this.listeners.onProgress?.(
       move.crossing ? arrived / move.crossing : clamp(elapsed / DURATION_MS),
@@ -367,16 +378,35 @@ export class FieldRenderer {
     if (this.canvas.height !== h) this.canvas.height = h;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const would = new Set(this.preview);
+    // the whole field at once: one path per colour costs far less than a stamp per dot
+    const paths = new Map<keyof FieldColors, Path2D>();
+    const { dpr } = layout;
     for (let i = 0; i < layout.x.length; i++) {
-      const kind = would.has(i) ? "would" : this.kind(this.zone, i, this.marked);
-      this.stamp(ctx, kind, layout.x[i]!, layout.y[i]!);
+      const big = layout.big[i]!;
+      if (would.has(i)) {
+        this.stamp(ctx, "would", layout.x[i]!, layout.y[i]!, big);
+        continue;
+      }
+      const kind = this.kind(this.zone, i, this.marked) as keyof FieldColors;
+      let path = paths.get(kind);
+      if (!path) paths.set(kind, (path = new Path2D()));
+      // on the same whole device pixels as the sprites
+      const dot = big ? layout.bigDot : layout.dot;
+      const x = Math.round(layout.x[i]! * dpr - dot / 2) + dot / 2;
+      const y = Math.round(layout.y[i]! * dpr - dot / 2) + dot / 2;
+      path.moveTo(x + dot / 2, y);
+      path.arc(x, y, dot / 2, 0, Math.PI * 2);
+    }
+    for (const [kind, path] of paths) {
+      ctx.fillStyle = colors[kind];
+      ctx.fill(path);
     }
     for (let k = 0; k < this.preview.length; k++) {
       const at = layout.overSlot(k);
-      this.stamp(ctx, "would", at.x, at.y);
+      this.stamp(ctx, "would", at.x, at.y, 1);
     }
     if (this.selected >= 0 && this.selected < layout.x.length) {
-      const { dpr, dot } = layout;
+      const dot = layout.big[this.selected] ? layout.bigDot : layout.dot;
       for (const [width, color] of [
         [5, colors.surface],
         [2, colors.ink],
