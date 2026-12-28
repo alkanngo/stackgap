@@ -8,7 +8,7 @@ import { closeDb, getDb, getSql } from "../src/db/client";
 import { BOARDS } from "../src/ingest/boards";
 import { createFetchJson } from "../src/ingest/http";
 import { searchUrl } from "../src/ingest/platsbanken";
-import { jobsFor, runIngest } from "../src/ingest/run";
+import { closeUnlisted, jobsFor, runIngest } from "../src/ingest/run";
 import { duplicates, failedBoards, liveBySource, scanForContacts } from "../src/ingest/verify";
 
 const { values } = parseArgs({
@@ -22,7 +22,11 @@ const http = createFetchJson();
 const violations: string[] = [];
 
 if (values.rerun) {
-  const runs = await runIngest(getDb(), jobsFor(http, BOARDS));
+  const jobs = jobsFor(http, BOARDS);
+  const runs = await runIngest(getDb(), jobs);
+  if (runs.every((r) => r.status !== "failed")) {
+    runs.push(...(await closeUnlisted(getDb(), jobs)));
+  }
   const sum = (key: "inserted" | "updated" | "closed") => runs.reduce((n, r) => n + r[key], 0);
   console.log(
     `rerun delta: inserted=${sum("inserted")} updated=${sum("updated")} closed=${sum("closed")} ` +

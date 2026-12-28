@@ -6,7 +6,7 @@ import type { NormalizedAd, SourceFetchResult } from "../contract";
 import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
-import { describeError, runIngest, type Job } from "./run";
+import { closeUnlisted, describeError, runIngest, type Job } from "./run";
 import { hasContact, scanForContacts } from "./verify";
 
 // A real, throwaway PostgreSQL database. All ads are made up for these tests.
@@ -142,6 +142,16 @@ describe("ingest run", () => {
     ]);
     expect(results.map((r) => r.status)).toEqual(["failed", "ok"]);
     expect(await liveIds()).toHaveLength(4);
+  });
+
+  test("closes the ads of a board that is no longer listed", async () => {
+    await run(all);
+    expect(await closeUnlisted(db, [{ source: "ashby", board: "test" }])).toEqual([]);
+    const closed = await closeUnlisted(db, [{ source: "ashby", board: "other" }]);
+    expect(closed).toMatchObject([{ board: "test", closed: 4, status: "ok" }]);
+    expect(await liveIds()).toEqual([]);
+    // Listed again, the ads reopen.
+    expect(await run(all)).toMatchObject({ inserted: 0, updated: 4, status: "ok" });
   });
 
   test("error messages never quote query parameters", () => {

@@ -202,6 +202,50 @@ export function describeError(error: unknown): string {
   return redactContacts(`${root.name}${code}: ${message}`).slice(0, 200);
 }
 
+/**
+ * Closes the live ads of boards that are no longer listed: no fetch would ever close them. Call
+ * it with every listed job, after a run without failures.
+ */
+export async function closeUnlisted(
+  db: Database,
+  listed: readonly Pick<Job, "source" | "board">[],
+  log?: (result: IngestRunResult) => void,
+): Promise<IngestRunResult[]> {
+  const keep = new Set(listed.map((job) => `${job.source}/${job.board}`));
+  return db.transaction(async (tx) => {
+    const boards = await tx
+      .selectDistinct({ source: ads.source, board: ads.board })
+      .from(ads)
+      .where(isNull(ads.closedAt));
+    const results: IngestRunResult[] = [];
+    for (const { source, board } of boards) {
+      if (keep.has(`${source}/${board}`)) continue;
+      const now = new Date();
+      const gone = await tx
+        .update(ads)
+        .set({ closedAt: now })
+        .where(and(eq(ads.source, source), eq(ads.board, board), isNull(ads.closedAt)))
+        .returning({ id: ads.id });
+      const run = {
+        source,
+        board,
+        status: "ok" as const,
+        apiTotal: null,
+        fetched: 0,
+        inserted: 0,
+        updated: 0,
+        closed: gone.length,
+        error: "board no longer listed",
+      };
+      await tx.insert(ingestRuns).values({ ...run, startedAt: now, finishedAt: now });
+      const result = { ...run, startedAt: now.toISOString(), finishedAt: now.toISOString() };
+      log?.(result);
+      results.push(result);
+    }
+    return results;
+  });
+}
+
 export interface RunOptions {
   concurrency?: number;
   log?: (result: IngestRunResult) => void;

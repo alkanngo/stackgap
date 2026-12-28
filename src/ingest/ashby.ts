@@ -68,7 +68,12 @@ function toDraft(job: AshbyJob, board: Board): Draft | null {
       s.address?.postalAddress?.addressCountry,
     ]),
   ].filter((value): value is string => !!value);
-  const place = eligibility({ locations, remote: workplace === "remote" });
+  const text = htmlToText(job.descriptionHtml ?? "") || (job.descriptionPlain ?? "");
+  const place = eligibility({
+    locations,
+    remote: workplace === "remote",
+    text: `${job.title}\n${text}`,
+  });
   if (!place) return null;
   return {
     source: "ashby",
@@ -82,7 +87,7 @@ function toDraft(job: AshbyJob, board: Board): Draft | null {
     workplace,
     url: job.jobUrl,
     publishedAt: job.publishedAt ? new Date(job.publishedAt).toISOString() : null,
-    text: htmlToText(job.descriptionHtml ?? "") || (job.descriptionPlain ?? ""),
+    text,
   };
 }
 

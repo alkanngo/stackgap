@@ -19,8 +19,6 @@ export const EXTRACTOR_VERSION = 2;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;
-  /** Employer name: its own products count only inside a requirement section. */
-  company?: string | null;
 }
 
 interface Form {
