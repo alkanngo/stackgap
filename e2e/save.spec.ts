@@ -14,7 +14,7 @@ async function firstRow(page: Page) {
   const row = rows(page).first();
   return {
     title: await row.getByRole("heading", { level: 2 }).innerText(),
-    button: row.getByRole("button", { name: /^Save:/ }),
+    button: row.getByRole("button", { name: /^Saved?:/ }),
   };
 }
 
@@ -37,7 +37,7 @@ test("saving from the list survives a reload, and can be undone", async ({ page,
 
   const kept = rows(page)
     .first()
-    .getByRole("button", { name: /^Save:/ });
+    .getByRole("button", { name: /^Saved?:/ });
   const removed = answered(page);
   await kept.click();
   await expect(kept).toHaveAttribute("aria-pressed", "false");
@@ -51,7 +51,7 @@ test("saving from the ad shows in the list", async ({ page }) => {
   await page.getByRole("link", { name: title, exact: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.getByText(/one anonymous cookie/)).toBeVisible();
-  const button = page.getByRole("button", { name: /^Save:/ });
+  const button = page.getByRole("button", { name: /^Saved?:/ });
   const done = answered(page);
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -60,7 +60,7 @@ test("saving from the ad shows in the list", async ({ page }) => {
   await expect(
     rows(page)
       .first()
-      .getByRole("button", { name: /^Save:/ }),
+      .getByRole("button", { name: /^Saved?:/ }),
   ).toHaveAttribute("aria-pressed", "true");
 });
 

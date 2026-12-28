@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
-import { MatchLine } from "./match-line";
+import { MatchBar, MatchFigure } from "./match-line";
 import { matchOf, placeOf } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { SaveButton } from "./save-button";
@@ -84,16 +84,19 @@ describe("match and place", () => {
 
   it("says in words which side of the line a row is on", () => {
     const { container } = render(
-      <MatchLine id="greenhouse:1" mine={new Set(["go", "python"])} skills={job.skills} />,
+      <MatchFigure id="greenhouse:1" mine={new Set(["go", "python"])} skills={job.skills} />,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "100% match, over the line, · 2 of 2 skills",
+      "100% match, over the line, 2 of 2 skills",
     );
   });
 
   it("shows what a figure rests on: one block per skill, filled when held", () => {
     const { container } = render(
-      <MatchLine id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
+      <>
+        <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />
+        <MatchBar mine={new Set(["go"])} skills={job.skills} />
+      </>,
     );
     expect(container.textContent).toContain("1 of 2 skills");
     const blocks = [...container.querySelectorAll("[data-block]")];

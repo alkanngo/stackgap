@@ -4,11 +4,11 @@ import { matchOf, type JobRowSkill } from "./model";
 import { SkillBar } from "./skill-bar";
 
 /**
- * A row's match: the figure, how many skills it rests on, and the ad's bar taken apart. The bar
- * spans the whole content width, so that its 70 % is the page's rule. The figure stands at the
- * tip of the filled part.
+ * A row's figure, in a fixed place past the line so that a list can be scanned top to bottom:
+ * the match, and how many skills it rests on. A phone row has no right column, so there the
+ * count sits at the left end and the figure at the right, on either side of the line.
  */
-export function MatchLine({
+export function MatchFigure({
   id,
   mine,
   skills,
@@ -17,42 +17,52 @@ export function MatchLine({
   mine: ReadonlySet<string>;
   skills: readonly JobRowSkill[];
 }) {
-  const { percent, over, have, total } = matchOf(skills, mine);
+  const { percent, over } = matchOf(skills, mine);
+  const layout =
+    "max-sm:flex max-sm:w-full max-sm:flex-row-reverse max-sm:items-baseline max-sm:justify-between";
   if (percent === null) {
     return (
-      <p data-match className="flex h-5 items-center text-xs text-ink-3">
-        No score: fewer than 2 skills
+      <p data-match data-figure className={`text-xs text-ink-3 ${layout} max-sm:flex-row!`}>
+        <span className="block font-semibold text-ink-2">No score</span>
+        <span className="block">fewer than 2 skills</span>
       </p>
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
-  // The figure ends at the tip where there is room left of it, and starts there otherwise.
-  const ends = percent >= 45;
   return (
-    <div data-match>
-      <div className="relative h-6">
-        <p
-          className={`narrow absolute bottom-1.5 text-xs leading-none whitespace-nowrap sm:text-sm ${
-            over ? "text-over" : "text-ink-2"
-          } ${ends ? "-translate-x-full" : ""}`}
-          style={{ left: `${percent}%` }}
-        >
-          <Metric
-            id="job.match"
-            params={{ id, skills: [...mine].sort() }}
-            value={percent}
-            format={formatPercent}
-            className="font-bold"
-          />
-          <span className="sr-only">
-            {over ? " match, over the line" : " match, short of the line"},
-          </span>
-          <span className="text-ink-3" data-number-source="this ad's skills">
-            {" "}
-            · {held} of {skills.length} skills
-          </span>
-        </p>
-      </div>
+    <p data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
+      <Metric
+        id="job.match"
+        params={{ id, skills: [...mine].sort() }}
+        value={percent}
+        format={formatPercent}
+        className="narrow block text-lg leading-none font-bold sm:text-xl"
+      />
+      <span className="sr-only">
+        {over ? " match, over the line, " : " match, short of the line, "}
+      </span>
+      <span
+        className="narrow block text-xs whitespace-nowrap text-ink-3 sm:mt-1 sm:text-sm"
+        data-number-source="this ad's skills"
+      >
+        {held} of {skills.length} skills
+      </span>
+    </p>
+  );
+}
+
+/** The ad's bar taken apart, across the whole content width, so that its 70 % is the page's rule. */
+export function MatchBar({
+  mine,
+  skills,
+}: {
+  mine: ReadonlySet<string>;
+  skills: readonly JobRowSkill[];
+}) {
+  const { percent, over, have, total } = matchOf(skills, mine);
+  if (percent === null) return null;
+  return (
+    <div data-match className="pt-1">
       <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} compact />
     </div>
   );

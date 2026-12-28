@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MatchLine } from "./match-line";
+import { MatchBar, MatchFigure } from "./match-line";
 import { formatDate, jobPath, placeOf, SOURCE_NAMES, type JobRow } from "./model";
 import { rememberPlace } from "./place";
 import { SaveButton } from "./save-button";
@@ -78,11 +78,14 @@ export function JobRowItem({
             </p>
             <SkillLine job={job} mine={mine} />
           </div>
-          <div className="over-side flex flex-col items-start pt-3.5 pb-2.5 max-sm:absolute max-sm:top-2 max-sm:right-0 max-sm:z-10 max-sm:items-end max-sm:p-0">
-            <SaveButton job={job} initial={saved} iconOnPhone />
+          <div className="over-side flex flex-wrap content-start items-start gap-2 pt-3.5 pb-2.5 max-sm:block max-sm:p-0">
+            <MatchFigure id={job.id} mine={mine} skills={job.skills} />
+            <div className="ml-auto max-sm:absolute max-sm:top-2 max-sm:right-0 max-sm:z-10">
+              <SaveButton job={job} initial={saved} iconOnPhone />
+            </div>
           </div>
         </div>
-        <MatchLine id={job.id} mine={mine} skills={job.skills} />
+        <MatchBar mine={mine} skills={job.skills} />
       </article>
     </li>
   );

@@ -17,11 +17,12 @@ export function SaveButton({
 }) {
   const { saved, pending, toggle, failure } = useToggleSave(job, initial);
   return (
-    <div className="needs-js flex flex-col items-start">
+    <div className={`needs-js flex flex-col ${iconOnPhone ? "items-end" : "items-start"}`}>
       <button
         type="button"
         aria-pressed={saved}
-        aria-label={`Save: ${job.title}, ${job.company}`}
+        // The name starts with the visible word, "Save" or "Saved".
+        aria-label={`${saved ? "Saved" : "Save"}: ${job.title}, ${job.company}`}
         aria-busy={pending}
         onClick={toggle}
         className={`${buttonClass(saved ? "solid" : "outline")} gap-1.5 px-2.5! sm:px-3.5!`}
