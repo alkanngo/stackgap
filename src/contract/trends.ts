@@ -12,6 +12,8 @@ export const trendPointSchema = z.object({
   ads: countSchema.nullable(),
   totalAds: countSchema.nullable(),
   share: z.number().min(0).max(1).nullable(),
+  /** Why the month is partial or a gap; null for an ok month. */
+  reason: z.string().nullable(),
 });
 export type TrendPoint = z.infer<typeof trendPointSchema>;
 
@@ -30,6 +32,8 @@ export const trendsFileSchema = z.object({
     z.object({
       month: monthSchema,
       status: trendStatusSchema,
+      /** Present for partial and gap months. */
+      reason: z.string().optional(),
       totalAds: countSchema,
       /** Ads per skill slug; slugs with zero ads may be omitted. */
       skills: z.record(skillSlugSchema, countSchema),

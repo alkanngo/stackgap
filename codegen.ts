@@ -2,7 +2,8 @@ import type { CodegenConfig } from "@graphql-codegen/cli";
 
 const config: CodegenConfig = {
   schema: "src/contract/schema.graphql",
-  documents: ["src/**/*.{ts,tsx}", "!src/graphql/generated/**"],
+  // Tests send hand-written (sometimes deliberately broken) queries; they are not documents.
+  documents: ["src/**/*.{ts,tsx}", "!src/graphql/generated/**", "!src/**/*.test.{ts,tsx}"],
   ignoreNoDocuments: true,
   generates: {
     "src/graphql/generated/": {

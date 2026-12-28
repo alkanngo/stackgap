@@ -1,0 +1,1 @@
+ALTER TABLE "trend_totals" ADD COLUMN "reason" text;

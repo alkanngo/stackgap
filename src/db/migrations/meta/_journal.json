@@ -15,6 +15,13 @@
       "when": 1798464137646,
       "tag": "0001_init",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798467082577,
+      "tag": "0002_trend_reason",
+      "breakpoints": true
     }
   ]
 }

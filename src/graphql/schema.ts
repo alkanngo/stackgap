@@ -196,6 +196,10 @@ const TrendPointType = builder.objectRef<TrendPoint>("TrendPoint").implement({
     ads: t.exposeInt("ads", { nullable: true }),
     totalAds: t.exposeInt("totalAds", { nullable: true }),
     share: t.exposeFloat("share", { nullable: true }),
+    reason: t.exposeString("reason", {
+      nullable: true,
+      description: "Why the month is partial or a gap; null for an ok month.",
+    }),
   }),
 });
 

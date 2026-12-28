@@ -160,6 +160,8 @@ export const trendTotals = pgTable("trend_totals", {
   month: text("month").primaryKey(),
   totalAds: integer("total_ads").notNull(),
   status: trendStatusEnum("status").notNull(),
+  /** Why the month is partial or a gap. */
+  reason: text("reason"),
 });
 
 export const rateBuckets = pgTable(
