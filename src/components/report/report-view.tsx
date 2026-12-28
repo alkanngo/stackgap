@@ -34,10 +34,27 @@ export function ReportView({ report }: { report: Report }) {
           <p className="mt-1 text-base font-semibold">
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
           </p>
+          <p className="mt-2 text-base">
+            <Metric {...count("over")} className="font-bold text-over" />{" "}
+            {payload.counts.over === 1 ? "ad matches" : "ads match"} these skills.{" "}
+            {next?.basis === "line" ? (
+              <>
+                <strong className="wrap-anywhere">{nextName}</strong> would add{" "}
+                <strong>
+                  <Metric id="report.moved" params={{ id }} value={next.adsMoved} />
+                </strong>
+                .
+              </>
+            ) : next ? (
+              <>No single skill moves another ad over the line.</>
+            ) : (
+              <>These skills cover everything the ads ask for.</>
+            )}
+          </p>
           <div className="mt-1 text-sm text-ink-2">
             These numbers do not change. The ads were read on{" "}
-            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad is over the
-            line when the skills cover at least {formatPercent(70)} of what it asks for. Of{" "}
+            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
+            when the skills cover at least {formatPercent(70)} of what it asks for. Of{" "}
             <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
             <Metric
               id="report.count"
@@ -92,32 +109,7 @@ export function ReportView({ report }: { report: Report }) {
           </section>
 
           <div className="report-aside">
-            <section aria-labelledby="next" className="pt-4">
-              <h2 id="next" className="wide text-base font-bold">
-                Learn next
-              </h2>
-              {!next ? (
-                <p className="mt-1 text-sm text-ink-2">
-                  These skills cover everything the ads ask for.
-                </p>
-              ) : (
-                <p className="mt-1 text-sm text-ink-2">
-                  <strong className="block text-lg text-ink wrap-anywhere">+ {nextName}</strong>
-                  {next.basis === "line" ? (
-                    <>
-                      would have moved{" "}
-                      <strong className="text-over">
-                        <Metric id="report.moved" params={{ id }} value={next.adsMoved} />
-                      </strong>{" "}
-                      more ads over the line.
-                    </>
-                  ) : (
-                    "raises the most matches, though no single skill moves an ad over the line."
-                  )}
-                </p>
-              )}
-            </section>
-            <section aria-labelledby="skills" className="pt-6">
+            <section aria-labelledby="skills" className="pt-4">
               <h2 id="skills" className="wide text-base font-bold">
                 The skills in this report
               </h2>

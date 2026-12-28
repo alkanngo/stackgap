@@ -13,7 +13,7 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
   await expect(page).toHaveURL(/\/r\/[\w-]+$/);
   await expect(page.getByRole("heading", { level: 1, name: "Stack report" })).toBeVisible();
   await expect(page.getByText(/^Frozen on \d/)).toBeVisible();
-  await expect(page.locator('main p [data-metric="report.count"]').nth(1)).toHaveText(over!);
+  await expect(page.locator('main p [data-metric="report.count"]').first()).toHaveText(over!);
   await expect(page.locator('[data-metric="report.skill.ads"]')).toHaveCount(skills);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
