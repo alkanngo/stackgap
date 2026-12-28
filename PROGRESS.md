@@ -1,7 +1,7 @@
 # Progress
 
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
-Rounds used: 0.
+Rounds used: 1.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
