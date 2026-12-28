@@ -246,6 +246,11 @@ export default async function MethodsPage() {
           weights doubled), so an ad that sits exactly on the line counts as over it, with no
           rounding.
         </p>
+        <p>
+          A full match on two skills says less than one on eight, so lists show how many skills the
+          figure rests on. Sorted by match, ads with the same match are ordered by how many of their
+          skills you have, then newest first. This changes the order only, never the figure.
+        </p>
         <Code label="The rule in code">{`scored = skills >= 2
 over   = scored && 10 * have >= 7 * total`}</Code>
       </DocSection>
