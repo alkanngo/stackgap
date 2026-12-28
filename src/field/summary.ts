@@ -48,7 +48,7 @@ export function fieldModel(payload: FieldPayload, skills: Iterable<string>): Fie
   return buildModel(payload, index, scores, owned, best?.basis === "line" ? best.slug : null);
 }
 
-export const BEST_SHOWN = 5;
+export const BEST_SHOWN = 14;
 
 export function summarize(payload: FieldPayload, model: FieldModel): FieldSummary {
   const rest = restGroups(model);

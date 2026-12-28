@@ -80,8 +80,10 @@ test("more ads load, and going back from an ad keeps the place", async ({ page }
   const target = titles(page)
     .nth(first + 2)
     .getByRole("link");
-  const title = await target.innerText();
+  // off screen a row is not rendered and has no text: bring it in before reading it
   await target.scrollIntoViewIfNeeded();
+  await expect(target).not.toHaveText("");
+  const title = ((await target.textContent()) ?? "").trim();
   const before = await page.evaluate(() => window.scrollY);
   await target.click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
@@ -102,7 +104,7 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   const title = await link.innerText();
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3, name: "Python" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Java", exact: true })).toBeVisible();
   await expect(page.locator("blockquote").first()).not.toBeEmpty();
   await expect(page.getByRole("link", { name: /opens in a new tab/ })).toHaveAttribute(
     "rel",
@@ -110,12 +112,12 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   );
   await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
 
-  const python = page.getByRole("button", { name: "I have it: Python" });
-  await expect(python).toHaveAttribute("aria-pressed", "false");
-  await python.click();
-  await expect(python).toHaveAttribute("aria-pressed", "true");
+  const java = page.getByRole("button", { name: "I have it: Java", exact: true });
+  await expect(java).toHaveAttribute("aria-pressed", "false");
+  await java.click();
+  await expect(java).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Undo skill change" }).click();
-  await expect(python).toHaveAttribute("aria-pressed", "false");
+  await expect(java).toHaveAttribute("aria-pressed", "false");
 });
 
 test("an unknown ad is a 404 with a way back", async ({ page }) => {

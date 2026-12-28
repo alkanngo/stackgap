@@ -38,7 +38,7 @@ const job: JobDetailData = {
   firstSeenAt: "2026-12-02T00:00:00Z",
   lastSeenAt: "2026-12-20T00:00:00Z",
   closedAt: null,
-  skills: [skill("react", "React"), skill("go", "Go")],
+  skills: [skill("python", "Python"), skill("go", "Go")],
 };
 
 function page(children: React.ReactNode) {
