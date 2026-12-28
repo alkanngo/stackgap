@@ -7,7 +7,7 @@ import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
 import { closeUnlisted, describeError, runIngest, type Job } from "./run";
-import { hasContact, scanForContacts } from "./verify";
+import { hasContact, misplaced, scanForContacts } from "./verify";
 
 // A real, throwaway PostgreSQL database. All ads are made up for these tests.
 const baseUrl = process.env.DATABASE_URL;
@@ -152,6 +152,13 @@ describe("ingest run", () => {
     expect(await liveIds()).toEqual([]);
     // Listed again, the ads reopen.
     expect(await run(all)).toMatchObject({ inserted: 0, updated: 4, status: "ok" });
+  });
+
+  test("city and country must agree", async () => {
+    await run(all);
+    await sql`update ads set city = 'Berlin', country = 'ES' where external_id = '1'`;
+    await sql`update ads set city = 'Madrid', country = 'ES' where external_id = '2'`;
+    expect(await misplaced(sql)).toEqual([{ city: "Berlin", country: "ES", ads: 1 }]);
   });
 
   test("error messages never quote query parameters", () => {

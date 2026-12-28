@@ -132,7 +132,7 @@ describe("location rule", () => {
     [["Home based - Worldwide"], true, null],
     [["London; Barcelona"], false, "ES"],
   ])("accepts %j (remote %s)", (locations, remote, country) => {
-    expect(eligibility({ locations, remote })).toEqual({ country });
+    expect(eligibility({ locations, remote })).toMatchObject({ country });
   });
 
   test.each([
@@ -150,6 +150,34 @@ describe("location rule", () => {
     [["Remote, Anywhere in LATAM"], true],
   ])("rejects %j (remote %s)", (locations, remote) => {
     expect(eligibility({ locations, remote })).toBeNull();
+  });
+});
+
+describe("the stored place is one real place", () => {
+  const at = (name: string, city: string, country: string) => ({ name, city, country });
+
+  test.each([
+    // A foreign main office and an eligible second one: the second is stored, whole.
+    [[at("Berlin", "Berlin", "Germany"), at("Spain", "", "Spain")], false, "ES", null],
+    [
+      [at("London", "London", "United Kingdom"), at("Madrid", "Madrid", "Spain")],
+      false,
+      "ES",
+      "Madrid",
+    ],
+    [["London, UK", "Spain (Remote)"], true, "ES", null],
+    [["Berlin", "Barcelona, Spain"], false, "ES", "Barcelona"],
+    [["Remote UK", "Remote Poland"], true, "PL", null],
+    [["Germany"], true, "DE", null],
+    [["Remote - EMEA"], true, null, null],
+    [["Toledo, Spain"], false, "ES", "Toledo"],
+    [["Remote, Spain"], true, "ES", null],
+    [["Amsterdam or Paris"], true, "NL", "Amsterdam"],
+    // An address that contradicts the location's own name is not used.
+    [[at("Spain", "London", "United Kingdom")], false, "ES", null],
+    [[at("Madrid Office", "London", "Spain")], false, "ES", "Madrid"],
+  ])("%j", (locations, remote, country, city) => {
+    expect(eligibility({ locations, remote })).toMatchObject({ country, city });
   });
 });
 
@@ -176,7 +204,9 @@ describe("a bare Remote", () => {
     "The pay range for applicants based within the United States is higher.",
     "We target time zones between UTC-8 and UTC+3, with overlap with US Eastern Time.",
   ])("stays open with %s", (text) => {
-    expect(eligibility({ locations: ["Remote"], remote: true, text })).toEqual({ country: null });
+    expect(eligibility({ locations: ["Remote"], remote: true, text })).toMatchObject({
+      country: null,
+    });
   });
 });
 

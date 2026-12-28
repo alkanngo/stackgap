@@ -1,7 +1,7 @@
 /** Greenhouse job board API: one request returns every open job of a board. */
 import { decodeHTML } from "entities";
 import { z } from "zod";
-import { cityOf, eligibility, isOutsideEurope, isPlaceless, isRemoteText } from "./geo";
+import { eligibility, isOutsideEurope, isPlaceless, isRemoteText } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
 import { toResult, type Draft } from "./normalize";
@@ -53,9 +53,7 @@ function toDraft(job: GreenhouseJob, board: Board): Draft | null {
     board: board.token,
     title: job.title,
     company: board.company,
-    city: cityOf(main),
-    region: null,
-    country: place.country,
+    ...place,
     workplace: /hybrid/i.test(main) ? "hybrid" : remote ? "remote" : "unknown",
     language: job.language?.slice(0, 2).toLowerCase() || null,
     url: job.absolute_url,

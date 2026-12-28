@@ -1,45 +1,65 @@
 /** Where a job is, read from the free-text locations job boards publish. */
 
-/** Country code by the country and city names seen on the boards. Europe, then the Gulf. */
-const PLACES: readonly (readonly [code: string, names: string])[] = [
-  ["ES", "spain|españa|madrid|barcelona|valencia|malaga|málaga|seville|sevilla|bilbao"],
-  ["AE", "dubai|united arab emirates|uae"],
-  ["SE", "sweden|stockholm|gothenburg|göteborg|malmö|malmo"],
-  ["NO", "norway|oslo"],
-  ["DK", "denmark|copenhagen|aarhus"],
-  ["FI", "finland|helsinki"],
-  ["IS", "iceland"],
-  ["DE", "germany|berlin|munich|hamburg|cologne|frankfurt"],
-  ["GB", "united kingdom|uk|england|scotland|london|manchester|edinburgh|cambridge"],
-  ["IE", "ireland|dublin"],
-  ["FR", "france|paris|lyon"],
-  ["NL", "netherlands|amsterdam|utrecht|rotterdam"],
-  ["BE", "belgium|brussels"],
-  ["LU", "luxembourg"],
-  ["CH", "switzerland|zurich|zürich|geneva"],
-  ["AT", "austria|vienna"],
-  ["IT", "italy|milan|rome"],
-  ["PT", "portugal|lisbon|porto"],
-  ["PL", "poland|warsaw|krakow|kraków|wroclaw"],
-  ["CZ", "czechia|czech republic|prague|brno"],
-  ["SK", "slovakia|bratislava"],
-  ["HU", "hungary|budapest"],
-  ["RO", "romania|bucharest|cluj"],
-  ["BG", "bulgaria|sofia"],
-  ["GR", "greece|athens"],
-  ["HR", "croatia|zagreb"],
-  ["SI", "slovenia|ljubljana"],
-  ["RS", "serbia|belgrade"],
-  ["EE", "estonia|tallinn"],
-  ["LV", "latvia|riga"],
-  ["LT", "lithuania|vilnius"],
-  ["UA", "ukraine|kyiv"],
-  ["CY", "cyprus"],
-  ["MT", "malta"],
+/** Country and city names seen on the boards, per country code. Europe, then the Gulf. */
+const PLACES: readonly (readonly [code: string, countries: string, cities: string])[] = [
+  ["ES", "spain|españa", "madrid|barcelona|valencia|malaga|málaga|seville|sevilla|bilbao"],
+  ["AE", "united arab emirates|uae", "dubai"],
+  ["SE", "sweden", "stockholm|gothenburg|göteborg|malmö|malmo"],
+  ["NO", "norway", "oslo"],
+  ["DK", "denmark", "copenhagen|aarhus"],
+  ["FI", "finland", "helsinki"],
+  ["IS", "iceland", "reykjavik"],
+  ["DE", "germany", "berlin|munich|hamburg|cologne|frankfurt"],
+  [
+    "GB",
+    "united kingdom|uk|england|scotland",
+    "london|manchester|edinburgh|cambridge|cardiff|bristol",
+  ],
+  ["IE", "ireland", "dublin"],
+  ["FR", "france", "paris|lyon"],
+  ["NL", "netherlands", "amsterdam|utrecht|rotterdam"],
+  ["BE", "belgium", "brussels"],
+  ["LU", "luxembourg", ""],
+  ["CH", "switzerland", "zurich|zürich|geneva|lausanne"],
+  ["AT", "austria", "vienna"],
+  ["IT", "italy", "milan|rome"],
+  ["PT", "portugal", "lisbon|porto"],
+  ["PL", "poland", "warsaw|krakow|kraków|wroclaw|gdansk"],
+  ["CZ", "czechia|czech republic", "prague|brno"],
+  ["SK", "slovakia", "bratislava"],
+  ["HU", "hungary", "budapest"],
+  ["RO", "romania", "bucharest|cluj"],
+  ["BG", "bulgaria", "sofia"],
+  ["GR", "greece", "athens"],
+  ["HR", "croatia", "zagreb"],
+  ["SI", "slovenia", "ljubljana"],
+  ["RS", "serbia", "belgrade"],
+  ["EE", "estonia", "tallinn"],
+  ["LV", "latvia", "riga"],
+  ["LT", "lithuania", "vilnius"],
+  ["UA", "ukraine", "kyiv"],
+  ["CY", "cyprus", "limassol|nicosia"],
+  ["MT", "malta", ""],
 ];
+const words = (names: string) => new RegExp(`(?<![\\p{L}])(?:${names})(?![\\p{L}])`, "iu");
 const PLACE_PATTERNS = PLACES.map(
-  ([code, names]) => [code, new RegExp(`(?<![\\p{L}])(?:${names})(?![\\p{L}])`, "iu")] as const,
+  ([code, countries, cities]) =>
+    [code, words([countries, cities].filter(Boolean).join("|"))] as const,
 );
+const CITY_COUNTRY = new Map(
+  PLACES.flatMap(([code, , cities]) =>
+    cities
+      .split("|")
+      .filter(Boolean)
+      .map((c) => [c, code]),
+  ),
+);
+const ANY_CITY = words([...CITY_COUNTRY.keys()].join("|"));
+const COUNTRY_NAME = words(PLACES.map(([, countries]) => countries).join("|"));
+
+/** The country a known city lies in, or null for a city this table does not know. */
+export const countryOfCity = (city: string): string | null =>
+  CITY_COUNTRY.get(city.trim().toLowerCase()) ?? null;
 
 /** A US or Canadian namesake ("Cambridge, MA", "Valencia, CA") is not the European place. */
 const NORTH_AMERICA =
@@ -72,12 +92,27 @@ export function countryOf(location: string): string | null {
 
 export const isRemoteText = (value: string) => REMOTE.test(value);
 
+/** One location as a board states it; the address, when given, belongs to this one only. */
+export interface Location {
+  name: string;
+  country?: string | null;
+  city?: string | null;
+  region?: string | null;
+}
+
 export interface Place {
-  /** Every location string the board gives, main one first. */
-  locations: readonly string[];
+  /** Every location the board gives, main one first. */
+  locations: readonly (string | Location)[];
   remote: boolean;
   /** Title and ad text, read only when the locations say no more than "Remote". */
   text?: string;
+}
+
+/** A real place: the parts always belong together. */
+export interface Eligible {
+  country: string | null;
+  city: string | null;
+  region: string | null;
 }
 
 const RESTRICTED =
@@ -113,29 +148,65 @@ export function limitsRegion(text: string): boolean {
     );
 }
 
+interface Part extends Eligible {
+  name: string;
+}
+
+/** One string can list several places: "London; Madrid" or "Europe or US". */
+function partsOf(location: string | Location): Part[] {
+  const given: Location = typeof location === "string" ? { name: location } : location;
+  const names = given.name
+    .split(/[;|•]| or /i)
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return names.map((name) => {
+    const stated = countryOf(given.country ?? "");
+    const named = countryOf(name);
+    const country = named ?? (NORTH_AMERICA.test(name) ? null : stated);
+    // The structured address describes this location only when it does not contradict its name.
+    const fits = names.length === 1 && country !== null && (stated === null || stated === country);
+    const locality = fits ? (given.city?.trim() ?? "") : "";
+    const known = countryOfCity(locality);
+    const addressCity =
+      locality &&
+      name.toLowerCase().includes(locality.toLowerCase()) &&
+      (!known || known === country)
+        ? locality
+        : null;
+    const city = country ? (addressCity ?? cityOf(name, country)) : null;
+    return { name, country, city, region: addressCity ? given.region?.trim() || null : null };
+  });
+}
+
+/** Among equally eligible places, the first that names a city. */
+const pick = (parts: Part[]): Eligible | null => {
+  const best = parts.find((p) => p.city) ?? parts[0];
+  return best ? { country: best.country, city: best.city, region: best.region } : null;
+};
+
+const NOWHERE: Eligible = { country: null, city: null, region: null };
+
 /**
  * The location rule: based in Spain or Dubai, or remote and open to Europe. A remote role is open
  * to Europe when a location names Europe, EMEA, an EU country or the whole world. A role limited
- * to one country outside the EU is not. A bare "Remote" passes unless the text limits it.
+ * to one country outside the EU is not. A bare "Remote" passes unless the text limits it. The
+ * result is the one place that made the ad eligible.
  */
-export function eligibility({ locations, remote, text }: Place): { country: string | null } | null {
-  // One string can list several places: "London; Madrid" or "Europe or US".
-  const parts = locations
-    .flatMap((l) => l.split(/[;|•]| or /i))
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const countries = parts.map(countryOf);
-  const home = countries.find((c) => c === "ES" || c === "AE");
-  if (home) return { country: home };
+export function eligibility({ locations, remote, text }: Place): Eligible | null {
+  const parts = locations.flatMap(partsOf);
+  const home = pick(parts.filter((p) => p.country === "ES" || p.country === "AE"));
+  if (home) return home;
   if (!remote) return null;
-  const member = countries.find((c) => c !== null && EU.has(c));
-  if (member) return { country: member };
+  const member = pick(parts.filter((p) => p.country !== null && EU.has(p.country)));
+  if (member) return member;
   const open = parts.some(
-    (p) => EUROPE.test(p) || (ANYWHERE.test(p) && !NORTH_AMERICA.test(p) && !ELSEWHERE.test(p)),
+    ({ name }) =>
+      EUROPE.test(name) ||
+      (ANYWHERE.test(name) && !NORTH_AMERICA.test(name) && !ELSEWHERE.test(name)),
   );
-  if (open) return { country: null };
-  const bare = parts.length > 0 && parts.every((p) => BARE_REMOTE.test(p));
-  return bare && !limitsRegion(text ?? "") ? { country: null } : null;
+  if (open) return NOWHERE;
+  const bare = parts.length > 0 && parts.every((p) => BARE_REMOTE.test(p.name));
+  return bare && !limitsRegion(text ?? "") ? NOWHERE : null;
 }
 
 /** True for a location that names a region outside Europe and nothing in it: "Remote, US". */
@@ -148,14 +219,17 @@ export const isPlaceless = (value: string) =>
     value.trim(),
   );
 
-/** The city named by a location string, when it names one. */
-export function cityOf(location: string): string | null {
-  const first = location.split(/[;|•,(]| - | – /)[0]!.trim();
-  if (!first || REMOTE.test(first) || EUROPE.test(first) || ANYWHERE.test(first)) return null;
-  if (
-    /^(?:spain|united kingdom|uk|germany|france|united arab emirates|netherlands)$/i.test(first)
-  ) {
-    return null;
+/**
+ * The city a location string names within `country`: a known city of that country, or the first
+ * part of "Town, Country". Null for a country or "Remote" alone.
+ */
+export function cityOf(location: string, country: string): string | null {
+  for (const match of location.matchAll(new RegExp(ANY_CITY.source, "giu"))) {
+    if (countryOfCity(match[0]) === country && !NORTH_AMERICA.test(location)) return match[0];
   }
-  return countryOf(first) ? first : null;
+  const pair = /^\s*([\p{Lu}][\p{L} .'-]+?)\s*,\s*([^,()]+?)\s*$/u.exec(location);
+  if (!pair || !COUNTRY_NAME.test(pair[2]!) || countryOf(pair[2]!) !== country) return null;
+  const town = pair[1]!;
+  const notATown = [REMOTE, EUROPE, ANYWHERE, ELSEWHERE, COUNTRY_NAME, ANY_CITY];
+  return notATown.some((re) => re.test(town)) ? null : town;
 }
