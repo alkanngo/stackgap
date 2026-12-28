@@ -1,0 +1,121 @@
+/*
+ * Series colours are identity only, never the accent. Each line also has its own marker shape and
+ * a label. Order checked with the dataviz palette validator on both surfaces.
+ */
+.palette {
+  --s0: #1f6fd0;
+  --s1: #b0367a;
+  --s2: #8f6b00;
+  --s3: #0089a8;
+  --s4: #6c4fd0;
+  --s5: #00875f;
+  --band: color-mix(in srgb, var(--ink) 6%, var(--surface));
+}
+
+@media (prefers-color-scheme: dark) {
+  .palette {
+    --s0: #4a94ea;
+    --s1: #d4629f;
+    --s2: #b88a10;
+    --s3: #1f9fbd;
+    --s4: #9a82ea;
+    --s5: #1fa87c;
+  }
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48rem) {
+  .board {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  }
+}
+
+.chart {
+  --y: 2.25rem;
+  --labels: 4.75rem;
+  --live: 2.25rem;
+  --top: 2.75rem;
+  --bottom: 1.75rem;
+  position: relative;
+  height: 22rem;
+  font-size: 0.6875rem;
+}
+
+@media (min-width: 48rem) {
+  .chart {
+    --y: 2.5rem;
+    --labels: 6.75rem;
+    --live: 3.5rem;
+    height: 28rem;
+    font-size: 0.75rem;
+  }
+}
+
+.plot,
+.gutter,
+.live {
+  position: absolute;
+  top: var(--top);
+  bottom: var(--bottom);
+}
+
+.plot {
+  left: var(--y);
+  right: calc(var(--labels) + var(--live));
+}
+
+.gutter {
+  right: var(--live);
+  width: var(--labels);
+}
+
+.live {
+  right: 0;
+  width: var(--live);
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.line[data-status="partial"] {
+  stroke-width: 1.25px;
+  opacity: 0.7;
+}
+
+.faded {
+  opacity: 0.2;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+/* Month selects and presets share one row height. */
+.select {
+  min-height: 2.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  padding-inline: 0.5rem;
+  font-size: 1rem;
+}

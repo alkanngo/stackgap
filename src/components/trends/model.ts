@@ -1,0 +1,207 @@
+/** Pure logic of the trends page: selection, period, line breaks, label placement. */
+import type { TrendSeries, TrendStatus } from "@/contract";
+
+export const MAX_SKILLS = 6;
+export const DEFAULT_SKILLS = ["java", "javascript", "python", "react"] as const;
+
+export type Month = {
+  month: string;
+  status: TrendStatus;
+  reason: string | null;
+  /** All ads of the month; null for a gap. */
+  total: number | null;
+};
+
+export type Series = {
+  slug: string;
+  name: string;
+  /** One entry per month; null for a gap. */
+  ads: (number | null)[];
+};
+
+export function toMonths(series: TrendSeries): Month[] {
+  return series.points.map((p) => ({
+    month: p.month,
+    status: p.status,
+    reason: p.reason,
+    total: p.totalAds,
+  }));
+}
+
+export function toSeries(series: TrendSeries): Series {
+  return { slug: series.slug, name: series.name, ads: series.points.map((p) => p.ads) };
+}
+
+export function shareAt(series: Series, months: readonly Month[], index: number): number | null {
+  const ads = series.ads[index];
+  const total = months[index]?.total;
+  return ads == null || !total ? null : ads / total;
+}
+
+export type Span = { status: TrendStatus; from: number; to: number };
+
+/** Runs of months of the same quality, as indexes into `months`, inclusive. */
+export function spans(months: readonly Month[], from = 0, to = months.length - 1): Span[] {
+  const out: Span[] = [];
+  for (let i = from; i <= to; i++) {
+    const status = months[i]!.status;
+    const last = out[out.length - 1];
+    if (last && last.status === status) last.to = i;
+    else out.push({ status, from: i, to: i });
+  }
+  return out;
+}
+
+export type Segment = { status: "ok" | "partial"; points: { index: number; share: number }[] };
+
+/**
+ * The pieces a line is drawn in. A line never runs across a gap, and never from a complete month
+ * to an incomplete one: that step would draw a change the data cannot show.
+ */
+export function segments(
+  series: Series,
+  months: readonly Month[],
+  from: number,
+  to: number,
+): Segment[] {
+  const out: Segment[] = [];
+  for (const span of spans(months, from, to)) {
+    if (span.status === "gap") continue;
+    let run: Segment | null = null;
+    for (let index = span.from; index <= span.to; index++) {
+      const share = shareAt(series, months, index);
+      if (share === null) {
+        run = null;
+        continue;
+      }
+      if (!run) out.push((run = { status: span.status, points: [] }));
+      run.points.push({ index, share });
+    }
+  }
+  return out;
+}
+
+/** A round axis maximum (a fraction) with at most five steps above zero. */
+export function axis(max: number): { max: number; ticks: number[] } {
+  const percent = Math.max(max * 100, 1);
+  const step = [1, 2, 5, 10, 20, 25].find((s) => percent / s <= 5) ?? 25;
+  const count = Math.ceil(percent / step - 1e-9);
+  return {
+    max: (count * step) / 100,
+    ticks: Array.from({ length: count + 1 }, (_, i) => (i * step) / 100),
+  };
+}
+
+/** Moves label centres apart to at least `gap`, inside [lo, hi], keeping their order. */
+export function spread(wanted: readonly number[], gap: number, lo: number, hi: number): number[] {
+  const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const placed: number[] = [];
+  order.forEach(({ y }, n) => placed.push(Math.max(y, n ? placed[n - 1]! + gap : lo)));
+  for (let n = placed.length - 1; n >= 0; n--) {
+    placed[n] = Math.min(placed[n]!, n === placed.length - 1 ? hi : placed[n + 1]! - gap);
+  }
+  const out = new Array<number>(wanted.length);
+  order.forEach(({ i }, n) => (out[i] = placed[n]!));
+  return out;
+}
+
+export type Selection = { skills: string[]; from: string | null; to: string | null };
+
+type Params = Record<string, string | string[] | undefined>;
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+/**
+ * `?skills=a,b&from=YYYY-MM&to=YYYY-MM`. Unknown skills and months are dropped. No `skills` at all
+ * means the default comparison; `skills=` means none.
+ */
+export function parseSelection(params: Params, known: { has(slug: string): boolean }): Selection {
+  const raw = first(params.skills);
+  const skills = raw === undefined ? [...DEFAULT_SKILLS] : raw.split(",");
+  const month = (v: string | undefined) => (v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null);
+  return {
+    skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
+    from: month(first(params.from)),
+    to: month(first(params.to)),
+  };
+}
+
+export function toSearch({ skills, from, to }: Selection): string {
+  const parts: string[] = [];
+  if (skills.join() !== DEFAULT_SKILLS.join()) parts.push(`skills=${skills.join(",")}`);
+  if (from) parts.push(`from=${from}`);
+  if (to) parts.push(`to=${to}`);
+  return parts.length ? `?${parts.join("&")}` : "";
+}
+
+/** Index range of the chosen period; a period that makes no sense is the whole history. */
+export function periodRange(
+  months: readonly Month[],
+  from: string | null,
+  to: string | null,
+): [number, number] {
+  const last = months.length - 1;
+  const a = from ? months.findIndex((m) => m.month >= from) : 0;
+  let b = last;
+  if (to) while (b >= 0 && months[b]!.month > to) b--;
+  return a < 0 || b < a ? [0, last] : [a, b];
+}
+
+/** The latest complete month in the range, else the latest with data, else the last. */
+export function defaultCursor(months: readonly Month[], from: number, to: number): number {
+  for (const wanted of ["ok", "partial"] as const) {
+    for (let i = to; i >= from; i--) if (months[i]!.status === wanted) return i;
+  }
+  return to;
+}
+
+/** Each skill keeps its mark while it stays on the chart; a new one takes the first free. */
+export function assignSlots(
+  previous: ReadonlyMap<string, number>,
+  skills: readonly string[],
+): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const s of skills) {
+    const kept = previous.get(s);
+    if (kept !== undefined) next.set(s, kept);
+  }
+  const taken = new Set(next.values());
+  for (const s of skills) {
+    if (next.has(s)) continue;
+    let slot = 0;
+    while (taken.has(slot)) slot++;
+    taken.add(slot);
+    next.set(s, slot);
+  }
+  return next;
+}
+
+/** The two complete periods the risers and fallers compare: the first and the latest. */
+export function comparablePeriods(months: readonly Month[]) {
+  const ok = spans(months).filter((s) => s.status === "ok");
+  if (ok.length < 2) return null;
+  const period = (s: Span) => ({
+    from: months[s.from]!.month,
+    to: months[s.to]!.month,
+    months: s.to - s.from + 1,
+  });
+  return { before: period(ok[0]!), after: period(ok[ok.length - 1]!) };
+}
+
+const NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** `2022-12` as `Dec 2022`. */
+export function monthName(month: string): string {
+  const [year, m] = month.split("-");
+  return `${NAMES[Number(m) - 1]} ${year}`;
+}
+
+export function percent(share: number): string {
+  return `${(share * 100).toFixed(1)}%`;
+}
+
+/** A change in share, in percentage points, with its sign. */
+export function points(change: number): string {
+  const value = (Math.abs(change) * 100).toFixed(1);
+  return `${change < 0 ? "−" : "+"}${value}`;
+}

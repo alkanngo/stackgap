@@ -9,6 +9,7 @@ type Row = {
   slug: string;
   month: string;
   status: TrendStatus;
+  reason: string | null;
   ads: number | null;
   totalAds: number | null;
 };
@@ -33,6 +34,7 @@ async function trendRows(slugs: string[] | null, from: string | null, to: string
     )
     select w.slug, m.month,
       coalesce(t.status::text, 'gap') as status,
+      case when t.month is null then 'no aggregate for this month' else t.reason end as reason,
       case when t.status <> 'gap' then coalesce(k.ads, 0) end as ads,
       case when t.status <> 'gap' then t.total_ads end as "totalAds"
     from months m
@@ -44,9 +46,9 @@ async function trendRows(slugs: string[] | null, from: string | null, to: string
     order by m.month, w.slug collate "C"`;
 }
 
-function toPoint({ month, status, ads, totalAds }: Row) {
+function toPoint({ month, status, reason, ads, totalAds }: Row) {
   const share = ads !== null && totalAds ? ads / totalAds : null;
-  return { month, status, ads, totalAds, share };
+  return { month, status, ads, totalAds, share, reason };
 }
 
 function parseMonth(value: string | null | undefined): string | null {
@@ -71,6 +73,12 @@ export async function getTrends(
   }));
 }
 
+/** A free text CSV field, quoted when it holds a separator or a quote (RFC 4180). */
+function csvText(value: string | null): string {
+  if (value === null) return "";
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
 /** Long format, ordered by month then skill. A gap row has empty values. */
 export async function trendsCsv(skills?: readonly string[] | null): Promise<string> {
   const slugs = skills?.length ? parseSkillSlugs(skills) : null;
@@ -78,7 +86,8 @@ export async function trendsCsv(skills?: readonly string[] | null): Promise<stri
   const lines = rows.map((row) => {
     const p = toPoint(row);
     const share = p.share === null ? "" : p.share.toFixed(6);
-    return [p.month, row.slug, p.status, p.ads ?? "", p.totalAds ?? "", share].join(",");
+    const values = [p.month, row.slug, p.status, p.ads ?? "", p.totalAds ?? "", share];
+    return [...values, csvText(p.reason)].join(",");
   });
-  return ["month,skill,status,ads,total_ads,share", ...lines, ""].join("\r\n");
+  return ["month,skill,status,ads,total_ads,share,reason", ...lines, ""].join("\r\n");
 }

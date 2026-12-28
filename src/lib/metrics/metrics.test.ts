@@ -147,6 +147,31 @@ test("trend values, with a gap as no value", async () => {
   expect(await runMetric("trend.period.last", period)).toBe(0);
 });
 
+test("period, change and month-status values use complete months only", async () => {
+  const react = { skill: "react" };
+  const period = { from: "2026-01", to: "2026-03" };
+  // 2026-01 is a gap and 2026-03 is partial: only 2026-02 counts.
+  expect(await runMetric("trend.period.share", { ...react, ...period })).toBe(3 / 7);
+  expect(
+    await runMetric("trend.period.share", { ...react, from: "2026-03", to: "2026-03" }),
+  ).toBeNull();
+  const change = { ...react, ...period, sinceFrom: "2026-02", sinceTo: "2026-02" };
+  expect(await runMetric("trend.period.change", change)).toBe(0);
+  expect(
+    await runMetric("trend.period.change", { ...change, sinceFrom: "2026-03", sinceTo: "2026-03" }),
+  ).toBeNull();
+  expect(await runMetric("trend.period.months", period)).toBe(1);
+  for (const status of ["ok", "partial", "gap"]) {
+    expect(await runMetric("trend.months.status", { status })).toBe(1);
+  }
+});
+
+test("share of open Platsbanken ads ignores other sources and closed ads", async () => {
+  const platsbanken = [...ads].filter(([id]) => id.startsWith("platsbanken:"));
+  const react = platsbanken.filter(([, a]) => a.some((s) => s.slug === "react")).length;
+  expect(await runMetric("trend.live.share", { skill: "react" })).toBe(react / platsbanken.length);
+});
+
 test("report numbers are the frozen ones", async () => {
   const { id, payload } = await createReport(["react", "css"]);
   for (const count of ["scored", "unscored", "over", "short"] as const) {

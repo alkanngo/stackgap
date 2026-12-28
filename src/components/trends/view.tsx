@@ -1,0 +1,362 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { Button, buttonClass } from "@/components/button";
+import { Metric } from "@/components/metric";
+import { SkillCombobox } from "@/components/skill-combobox";
+import { EmptyState } from "@/components/states";
+import type { TrendsData } from "@/app/trends/data";
+import { gqlFetch } from "@/graphql/client";
+import { TrendsQuery } from "@/graphql/operations";
+import type { SkillWithAds } from "@/server/skills";
+import { TrendChart, type Line } from "./chart";
+import { Mark } from "./mark";
+import { ParamMetric } from "./metric";
+import {
+  assignSlots,
+  DEFAULT_SKILLS,
+  defaultCursor,
+  MAX_SKILLS,
+  monthName,
+  parseSelection,
+  periodRange,
+  spans,
+  toSearch,
+  toSeries,
+  type Selection,
+  type Series,
+} from "./model";
+import { Movers } from "./movers";
+import { Readout } from "./readout";
+import { TrendTable } from "./table";
+import styles from "./trends.module.css";
+
+async function fetchSeries(slug: string, signal: AbortSignal): Promise<Series> {
+  const { trends } = await gqlFetch(TrendsQuery, { skills: [slug] }, { signal });
+  const [series] = trends;
+  if (!series) throw new Error("No series returned.");
+  return toSeries({
+    ...series,
+    points: series.points.map((p) => ({
+      ...p,
+      status: p.status.toLowerCase() as "ok" | "partial" | "gap",
+      ads: p.ads ?? null,
+      totalAds: p.totalAds ?? null,
+      share: p.share ?? null,
+      reason: p.reason ?? null,
+    })),
+  });
+}
+
+export function TrendsView({
+  data,
+  skills,
+}: {
+  data: TrendsData;
+  skills: readonly SkillWithAds[];
+}) {
+  const { months, counts, comparison } = data;
+  const names = useMemo(() => new Map(skills.map((s) => [s.slug, s.name])), [skills]);
+  // The URL is the state: the server read it for the first paint, and Back restores it.
+  const searchParams = useSearchParams();
+  const selection = parseSelection(Object.fromEntries(searchParams), names);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  // The list of the combobox is only filled once someone goes to it.
+  const [searching, setSearching] = useState(false);
+  const chosen = selection.skills.join();
+  const [marks, setMarks] = useState(() => ({
+    chosen,
+    slots: assignSlots(new Map(), selection.skills),
+  }));
+  // Adjusted while rendering, as React advises for state that follows a changed input.
+  if (marks.chosen !== chosen) {
+    setMarks({ chosen, slots: assignSlots(marks.slots, selection.skills) });
+  }
+  const { slots } = marks;
+
+  const queries = useQueries({
+    queries: selection.skills.map((slug) => ({
+      queryKey: ["trend", slug],
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchSeries(slug, signal),
+      initialData: data.series.find((s) => s.slug === slug),
+    })),
+  });
+
+  const change = (next: Selection) => {
+    window.history.replaceState(null, "", `/trends${toSearch(next)}`);
+  };
+  const add = (slug: string) => {
+    if (selection.skills.length >= MAX_SKILLS || selection.skills.includes(slug)) return;
+    change({ ...selection, skills: [...selection.skills, slug] });
+  };
+  const remove = (slug: string) => {
+    setHighlight(null);
+    change({ ...selection, skills: selection.skills.filter((s) => s !== slug) });
+  };
+
+  if (months.length === 0) {
+    return (
+      <main>
+        <h1 className="sr-only">Trends</h1>
+        <EmptyState title="No history loaded">
+          The monthly counts are not in the database.
+        </EmptyState>
+      </main>
+    );
+  }
+
+  const [from, to] = periodRange(months, selection.from, selection.to);
+  const cursor =
+    picked !== null && picked >= from && picked <= to ? picked : defaultCursor(months, from, to);
+  const lines: Line[] = selection.skills.flatMap((slug, i) => {
+    const series = queries[i]?.data;
+    return series ? [{ series, slot: slots.get(slug) ?? i, live: data.live[slug] ?? 0 }] : [];
+  });
+  const loading = selection.skills.filter((_, i) => queries[i]?.isPending);
+  const failed = queries.filter((q) => q.isError);
+
+  const first = months[0]!.month;
+  const last = months[months.length - 1]!.month;
+  const setPeriod = (a: string, b: string) =>
+    change({ ...selection, from: a === first ? null : a, to: b === last ? null : b });
+  const presets = [
+    { label: "All months", a: first, b: last },
+    ...(comparison ? [{ label: "2016 to 2019", a: first, b: comparison.before.to }] : []),
+    ...(comparison ? [{ label: "Since 2022", a: "2022-01", b: last }] : []),
+  ];
+  const broken = spans(months).filter((s) => s.status === "partial");
+  const gaps = spans(months).filter((s) => s.status === "gap");
+  const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
+
+  return (
+    <main className={styles.palette}>
+      <div className="split pt-8 pb-6">
+        <div className="short-side">
+          <h1 className="wide text-xl font-extrabold">What Swedish IT job ads ask for</h1>
+          <p className="mt-2 max-w-prose text-ink-2">
+            The share of Data/IT ads on Platsbanken that name each skill, month by month,{" "}
+            {monthName(first)} to {monthName(last)}.
+          </p>
+        </div>
+        <div className="over-side self-end text-sm text-ink-2">
+          <p>
+            <b className="text-ink">
+              <ParamMetric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />
+            </b>{" "}
+            months complete
+          </p>
+          <p>
+            <ParamMetric
+              id="trend.months.status"
+              params={{ status: "partial" }}
+              value={counts.partial}
+            />{" "}
+            incomplete
+          </p>
+          {counts.gap > 0 && (
+            <p>
+              <ParamMetric id="trend.months.status" params={{ status: "gap" }} value={counts.gap} />{" "}
+              without data
+            </p>
+          )}
+          <p className="mt-1 text-xs text-ink-3">
+            <Metric id="trends.ads" value={counts.ads} /> ads
+          </p>
+        </div>
+      </div>
+
+      <section aria-label="Choose what to compare" className="split pb-4">
+        <div className="short-side">
+          <div className="flex flex-wrap items-center gap-2">
+            <ul aria-label="Skills on the chart" className="contents">
+              {selection.skills.map((slug) => (
+                <li key={slug}>
+                  <button
+                    type="button"
+                    onClick={() => remove(slug)}
+                    onPointerEnter={() => setHighlight(slug)}
+                    onPointerLeave={() => setHighlight(null)}
+                    onFocus={() => setHighlight(slug)}
+                    onBlur={() => setHighlight(null)}
+                    aria-label={`Remove ${names.get(slug)}`}
+                    className="flex min-h-11 items-center gap-2 rounded-control border border-edge bg-raised px-3 text-sm font-semibold hover:border-ink"
+                  >
+                    <Mark slot={slots.get(slug) ?? 0} />
+                    {names.get(slug)}
+                    <span aria-hidden="true" className="text-ink-3">
+                      ×
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div
+              className="w-full sm:w-56"
+              onFocus={() => setSearching(true)}
+              onPointerEnter={() => setSearching(true)}
+            >
+              {selection.skills.length < MAX_SKILLS ? (
+                <SkillCombobox
+                  label="Add a skill"
+                  options={searching ? skills : []}
+                  owned={new Set(selection.skills)}
+                  onAdd={add}
+                />
+              ) : (
+                <p className="text-sm text-ink-2">
+                  Six skills is the most. Remove one to add another.
+                </p>
+              )}
+            </div>
+          </div>
+          <p role="status" className="text-sm text-ink-2">
+            {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
+          </p>
+          {failed.length > 0 && (
+            <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+              <p className="font-semibold">A line did not load.</p>
+              <Button onClick={() => failed.forEach((q) => void q.refetch())}>Try again</Button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {selection.skills.length === 0 ? (
+        <EmptyState
+          title="Nothing to draw"
+          action={
+            <Button onClick={() => change({ ...selection, skills: [...DEFAULT_SKILLS] })}>
+              Show the starting four
+            </Button>
+          }
+        >
+          Add a skill to see its share of ads over time.
+        </EmptyState>
+      ) : (
+        <div className={styles.board}>
+          <section aria-label="Chart" className="min-w-0 bg-surface md:bg-transparent md:pr-4">
+            <TrendChart
+              months={months}
+              range={[from, to]}
+              lines={lines}
+              cursor={cursor}
+              onCursor={setPicked}
+              highlight={highlight}
+            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+              <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
+                {presets.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-pressed={months[from]!.month === p.a && months[to]!.month === p.b}
+                    onClick={() => setPeriod(p.a, p.b)}
+                    className="min-h-11 rounded-control border border-edge px-3 text-sm text-ink-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                {(["From", "To"] as const).map((end) => (
+                  <label key={end} className="flex items-center gap-1.5 text-sm font-semibold">
+                    {end}
+                    <select
+                      className={styles.select}
+                      value={months[end === "From" ? from : to]!.month}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const a = months[from]!.month;
+                        const b = months[to]!.month;
+                        if (end === "From") setPeriod(value, value > b ? value : b);
+                        else setPeriod(value < a ? value : a, value);
+                      }}
+                    >
+                      {months.map((m) => (
+                        <option key={m.month} value={m.month}>
+                          {monthName(m.month)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+          <div className="mt-4 bg-surface md:row-span-2 md:mt-0 md:bg-transparent md:pl-5">
+            <Readout
+              months={months}
+              range={[from, to]}
+              lines={lines}
+              cursor={cursor}
+              onCursor={setPicked}
+              liveAds={data.liveAds}
+            />
+          </div>
+          <div className="mt-4 min-w-0 bg-surface pb-2 md:bg-transparent md:pr-6">
+            {broken.length > 0 && (
+              <div data-testid="source-note" className="max-w-prose border-l-4 border-ink pl-3">
+                <p className="font-semibold">Grey months are minimums, not levels.</p>
+                <p className="mt-1 text-sm text-ink-2">
+                  The public archive they come from has lost whole sentences from many ad texts (
+                  {broken
+                    .map(
+                      (s) =>
+                        `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`,
+                    )
+                    .join(" and ")}
+                  ), so mentions are missed, far more for some skills than for others. Compare
+                  complete months with each other and with today’s open ads; lines are never joined
+                  across the change.
+                </p>
+                <Link
+                  href="/methods"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                >
+                  How we checked this
+                </Link>
+              </div>
+            )}
+            {gaps.length > 0 && (
+              <ul data-testid="gap-list" className="mt-3 text-sm text-ink-2">
+                {gaps.map((s) => (
+                  <li key={s.from} data-number-source="trend_totals.reason">
+                    No line for {monthName(months[s.from]!.month)}
+                    {s.to > s.from && ` to ${monthName(months[s.to]!.month)}`}:{" "}
+                    {months[s.from]!.reason ?? "no data"}.
+                  </li>
+                ))}
+              </ul>
+            )}
+            <TrendTable months={months} range={[from, to]} lines={lines} />
+            <div className="flex flex-wrap gap-2 pt-2">
+              {csv && (
+                <a href={csv} className={buttonClass("outline")}>
+                  CSV of these skills
+                </a>
+              )}
+              <a href="/trends.csv" className={buttonClass("quiet")}>
+                CSV of everything
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {comparison && (
+        <Movers
+          comparison={comparison}
+          movers={data.movers}
+          names={names}
+          slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
+          full={selection.skills.length >= MAX_SKILLS}
+          onAdd={add}
+        />
+      )}
+    </main>
+  );
+}

@@ -107,6 +107,7 @@ export const TrendsQuery = graphql(`
         ads
         totalAds
         share
+        reason
       }
     }
   }

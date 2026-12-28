@@ -14,6 +14,7 @@ export async function writeTrendRows(url: string, file: TrendsFile) {
     month: m.month,
     total_ads: m.totalAds,
     status: m.status,
+    reason: m.reason ?? null,
   }));
   // A gap has no usable counts, so it gets a status row and no skill rows.
   const rows = file.months

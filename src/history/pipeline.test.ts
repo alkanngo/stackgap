@@ -139,7 +139,14 @@ describe("history pipeline", () => {
       const first = await snapshot();
       await loadTrends(url.href, out);
       expect(await snapshot()).toEqual(first);
-      expect(first.totals[0]).toEqual({ month: "2016-01", total_ads: 2, status: "partial" });
+      const source = JSON.parse(readFileSync(out, "utf8")) as TrendsFile;
+      expect(source.months[0]!.reason).toBeTruthy();
+      expect(first.totals[0]).toEqual({
+        month: "2016-01",
+        total_ads: 2,
+        status: "partial",
+        reason: source.months[0]!.reason,
+      });
 
       const file = JSON.parse(readFileSync(out, "utf8")) as TrendsFile;
       file.months[0]!.status = "gap";

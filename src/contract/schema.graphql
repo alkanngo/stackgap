@@ -196,6 +196,8 @@ type TrendPoint {
   ads: Int
   totalAds: Int
   share: Float
+  "Why the month is partial or a gap; null for an ok month."
+  reason: String
 }
 
 "A frozen report; see ReportPayload in the contract."
