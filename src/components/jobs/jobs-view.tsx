@@ -157,9 +157,9 @@ function Header({
           apply({ ...params, view });
         }}
         aria-current={params.view === view ? "page" : undefined}
-        className="flex min-h-11 items-center gap-1 pr-4 text-sm font-semibold text-ink-3 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+        className="flex min-h-11 items-center pr-4 text-sm font-semibold text-ink-3 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
       >
-        {label}
+        <span>{label}</span>
       </Link>
     </li>
   );
@@ -177,7 +177,7 @@ function Header({
               {tab(
                 "saved",
                 <>
-                  Saved
+                  Saved{" "}
                   <span data-match data-number-source="your saved ads">
                     ({savedCount})
                   </span>
