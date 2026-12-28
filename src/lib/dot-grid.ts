@@ -8,6 +8,8 @@ export interface Block {
   n: number;
   /** Columns the block is wide. */
   cols: number;
+  /** The column it ends at, counted from the left; nothing for an empty block. */
+  right?: number;
   d: string;
 }
 
@@ -18,6 +20,32 @@ export interface Mass {
   spare: number;
   /** In the order of `counts`, left to right. Empty groups are left out of the drawing. */
   blocks: Block[];
+}
+
+/** The middle of the k-th dot of a block that ends at column `right`: down, then leftwards. */
+export function columnCell(right: number, rows: number, k: number): [number, number] {
+  return [right - Math.floor(k / rows) - 0.5, (k % rows) + 0.5];
+}
+
+/** The middle of the k-th dot of rows of `cols`: rightwards, then down. */
+export function rowCell(k: number, cols: number): [number, number] {
+  return [(k % cols) + 0.5, Math.floor(k / cols) + 0.5];
+}
+
+/**
+ * The columns of a grid for the words over a mass: each group's track ends where its dots do, and
+ * a narrow group lends its words room from the others.
+ */
+export function labelTracks({ blocks, spare }: Mass, gap: number): string {
+  return [
+    `minmax(0,${spare}fr)`,
+    ...blocks
+      .filter((b) => b.n > 0)
+      .flatMap((b, k) => [
+        ...(k ? [`minmax(0.5rem,${gap}fr)`] : []),
+        `minmax(max-content,${b.cols}fr)`,
+      ]),
+  ].join(" ");
 }
 
 /**
@@ -36,17 +64,19 @@ export function mass(
   while (used() > Math.round(aspect * rows)) rows += 1;
   const width = Math.round(aspect * rows);
 
-  let right = width;
+  let edge = width;
   const blocks: Block[] = [];
   for (const n of [...counts].reverse()) {
     const cols = Math.ceil(n / rows);
+    const right = n > 0 ? edge : undefined;
     let d = "";
     for (let col = 0; col < cols; col++) {
       const here = Math.min(rows, n - col * rows);
-      d += `M${right - col - 0.5} 0.5v${here - 1 + 0.01}`;
+      const [x, y] = columnCell(edge, rows, col * rows);
+      d += `M${x} ${y}v${here - 1 + 0.01}`;
     }
-    blocks.unshift({ n, cols, d });
-    if (n > 0) right -= cols + gap;
+    blocks.unshift({ n, cols, right, d });
+    if (n > 0) edge -= cols + gap;
   }
   return { width, rows, spare: width - used(), blocks };
 }
@@ -64,10 +94,11 @@ export function rows(n: number, cols: number) {
  * The dots over the line, in a box of `width` by `height` cells of the mass. They are larger than
  * the mass's, as large as their number allows: `cell` is their size in the mass's cells.
  */
-export function pile(n: number, width: number, height: number) {
-  let cell = 1.8;
+export function pile(n: number, width: number, height: number, largest = 1.8) {
+  let cell = largest;
   const fits = () => Math.ceil(n / Math.floor(width / cell)) * cell <= height;
-  while (cell > 0.6 && !fits()) cell -= 0.1;
-  const { d, ...box } = rows(n, Math.max(1, Math.floor(width / cell)));
+  while (cell > 0.2 && !fits()) cell -= 0.1;
+  const cols = Math.max(1, Math.floor(width / cell));
+  const { d, ...box } = rows(n, cols);
   return { d, cell, ...box };
 }

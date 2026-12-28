@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/button";
 import { MatchBar } from "@/components/match-bar";
 import type { FieldPayload } from "@/contract";
-import { SOURCE_ORDER } from "./sources";
+import { SOURCE_ORDER } from "@/field/sources";
 import type { FieldModel } from "@/field/model";
 
 export const SOURCE_NAMES = {

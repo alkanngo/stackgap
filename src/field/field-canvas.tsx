@@ -9,10 +9,11 @@ import {
   type Box,
   type FieldLayout,
   type Frame,
+  type BoxKey,
   type GroupKey,
   type Mode,
 } from "./layout";
-import { ZONE, type FieldModel } from "./model";
+import { restGroups, ZONE, type FieldModel } from "./model";
 import { FieldRenderer, type FieldColors } from "./renderer";
 
 const KEYS: Record<string, Direction> = {
@@ -30,12 +31,6 @@ const mode = (): Mode =>
       ? "tablet"
       : "phone";
 
-/** Whether the words above a box read from the left. */
-const isStart = (box: Element) => {
-  const label = box.previousElementSibling;
-  return !!label && getComputedStyle(label).textAlign !== "right";
-};
-
 /**
  * The boxes the page has laid out for the dots, and where its line stands: the right edge of the
  * element marked `data-line`. All from the top left of `stage`.
@@ -48,12 +43,11 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
     // not shown at this width
     if (width === 0) return [];
     const box: Box = {
-      key: element.dataset.dots as GroupKey,
+      key: element.dataset.dots as BoxKey,
       left: left - at.left,
       top: top - at.top,
       width,
       height,
-      start: isStart(element),
     };
     return [box];
   });
@@ -69,20 +63,17 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
   };
 }
 
-/** Air kept under the field, so that a change of skills seldom moves what follows it. */
-const SLACK = 16;
-
 function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    short: v("--dot-short"),
+    near: v("--ink"),
+    two: v("--dot-short"),
+    more: v("--dot-far"),
     over: v("--over-dot"),
-    // further away is one block in one colour, scored or not
-    quiet: v("--dot-far"),
+    quiet: v("--dot-quiet"),
     ink: v("--ink"),
     surface: v("--surface"),
-    far: v("--dot-far"),
   };
 }
 
@@ -97,10 +88,14 @@ export type FieldCanvasProps = {
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
   /**
-   * The ads that have just crossed on a phone, where the pile is not part of this field: where
-   * each one was in the window, for the page to send them on from.
+   * The model the page is laid out for. While it lags behind `model`, only the dots that cross the
+   * line move: the rest keep their places until the page follows.
    */
-  onDepart?: (from: { x: number; y: number }[]) => void;
+  placed: FieldModel;
+  /** Ringed: the ads that crossed with the latest change. */
+  marked: readonly number[];
+  /** The ads a skill under the pointer would move. */
+  preview: readonly number[];
   /** While they are on their way: the share of the crossing ones that have arrived. */
   onProgress: (model: FieldModel, share: number) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
@@ -116,7 +111,9 @@ export function FieldCanvas({
   onSelect,
   onOpen,
   onGroup,
-  onDepart,
+  placed,
+  marked: ringed,
+  preview,
   onProgress,
   covered,
   describe,
@@ -131,7 +128,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, onProgress, onDepart });
+  const latest = useRef({ model, placed, onProgress });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -140,23 +137,10 @@ export function FieldCanvas({
     renderer.current = field;
     field.setColors(readColors());
     let drawn = "";
-    let width = 0;
     let timer = 0;
-    let tallest = 0;
-    let zone: Uint8Array | null = null;
 
     const draw = (changed: boolean) => {
-      const { model, onProgress, onDepart } = latest.current;
-      if (width !== stage.clientWidth) {
-        width = stage.clientWidth;
-        tallest = 0;
-      }
-      // a change of skills never pulls up what follows the field
-      // the room is held by a margin, which the grid's rows do not share; on the first paint a
-      // little more is taken, below the fold, for the few rows a change may add
-      const { height } = stage.getBoundingClientRect();
-      tallest = Math.max(height + (tallest ? 0 : SLACK), tallest);
-      stage.style.marginBottom = `${tallest - height}px`;
+      const { model, placed, onProgress } = latest.current;
       const page = measure(stage);
       if (!page) return;
       const signature = JSON.stringify(page);
@@ -164,22 +148,23 @@ export function FieldCanvas({
       drawn = signature;
       const before = field.current;
       const next = layoutField(model, page.frame, page.boxes, before);
+      const held = model !== placed && before && before.x.length === model.n;
+      if (held) {
+        for (let i = 0; i < model.n; i++) {
+          // a dot that stays short of the line waits for the page to follow
+          if (!before.size[i] || model.zone[i] === ZONE.over || placed.zone[i] === ZONE.over) {
+            continue;
+          }
+          next.x[i] = before.x[i]!;
+          next.y[i] = before.y[i]!;
+          next.size[i] = before.size[i]!;
+          next.far[i] = before.far[i]!;
+        }
+      }
       const animate =
         (changed || element.dataset.flight === "flying") &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const landed = () => (element.dataset.flight = "landed");
-      if (animate && before && onDepart && next.mode === "phone" && zone) {
-        const was = zone;
-        const host = element.getBoundingClientRect();
-        const gone = model.zone.reduce<{ x: number; y: number }[]>((from, z, i) => {
-          if (z === ZONE.over && was[i] !== ZONE.over && before.size[i]) {
-            from.push({ x: host.left + before.x[i]!, y: host.top + before.y[i]! });
-          }
-          return from;
-        }, []);
-        if (gone.length > 0) onDepart(gone);
-      }
-      zone = model.zone;
       setOwnLayout(next);
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
@@ -209,7 +194,7 @@ export function FieldCanvas({
         const back = () => window.scrollTo({ top: at, behavior: "instant" });
         window.addEventListener("scroll", back, { once: true });
         requestAnimationFrame(back);
-        window.setTimeout(() => window.removeEventListener("scroll", back), 250);
+        window.setTimeout(() => window.removeEventListener("scroll", back), 1000);
       }
     };
     window.addEventListener("keydown", onTab, true);
@@ -240,9 +225,11 @@ export function FieldCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    latest.current = { model, onProgress, onDepart };
+    latest.current = { model, placed, onProgress };
     redraw.current(true);
-  }, [model, onProgress, onDepart]);
+  }, [model, placed, onProgress]);
+  useEffect(() => renderer.current?.setMarked(ringed), [ringed, layout]);
+  useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
@@ -287,7 +274,7 @@ export function FieldCanvas({
             const group = layout?.groups.find(
               (g) => g.ads.length > 0 && x >= g.left && x < g.right && y >= g.top && y < g.bottom,
             );
-            if (group && !model.held) onGroup(group.key);
+            if (group) onGroup(group.key);
             return;
           }
           const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
@@ -296,9 +283,10 @@ export function FieldCanvas({
         }}
         onKeyDown={(e) => {
           const drawn = (i: number) => !!renderer.current?.current?.size[i];
-          const top = model.rows[0]?.ads.find(drawn);
-          const first = model.over.find(drawn) ?? top ?? 0;
-          const last = top ?? first;
+          // from the pile to the ads nearest the line
+          const near = restGroups(model).one.find(drawn);
+          const first = model.over.find(drawn) ?? near ?? 0;
+          const last = near ?? first;
           const direction = KEYS[e.key];
           if (direction) {
             e.preventDefault();

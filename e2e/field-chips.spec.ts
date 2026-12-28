@@ -22,7 +22,9 @@ const dots = (page: Page) => page.getByRole("application");
 /** What is wrong with the chips on screen, one line per fault. */
 const faults = (page: Page) =>
   page.evaluate(() => {
-    const chips = [...document.querySelectorAll<HTMLElement>(".chips button")];
+    const chips = [...document.querySelectorAll<HTMLElement>(".chips button")].filter((chip) =>
+      chip.checkVisibility(),
+    );
     const canvas = document.querySelector("canvas")!;
     const pixels = canvas.getContext("2d")!;
     const found: string[] = [];
@@ -39,7 +41,7 @@ const faults = (page: Page) =>
         }
       }
       // no words of the field, and no dot of it, under a chip
-      for (const other of document.querySelectorAll(".field-row, .field-caption, .hero")) {
+      for (const other of document.querySelectorAll(".field-row, .group-label, .goal p")) {
         const o = other.getBoundingClientRect();
         if (r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom) {
           found.push(`${name} overlaps ${other.textContent}`);
@@ -88,14 +90,21 @@ for (const [width, height] of [
         );
         await page.goto("/");
         await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-        const search = page.getByRole("combobox", { name: "Add a skill you know" });
+        const search = page.getByRole("combobox", { name: "Add a skill" });
         await search.fill(LONG[count - 1]!);
         await search.press("Enter");
-        await expect(page.locator(".chips button")).toHaveCount(count);
+        await expect(page.locator(".chips li[data-chip] button")).toHaveCount(count);
         await expect(dots(page)).toHaveAttribute("data-flight", "landed");
         await page.keyboard.press("Escape");
         await search.blur();
         await expect.poll(() => faults(page)).toEqual([]);
+        // two rows at most, and one button brings the rest
+        const more = page.getByRole("button", { name: /^\+\d+ more$/ });
+        if (await more.isVisible()) {
+          await more.click();
+          await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);
+          await expect.poll(() => faults(page)).toEqual([]);
+        }
 
         // and each row's words keep off the edges of its box
         const tight = await page.locator(".field-row").evaluateAll((all) =>

@@ -3,34 +3,38 @@ import type { FieldLayout } from "./layout";
 import { ZONE } from "./model";
 
 export type FieldColors = {
-  short: string;
+  /** One skill short, two, three or more. */
+  near: string;
+  two: string;
+  more: string;
   over: string;
+  /** Without a score. */
   quiet: string;
-  /** Short by more than one change. */
-  far: string;
   ink: string;
   surface: string;
-  /** Ads that have just crossed the line. */
 };
 
 /*
- * A change of layout: the ads that cross the line travel to it, along it and into their new place,
- * nearest the line first. Words stand on both sides of the line and never on it, so the way is
- * free. Everything else stays, fades out or fades in.
+ * A change of layout in readable steps. The ads that cross the line first take the accent where
+ * they stand, then fly straight to their new places. Each group of the others moves as one: its
+ * block slides a short way while its old picture dissolves into its new one. No dot of the mass
+ * travels on its own, so nothing scatters.
  */
-const WAVE_MS = 540;
-const TRAVEL_MS = 580;
-export const DURATION_MS = WAVE_MS + TRAVEL_MS;
+const HOT_MS = 150;
+const TRAVEL_MS = 450;
+const STAGGER_MS = 300;
+export const DURATION_MS = HOT_MS + STAGGER_MS + TRAVEL_MS;
+const SLIDE_MS = 350;
+/** The farthest a block slides, in grid steps. */
+const SLIDE_STEPS = 6;
 const BATCH = 250;
 const FIRST_PARTS = 4;
-/** How long the ring round a dot that has just crossed takes to fade. */
-const PULSE_MS = 900;
-const FADE_MS = 240;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 
-type Kind = "short" | "far" | "over" | "quiet";
+const KINDS = ["near", "two", "more", "over", "quiet"] as const;
+type Kind = (typeof KINDS)[number];
 
 export type Listeners = {
   /** The share of the flying dots that have arrived, from 0 to 1. */
@@ -39,21 +43,18 @@ export type Listeners = {
   onLand?: () => void;
 };
 
+/** One group's picture before and after, and how far its block has moved. */
+type Layer = { from: HTMLCanvasElement; to: HTMLCanvasElement; shift: number };
+
 type Move = {
   /** The dots that cross the line. */
   movers: number[];
-  /** Each mover's start in the wave. */
-  delays: number[];
-  /** Where each mover is in the last painted frame. */
-  atX: Float32Array;
-  atY: Float32Array;
   fromX: Float32Array;
   fromY: Float32Array;
   fromSize: Uint8Array;
-  stay: HTMLCanvasElement;
-  out: HTMLCanvasElement;
-  into: HTMLCanvasElement;
+  layers: Layer[];
   startedAt: number;
+  duration: number;
 };
 
 /**
@@ -67,14 +68,14 @@ export class FieldRenderer {
   private later = 0;
   private selected = -1;
   private colors: FieldColors | null = null;
-  /** One stamp per colour and size. */
-  private sprites = new Map<string, HTMLCanvasElement>();
   private move: Move | null = null;
   private frame = 0;
   private index: HitIndex | null = null;
   private listeners: Listeners = {};
-  /** The ads that crossed in the latest change. */
-  private marked = new Set<number>();
+  /** The ads that crossed in the latest change: ringed until the next one. */
+  private marked: readonly number[] = [];
+  /** The ads a skill under the pointer would move, or none. */
+  private preview: readonly number[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -84,9 +85,19 @@ export class FieldRenderer {
 
   setColors(colors: FieldColors) {
     this.colors = colors;
-    this.sprites.clear();
     this.finish();
     this.draw();
+  }
+
+  setMarked(ads: readonly number[]) {
+    this.marked = ads;
+    if (!this.move && !this.later) this.draw();
+  }
+
+  setPreview(ads: readonly number[]) {
+    if (ads === this.preview) return;
+    this.preview = ads;
+    if (!this.move && !this.later) this.draw();
   }
 
   /**
@@ -97,22 +108,14 @@ export class FieldRenderer {
   setLayout(layout: FieldLayout, zone: Uint8Array, animate: boolean, listeners: Listeners = {}) {
     const before = this.layout;
     const beforeZone = this.zone;
-    const move =
+    const can =
       animate &&
       before !== null &&
       before.x.length === layout.x.length &&
       before.width === layout.width &&
       before.dpr === layout.dpr;
     // where everything is now: the last layout, or mid-air
-    const fromX = before ? before.x.slice() : new Float32Array(0);
-    const fromY = before ? before.y.slice() : new Float32Array(0);
-    this.move?.movers.forEach((i, k) => {
-      fromX[i] = this.move!.atX[k]!;
-      fromY[i] = this.move!.atY[k]!;
-    });
-    // the page may still be settling while dots are in the air: the same dots then go on to
-    // where their places are now
-    const flying = this.move && zone.every((z, i) => z === this.zone[i]) ? this.move : null;
+    const now = this.move ? this.positions(performance.now()) : null;
     cancelAnimationFrame(this.frame);
     clearTimeout(this.later);
     this.later = 0;
@@ -122,11 +125,6 @@ export class FieldRenderer {
     this.layout = layout;
     this.zone = zone;
     this.index = null;
-    const changed: number[] = [];
-    if (beforeZone.length === zone.length) {
-      for (let i = 0; i < zone.length; i++) if (zone[i] !== beforeZone[i]) changed.push(i);
-    }
-    if (changed.length > 0) this.marked = new Set(changed);
 
     const w = Math.round(layout.width * layout.dpr);
     const h = Math.round(layout.height * layout.dpr);
@@ -138,60 +136,87 @@ export class FieldRenderer {
       this.drawInParts();
       return;
     }
-    if (!move || !this.colors) {
+    if (!can || !this.colors) {
       this.draw();
       this.finish();
       return;
     }
 
-    const layer = () => {
-      const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      return c.getContext("2d")!;
-    };
-    const stay = layer();
-    const out = layer();
-    const into = layer();
-    // places filled before and after, by position, size and colour
-    type Place = { kind: Kind; x: number; y: number; size: number };
-    const places = (l: FieldLayout, z: Uint8Array, skip: Set<number>) => {
-      const map = new Map<string, Place>();
-      for (let i = 0; i < l.x.length; i++) {
-        if (skip.has(i) || !l.size[i]) continue;
-        const kind = this.kind(l, z, i);
-        const [x, y, size] = [l.x[i]!, l.y[i]!, l.size[i]!];
-        const key = `${kind} ${size} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`;
-        map.set(key, { kind, x, y, size });
+    const fromX = now?.x ?? before.x;
+    const fromY = now?.y ?? before.y;
+    const movers: number[] = [];
+    const stayed: { from: number[]; to: number[]; changed: boolean; right: [number, number] }[] =
+      [];
+    const fromKind: Kind[] = [];
+    const layerOf = (kind: Kind) =>
+      (stayed[KINDS.indexOf(kind)] ??= { from: [], to: [], changed: false, right: [0, 0] });
+    for (let i = 0; i < layout.x.length; i++) {
+      const was = before.size[i] ? this.kind(before, beforeZone, i) : null;
+      const is = layout.size[i] ? this.kind(layout, zone, i) : null;
+      if (was && is && (zone[i] === ZONE.over) !== (beforeZone[i] === ZONE.over)) {
+        movers.push(i);
+        continue;
       }
-      return map;
+      const moved =
+        was !== is ||
+        before.size[i] !== layout.size[i] ||
+        Math.abs(fromX[i]! - layout.x[i]!) > 0.1 ||
+        Math.abs(fromY[i]! - layout.y[i]!) > 0.1;
+      if (was) {
+        fromKind[i] = was;
+        const layer = layerOf(was);
+        layer.from.push(i);
+        layer.right[0] = Math.max(layer.right[0], fromX[i]!);
+        layer.changed ||= moved;
+      }
+      if (is) {
+        const layer = layerOf(is);
+        layer.to.push(i);
+        layer.right[1] = Math.max(layer.right[1], layout.x[i]!);
+        layer.changed ||= moved;
+      }
+    }
+    const changed = stayed.some((layer) => layer?.changed);
+    const duration = movers.length ? DURATION_MS : changed ? SLIDE_MS : 0;
+    if (!duration) {
+      this.draw();
+      this.finish();
+      return;
+    }
+    // the nearest to the line leave first
+    movers.sort((a, b) => Math.abs(fromX[a]! - layout.lineX) - Math.abs(fromX[b]! - layout.lineX));
+    const far = SLIDE_STEPS * layout.step;
+    const picture = (
+      ads: readonly number[],
+      at: { x: Float32Array; y: Float32Array; size: Uint8Array },
+      kind: (i: number) => Kind,
+    ) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      this.drawDots(ctx, ads, at, kind);
+      return canvas;
     };
-    const movers = flying?.movers ?? changed.filter((i) => before.flies[i] && layout.flies[i]);
-    const skip = new Set(movers);
-    const were = places(before, beforeZone, skip);
-    const are = places(layout, zone, skip);
-    for (const [key, at] of are)
-      this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y, at.size);
-    for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y, at.size);
-
-    // the wave: nearest the line leaves first
-    const away = movers.map((i) => Math.abs(fromX[i]! - layout.lineX));
-    const far = away.reduce((a, b) => Math.max(a, b), 1);
+    const layers = stayed.filter(Boolean).map(({ from, to, right }): Layer => {
+      const dx = from.length && to.length ? right[1] - right[0] : 0;
+      return {
+        from: picture(from, { x: fromX, y: fromY, size: before.size }, (i) => fromKind[i]!),
+        to: picture(to, layout, (i) => this.kind(layout, zone, i)),
+        shift: Math.abs(dx) <= far ? dx : 0,
+      };
+    });
     this.move = {
       movers,
-      delays: flying?.delays ?? away.map((d) => (WAVE_MS * d) / far),
-      atX: flying?.atX ?? Float32Array.from(movers, (i) => fromX[i]!),
-      atY: flying?.atY ?? Float32Array.from(movers, (i) => fromY[i]!),
-      fromX: flying?.fromX ?? fromX,
-      fromY: flying?.fromY ?? fromY,
-      fromSize: flying?.fromSize ?? before.size,
-      stay: stay.canvas,
-      out: out.canvas,
-      into: into.canvas,
-      startedAt: flying?.startedAt ?? performance.now(),
+      fromX: fromX.slice(),
+      fromY: fromY.slice(),
+      fromSize: before.size,
+      layers,
+      startedAt: performance.now(),
+      duration,
     };
-    if (!flying) this.listeners.onProgress?.(0);
-    this.paint(performance.now() - this.move.startedAt);
+    if (movers.length) this.listeners.onProgress?.(0);
+    this.paint(0);
     this.frame = requestAnimationFrame(this.step);
   }
 
@@ -239,82 +264,46 @@ export class FieldRenderer {
 
   private readonly step = (time: number) => {
     const elapsed = time - this.move!.startedAt;
-    if (elapsed >= DURATION_MS) {
-      const crossed = this.move!.movers.length > 0;
+    if (elapsed >= this.move!.duration) {
       this.move = null;
       this.draw();
       this.finish();
-      // nothing flew: no ring again round those of the change before
-      if (crossed) this.pulse();
       return;
     }
     this.paint(elapsed);
     this.frame = requestAnimationFrame(this.step);
   };
 
-  /** A ring round each dot that has just crossed, fading: then it is a dot like the others. */
-  private pulse() {
-    const layout = this.layout;
-    // a listener may have started another move
-    if (!layout || !this.colors || this.move) return;
-    const crossed = [...this.marked].filter((i) => this.zone[i] === ZONE.over && layout.size[i]);
-    if (crossed.length === 0) return;
-    const { ctx, canvas } = this;
-    const rest = document.createElement("canvas");
-    rest.width = canvas.width;
-    rest.height = canvas.height;
-    rest.getContext("2d")!.drawImage(canvas, 0, 0);
-    const { dpr } = layout;
-    const started = performance.now();
-    const ring = () => {
-      const share = (performance.now() - started) / PULSE_MS;
-      if (share >= 1) {
-        this.frame = 0;
-        this.draw();
-        return;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(rest, 0, 0);
-      const rings = new Path2D();
-      for (const i of crossed) {
-        const radius = layout.size[i]! / 2 + (1 + 2 * share) * dpr;
-        const [x, y] = [layout.x[i]! * dpr, layout.y[i]! * dpr];
-        rings.moveTo(x + radius, y);
-        rings.arc(x, y, radius, 0, Math.PI * 2);
-      }
-      ctx.globalAlpha = 1 - share;
-      ctx.lineWidth = dpr;
-      ctx.strokeStyle = this.colors!.over;
-      ctx.stroke(rings);
-      ctx.globalAlpha = 1;
-      this.frame = requestAnimationFrame(ring);
-    };
-    ring();
-  }
-
   private kind(layout: FieldLayout, zone: Uint8Array, i: number): Kind {
     if (zone[i] === ZONE.unscored) return "quiet";
     if (zone[i] === ZONE.over) return "over";
-    return layout.far[i] ? "far" : "short";
+    return (["near", "two", "more"] as const)[layout.far[i]!]!;
   }
 
-  /** A stamp at exactly the dot's size in device pixels. */
-  private stamp(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number, size: number) {
-    const key = `${kind} ${size}`;
-    let sprite = this.sprites.get(key);
-    if (!sprite) {
-      sprite = document.createElement("canvas");
-      sprite.width = sprite.height = size;
-      const c = sprite.getContext("2d")!;
-      c.fillStyle = this.colors![kind];
-      c.beginPath();
-      c.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-      c.fill();
-      this.sprites.set(key, sprite);
-    }
-    // whole device pixels, so every dot has the same edge
+  /** How far a mover has got, from 0 to 1; `k` is its place in the order of leaving. */
+  private gone(elapsed: number, k: number) {
+    const delay = HOT_MS + (STAGGER_MS * k) / Math.max(1, this.move!.movers.length);
+    return clamp((elapsed - delay) / TRAVEL_MS);
+  }
+
+  private positions(time: number) {
+    const move = this.move!;
+    const layout = this.layout!;
+    const x = layout.x.slice();
+    const y = layout.y.slice();
+    const elapsed = time - move.startedAt;
+    move.movers.forEach((i, k) => {
+      const t = ease(this.gone(elapsed, k));
+      x[i] = move.fromX[i]! + (layout.x[i]! - move.fromX[i]!) * t;
+      y[i] = move.fromY[i]! + (layout.y[i]! - move.fromY[i]!) * t;
+    });
+    return { x, y };
+  }
+
+  private dot(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
     const { dpr } = this.layout!;
-    ctx.drawImage(sprite, Math.round(x * dpr - size / 2), Math.round(y * dpr - size / 2));
+    ctx.moveTo(x * dpr + size / 2, y * dpr);
+    ctx.arc(x * dpr, y * dpr, size / 2, 0, Math.PI * 2);
   }
 
   private paint(elapsed: number) {
@@ -322,56 +311,39 @@ export class FieldRenderer {
     const layout = this.layout!;
     const move = this.move!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(move.stay, 0, 0);
-    ctx.globalAlpha = 1 - clamp(elapsed / FADE_MS);
-    ctx.drawImage(move.out, 0, 0);
-    ctx.globalAlpha = clamp(elapsed / FADE_MS);
-    ctx.drawImage(move.into, 0, 0);
-    ctx.globalAlpha = 1;
-    const { x, y, lineX, dpr } = layout;
+    // closing up
+    const t = ease(clamp(elapsed / SLIDE_MS));
+    for (const { from, to, shift } of move.layers) {
+      const dx = shift * layout.dpr;
+      // added, not laid over: a dot that is in both pictures stays solid all the way
+      ctx.globalAlpha = 1 - t;
+      ctx.drawImage(from, dx * t, 0);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = t;
+      ctx.drawImage(to, -dx * (1 - t), 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+    }
     let arrived = 0;
     const paths = new Map<Kind, Path2D>();
-    for (let k = 0; k < move.movers.length; k++) {
-      const i = move.movers[k]!;
-      const raw = clamp((elapsed - move.delays[k]!) / TRAVEL_MS);
-      const [fx, fy, tx, ty] = [move.fromX[i]!, move.fromY[i]!, x[i]!, y[i]!];
-      // to the line, along it, and off it: as far along the three legs as its time is
-      const legs = [Math.abs(lineX - fx), Math.abs(ty - fy), Math.abs(tx - lineX)] as const;
-      let gone = ease(raw) * (legs[0] + legs[1] + legs[2]);
-      let atX = lineX;
-      let atY = ty;
-      // it keeps its size on the way and takes the new one as it comes off the line
-      let size = move.fromSize[i]!;
-      if (gone < legs[0]) {
-        atX = fx + Math.sign(lineX - fx) * gone;
-        atY = fy;
-      } else if ((gone -= legs[0]) < legs[1]) {
-        atY = fy + Math.sign(ty - fy) * gone;
-      } else {
-        const share = legs[2] ? Math.min(1, (gone - legs[1]) / legs[2]) : 1;
-        atX = lineX + (tx - lineX) * share;
-        size += (layout.size[i]! - size) * share;
-      }
+    move.movers.forEach((i, k) => {
+      const raw = this.gone(elapsed, k);
+      const share = ease(raw);
       if (raw === 1) arrived++;
-      move.atX[k] = atX;
-      move.atY[k] = atY;
-      // waiting dots still look as they did; flying ones are in the accent
-      let kind = this.kind(layout, this.zone, i);
-      if (raw === 0) kind = this.zone[i] === ZONE.over ? "short" : "over";
-      else if (raw < 1) kind = "over";
+      const x = move.fromX[i]! + (layout.x[i]! - move.fromX[i]!) * share;
+      const y = move.fromY[i]! + (layout.y[i]! - move.fromY[i]!) * share;
+      const size = move.fromSize[i]! + (layout.size[i]! - move.fromSize[i]!) * share;
+      // at once in the colour of where it is bound
+      const kind = this.kind(layout, this.zone, i);
       let path = paths.get(kind);
       if (!path) paths.set(kind, (path = new Path2D()));
-      const [cx, cy, radius] = [atX * dpr, atY * dpr, size / 2];
-      path.moveTo(cx + radius, cy);
-      path.arc(cx, cy, radius, 0, Math.PI * 2);
-    }
+      this.dot(path as unknown as CanvasRenderingContext2D, x, y, size);
+    });
     for (const [kind, path] of paths) {
       ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
     }
-    this.listeners.onProgress?.(
-      move.movers.length ? arrived / move.movers.length : clamp(elapsed / DURATION_MS),
-    );
+    if (move.movers.length) this.listeners.onProgress?.(arrived / move.movers.length);
   }
 
   /** The first paint: the dots a quarter at a time, each in a task of its own, so none is long. */
@@ -379,11 +351,12 @@ export class FieldRenderer {
     if (part === 0) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const count = this.layout!.x.length;
     const from = Math.ceil((count * part) / FIRST_PARTS);
-    this.drawDots(from, Math.ceil((count * (part + 1)) / FIRST_PARTS));
+    this.drawRange(from, Math.ceil((count * (part + 1)) / FIRST_PARTS));
     this.later = window.setTimeout(() => {
       if (part + 2 < FIRST_PARTS) return this.drawInParts(part + 1);
-      this.drawDots(Math.ceil((count * (part + 1)) / FIRST_PARTS), count);
-      if (this.selected >= 0) this.draw();
+      this.drawRange(Math.ceil((count * (part + 1)) / FIRST_PARTS), count);
+      this.later = 0;
+      this.draw();
       this.finish();
     });
   }
@@ -391,32 +364,49 @@ export class FieldRenderer {
   private draw() {
     if (!this.layout || !this.colors) return;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.drawDots(0, this.layout.x.length);
+    const preview = this.preview.filter((i) => this.layout!.size[i]);
+    // with a skill under the pointer the rest of the mass steps back
+    this.drawRange(0, this.layout.x.length, preview.length > 0);
+    this.drawPreview(preview);
+    this.drawMarked();
     this.drawRing();
   }
 
-  private drawDots(from: number, to: number) {
-    const { ctx } = this;
+  private drawRange(from: number, to: number, faded = false) {
     const layout = this.layout!;
-    const colors = this.colors!;
-    // one path per colour, filled a few hundred dots at a time: that costs far less than a stamp
-    // per dot, and a third less than a path of thousands of arcs
+    const ads = Array.from({ length: to - from }, (_, k) => from + k);
+    this.drawDots(this.ctx, ads, layout, (i) => this.kind(layout, this.zone, i), faded);
+  }
+
+  /**
+   * One path per colour, filled a few hundred dots at a time: that costs far less than a stamp per
+   * dot, and a third less than a path of thousands of arcs.
+   */
+  private drawDots(
+    ctx: CanvasRenderingContext2D,
+    ads: readonly number[],
+    at: { x: Float32Array; y: Float32Array; size: Uint8Array },
+    kindOf: (i: number) => Kind,
+    faded = false,
+  ) {
+    const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
     const fill = (kind: Kind, path: Path2D) => {
-      ctx.fillStyle = colors[kind];
+      ctx.globalAlpha = faded && kind !== "over" ? 0.25 : 1;
+      ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
+      ctx.globalAlpha = 1;
     };
-    const { dpr } = layout;
-    for (let i = from; i < to; i++) {
-      const dot = layout.size[i]!;
+    for (const i of ads) {
+      const dot = at.size[i]!;
       // an ad without a box on the page is not drawn
       if (!dot) continue;
-      const kind = this.kind(layout, this.zone, i);
+      const kind = kindOf(i);
       let batch = paths.get(kind);
       if (!batch) paths.set(kind, (batch = { path: new Path2D(), dots: 0 }));
-      // on the same whole device pixels as the stamps
-      const x = Math.round(layout.x[i]! * dpr - dot / 2) + dot / 2;
-      const y = Math.round(layout.y[i]! * dpr - dot / 2) + dot / 2;
+      // where the grid puts it, not on whole pixels: the steps stay even
+      const x = at.x[i]! * dpr;
+      const y = at.y[i]! * dpr;
       batch.path.moveTo(x + dot / 2, y);
       batch.path.arc(x, y, dot / 2, 0, Math.PI * 2);
       if (++batch.dots === BATCH) {
@@ -425,6 +415,41 @@ export class FieldRenderer {
       }
     }
     for (const [kind, batch] of paths) fill(kind, batch.path);
+  }
+
+  private drawPreview(ads: readonly number[]) {
+    if (ads.length === 0) return;
+    const { ctx } = this;
+    const layout = this.layout!;
+    const path = new Path2D();
+    for (const i of ads) {
+      this.dot(
+        path as unknown as CanvasRenderingContext2D,
+        layout.x[i]!,
+        layout.y[i]!,
+        layout.size[i]! + 2 * layout.dpr,
+      );
+    }
+    ctx.fillStyle = this.colors!.ink;
+    ctx.fill(path);
+  }
+
+  /** A ring round each dot that has just crossed. */
+  private drawMarked() {
+    const { ctx } = this;
+    const layout = this.layout!;
+    const { dpr } = layout;
+    const rings = new Path2D();
+    for (const i of this.marked) {
+      if (!layout.size[i] || this.zone[i] !== ZONE.over) continue;
+      const radius = layout.size[i]! / 2 + 1.5 * dpr;
+      const [x, y] = [layout.x[i]! * dpr, layout.y[i]! * dpr];
+      rings.moveTo(x + radius, y);
+      rings.arc(x, y, radius, 0, Math.PI * 2);
+    }
+    ctx.lineWidth = dpr;
+    ctx.strokeStyle = this.colors!.ink;
+    ctx.stroke(rings);
   }
 
   private drawRing() {
