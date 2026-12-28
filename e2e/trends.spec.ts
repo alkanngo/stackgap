@@ -21,17 +21,16 @@ test("draws complete and incomplete months apart and says why", async ({ page })
   await expect(chips(page).first()).toBeVisible();
   const skills = await chips(page).count();
   await expect(page.locator("[data-end-label]")).toHaveCount(skills);
-  await expect(page.locator('[data-span="ok"]').first()).toBeAttached();
-  await expect(page.locator('[data-span="partial"]').first()).toBeAttached();
+  await expect(page.locator('[data-line] path[data-status="ok"]').first()).toBeAttached();
   await expect(page.locator('[data-line] path[data-status="partial"]').first()).toBeAttached();
-  await expect(page.getByTestId("chart-key")).toContainText("ad texts lost");
+  await expect(page.getByTestId("chart-key")).toContainText("At least, per year");
   const note = page.getByTestId("source-note");
-  await expect(note).toContainText("lost whole sentences");
+  await expect(note).toContainText("lost sentences");
   await expect(note.getByRole("link")).toHaveAttribute("href", "/methods");
   await expect(page.getByRole("heading", { name: "What rose and what fell" })).toBeVisible();
 });
 
-test("opens with the multiple, its rule and the proof, then one calm line", async ({ page }) => {
+test("opens with the multiple, its rule and the proof, then three lines", async ({ page }) => {
   await page.goto("/trends");
   const lead = page.getByTestId("lead");
   const heading = lead.getByRole("heading", { level: 1 });
@@ -46,8 +45,8 @@ test("opens with the multiple, its rule and the proof, then one calm line", asyn
   await expect(proof.locator('[data-metric="trend.live.share"]')).toBeVisible();
   await expect(page.locator("#movers li").first()).toHaveAttribute("data-lead", "true");
   await expect(page.locator("#movers")).toContainText("ads open at the last read");
-  // One line, the headline's, and no month beside today until one is picked.
-  await expect(chips(page)).toHaveCount(1);
+  // Three lines, the headline's among them, and no month beside today until one is picked.
+  await expect(chips(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
   await expect(page.getByTestId("month-hint")).toBeVisible();
   await expect(page.getByTestId("month-status")).toHaveCount(0);
@@ -78,45 +77,32 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
   expect(await path("java").getAttribute("d")).toBe(before);
 });
 
-test("draws incomplete months as floors, and compares what moved with today", async ({ page }) => {
-  await page.goto("/trends?skills=java");
-  const floors = page.locator('svg[data-line="java"] path[data-status="partial"]');
-  await expect(floors).toHaveCount(2);
-  // A filled area from zero, one step for every month, and no line.
-  await expect(floors.first()).toHaveCSS("stroke", "none");
-  await expect(floors.first()).not.toHaveCSS("fill", "none");
-  for (const d of await floors.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")!))) {
-    expect(d.endsWith("Z")).toBe(true);
-    expect(d.split("L").length).toBeGreaterThan(60);
+test("draws incomplete months the same way for one skill or many, and says so once", async ({
+  page,
+}) => {
+  for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
+    await page.goto(`/trends?skills=${skills}`);
+    const floors = page.locator('svg[data-line="java"] path[data-status="partial"]');
+    await expect(floors).toHaveCount(2);
+    await expect(floors.first()).toHaveCSS("fill", "none");
+    await expect(floors.first()).toHaveCSS("stroke-dasharray", "2px, 3px");
+    // Level strokes, one a year and apart from each other.
+    for (const d of await floors.evaluateAll((all) => all.map((p) => p.getAttribute("d")!))) {
+      const strokes = [...d.matchAll(/M[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)/g)];
+      expect(strokes.length).toBeGreaterThanOrEqual(3);
+      expect(strokes.every(([, a, b]) => a === b)).toBe(true);
+    }
+    await expect(page.locator("[data-at-least]")).toHaveText("at least");
+    await expect(page.locator("[data-at-least]")).toHaveCount(1);
   }
-  await expect(page.locator("[data-floor-arrow]").first()).toBeVisible();
-  await expect(page.locator('[data-span="partial"]').first()).toContainText("at least");
-  await expect(page.getByTestId("today-why")).toContainText("true shares were higher");
-  await expect(page.locator("[data-band]")).toHaveCount(0);
+});
+
+test("compares what moved with today", async ({ page }) => {
+  await page.goto("/trends");
   const row = page.locator("[data-mover]").nth(1);
   await expect(row.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
   await expect(row.locator('[data-metric="trend.live.share"]')).toHaveCount(1);
   await expect(row.locator('[data-metric="trend.live.change"]')).toHaveCount(1);
-});
-
-test("marks floors by year once areas would pile up", async ({ page }) => {
-  await page.goto("/trends?skills=java,python,docker");
-  const marks = page.locator('svg[data-line="java"] path[data-status="partial"]');
-  await expect(marks.first()).toHaveCSS("fill", "none");
-  await expect(marks.first()).toHaveCSS("stroke-width", "2px");
-  // Separate bars, one a year: never one line through them.
-  const d = (await marks.first().getAttribute("d"))!;
-  expect(d.match(/M/g)!.length).toBeGreaterThanOrEqual(6);
-  await expect(page.locator("[data-floor-arrow]")).toHaveCount(0);
-  await expect(page.getByTestId("chart-key")).toContainText("by year");
-});
-
-test("writes both complete periods on the one skill it starts with", async ({ page }) => {
-  await page.goto("/trends");
-  await expect(page.locator("[data-period]")).toHaveCount(2);
-  await expect(page.locator('[data-period] [data-metric="trend.period.share"]')).toHaveCount(2);
-  await page.goto("/trends?skills=java,python");
-  await expect(page.locator("[data-period]")).toHaveCount(0);
 });
 
 test("puts the headline and the first comparisons on a phone's first screen", async ({ page }) => {
@@ -292,7 +278,8 @@ test("picks a period", async ({ page }) => {
   await page.getByRole("button", { name: "2016 to 2019" }).click();
   await expect(page).toHaveURL(/to=2019-12/);
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "47");
-  await expect(page.locator('[data-span="partial"]')).toHaveCount(0);
+  await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
+  await expect(page.locator("[data-at-least]")).toHaveCount(0);
   await page.getByLabel("From").selectOption("2019-01");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
   await page.getByRole("button", { name: "All months" }).click();

@@ -3,9 +3,12 @@ import { formatPercent } from "@/lib/format";
 import type { TrendSeries, TrendStatus } from "@/contract";
 
 export const MAX_SKILLS = 6;
-/** The chart starts with one line, the headline's, and is calm until more are added. */
+/**
+ * The chart starts with three lines that can be told apart at a glance: the headline's skill,
+ * one that fell and one that rose.
+ */
 export function defaultSkills(lead: string | null): string[] {
-  return [lead ?? "python"];
+  return [...new Set([...(lead ? [lead] : []), "java", "python"])].slice(0, 3);
 }
 
 export const SHOWN = 6;
@@ -137,26 +140,9 @@ export function segments(
 }
 
 /**
- * A run of incomplete months as the outline of an area from zero: one flat step per month, from
- * edge to edge. It is a floor to fill, not a line to follow. `x` and `y` are percentages.
+ * What is drawn of a run of incomplete months: per calendar year one floor, the pooled share of
+ * the run's months in that year. Single months are in the readout, the table and the CSV.
  */
-export function floorArea(
-  points: Segment["points"],
-  x: (index: number) => number,
-  y: (share: number) => number,
-): string {
-  const steps = points.map(
-    (p) => `L${x(p.index - 0.5)} ${y(p.share)}L${x(p.index + 0.5)} ${y(p.share)}`,
-  );
-  const left = x(points[0]!.index - 0.5);
-  const right = x(points.at(-1)!.index + 0.5);
-  return `M${left} ${y(0)}${steps.join("")}L${right} ${y(0)}Z`;
-}
-
-/** The most skills that are drawn as areas; more would be mud, and get a mark per year. */
-export const MAX_AREAS = 2;
-
-/** One floor mark per calendar year of a run: the pooled share of its months in that year. */
 export function yearlyFloors(
   points: Segment["points"],
   months: readonly Month[],
@@ -174,22 +160,6 @@ export function yearlyFloors(
     first: y.first,
     last: y.last,
     share: y.ads / y.total,
-  }));
-}
-
-/** One place per calendar year of a run to say "higher than this": above its highest month. */
-export function floorArrows(
-  points: Segment["points"],
-  months: readonly Month[],
-): { index: number; share: number }[] {
-  const years = new Map<string, Segment["points"]>();
-  for (const point of points) {
-    const key = months[point.index]!.month.slice(0, 4);
-    years.set(key, [...(years.get(key) ?? []), point]);
-  }
-  return [...years.values()].map((year) => ({
-    index: (year[0]!.index + year.at(-1)!.index) / 2,
-    share: Math.max(...year.map((p) => p.share)),
   }));
 }
 

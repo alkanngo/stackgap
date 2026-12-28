@@ -17,7 +17,6 @@ import { Mark } from "./mark";
 import {
   assignSlots,
   defaultCursor,
-  MAX_AREAS,
   MAX_SKILLS,
   monthName,
   parseSelection,
@@ -116,16 +115,6 @@ export function TrendsView({
     const series = queries[i]?.data;
     return series ? [{ series, slot: slots.get(slug) ?? i, live: data.live[slug] ?? 0 }] : [];
   });
-  // With one skill there is room to write what each complete period came to.
-  const only =
-    lines.length === 1 ? data.movers.find((m) => m.slug === lines[0]!.series.slug) : null;
-  const periods =
-    only && comparison
-      ? [
-          { from: comparison.before.from, to: comparison.before.to, share: only.before },
-          { from: comparison.after.from, to: comparison.after.to, share: only.middle },
-        ]
-      : [];
   const loading = selection.skills.filter((_, i) => queries[i]?.isPending);
   const failed = queries.filter((q) => q.isError);
 
@@ -224,7 +213,7 @@ export function TrendsView({
           title="Nothing to draw"
           action={
             <Button onClick={() => change({ ...selection, skills: [...data.defaults] })}>
-              Show the starting line
+              Show the starting skills
             </Button>
           }
         >
@@ -235,13 +224,9 @@ export function TrendsView({
           <section aria-label="Chart" className="min-w-0 md:pr-4">
             {broken.length > 0 && (
               <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
-                <span aria-hidden="true" className={styles.keyComplete} /> Complete months.{" "}
-                <span
-                  aria-hidden="true"
-                  className={lines.length > MAX_AREAS ? styles.keyMarks : styles.keyPartial}
-                />{" "}
-                At least{lines.length > MAX_AREAS && ", by year"}: ad texts lost, the true share is
-                above.
+                <span aria-hidden="true" className={styles.keyComplete} /> Complete months{" "}
+                <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least, per
+                year
               </p>
             )}
             <TrendChart
@@ -252,17 +237,7 @@ export function TrendsView({
               onCursor={setPicked}
               still={still}
               picked={cursor === picked}
-              periods={periods}
             />
-            {broken.length > 0 && (
-              <p
-                data-testid="today-why"
-                className="ml-auto max-w-xs pt-1 text-right text-xs text-ink-2"
-              >
-                Today’s ad texts are complete. “At least” months lost text: their true shares were
-                higher than drawn.
-              </p>
-            )}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
                 {presets.map((p) => (
@@ -326,16 +301,15 @@ export function TrendsView({
           <div className="mt-4 min-w-0 pb-2 md:pr-6">
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
-                <h3 className="font-semibold">Why some months are only floors</h3>
-                <p className="mt-1 text-sm text-ink-2">
-                  The public archive has lost whole sentences from ad texts (
+                <p className="text-sm text-ink-2">
+                  The public archive lost sentences from ad texts (
                   {broken
                     .map(
                       (s) =>
                         `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`,
                     )
                     .join(" and ")}
-                  ), so those shares are minimums, never joined to the lines.
+                  ), so those months are minimums. Today’s ad texts are complete.
                 </p>
                 <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
                   <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}

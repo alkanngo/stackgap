@@ -49,8 +49,8 @@ describe("a month without data", () => {
     // Five months, so their centres are at 10, 30, 50, 70 and 90: nothing is drawn at 50.
     expect(paths.map((p) => p.getAttribute("d")!.match(/[ML][\d.]+/g))).toEqual([
       ["M10", "L30"],
-      // The incomplete months are an area from zero, one step each, edge to edge.
-      ["M60", "L60", "L80", "L80", "L100", "L100"],
+      // The incomplete months of the year are one level stroke, a floor.
+      ["M64", "L96"],
     ]);
   });
 
