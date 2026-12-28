@@ -8,31 +8,53 @@ export type FieldColors = {
   quiet: string;
   ink: string;
   surface: string;
+  /** Ads that have just crossed, over the line and back short of it. */
+  newOver: string;
+  newShort: string;
 };
 
 /*
- * A change of layout: the ads that cross the line leave in a wave, nearest the
- * line first, and travel to their new places, changing colour at the line.
- * Nothing else is seen to move: a place that is filled before and after stays as
- * it is, the rest dissolve. No dot ever flies through words.
+ * A change of layout: the ads that cross the line fly over it in a staggered
+ * stream, nearest the line first, larger and in the accent while in the air.
+ * They keep a stronger tone until the next change. Those already over make way
+ * along their rows; everything else stays or dissolves.
  */
-export const DURATION_MS = 660;
-const OUT_START = 60;
-const OUT_MS = 240;
-const IN_START = 380;
-const WAVE_MS = 180;
+const WAVE_MS = 360;
 const TRAVEL_MS = 460;
+export const DURATION_MS = WAVE_MS + TRAVEL_MS;
+const OUT_START = 80;
+const OUT_MS = 300;
+const IN_START = 520;
+/** How high the stream arcs where there is air above it, and how much larger its dots are. */
+const LIFT = { wide: 24, tablet: 6, phone: 6 };
+const SWELL = 1.6;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
+const bezier = (a: number, b: number, c: number, d: number, t: number) => {
+  const u = 1 - t;
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+};
 
-type Kind = "short" | "over" | "quiet" | "would";
+type Kind = "short" | "over" | "quiet" | "would" | "newOver" | "newShort" | "flying";
+
+export type Listeners = {
+  /** The share of the flying dots that have arrived, from 0 to 1. */
+  onProgress?: (share: number) => void;
+  /** The dots are where they belong. */
+  onLand?: () => void;
+};
 
 type Move = {
-  /** Dots that cross: where they start and the bend they pass through. */
-  crossers: number[];
-  /** Each crosser's start in the wave. */
+  /** Dots in motion: those that cross, then those over the line that make way. */
+  movers: number[];
+  /** How many of them cross. */
+  crossing: number;
+  /** Each mover's start in the wave. */
   delays: number[];
+  /** Where each mover is in the last painted frame. */
+  atX: Float32Array;
+  atY: Float32Array;
   fromX: Float32Array;
   fromY: Float32Array;
   stay: HTMLCanvasElement;
@@ -59,7 +81,9 @@ export class FieldRenderer {
   private move: Move | null = null;
   private frame = 0;
   private index: HitIndex | null = null;
-  private landed: (() => void) | null = null;
+  private listeners: Listeners = {};
+  /** The ads that crossed in the latest change. */
+  private marked = new Set<number>();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -76,9 +100,10 @@ export class FieldRenderer {
 
   /**
    * Show `layout`, moving there if asked and possible. `onLand` runs when the
-   * dots have arrived (at once without motion). Safe to call mid-move.
+   * dots have arrived (at once without motion). Safe to call mid-move: dots in
+   * the air carry on from where they are.
    */
-  setLayout(layout: FieldLayout, zone: Uint8Array, animate: boolean, onLand?: () => void) {
+  setLayout(layout: FieldLayout, zone: Uint8Array, animate: boolean, listeners: Listeners = {}) {
     const before = this.layout;
     const beforeZone = this.zone;
     const move =
@@ -87,15 +112,29 @@ export class FieldRenderer {
       before.x.length === layout.x.length &&
       before.width === layout.width &&
       before.dpr === layout.dpr;
+    // where everything is now: the last layout, or mid-air
+    const fromX = before ? before.x.slice() : new Float32Array(0);
+    const fromY = before ? before.y.slice() : new Float32Array(0);
+    this.move?.movers.forEach((i, k) => {
+      fromX[i] = this.move!.atX[k]!;
+      fromY[i] = this.move!.atY[k]!;
+    });
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.move = null;
-    this.landed = onLand ?? null;
+    this.listeners = listeners;
     this.layout = layout;
     this.zone = zone;
     this.index = null;
     this.preview = [];
     if (!before || before.dot !== layout.dot || before.dpr !== layout.dpr) this.sprites = null;
+    // a new layout of the same stack (a resize) keeps the marks
+    const wasMarked = this.marked;
+    const changed: number[] = [];
+    if (beforeZone.length === zone.length) {
+      for (let i = 0; i < zone.length; i++) if (zone[i] !== beforeZone[i]) changed.push(i);
+    }
+    if (changed.length > 0) this.marked = new Set(changed);
 
     const w = Math.round(layout.width * layout.dpr);
     // tall enough for both while the block below moves; cut to size on landing
@@ -120,57 +159,57 @@ export class FieldRenderer {
     const out = layer();
     const into = layer();
     const quiet = layer();
-    const crossers: number[] = [];
     // places filled before and after, by position and colour
     type Place = { kind: Kind; x: number; y: number };
-    const places = (l: FieldLayout, z: Uint8Array, skip: Set<number>) => {
+    const places = (l: FieldLayout, z: Uint8Array, marked: Set<number>, skip: Set<number>) => {
       const map = new Map<string, Place>();
       for (let i = 0; i < l.x.length; i++) {
         if (skip.has(i)) continue;
-        const kind = this.kind(z, i);
+        const kind = this.kind(z, i, marked);
         const [x, y] = [l.x[i]!, l.y[i]!];
         map.set(`${kind} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`, { kind, x, y });
       }
       return map;
     };
-    // dots that cross, and those over the line that are pushed along their row
+    const crossers = changed;
+    const crossing = new Set(crossers);
     const height = THICK * (layout.pitch / layout.dpr);
-    const band = (l: FieldLayout, i: number) => Math.floor((l.y[i]! - l.overTop) / height);
+    const band = (y: number) => Math.floor((y - layout.overTop) / height);
+    const pushed: number[] = [];
     for (let i = 0; i < layout.x.length; i++) {
-      const kind = this.kind(zone, i);
-      const pushed =
-        kind === "over" &&
-        before.x[i] !== layout.x[i] &&
-        band(before, i) === band(layout, i) &&
-        before.pitch === layout.pitch;
-      if (kind !== this.kind(beforeZone, i) || pushed) crossers.push(i);
+      if (
+        zone[i] === ZONE.over &&
+        !crossing.has(i) &&
+        fromX[i] !== layout.x[i] &&
+        band(fromY[i]!) === band(layout.y[i]!) &&
+        before.pitch === layout.pitch
+      ) {
+        pushed.push(i);
+      }
     }
-    const skip = new Set(crossers);
+    const movers = [...crossers, ...pushed];
+    const skip = new Set(movers);
     for (let i = 0; i < layout.x.length; i++) {
       if (zone[i] !== ZONE.unscored) continue;
       skip.add(i);
       this.stamp(quiet, "quiet", layout.x[i]!, layout.y[i]!);
     }
-    const were = places(before, beforeZone, skip);
-    const are = places(layout, zone, skip);
+    const were = places(before, beforeZone, wasMarked, skip);
+    const are = places(layout, zone, this.marked, skip);
     for (const [key, at] of are) this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y);
     for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y);
 
     // the wave: nearest the line leaves first; those already over make way at once
-    const short = (i: number) => Math.max(0, layout.lineX - before.x[i]!);
-    const far = Math.max(1, ...crossers.map(short));
-    const leaving = (i: number) => Math.max(0, before.x[i]! - layout.lineX);
-    const wide = Math.max(1, ...crossers.map(leaving));
+    const away = crossers.map((i) => Math.abs(fromX[i]! - layout.lineX));
+    const far = away.reduce((a, b) => Math.max(a, b), 1);
     this.move = {
-      crossers,
-      delays: crossers.map((i) =>
-        // coming back, the innermost leaves first
-        beforeZone[i] === ZONE.over && zone[i] !== ZONE.over
-          ? (WAVE_MS * leaving(i)) / wide
-          : (WAVE_MS * short(i)) / far,
-      ),
-      fromX: before.x,
-      fromY: before.y,
+      movers,
+      crossing: crossers.length,
+      delays: movers.map((_, k) => (k < crossers.length ? (WAVE_MS * away[k]!) / far : 0)),
+      atX: Float32Array.from(movers, (i) => fromX[i]!),
+      atY: Float32Array.from(movers, (i) => fromY[i]!),
+      fromX,
+      fromY,
       stay: stay.canvas,
       out: out.canvas,
       into: into.canvas,
@@ -178,6 +217,7 @@ export class FieldRenderer {
       rise: (before.main - layout.main) * layout.dpr,
       startedAt: performance.now(),
     };
+    this.listeners.onProgress?.(0);
     this.paint(0);
     this.frame = requestAnimationFrame(this.step);
   }
@@ -212,16 +252,17 @@ export class FieldRenderer {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.move = null;
-    this.landed = null;
+    this.listeners = {};
   }
 
   private finish() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.move = null;
-    const done = this.landed;
-    this.landed = null;
-    done?.();
+    const { onProgress, onLand } = this.listeners;
+    this.listeners = {};
+    onProgress?.(1);
+    onLand?.();
   }
 
   private readonly step = (time: number) => {
@@ -236,8 +277,11 @@ export class FieldRenderer {
     this.frame = requestAnimationFrame(this.step);
   };
 
-  private kind(zone: Uint8Array, i: number): "short" | "over" | "quiet" {
-    return zone[i] === ZONE.unscored ? "quiet" : zone[i] === ZONE.over ? "over" : "short";
+  private kind(zone: Uint8Array, i: number, marked: Set<number>): Kind {
+    if (zone[i] === ZONE.unscored) return "quiet";
+    const over = zone[i] === ZONE.over;
+    if (marked.has(i)) return over ? "newOver" : "newShort";
+    return over ? "over" : "short";
   }
 
   /** One sprite per colour at exactly the dot's size in device pixels. */
@@ -263,9 +307,14 @@ export class FieldRenderer {
       over: this.sprite(colors.over, dot),
       quiet: this.sprite(colors.quiet, dot),
       would: this.sprite(colors.over, dot, true),
+      newOver: this.sprite(colors.newOver, dot),
+      newShort: this.sprite(colors.newShort, dot),
+      flying: this.sprite(colors.over, Math.round(dot * SWELL)),
     };
     // whole device pixels, so every dot has the same edge
-    ctx.drawImage(this.sprites[kind], Math.round(x * dpr - dot / 2), Math.round(y * dpr - dot / 2));
+    const sprite = this.sprites[kind];
+    const half = sprite.width / 2;
+    ctx.drawImage(sprite, Math.round(x * dpr - half), Math.round(y * dpr - half));
   }
 
   private paint(elapsed: number) {
@@ -280,16 +329,35 @@ export class FieldRenderer {
     ctx.drawImage(move.into, 0, 0);
     ctx.globalAlpha = 1;
     const { x, y, lineX } = layout!;
-    move.crossers.forEach((i, k) => {
-      const t = ease(clamp((elapsed - move.delays[k]!) / TRAVEL_MS));
+    const lift = LIFT[layout!.mode];
+    let arrived = 0;
+    // those making way first, so that the stream flies over them
+    for (let k = move.movers.length - 1; k >= 0; k--) {
+      const i = move.movers[k]!;
+      const raw = clamp((elapsed - move.delays[k]!) / TRAVEL_MS);
+      const t = ease(raw);
       const [fx, fy, tx, ty] = [move.fromX[i]!, move.fromY[i]!, x[i]!, y[i]!];
-      // the bend is on the far side of the line, where there are no words
-      const [bx, by] = tx > fx ? [tx, fy] : [fx, ty];
-      const u = 1 - t;
-      const atX = u * u * fx + 2 * u * t * bx + t * t * tx;
-      const atY = u * u * fy + 2 * u * t * by + t * t * ty;
-      this.stamp(ctx, atX > lineX ? "over" : "short", atX, atY);
-    });
+      const crosses = k < move.crossing;
+      let atX = fx + (tx - fx) * t;
+      let atY = fy + (ty - fy) * t;
+      if (crosses) {
+        // one path over the line: up and through at the same place for all
+        atX = bezier(fx, lineX, lineX, tx, t);
+        atY = bezier(fy, fy - lift, ty - lift, ty, t);
+        if (raw === 1) arrived++;
+      }
+      move.atX[k] = atX;
+      move.atY[k] = atY;
+      // waiting dots still look as they did; flying ones are in the accent
+      let kind = this.kind(this.zone, i, this.marked);
+      if (crosses && raw < 1) {
+        kind = raw > 0 ? "flying" : this.zone[i] === ZONE.over ? "short" : "over";
+      }
+      this.stamp(ctx, kind, atX, atY);
+    }
+    this.listeners.onProgress?.(
+      move.crossing ? arrived / move.crossing : clamp(elapsed / DURATION_MS),
+    );
   }
 
   private draw() {
@@ -300,7 +368,8 @@ export class FieldRenderer {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const would = new Set(this.preview);
     for (let i = 0; i < layout.x.length; i++) {
-      this.stamp(ctx, would.has(i) ? "would" : this.kind(this.zone, i), layout.x[i]!, layout.y[i]!);
+      const kind = would.has(i) ? "would" : this.kind(this.zone, i, this.marked);
+      this.stamp(ctx, kind, layout.x[i]!, layout.y[i]!);
     }
     for (let k = 0; k < this.preview.length; k++) {
       const at = layout.overSlot(k);

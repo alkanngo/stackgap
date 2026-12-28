@@ -11,7 +11,7 @@ import { jobPath } from "./ad-sheet";
 const PAGE = 30;
 
 /** One ad as a link: title, company and how much of it the stack covers. */
-export function AdLink({ ad }: { ad: AdLine }) {
+export function AdLink({ ad, fresh = false }: { ad: AdLine; fresh?: boolean }) {
   return (
     <Link
       href={jobPath(ad.id)}
@@ -20,12 +20,15 @@ export function AdLink({ ad }: { ad: AdLine }) {
       className="group flex min-h-12 items-baseline gap-2 py-1.5"
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold group-hover:underline">
+        <span className="line-clamp-2 text-xs leading-tight font-semibold group-hover:underline sm:line-clamp-1 sm:text-sm">
           {ad.title}
         </span>
-        <span className="block truncate text-xs text-ink-3">{ad.company}</span>
+        <span className="block truncate text-xs text-ink-3">
+          {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
+          {ad.company}
+        </span>
       </span>
-      <span className="shrink-0 text-sm text-ink-2">
+      <span className="shrink-0 text-sm text-ink-2 max-sm:sr-only">
         {ad.percent === null ? "No score" : formatPercent(ad.percent)}
       </span>
     </Link>

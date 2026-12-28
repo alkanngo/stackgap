@@ -37,6 +37,8 @@ function readColors(): FieldColors {
     quiet: v("--dot-quiet"),
     ink: v("--ink"),
     surface: v("--surface"),
+    newOver: v("--dot-new"),
+    newShort: v("--ink"),
   };
 }
 
@@ -54,6 +56,8 @@ export type FieldCanvasProps = {
   onLayout: (layout: FieldLayout) => void;
   /** The dots of `model` have arrived. */
   onLand: (model: FieldModel) => void;
+  /** While they are on their way: the share of the crossing ones that have arrived. */
+  onProgress: (model: FieldModel, share: number) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
   covered: boolean;
   describe: (ad: number) => React.ReactNode;
@@ -71,6 +75,7 @@ export function FieldCanvas({
   onGroup,
   onLayout,
   onLand,
+  onProgress,
   covered,
   describe,
   preview,
@@ -123,12 +128,29 @@ export function FieldCanvas({
     if (!box || !renderer.current) return;
     // those already over the line keep their places, so the new ones arrive beside them
     const before = renderer.current.current;
-    const next = layoutField(model, box, before?.width === box.width ? before : null);
-    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setOwnLayout(next);
-    onLayout(next);
-    renderer.current.setLayout(next, model.zone, animate, () => onLand(model));
-  }, [box, model, onLayout, onLand]);
+    let timer = 0;
+    const show = () => {
+      const next = layoutField(model, box, before?.width === box.width ? before : null);
+      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setOwnLayout(next);
+      onLayout(next);
+      const element = host.current!;
+      const landed = () => {
+        element.dataset.flight = "landed";
+        onLand(model);
+      };
+      element.dataset.flight = "flying";
+      renderer.current!.setLayout(next, model.zone, animate, {
+        onProgress: (share) => onProgress(model, share),
+        // on the first paint the words follow in a task of their own
+        onLand: before ? landed : () => (timer = window.setTimeout(landed)),
+      });
+    };
+    // the first paint is heavy: scoring, placing and drawing get a task each
+    if (before) show();
+    else timer = window.setTimeout(show);
+    return () => clearTimeout(timer);
+  }, [box, model, onLayout, onLand, onProgress]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
@@ -152,7 +174,8 @@ export function FieldCanvas({
         aria-roledescription="dot field"
         aria-label={label}
         aria-describedby={help}
-        className="absolute inset-0 cursor-crosshair touch-manipulation focus-visible:outline-offset-4"
+        // focus is two level bars, above and below: an outline would draw two more upright rules
+        className="absolute inset-0 cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_3px_0_var(--ink),inset_0_-3px_0_var(--ink)] focus-visible:outline-none"
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
@@ -218,8 +241,11 @@ export function FieldCanvas({
           style={{
             left: Math.min(Math.max(0, layout!.x[tip]! - 128), layout!.width - 256),
             top: layout!.y[tip],
+            // under the dot near the top, where above it would cover the totals
             transform:
-              layout!.y[tip]! > 120 ? "translateY(calc(-100% - 14px))" : "translateY(14px)",
+              layout!.y[tip]! > (layout!.mode === "wide" ? 340 : 240)
+                ? "translateY(calc(-100% - 14px))"
+                : "translateY(14px)",
           }}
         >
           {describe(tip)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { layoutField, LINE_AT, THICK, type Mode } from "./layout";
+import { layoutField, MODES, THICK, type Mode } from "./layout";
 import { restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -86,7 +86,7 @@ describe.each(screens)("layout at $name", (screen) => {
         if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(layout.main);
         else {
           expect(layout.y[i]).toBeLessThan(layout.main);
-          expect(layout.x[i]! > width * LINE_AT).toBe(model.zone[i] === ZONE.over);
+          expect(layout.x[i]! > width * MODES[screen.mode].line).toBe(model.zone[i] === ZONE.over);
         }
       }
     }

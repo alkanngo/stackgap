@@ -9,20 +9,18 @@
  */
 import { restGroups, type FieldModel } from "./model";
 
-/** Where the rule sits, as a share of the width. */
-export const LINE_AT = 0.7;
-
 /** Dot rows in one bar, and in the first band of the block over the line. */
 export const THICK = 5;
 
 /**
- * The three compositions, by viewport: the pitch is `cols` dots across the short
- * side. `.field` in globals.css repeats these to place words before any dot.
+ * The three compositions, by viewport: where the line stands as a share of the
+ * width, and the pitch as `cols` dots across the short side. `.field` in globals.css repeats these to place words before any dot.
  */
 export const MODES = {
-  phone: { cols: 40, maxPitch: 9 },
-  tablet: { cols: 60, maxPitch: 9 },
-  wide: { cols: 84, maxPitch: 10 },
+  // on a phone the line stands further left, to leave room for titles over it
+  phone: { line: 0.58, cols: 48, maxPitch: 9 },
+  tablet: { line: 0.7, cols: 60, maxPitch: 9 },
+  wide: { line: 0.7, cols: 84, maxPitch: 10 },
 } as const;
 
 export type Mode = keyof typeof MODES;
@@ -33,7 +31,7 @@ export const TABLET_FROM = 640;
 /** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
 const PLACES = {
   /** Words and controls sit beside the bars: captions are inline. */
-  wide: { rows: 188, row: 56, barTop: 0, restGap: 10, restTop: 440, quietHead: 40 },
+  wide: { rows: 196, row: 56, barTop: 0, restGap: 10, restTop: 440, quietHead: 40 },
   /** Captions above each bar. */
   stacked: { rows: 148, row: null, barTop: 48, restGap: 10, restTop: 190, quietHead: 64 },
 } as const;
@@ -125,7 +123,7 @@ export function layoutField(
   const g = PLACES[mode === "wide" ? "wide" : "stacked"];
   const rest = restGroups(model);
   const snap = (v: number) => Math.round(v * dpr) / dpr;
-  const lineX = snap(width * LINE_AT);
+  const lineX = snap(width * MODES[mode].line);
   const gap = snap(mode === "wide" ? 10 : 6);
   const right = lineX - gap;
   const overLeft = lineX + gap;
