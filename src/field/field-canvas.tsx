@@ -38,7 +38,7 @@ function readColors(): FieldColors {
     ink: v("--ink"),
     surface: v("--surface"),
     newOver: v("--dot-new"),
-    newShort: v("--ink"),
+    far: v("--dot-far"),
   };
 }
 
@@ -63,8 +63,6 @@ export type FieldCanvasProps = {
   /** True while a sheet covers the field, so that the small note is not shown. */
   covered: boolean;
   describe: (ad: number) => React.ReactNode;
-  /** Ads that the skill under the pointer would move. */
-  preview: number[];
 };
 
 /** The dots. It fills its parent; everything written is the parent's business. */
@@ -81,7 +79,6 @@ export function FieldCanvas({
   covered,
   wordsBottom,
   describe,
-  preview,
 }: FieldCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -164,7 +161,6 @@ export function FieldCanvas({
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
   useEffect(() => renderer.current?.setSelected(marked), [marked, layout]);
-  useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   const at = (e: React.PointerEvent | React.MouseEvent) => {
     const rect = host.current!.getBoundingClientRect();

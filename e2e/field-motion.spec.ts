@@ -3,10 +3,12 @@ import { expect, test } from "./fixtures";
 
 const over = (page: Page) => page.locator('main p [data-metric="stack.over"]');
 const rows = (page: Page) =>
-  page.getByRole("list", { name: "Skills that move ads over the line" }).getByRole("button");
+  page
+    .getByRole("list", { name: "Skills that move ads over the line" })
+    .getByRole("button", { name: /^Add / });
 const chips = (page: Page) => page.getByRole("list", { name: "Skills counted as yours" });
 const dots = (page: Page) => page.getByRole("application");
-const delta = (page: Page) => page.getByTestId("delta");
+const delta = (page: Page) => page.getByTestId("done");
 const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
 
@@ -17,7 +19,11 @@ async function open(page: Page) {
 
 const count = async (page: Page) => Number(await over(page).getAttribute("data-value"));
 const gain = async (page: Page) =>
-  Number(await rows(page).first().locator("[data-metric]").getAttribute("data-value"));
+  Number(
+    await page
+      .locator('.field-row[data-slot="0"] [data-metric="stack.moved"]')
+      .getAttribute("data-value"),
+  );
 
 /** Clicks the first row and reads, frame by frame, what is on screen until the dots land. */
 const watchFirstRow = (page: Page) =>
@@ -72,13 +78,15 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   expect(seen.totals.length).toBeGreaterThan(2);
   await expect(over(page)).toHaveAttribute("data-value", String(before + added));
   await expect(over(page)).toHaveText((before + added).toLocaleString("en-US"));
-  await expect(delta(page)).toHaveText(`+${added.toLocaleString("en-US")}`);
+  await expect(delta(page)).toContainText(
+    `added: ${added.toLocaleString("en-US")} ads crossed the line`,
+  );
   await expect(fresh(page).first()).toBeVisible();
 
   // and backwards
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-  await expect(delta(page)).toHaveText(`−${added.toLocaleString("en-US")}`);
+  await expect(delta(page)).toContainText(`${added.toLocaleString("en-US")} ads fell back`);
   await expect(over(page)).toHaveText(before.toLocaleString("en-US"));
   await expect(fresh(page)).toHaveCount(0);
 });
@@ -104,13 +112,13 @@ test("with reduced motion the final state and the difference are there at once",
   await rows(page).first().click();
   expect(await count(page)).toBe(before + added);
   expect(await dots(page).getAttribute("data-flight")).toBe("landed");
-  expect(await delta(page).textContent()).toBe(`+${added.toLocaleString("en-US")}`);
+  expect(await delta(page).textContent()).toContain(`${added.toLocaleString("en-US")} ads crossed`);
 });
 
 test("rows line up, say their sentence, and explain shared ads", async ({ page }) => {
   await open(page);
   await expect(page.getByText("Each dot is one live ad.")).toBeVisible();
-  await expect(rows(page).first()).toHaveText(/^Learn .+\+[\d,]+ ads$/);
+  await expect(rows(page).first()).toHaveText(/^Add /);
   const boxes = await Promise.all((await rows(page).all()).map((row) => row.boundingBox()));
   expect(new Set(boxes.map((box) => `${box!.x} ${box!.width}`)).size).toBe(1);
   await expect(
@@ -236,14 +244,16 @@ test.describe("on a phone, at its worst", () => {
       await open(page);
       // a finger where the row is: nothing may scroll to make room, unlike a locator's tap
       const row = (await rows(page)
-        .filter({ hasText: /Learn Python/ })
+        .filter({ hasText: /Add Python/ })
         .boundingBox())!;
       expect(row.y + row.height).toBeLessThan(844);
       // the header keeps to one row
       expect((await page.locator("header").first().boundingBox())!.height).toBeLessThan(64);
+      // these rows arrived with the data: a tap is taken once they have been there a moment
+      await page.waitForTimeout(600);
       await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
       await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-      await expect(delta(page)).toHaveText("+70");
+      await expect(delta(page)).toContainText("70 ads crossed");
 
       const tops = await chips(page)
         .getByRole("button")
@@ -269,4 +279,70 @@ test.describe("on a phone, at its worst", () => {
       }
     });
   }
+});
+
+test.describe("the first five seconds", () => {
+  test("says it is an example, and starting with one's own empties it and takes the focus", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Ads you match move over the line/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Example, not yours" })).toBeVisible();
+    await page.getByRole("button", { name: "Start with mine" }).click();
+    await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Add a skill you know" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Your skills", exact: true })).toBeVisible();
+  });
+});
+
+test("a row adds its skill, and a link of its own lists the ads it would move", async ({
+  page,
+}) => {
+  await open(page);
+  const promised = await gain(page);
+  const chipsBefore = await chips(page).getByRole("button").count();
+  await page
+    .locator('.field-row[data-slot="0"]')
+    .getByRole("button", { name: /^See the / })
+    .click();
+  const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
+  await expect(dialog.getByRole("link").first()).toBeVisible();
+  const more = dialog.getByRole("button", { name: "Show more" });
+  while (await more.count()) await more.click();
+  await expect(dialog.getByRole("link")).toHaveCount(promised);
+  await page.keyboard.press("Escape");
+  await expect(chips(page).getByRole("button")).toHaveCount(chipsBefore);
+});
+
+test("what was done is said where it was done, with a way back", async ({ page }) => {
+  await open(page);
+  const before = await count(page);
+  const name = (await rows(page).first().locator("span").first().textContent())!.slice(4);
+  await rows(page).first().click();
+  const said = page.getByRole("status").filter({ hasText: `${name} added` });
+  await expect(said).toBeInViewport();
+  await said.getByRole("button", { name: "Undo" }).click();
+  await expect(over(page)).toHaveAttribute("data-value", String(before));
+});
+
+test("a tap on rows that have just changed places is ignored", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  const count0 = await chips(page).getByRole("button").count();
+  // two clicks in one go: the second lands on a row that has only just arrived there
+  await page.evaluate(async () => {
+    const click = () =>
+      document
+        .querySelector('.field-row[data-slot="0"] .field-pill')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    click();
+    await new Promise((done) => setTimeout(done, 100));
+    click();
+  });
+  await expect(chips(page).getByRole("button")).toHaveCount(count0 + 1);
+  await page.waitForTimeout(600);
+  await rows(page).first().click();
+  await expect(chips(page).getByRole("button")).toHaveCount(count0 + 2);
 });

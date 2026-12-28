@@ -9,6 +9,8 @@ export type AdLine = {
   company: string;
   /** Whole percent, or null without a score. */
   percent: number | null;
+  /** How many of the ad's skills are owned, and how many it asks for; null without a score. */
+  skills: { matched: number; asked: number } | null;
 };
 
 export type SkillName = { slug: string; name: string };
@@ -39,11 +41,18 @@ export type FieldSummary = {
 };
 
 export function adLine(payload: FieldPayload, model: FieldModel, ad: number): AdLine {
+  const scored = model.zone[ad] !== ZONE.unscored;
+  let matched = 0;
+  const [from, to] = [payload.offsets[ad]!, payload.offsets[ad + 1]!];
+  for (let k = from; k < to; k++) {
+    if (model.owned.includes(payload.skills[payload.skillIndexes[k]!]!.slug)) matched++;
+  }
   return {
     id: payload.ids[ad]!,
     title: payload.titles[ad]!,
     company: payload.companies[ad]!,
-    percent: model.zone[ad] === ZONE.unscored ? null : percent(model, ad),
+    percent: scored ? percent(model, ad) : null,
+    skills: scored ? { matched, asked: to - from } : null,
   };
 }
 
@@ -57,6 +66,20 @@ export function fieldModel(payload: FieldPayload, skills: Iterable<string>): Fie
 }
 
 export const BEST_SHOWN = 14;
+
+/** The first `n` ads over the line, the same title of the same company only once. */
+export function bestAds(payload: FieldPayload, model: FieldModel, n: number): number[] {
+  const seen = new Set<string>();
+  const best: number[] = [];
+  for (const ad of model.over) {
+    if (best.length >= n) break;
+    const key = `${payload.companies[ad]}\n${payload.titles[ad]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    best.push(ad);
+  }
+  return best;
+}
 
 export function summarize(payload: FieldPayload, model: FieldModel): FieldSummary {
   const rest = restGroups(model);
@@ -76,6 +99,6 @@ export function summarize(payload: FieldPayload, model: FieldModel): FieldSummar
     })),
     rest: { one: rest.one.length, two: rest.two.length, more: rest.more.length },
     steps: stepCounts(model),
-    best: model.over.slice(0, BEST_SHOWN).map((ad) => adLine(payload, model, ad)),
+    best: bestAds(payload, model, BEST_SHOWN).map((ad) => adLine(payload, model, ad)),
   };
 }

@@ -6,27 +6,28 @@ export type FieldColors = {
   short: string;
   over: string;
   quiet: string;
+  /** Short by more than one change. */
+  far: string;
   ink: string;
   surface: string;
-  /** Ads that have just crossed, over the line and back short of it. */
+  /** Ads that have just crossed the line. */
   newOver: string;
-  newShort: string;
 };
 
 /*
  * A change of layout: the ads that cross the line fly over it in a staggered
  * stream, nearest the line first, larger and in the accent while in the air.
- * They keep a stronger tone until the next change. Those already over make way
- * along their rows; everything else stays or dissolves.
+ * Those that reach it keep a deeper tone until the next change. Those already over
+ * close any gaps along their rows; everything else stays or dissolves.
  */
-const WAVE_MS = 360;
-const TRAVEL_MS = 460;
+const WAVE_MS = 540;
+const TRAVEL_MS = 580;
 export const DURATION_MS = WAVE_MS + TRAVEL_MS;
 const OUT_START = 80;
 const OUT_MS = 300;
-const IN_START = 520;
+const IN_START = 760;
 /** How high the stream arcs where there is air above it, and how much larger its dots are. */
-const LIFT = { wide: 24, tablet: 6, phone: 14 };
+const LIFT = { wide: 64, tablet: 32, phone: 32 };
 const SWELL = 1.6;
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
@@ -36,7 +37,7 @@ const bezier = (a: number, b: number, c: number, d: number, t: number) => {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
-type Kind = "short" | "over" | "quiet" | "would" | "newOver" | "newShort" | "flying";
+type Kind = "short" | "far" | "over" | "quiet" | "newOver" | "flying";
 
 export type Listeners = {
   /** The share of the flying dots that have arrived, from 0 to 1. */
@@ -77,7 +78,6 @@ export class FieldRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private layout: FieldLayout | null = null;
   private zone: Uint8Array = new Uint8Array(0);
-  private preview: number[] = [];
   private selected = -1;
   private colors: FieldColors | null = null;
   /** Stamps for the small and for the larger dots. */
@@ -130,7 +130,6 @@ export class FieldRenderer {
     this.layout = layout;
     this.zone = zone;
     this.index = null;
-    this.preview = [];
     if (!before || before.dot !== layout.dot || before.bigDot !== layout.bigDot)
       this.sprites = null;
     // a new layout of the same stack (a resize) keeps the marks
@@ -170,7 +169,7 @@ export class FieldRenderer {
       const map = new Map<string, Place>();
       for (let i = 0; i < l.x.length; i++) {
         if (skip.has(i)) continue;
-        const kind = this.kind(z, i, marked);
+        const kind = this.kind(l, z, i, marked);
         const [x, y, big] = [l.x[i]!, l.y[i]!, l.big[i]!];
         const key = `${kind} ${big} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`;
         map.set(key, { kind, x, y, big });
@@ -249,13 +248,6 @@ export class FieldRenderer {
     if (!this.move) this.draw();
   }
 
-  /** Outlines the ads that would cross, and their places over the line. */
-  setPreview(ads: number[]) {
-    if (ads.length === this.preview.length && ads.every((i, k) => i === this.preview[k])) return;
-    this.preview = ads;
-    if (!this.move) this.draw();
-  }
-
   /** The layout on screen. */
   get current() {
     return this.layout;
@@ -300,38 +292,33 @@ export class FieldRenderer {
     this.frame = requestAnimationFrame(this.step);
   };
 
-  private kind(zone: Uint8Array, i: number, marked: Set<number>): Kind {
+  private kind(layout: FieldLayout, zone: Uint8Array, i: number, marked: Set<number>): Kind {
     if (zone[i] === ZONE.unscored) return "quiet";
-    const over = zone[i] === ZONE.over;
-    if (marked.has(i)) return over ? "newOver" : "newShort";
-    return over ? "over" : "short";
+    if (zone[i] === ZONE.over) return marked.has(i) ? "newOver" : "over";
+    return layout.far[i] ? "far" : "short";
   }
 
   /** One sprite per colour at exactly the dot's size in device pixels. */
-  private sprite(color: string, px: number, hollow = false) {
+  private sprite(color: string, px: number) {
     const sprite = document.createElement("canvas");
     sprite.width = sprite.height = px;
     const c = sprite.getContext("2d")!;
-    c.fillStyle = c.strokeStyle = color;
-    const line = Math.max(1, Math.round(px * 0.22));
-    c.lineWidth = line;
+    c.fillStyle = color;
     c.beginPath();
-    c.arc(px / 2, px / 2, px / 2 - (hollow ? line / 2 : 0), 0, Math.PI * 2);
-    if (hollow) c.stroke();
-    else c.fill();
+    c.arc(px / 2, px / 2, px / 2, 0, Math.PI * 2);
+    c.fill();
     return sprite;
   }
 
   private stamp(ctx: CanvasRenderingContext2D, kind: Kind, x: number, y: number, big: number) {
-    const { dot, bigDot, dpr } = this.layout!;
+    const { dot, bigDot, dotFar, dpr } = this.layout!;
     const colors = this.colors!;
     this.sprites ??= [dot, bigDot].map((px) => ({
       short: this.sprite(colors.short, px),
       over: this.sprite(colors.over, px),
       quiet: this.sprite(colors.quiet, px),
-      would: this.sprite(colors.over, px, true),
+      far: this.sprite(colors.far, Math.min(px, dotFar)),
       newOver: this.sprite(colors.newOver, px),
-      newShort: this.sprite(colors.newShort, px),
       // in the air every dot is one of those that move
       flying: this.sprite(colors.over, Math.round(bigDot * SWELL)),
     }));
@@ -388,7 +375,7 @@ export class FieldRenderer {
       move.atX[k] = atX;
       move.atY[k] = atY;
       // waiting dots still look as they did; flying ones are in the accent
-      let kind = this.kind(this.zone, i, this.marked);
+      let kind = this.kind(layout!, this.zone, i, this.marked);
       if (crosses && raw < 1) {
         kind = raw > 0 ? "flying" : this.zone[i] === ZONE.over ? "short" : "over";
       }
@@ -406,21 +393,16 @@ export class FieldRenderer {
     const h = Math.round(layout.height * layout.dpr);
     if (this.canvas.height !== h) this.canvas.height = h;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const would = new Set(this.preview);
     // the whole field at once: one path per colour costs far less than a stamp per dot
     const paths = new Map<keyof FieldColors, Path2D>();
     const { dpr } = layout;
     for (let i = 0; i < layout.x.length; i++) {
       const big = layout.big[i]!;
-      if (would.has(i)) {
-        this.stamp(ctx, "would", layout.x[i]!, layout.y[i]!, big);
-        continue;
-      }
-      const kind = this.kind(this.zone, i, this.marked) as keyof FieldColors;
+      const kind = this.kind(layout, this.zone, i, this.marked) as keyof FieldColors;
       let path = paths.get(kind);
       if (!path) paths.set(kind, (path = new Path2D()));
       // on the same whole device pixels as the sprites
-      const dot = big ? layout.bigDot : layout.dot;
+      const dot = kind === "far" ? layout.dotFar : big ? layout.bigDot : layout.dot;
       const x = Math.round(layout.x[i]! * dpr - dot / 2) + dot / 2;
       const y = Math.round(layout.y[i]! * dpr - dot / 2) + dot / 2;
       path.moveTo(x + dot / 2, y);
@@ -429,10 +411,6 @@ export class FieldRenderer {
     for (const [kind, path] of paths) {
       ctx.fillStyle = colors[kind];
       ctx.fill(path);
-    }
-    for (let k = 0; k < this.preview.length; k++) {
-      const at = layout.overSlot(k);
-      this.stamp(ctx, "would", at.x, at.y, 1);
     }
     if (this.selected >= 0 && this.selected < layout.x.length) {
       const dot = layout.big[this.selected] ? layout.bigDot : layout.dot;

@@ -19,6 +19,7 @@
   --dot-short: #7b848b;
   --dot-quiet: #aab1b6;
   --dot-new: #6d1c00; /* just crossed: deeper than the rest over the line */
+  --dot-far: #979fa5; /* more than one change from the line: calmer */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +37,7 @@
     --dot-short: #78828a;
     --dot-quiet: #596168;
     --dot-new: #ffd9c4;
+    --dot-far: #5d656c;
   }
 }
 
@@ -212,6 +214,7 @@
   }
   .field-how {
     position: absolute;
+    max-width: var(--side);
     right: calc(100% - var(--side));
     top: calc(var(--head) - 68px);
   }
@@ -239,8 +242,11 @@
   .field-row:has(.field-pill:hover)::before {
     border-color: var(--ink);
   }
-  .field-pill {
+  /* a row's two actions: adding the skill, and reading its ads */
+  .field-words {
     position: relative;
+    display: flex;
+    align-items: stretch;
     width: 100%;
   }
   .field-caption {
@@ -398,6 +404,7 @@
     }
     .field-how {
       top: calc(var(--head) - 56px);
+      max-width: 34rem;
     }
     .field-row {
       left: max(22rem, calc(var(--side) - 30rem));
@@ -406,7 +413,7 @@
       height: calc(5 * var(--px, var(--p)));
     }
     /* all as wide: they end where the longest bar of dots begins */
-    .field-pill {
+    .field-words {
       width: calc(100% - var(--bar) * var(--px, var(--p)) - 8px);
       height: 100%;
     }
@@ -424,7 +431,8 @@
       top: calc(var(--head) + 4px);
       height: calc(var(--row) - 8px);
     }
-    .field-pill {
+    .field-words {
+      flex-direction: column;
       width: calc(100% - var(--barw) - 8px);
       height: 100%;
     }

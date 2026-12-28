@@ -25,11 +25,21 @@ export function AdLink({ ad, fresh = false }: { ad: AdLine; fresh?: boolean }) {
         </span>
         <span className="block truncate text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
+          {ad.skills && (
+            <span className="sm:hidden">
+              {ad.skills.matched} of {ad.skills.asked} ·{" "}
+            </span>
+          )}
           {ad.company}
         </span>
       </span>
-      <span className="shrink-0 text-sm text-ink-2 max-sm:sr-only">
+      <span className="shrink-0 text-right text-sm leading-tight text-ink-2 max-sm:sr-only">
         {ad.percent === null ? "No score" : formatPercent(ad.percent)}
+        {ad.skills && (
+          <span className="block text-xs text-ink-3">
+            {ad.skills.matched} of {ad.skills.asked}
+          </span>
+        )}
       </span>
     </Link>
   );
