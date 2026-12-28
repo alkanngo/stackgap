@@ -49,8 +49,8 @@ describe("a month without data", () => {
     // Five months, so their centres are at 10, 30, 50, 70 and 90: nothing is drawn at 50.
     expect(paths.map((p) => p.getAttribute("d")!.match(/[ML][\d.]+/g))).toEqual([
       ["M10", "L30"],
-      // The incomplete months are one yearly mean, flat to the ends of their run.
-      ["M70", "L80", "L90"],
+      // The incomplete months are an area from zero, one step each, edge to edge.
+      ["M60", "L60", "L80", "L80", "L100", "L100"],
     ]);
   });
 
@@ -125,5 +125,21 @@ describe("the head of the page and the month shown", () => {
     expect(screen.getByTestId("month-role").textContent).toBe("A month of the history");
     expect(screen.getByRole("heading", { name: "Feb 2020" })).toBeTruthy();
     expect(container.querySelector("[data-cursor]")).not.toBeNull();
+  });
+
+  it("adds and undoes from the comparison where it stands", () => {
+    view({
+      ...complete,
+      movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
+    });
+    const replace = vi.spyOn(window.history, "replaceState");
+    const button = screen.getByRole("button", { name: "Go In chart · Undo" });
+    expect(button.textContent).toContain("In chart · Undo");
+    expect(screen.getByRole("link", { name: "See in chart" }).getAttribute("href")).toBe(
+      "#timeline",
+    );
+    fireEvent.click(button);
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
+    replace.mockRestore();
   });
 });

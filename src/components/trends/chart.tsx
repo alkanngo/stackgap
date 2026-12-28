@@ -12,7 +12,10 @@ import {
   shareAt,
   spans,
   spread,
-  yearlyMeans,
+  floorArea,
+  floorArrows,
+  MAX_AREAS,
+  yearlyFloors,
   type Month,
   type Series,
 } from "./model";
@@ -20,10 +23,13 @@ import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
 
+/** The pooled share of a complete period, written on the chart when it shows one skill. */
+export type PeriodShare = { from: string; to: string; share: number };
+
 /** Smallest distance between two labels of today's shares, as a share of the plot height. */
 const LABEL_GAP = 0.066;
 
-const SPAN_WORD = { ok: "complete", partial: "incomplete", gap: "no data" } as const;
+const SPAN_WORD = { ok: "complete", partial: "↑ at least", gap: "no data" } as const;
 
 /**
  * Lines are SVG stretched to the box; everything with a shape or a word is HTML placed in
@@ -37,6 +43,7 @@ export function TrendChart({
   onCursor,
   still,
   picked,
+  periods,
 }: {
   months: readonly Month[];
   range: [number, number];
@@ -47,6 +54,7 @@ export function TrendChart({
   still: ReadonlySet<string>;
   /** Whether the visitor chose the month; until then no month is marked on the plot. */
   picked: boolean;
+  periods: readonly PeriodShare[];
 }) {
   const [focused, setFocused] = useState(false);
   const marked = picked || focused;
@@ -55,7 +63,18 @@ export function TrendChart({
     live,
     ...series.ads.slice(from, to + 1).map((_, i) => shareAt(series, months, from + i) ?? 0),
   ]);
-  const scale = axis(Math.max(0, ...all));
+  // A period's figure stands above its highest month, so it needs room there.
+  const marks = periods.flatMap((p) => {
+    const a = months.findIndex((m) => m.month === p.from);
+    const b = months.findIndex((m) => m.month === p.to);
+    const series = lines[0]?.series;
+    if (!series || a < from || b > to) return [];
+    const high = Math.max(
+      ...months.slice(a, b + 1).map((_, i) => shareAt(series, months, a + i) ?? 0),
+    );
+    return [{ ...p, skill: series.slug, middle: (a + b) / 2, high }];
+  });
+  const scale = axis(Math.max(0, ...all, ...marks.map((m) => m.high * 1.2)));
   const x = (index: number) => ((index - from + 0.5) / n) * 100;
   const y = (share: number) => (1 - share / scale.max) * 100;
   const top = (share: number) => `${y(share)}%`;
@@ -97,7 +116,7 @@ export function TrendChart({
 
   return (
     <div className={styles.chart}>
-      {/* Which months can be compared, above the plot: a thin solid band or a broken one. */}
+      {/* Which months can be compared, above the plot: a thin solid band or a dotted one. */}
       <div
         aria-hidden="true"
         className={styles.plot}
@@ -120,7 +139,7 @@ export function TrendChart({
                 >
                   {SPAN_WORD[s.status]}
                   {s.status === "partial" && (
-                    <span className="hidden @min-[7.5rem]:inline">, minimum</span>
+                    <span className="hidden @min-[10rem]:inline">, ad texts lost</span>
                   )}
                 </span>
               )}
@@ -190,20 +209,81 @@ export function TrendChart({
             className={`${styles.svg} ${still.has(series.slug) ? "" : styles.draw}`}
             data-line={series.slug}
           >
-            {parts.map((part) => (
-              <path
-                key={part.points[0]!.index}
-                className={styles.line}
-                data-status={part.status}
-                stroke={`var(--s${slot})`}
-                d={(part.status === "partial" ? yearlyMeans(part, series, months) : part.points)
-                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                  .join("")
-                  // A single month has no length: a zero-length stroke with round caps is a dot.
-                  .concat(part.points.length === 1 ? "h0.01" : "")}
-              />
-            ))}
+            {parts.map((part) =>
+              part.status === "partial" && drawn.length > MAX_AREAS ? (
+                // A short bar per year with a stroke upwards: at least this, and not a line.
+                <path
+                  key={part.points[0]!.index}
+                  className={styles.floorMark}
+                  data-status="partial"
+                  stroke={`var(--s${slot})`}
+                  d={yearlyFloors(part.points, months)
+                    .map((f) => {
+                      const left = x(f.first - 0.25);
+                      const right = x(f.last + 0.25);
+                      return `M${left} ${y(f.share)}L${right} ${y(f.share)}M${(left + right) / 2} ${y(f.share)}l0 -3`;
+                    })
+                    .join("")}
+                />
+              ) : part.status === "partial" ? (
+                // Only a floor is known: filled from zero, with no line along the top.
+                <path
+                  key={part.points[0]!.index}
+                  className={styles.floor}
+                  data-status="partial"
+                  fill={`var(--s${slot})`}
+                  d={floorArea(part.points, x, y)}
+                />
+              ) : (
+                <path
+                  key={part.points[0]!.index}
+                  className={styles.line}
+                  data-status="ok"
+                  stroke={`var(--s${slot})`}
+                  d={part.points
+                    .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                    .join("")
+                    // A single month has no length: a zero-length stroke with round caps is a dot.
+                    .concat(part.points.length === 1 ? "h0.01" : "")}
+                />
+              ),
+            )}
           </svg>
+        ))}
+        {/* "The true value is above": said on the floors themselves while they are few. */}
+        {drawn.length <= MAX_AREAS &&
+          drawn.flatMap(({ series, slot, segments: parts }) =>
+            parts
+              .filter((part) => part.status === "partial")
+              .flatMap((part) => floorArrows(part.points, months))
+              .map((a) => (
+                <span
+                  key={`${series.slug}-${a.index}`}
+                  data-floor-arrow
+                  className="absolute -translate-x-1/2 -translate-y-full text-base leading-none font-bold"
+                  style={{ left: `${x(a.index)}%`, top: top(a.share), color: `var(--s${slot})` }}
+                >
+                  ↑
+                </span>
+              )),
+          )}
+        {marks.map((m) => (
+          <span
+            key={m.from}
+            data-period={m.from}
+            className="narrow absolute -translate-x-1/2 -translate-y-full pb-1 whitespace-nowrap"
+            style={{ left: `${x(m.middle)}%`, top: top(m.high) }}
+          >
+            <b>
+              <Metric
+                id="trend.period.share"
+                params={{ skill: m.skill, from: m.from, to: m.to }}
+                value={m.share}
+                format={percent}
+              />
+            </b>{" "}
+            avg
+          </span>
         ))}
         {marked && (
           <>
@@ -256,7 +336,7 @@ export function TrendChart({
               className="absolute left-1 flex -translate-y-1/2"
               style={{ top: top(live) }}
             >
-              <Mark slot={slot} size={11} />
+              <Mark slot={slot} size={13} />
             </span>
             {/* The figure sits against its point; the name follows where there is room. */}
             <span

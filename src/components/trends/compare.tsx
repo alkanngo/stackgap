@@ -27,6 +27,7 @@ type Props = {
   slots: ReadonlyMap<string, number>;
   full: boolean;
   onAdd: (slug: string) => void;
+  onRemove: (slug: string) => void;
 };
 
 /**
@@ -34,7 +35,17 @@ type Props = {
  * and fell from the first complete period to the ads open today. The latest complete months are
  * the tick between.
  */
-export function Compare({ comparison, movers, lead, readOn, names, slots, full, onAdd }: Props) {
+export function Compare({
+  comparison,
+  movers,
+  lead,
+  readOn,
+  names,
+  slots,
+  full,
+  onAdd,
+  onRemove,
+}: Props) {
   if (!comparison) {
     return (
       <header className="pt-8 pb-6 md:pt-12">
@@ -75,22 +86,40 @@ export function Compare({ comparison, movers, lead, readOn, names, slots, full, 
         data-lead={isLead || undefined}
         className={`${styles.row} ${isLead ? styles.leadRow : ""}`}
       >
-        <button
-          type="button"
-          disabled={slot !== undefined || full}
-          onClick={() => onAdd(m.slug)}
-          aria-label={slot === undefined ? `Add ${name} to the chart` : `${name} is on the chart`}
-          className={`${styles.name} group flex min-h-11 items-center gap-2 text-left font-semibold`}
-        >
-          {slot === undefined ? (
-            <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
-              +
+        {/* One button for in and out, so that nothing moves and focus stays where it was. */}
+        <span className={`${styles.name} flex flex-wrap items-center gap-x-3`}>
+          <button
+            type="button"
+            disabled={slot === undefined && full}
+            onClick={() => (slot === undefined ? onAdd(m.slug) : onRemove(m.slug))}
+            aria-label={slot === undefined ? `Add ${name} to the chart` : undefined}
+            className="group flex min-h-11 items-center gap-2 text-left font-semibold"
+          >
+            {slot === undefined ? (
+              <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
+                +
+              </span>
+            ) : (
+              <Mark slot={slot} />
+            )}
+            <span>
+              <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>{" "}
+              {slot !== undefined && (
+                <span className="block text-xs font-normal whitespace-nowrap text-ink-2">
+                  In chart · <span className="underline underline-offset-2">Undo</span>
+                </span>
+              )}
             </span>
-          ) : (
-            <Mark slot={slot} />
+          </button>
+          {slot !== undefined && (
+            <a
+              href="#timeline"
+              className="inline-flex min-h-11 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2"
+            >
+              See in chart
+            </a>
           )}
-          <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>
-        </button>
+        </span>
         <span aria-hidden="true" className={styles.track}>
           <span
             className={up ? styles.rose : styles.fell}
