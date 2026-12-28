@@ -1,0 +1,386 @@
+"use client";
+
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef } from "react";
+import { Button } from "@/components/button";
+import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import type { Skill } from "@/contract";
+import { gqlFetch } from "@/graphql/client";
+import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
+import { JobsQuery } from "@/graphql/operations";
+import {
+  EXAMPLE_SKILLS,
+  selectHydrated,
+  selectSkills,
+  useAppSelector,
+  useUndoRedoShortcuts,
+} from "@/simulator";
+import { FilterForm } from "./filter-form";
+import { JobRowItem } from "./job-row";
+import { ParamMetric } from "./metric";
+import { fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
+import {
+  dependsOnSkills,
+  jobsHref,
+  parseParams,
+  toFilter,
+  toSearch,
+  type JobsParams,
+} from "./params";
+import { JobCountsQuery } from "./queries";
+import { SaveNote } from "./save-note";
+import { SavedList } from "./saved-list";
+import { useSavedJobs } from "./use-saved";
+
+const PAGE_SIZE = 20;
+
+export type JobsViewProps = {
+  /** The first page as the server read it, for the filters in `search`. */
+  initial: { search: string; page: JobsPage; counts: Counts } | null;
+  saved: JobRow[];
+  skills: Skill[];
+  countries: string[];
+};
+
+/** The same filter as the server's, with GraphQL's upper-case enum names. */
+function toGraphQLFilter(p: JobsParams): JobFilter {
+  const filter = toFilter(p);
+  return {
+    ...filter,
+    sources: filter.sources?.map((s) => s.toUpperCase()),
+    workplace: filter.workplace?.map((w) => w.toUpperCase()),
+  } as JobFilter;
+}
+
+const listKey = (p: JobsParams) => toSearch({ ...p, view: "all" });
+const sorted = (skills: readonly string[]) => [...skills].sort();
+const EXAMPLE = sorted(EXAMPLE_SKILLS);
+const isExampleStack = (mine: readonly string[]) => mine.join() === EXAMPLE.join();
+
+/** The address changes without a new page from the server; the list asks the API itself. */
+function apply(next: JobsParams) {
+  window.history.pushState(null, "", jobsHref(next));
+}
+
+export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
+  useUndoRedoShortcuts();
+  const search = useSearchParams();
+  const params = useMemo(() => parseParams(new URLSearchParams(search)), [search]);
+  const stack = useAppSelector(selectSkills);
+  const hydrated = useAppSelector(selectHydrated);
+  const mine = useMemo(() => sorted(stack), [stack]);
+  const mineSet = useMemo(() => new Set(mine), [mine]);
+  const savedRows = useSavedJobs(saved).data;
+  const savedView = params.view === "saved";
+
+  return (
+    <main>
+      <Header
+        params={params}
+        initial={initial}
+        mine={mine}
+        savedCount={savedRows.length}
+        hydrated={hydrated}
+      />
+      {savedView ? (
+        <SavedList initial={saved} mine={mineSet} mineList={mine} />
+      ) : (
+        <>
+          <FilterForm params={params} skills={skills} countries={countries} apply={apply} />
+          <Basis mine={mine} skills={skills} />
+          <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
+        </>
+      )}
+    </main>
+  );
+}
+
+function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: string[]) {
+  const filter = toGraphQLFilter(params);
+  const seeded = initial?.search === listKey(params) && isExampleStack(mine);
+  return useQuery({
+    queryKey: ["job-counts", toSearch({ ...params, view: "all", sort: "match" }), mine],
+    queryFn: async ({ signal }) => {
+      const data = await gqlFetch(
+        JobCountsQuery,
+        {
+          filter,
+          overFilter: { ...filter, over: true },
+          shortFilter: { ...filter, over: false },
+          mySkills: mine,
+        },
+        { signal },
+      );
+      return {
+        all: data.all.totalCount,
+        over: data.over.totalCount,
+        short: filter.over ? 0 : data.short.totalCount,
+        mine,
+        params,
+      };
+    },
+    initialData: seeded ? { ...initial.counts, mine, params } : undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many ads pass, split at the line, in the same voice as the Field. */
+function Header({
+  params,
+  initial,
+  mine,
+  savedCount,
+  hydrated,
+}: {
+  params: JobsParams;
+  initial: JobsViewProps["initial"];
+  mine: string[];
+  savedCount: number;
+  hydrated: boolean;
+}) {
+  const counts = useCounts(params, initial, mine);
+  // Numbers for another stack are not shown, not even dimmed.
+  const data = counts.data?.mine.join() === mine.join() ? counts.data : undefined;
+  const countParams = (over?: boolean) => {
+    const filter = toFilter(data!.params);
+    return { ...filter, over: over ?? filter.over, mySkills: data!.mine };
+  };
+  const tab = (view: "all" | "saved", label: React.ReactNode) => (
+    <li>
+      <Link
+        href={jobsHref({ ...params, view })}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          apply({ ...params, view });
+        }}
+        aria-current={params.view === view ? "page" : undefined}
+        className="flex min-h-11 items-center pr-4 text-sm font-semibold text-ink-3 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+      >
+        <span>{label}</span>
+      </Link>
+    </li>
+  );
+  const big = "narrow text-display font-bold";
+  return (
+    <div className="split items-end pt-4 pb-4 sm:pt-6">
+      <div className="short-side flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+        <div>
+          <h1 className="wide text-xl font-bold">
+            {params.view === "saved" ? "Saved jobs" : "Jobs"}
+          </h1>
+          <nav aria-label="Lists" className="mt-1">
+            <ul className="flex">
+              {tab("all", "All live ads")}
+              {tab(
+                "saved",
+                <>
+                  Saved{" "}
+                  <span data-match data-number-source="your saved ads">
+                    ({savedCount})
+                  </span>
+                </>,
+              )}
+            </ul>
+          </nav>
+        </div>
+        {params.view === "all" && (
+          <p data-match className="flex flex-col items-end text-right text-ink-2">
+            {data && !data.params.over ? (
+              <ParamMetric
+                id="jobs.count"
+                params={countParams(false)}
+                value={data.short}
+                className={big}
+              />
+            ) : (
+              <span aria-hidden="true" className={`${big} text-hairline`}>
+                –
+              </span>
+            )}
+            <span className="mt-1 text-sm font-semibold sm:text-lg">
+              {data?.params.over ? "short ones hidden" : "ads short of it"}
+            </span>
+          </p>
+        )}
+      </div>
+      {params.view === "all" && (
+        <p data-match className="over-side flex flex-col items-start text-over">
+          {data ? (
+            <ParamMetric
+              id="jobs.count"
+              params={countParams(true)}
+              value={data.over}
+              className={big}
+            />
+          ) : (
+            <span aria-hidden="true" className={big}>
+              –
+            </span>
+          )}
+          <span className="mt-1 text-sm font-semibold sm:text-lg">
+            over<span className="max-sm:sr-only"> the line</span>
+          </span>
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {hydrated && data && params.view === "all" && (
+          <>
+            <ParamMetric id="jobs.count" params={countParams()} value={data.all} /> ads match the
+            filters, <ParamMetric id="jobs.count" params={countParams(true)} value={data.over} />{" "}
+            over the line.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** Whose skills the matches are for. */
+function Basis({ mine, skills }: { mine: string[]; skills: Skill[] }) {
+  const stack = useAppSelector(selectSkills);
+  const example = isExampleStack(mine);
+  const names = new Map(skills.map((s) => [s.slug, s.name]));
+  return (
+    <div className="split pt-3 pb-2">
+      <p data-match className="short-side text-sm text-ink-2" data-number-source="skill names">
+        {example ? "Matched against an example stack: " : "Matched against your skills: "}
+        <span className="font-semibold text-ink">
+          {stack.length ? stack.map((s) => names.get(s) ?? s).join(", ") : "none yet"}
+        </span>
+        .
+      </p>
+      <p className="over-side">
+        <Link
+          href="/"
+          className="-my-2.5 flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+        >
+          Change<span className="max-sm:sr-only">&nbsp;skills</span>
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+function List({
+  params,
+  initial,
+  mine,
+  mineSet,
+  saved,
+}: {
+  params: JobsParams;
+  initial: JobsViewProps["initial"];
+  mine: string[];
+  mineSet: ReadonlySet<string>;
+  saved: JobRow[];
+}) {
+  const key = listKey(params);
+  const uses = dependsOnSkills(params);
+  const seeded = initial?.search === key && (!uses || isExampleStack(mine));
+  const query = useInfiniteQuery({
+    queryKey: ["jobs", key, uses ? mine : null],
+    queryFn: async ({ pageParam, signal }): Promise<JobsPage> => {
+      const { jobs } = await gqlFetch(
+        JobsQuery,
+        {
+          filter: toGraphQLFilter(params),
+          sort: (params.sort === "match" ? "MATCH" : "NEWEST") as JobSort,
+          mySkills: mine,
+          first: PAGE_SIZE,
+          after: pageParam,
+        },
+        { signal },
+      );
+      return {
+        jobs: jobs.edges.map((e) => fromGraphQL(e.node)),
+        total: jobs.totalCount,
+        endCursor: jobs.pageInfo.endCursor ?? null,
+        hasNextPage: jobs.pageInfo.hasNextPage,
+      };
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.hasNextPage ? last.endCursor : undefined),
+    initialData: seeded ? { pages: [initial.page], pageParams: [null] } : undefined,
+    placeholderData: keepPreviousData,
+    // Keeps the loaded pages while an ad is open, so that "back" lands where you were.
+    gcTime: 30 * 60_000,
+    staleTime: 5 * 60_000,
+  });
+
+  const jobs = useMemo(() => {
+    // A new ingest between two pages can repeat an ad: keep the first.
+    const byId = new Map<string, JobRow>();
+    for (const page of query.data?.pages ?? []) {
+      for (const job of page.jobs) if (!byId.has(job.id)) byId.set(job.id, job);
+    }
+    return [...byId.values()];
+  }, [query.data]);
+
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = sentinel.current;
+    // After a failure only the button retries, so a broken server is not hammered.
+    if (!node || !hasNextPage || isFetchingNextPage || isError || isPlaceholderData) return;
+    const observer = new IntersectionObserver(
+      (entries) => entries[0]?.isIntersecting && void fetchNextPage(),
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isError, isPlaceholderData, fetchNextPage]);
+
+  const retry = (
+    <Button onClick={() => (query.data ? fetchNextPage() : query.refetch())}>Try again</Button>
+  );
+
+  if (!query.data) {
+    return isError ? (
+      <ErrorState title="The list did not load" action={retry}>
+        The server did not answer. Your filters are kept.
+      </ErrorState>
+    ) : (
+      <LoadingState label="Loading jobs" rows={6} />
+    );
+  }
+  if (jobs.length === 0 && !isPlaceholderData) {
+    return (
+      <EmptyState title="No live ad matches these filters">
+        Try fewer filters, or a shorter search.
+      </EmptyState>
+    );
+  }
+  return (
+    <section aria-label="Job ads" aria-busy={isPlaceholderData}>
+      <ol
+        className={`border-t border-ink ${isPlaceholderData ? "opacity-50" : ""}`}
+        data-testid="job-list"
+      >
+        {jobs.map((job) => (
+          <JobRowItem key={job.id} job={job} mine={mineSet} mineList={mine} saved={saved} />
+        ))}
+      </ol>
+      <div ref={sentinel} />
+      <div className="split">
+        <div className="short-side flex flex-col items-start gap-2 py-6">
+          {isError && (
+            <p role="alert" className="text-sm font-medium">
+              More ads did not load.
+            </p>
+          )}
+          {hasNextPage ? (
+            <Button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+              {isFetchingNextPage ? "Loading more" : "Show more"}
+            </Button>
+          ) : (
+            <p className="text-sm text-ink-3">That is every ad for these filters.</p>
+          )}
+          <SaveNote />
+        </div>
+      </div>
+    </section>
+  );
+}

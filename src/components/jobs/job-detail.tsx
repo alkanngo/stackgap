@@ -1,0 +1,263 @@
+"use client";
+
+import { Button } from "@/components/button";
+import { type Requirement } from "@/contract";
+import { isOver } from "@/lib/match";
+import {
+  selectCanUndo,
+  selectSkills,
+  simulatorActions,
+  useAppDispatch,
+  useAppSelector,
+  useUndoRedoShortcuts,
+} from "@/simulator";
+import { BackLink } from "./back-link";
+import { ParamMetric } from "./metric";
+import {
+  formatDate,
+  matchOf,
+  placeOf,
+  REQUIREMENT_HEADINGS,
+  SOURCE_NAMES,
+  type JobRow,
+} from "./model";
+import { SaveButton } from "./save-button";
+import { SaveNote } from "./save-note";
+import { SkillBar } from "./skill-bar";
+
+export type JobDetailData = Omit<JobRow, "skills"> & {
+  language: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  skills: (JobRow["skills"][number] & { snippet: string })[];
+};
+
+const ORDER: readonly Requirement[] = ["required", "unknown", "preferred"];
+const WEIGHT = { required: 4, unknown: 3, preferred: 2 } as const;
+
+export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] }) {
+  useUndoRedoShortcuts();
+  const dispatch = useAppDispatch();
+  const stack = useAppSelector(selectSkills);
+  const canUndo = useAppSelector(selectCanUndo);
+  const mine = new Set(stack);
+  const mineList = [...stack].sort();
+  const match = matchOf(job.skills, mine);
+  const source = SOURCE_NAMES[job.source];
+  const link = /^https?:\/\//.test(job.url) ? job.url : null;
+  // The one skill that would take this ad over the line, heaviest first.
+  const crosses = (slug: string, requirement: Requirement) =>
+    match.scored &&
+    !match.over &&
+    !mine.has(slug) &&
+    isOver(match.have + WEIGHT[requirement], match.total);
+  const single = job.skills.filter((s) => crosses(s.slug, s.requirement));
+
+  const score = match.percent !== null && (
+    <p data-match className={match.over ? "text-over" : "text-right text-ink"}>
+      <ParamMetric
+        id="job.match"
+        params={{ id: job.id, skills: mineList }}
+        value={match.percent}
+        format={(v) => `${v}%`}
+        className="narrow block text-display font-bold"
+      />
+      <span className="text-sm font-semibold sm:text-lg">
+        {match.over ? "over the line" : "short of the line"}
+      </span>
+    </p>
+  );
+
+  return (
+    <main>
+      <div className="split">
+        <div className="short-side pt-2">
+          <BackLink />
+        </div>
+      </div>
+      {job.closedAt && (
+        <div className="split border-y border-ink" role="note">
+          <p className="short-side py-3 text-sm font-semibold">
+            This ad has been removed from {source}. It was last seen there on{" "}
+            <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>.
+          </p>
+        </div>
+      )}
+      <article aria-labelledby="job-title">
+        <div className="split">
+          <header className="short-side pt-1 pb-5">
+            <h1
+              id="job-title"
+              lang={job.language ?? undefined}
+              data-number-source="ad title"
+              className="wide text-xl font-bold break-words hyphens-auto"
+            >
+              {job.title}
+            </h1>
+            <p className="mt-2 text-ink-2" data-number-source="ad">
+              <span className="font-semibold text-ink">{job.company}</span>
+              {placeOf(job) && ` · ${placeOf(job)}`}
+            </p>
+          </header>
+          <div className="over-side flex flex-col items-start gap-2 pt-2 pb-5">
+            <SaveButton job={job} initial={saved} />
+            {link && (
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 items-center gap-1 text-sm font-semibold"
+              >
+                <span className="underline underline-offset-4">
+                  Original<span className="max-sm:sr-only"> ad</span>
+                </span>
+                <span className="sr-only"> on {source}, opens in a new tab</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+          </div>
+        </div>
+
+        <section aria-labelledby="match-heading" className="border-t border-ink">
+          <h2 id="match-heading" className="sr-only">
+            Your match
+          </h2>
+          {match.percent !== null ? (
+            <>
+              {/* The number stands on the side of the line that the ad is on. */}
+              <div className="split items-end pt-4 pb-3">
+                <div className="short-side">{!match.over && score}</div>
+                <div className="over-side">{match.over && score}</div>
+              </div>
+              <div data-match className="py-2">
+                <SkillBar
+                  skills={job.skills}
+                  mine={mine}
+                  have={match.have}
+                  total={match.total}
+                  over={match.over}
+                />
+              </div>
+              <div className="split">
+                <div className="short-side pt-1 pb-3 text-sm text-ink-3">
+                  <p data-number-source="match rule">
+                    One block per skill, filled when you have it. A required skill is twice as wide
+                    as a preferred one, an unmarked one 1.5 times.
+                  </p>
+                  {single.length > 0 && (
+                    <p data-match className="mt-1 font-semibold text-ink">
+                      One skill would take it over the line:{" "}
+                      <span data-number-source="skill names">
+                        {single.map((s) => s.name).join(" or ")}
+                      </span>
+                      .
+                    </p>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="split py-4">
+              <p className="short-side text-ink-2">
+                No score: the ad names fewer than 2 skills we track.
+              </p>
+            </div>
+          )}
+        </section>
+
+        {ORDER.map((requirement) => {
+          const group = job.skills.filter((s) => s.requirement === requirement);
+          if (group.length === 0) return null;
+          return (
+            <section key={requirement} aria-labelledby={`req-${requirement}`} className="mt-4">
+              <div className="split border-b border-ink">
+                <h2 id={`req-${requirement}`} className="wide short-side py-2 text-base font-bold">
+                  {REQUIREMENT_HEADINGS[requirement]}
+                </h2>
+              </div>
+              <ul>
+                {group.map((s) => {
+                  const have = mine.has(s.slug);
+                  return (
+                    <li key={s.slug} className="split border-b border-hairline">
+                      <div className="short-side py-3">
+                        <h3 className="font-semibold">{s.name}</h3>
+                        <blockquote
+                          lang={job.language ?? undefined}
+                          className="mt-1 text-sm break-words text-ink-2"
+                        >
+                          {s.snippet}
+                        </blockquote>
+                        <p data-match className="mt-1 text-sm font-semibold empty:hidden">
+                          {crosses(s.slug, s.requirement) &&
+                            "Adding it takes this ad over the line."}
+                        </p>
+                      </div>
+                      <div data-match className="over-side flex items-start py-2">
+                        <Button
+                          className={`needs-js px-2.5! sm:px-3.5! ${have ? "border-ink! bg-raised" : ""}`}
+                          aria-pressed={have}
+                          aria-label={`I have it: ${s.name}`}
+                          onClick={() =>
+                            dispatch(simulatorActions[have ? "remove" : "add"](s.slug))
+                          }
+                        >
+                          <span aria-hidden="true">{have ? "✓" : "+"}</span>I have it
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+        {job.skills.length > 0 && (
+          <div className="split needs-js">
+            <div className="short-side flex flex-wrap items-center gap-3 py-3 text-sm text-ink-3">
+              <p>Quoted lines are from the ad, with contact details removed.</p>
+              {canUndo && (
+                <Button onClick={() => dispatch(simulatorActions.undo())}>Undo skill change</Button>
+              )}
+            </div>
+          </div>
+        )}
+      </article>
+
+      <section aria-labelledby="about-heading" className="mt-8">
+        <div className="split border-b border-ink">
+          <h2 id="about-heading" className="wide short-side py-2 text-base font-bold">
+            About this ad
+          </h2>
+        </div>
+        <div className="split">
+          <dl className="short-side grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 py-3 text-sm">
+            <dt className="text-ink-3">Source</dt>
+            <dd>{source}</dd>
+            {job.publishedAt && (
+              <>
+                <dt className="text-ink-3">Published</dt>
+                <dd>
+                  <time dateTime={job.publishedAt}>{formatDate(job.publishedAt)}</time>
+                </dd>
+              </>
+            )}
+            <dt className="text-ink-3">First read</dt>
+            <dd>
+              <time dateTime={job.firstSeenAt}>{formatDate(job.firstSeenAt)}</time>
+            </dd>
+            <dt className="text-ink-3">{job.closedAt ? "Last seen" : "Still listed"}</dt>
+            <dd>
+              <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>
+            </dd>
+          </dl>
+        </div>
+        <div className="split">
+          <div className="short-side pb-2">
+            <SaveNote />
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

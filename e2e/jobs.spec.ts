@@ -1,0 +1,145 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
+const titles = (page: Page) => rows(page).getByRole("heading", { level: 2 });
+
+/** The company of the first row: a search that is sure to find something. */
+async function firstCompany(page: Page) {
+  const line = rows(page).first().locator("p[data-number-source=ad] span").first();
+  return (await line.innerText()).trim();
+}
+
+/** Waits until the page is interactive: a skill stored in the browser would be read by now. */
+async function ready(page: Page) {
+  await expect(page.getByRole("status").filter({ hasText: "ads match" })).toBeAttached();
+}
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the list is there and the filters work as a plain form", async ({ page }) => {
+    await page.goto("/jobs");
+    await expect(titles(page).first()).toBeVisible();
+    const company = await firstCompany(page);
+    await page.getByRole("searchbox", { name: "Title or company" }).fill(company);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL(/[?&]q=/);
+    await expect(rows(page).first()).toContainText(company);
+    await expect(page.getByRole("button", { name: /^Save:/ })).toHaveCount(0);
+  });
+});
+
+test("filters live in the address and come back with the back button", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  await page.getByRole("combobox", { name: "Source", exact: true }).selectOption("ashby");
+  await expect(page).toHaveURL(/[?&]source=ashby/);
+  await expect(rows(page).first()).toContainText("Ashby");
+  await expect(rows(page).filter({ hasNotText: "Ashby" })).toHaveCount(0);
+
+  await page
+    .getByRole("combobox", { name: "Asks for", exact: true })
+    .selectOption({ label: "Python" });
+  await expect(page).toHaveURL(/[?&]asks=python/);
+  await expect(rows(page).filter({ hasNotText: "Python" })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(/asks=/);
+  await expect(page.getByRole("combobox", { name: "Source", exact: true })).toHaveValue("ashby");
+
+  await page.getByRole("link", { name: "Clear all filters" }).click();
+  await expect(page).toHaveURL(/\/jobs$/);
+});
+
+test("a search that matches nothing says so", async ({ page }) => {
+  await page.goto("/jobs?q=zzqqxx-no-such-ad");
+  await expect(
+    page.getByRole("heading", { name: "No live ad matches these filters" }),
+  ).toBeVisible();
+});
+
+test("a visitor's own skills decide the numbers", async ({ page }) => {
+  await page.goto("/jobs?skills=python,linux,kubernetes");
+  await expect(page.getByText(/^Matched against your skills: /)).toContainText("Kubernetes");
+  await ready(page);
+  await expect(page).toHaveURL(/\/jobs$/);
+  await page.getByRole("checkbox", { name: /Over.*only/ }).check();
+  await expect(rows(page).first()).toContainText("over the line");
+  await expect(rows(page).filter({ hasText: "short of the line" })).toHaveCount(0);
+});
+
+test("more ads load, and going back from an ad keeps the place", async ({ page }) => {
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  const first = await rows(page).count();
+  await page.getByRole("button", { name: "Show more" }).scrollIntoViewIfNeeded();
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(first);
+
+  const target = titles(page)
+    .nth(first + 2)
+    .getByRole("link");
+  const title = await target.innerText();
+  await target.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await target.click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+
+  await page.getByRole("link", { name: "Jobs" }).last().click();
+  await expect(page).toHaveURL(/\/jobs\?sort=newest$/);
+  await expect(titles(page).nth(first + 2)).toBeInViewport();
+  await expect
+    .poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), before))
+    .toBeLessThan(200);
+});
+
+test("an ad shows its skills, evidence, source and original", async ({ page }) => {
+  await page.goto("/jobs?sort=newest&asks=python");
+  const link = titles(page).first().getByRole("link");
+  const title = await link.innerText();
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Python" })).toBeVisible();
+  await expect(page.locator("blockquote").first()).not.toBeEmpty();
+  await expect(page.getByRole("link", { name: /opens in a new tab/ })).toHaveAttribute(
+    "rel",
+    /noopener/,
+  );
+  await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
+
+  const python = page.getByRole("button", { name: "I have it: Python" });
+  await expect(python).toHaveAttribute("aria-pressed", "false");
+  await python.click();
+  await expect(python).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Undo skill change" }).click();
+  await expect(python).toHaveAttribute("aria-pressed", "false");
+});
+
+test("an unknown ad is a 404 with a way back", async ({ page }) => {
+  const response = await page.goto("/jobs/greenhouse%3Ano-such-ad");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "No such job" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See live ads" })).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto("/jobs?skills=python,linux");
+      await ready(page);
+      const ad = await titles(page).first().getByRole("link").getAttribute("href");
+      for (const path of ["/jobs", ad!]) {
+        if (path !== "/jobs") await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+        const found = await new AxeBuilder(options).analyze();
+        const bad = found.violations.filter((v) => /serious|critical/.test(v.impact ?? ""));
+        expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+    }
+  });
+}

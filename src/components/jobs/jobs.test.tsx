@@ -1,0 +1,137 @@
+/** Hand-written ads: unit test input only. */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SimulatorProvider } from "@/simulator";
+import { JobDetail, type JobDetailData } from "./job-detail";
+import { MatchLine } from "./match-line";
+import { matchOf, placeOf } from "./model";
+import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
+import { SaveButton } from "./save-button";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+const skill = (slug: string, name: string) => ({
+  slug,
+  name,
+  requirement: "required" as const,
+  snippet: `We use ${name}.`,
+});
+
+const job: JobDetailData = {
+  id: "greenhouse:1",
+  source: "greenhouse",
+  title: "Developer",
+  company: "Example",
+  city: "Madrid",
+  country: "ES",
+  workplace: "remote",
+  url: "https://example.com/1",
+  language: "en",
+  publishedAt: "2026-12-01T00:00:00Z",
+  firstSeenAt: "2026-12-02T00:00:00Z",
+  lastSeenAt: "2026-12-20T00:00:00Z",
+  closedAt: null,
+  skills: [skill("react", "React"), skill("go", "Go")],
+};
+
+function page(children: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <SimulatorProvider>{children}</SimulatorProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("filters in the address", () => {
+  it("survives a round trip and leaves defaults out", () => {
+    const search = "?q=data&source=ashby&asks=go,react&min=70&over=1&sort=newest";
+    expect(toSearch(parseParams(new URLSearchParams(search)))).toBe(search);
+    expect(toSearch(NO_FILTERS)).toBe("");
+  });
+
+  it("ignores what it does not know, and reads repeated form fields", () => {
+    const raw = { source: "linkedin", min: "700", country: "Spain", asks: ["go", "nope", "react"] };
+    expect(parseParams(raw)).toEqual({ ...NO_FILTERS, asks: ["go", "react"] });
+  });
+
+  it("counts filters and knows when the list depends on the skills", () => {
+    const params = parseParams({ q: "x", asks: "go", sort: "newest" });
+    expect(activeFilters(params)).toBe(2);
+    expect(dependsOnSkills(params)).toBe(false);
+    expect(dependsOnSkills({ ...params, over: true })).toBe(true);
+  });
+});
+
+describe("match and place", () => {
+  it("rounds down, and does not score one skill", () => {
+    const three = [skill("react", "React"), skill("go", "Go"), skill("sql", "SQL")];
+    expect(matchOf(three, new Set(["react", "go"]))).toMatchObject({ percent: 66, over: false });
+    expect(matchOf(three.slice(0, 1), new Set(["react"])).percent).toBeNull();
+  });
+
+  it("leaves out what is unknown", () => {
+    expect(placeOf(job)).toBe("Madrid, Spain · Remote");
+    expect(placeOf({ city: null, country: null, workplace: "unknown" })).toBe("");
+  });
+
+  it("says in words which side of the line a row is on", () => {
+    const { container } = render(<MatchLine id="greenhouse:1" mine={["go"]} percent={70} over />);
+    expect(container.textContent).toBe("70% match, over the line");
+  });
+});
+
+describe("job page", () => {
+  it("says that a removed ad is gone", () => {
+    page(<JobDetail job={{ ...job, closedAt: "2026-12-21T00:00:00Z" }} saved={[]} />);
+    expect(screen.getByRole("note").textContent).toBe(
+      "This ad has been removed from Greenhouse. It was last seen there on 20 Dec 2026.",
+    );
+  });
+
+  it("takes an ad over the line when a missing skill is added, and back", async () => {
+    page(<JobDetail job={job} saved={[]} />);
+    expect(screen.getByText("short of the line")).toBeTruthy();
+    const go = screen.getByRole("button", { name: "I have it: Go" });
+    expect(go.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(go);
+    await screen.findByText("over the line");
+    fireEvent.click(screen.getByRole("button", { name: "Undo skill change" }));
+    await screen.findByText("short of the line");
+  });
+
+  it("links the original ad without handing it a window", () => {
+    page(<JobDetail job={job} saved={[]} />);
+    const link = screen.getByRole("link", {
+      name: /^Original ?ad ?on Greenhouse, opens in a new tab$/,
+    });
+    expect(link.getAttribute("href")).toBe(job.url);
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+});
+
+describe("saving", () => {
+  it("shows the save at once and takes it back when the server says no", async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    page(<SaveButton job={job} initial={[]} />);
+    const button = screen.getByRole("button", { name: "Save: Developer, Example" });
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    answer(new Response("{}", { status: 500 }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Not saved. The server did not answer. Try again.");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+});
