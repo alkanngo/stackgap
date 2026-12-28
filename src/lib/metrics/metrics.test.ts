@@ -247,6 +247,21 @@ test("report numbers are the frozen ones", async () => {
   expect(await runMetric("report.histogram", { id, bucket: 7 })).toBe(payload.histogram[7]);
   expect(await runMetric("report.moved", { id })).toBe(payload.nextBest?.adsMoved ?? null);
   const { named } = (await findReport(id))!;
+  const groups = named!.groups!;
+  expect(groups.one + groups.two + groups.more).toBe(payload.counts.short);
+  expect(groups.one).toBe(await runMetric("stack.reach.one", { skills: ["react", "css"] }));
+  for (const group of ["one", "two", "more"] as const) {
+    expect(await runMetric("report.reach", { id, group })).toBe(groups[group]);
+  }
+  const h = payload.histogram;
+  for (const [band, from, to] of [
+    ["far", 0, 3],
+    ["mid", 3, 5],
+    ["near", 5, 7],
+  ] as const) {
+    const sum = h.slice(from, to).reduce((a, b) => a + b, 0);
+    expect(await runMetric("report.match.band", { id, band })).toBe(sum);
+  }
   expect(named!.next.length).toBeGreaterThan(0);
   expect(named!.matches.length).toBeGreaterThan(0);
   for (const { slug, adsMoved } of named!.next) {

@@ -10,6 +10,7 @@ import {
   scoreAd,
   scoreAll,
   skillAdCounts,
+  skillsShort,
   summarize,
   topNextSkills,
 } from "@/lib/match";
@@ -37,6 +38,8 @@ const namedSchema = z.object({
   ),
   /** The skills that each move the most ads over the line, most first. */
   next: z.array(z.object({ slug: z.string(), name: z.string(), adsMoved: z.int() })),
+  /** Ads short of the line, by how many more skills each needs. The first reports lack it. */
+  groups: z.object({ one: z.int(), two: z.int(), more: z.int() }).optional(),
 });
 export type ReportNamed = z.infer<typeof namedSchema>;
 
@@ -93,6 +96,17 @@ async function bestMatches(
   return [...seen.values()];
 }
 
+function groupsShort(ads: readonly LiveAd[], slugs: string[]): NonNullable<ReportNamed["groups"]> {
+  const mine = new Set(slugs);
+  const groups = { one: 0, two: 0, more: 0 };
+  for (const ad of ads) {
+    if (!scoreAd(ad.skills, mine).scored) continue;
+    const short = skillsShort(ad.skills, mine);
+    if (short > 0) groups[short === 1 ? "one" : short === 2 ? "two" : "more"] += 1;
+  }
+  return groups;
+}
+
 /** Computes the report from one consistent snapshot of the data. */
 async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named: ReportNamed }> {
   // The transaction only reads; repeatable read keeps ads, skills and data date consistent.
@@ -114,6 +128,7 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
     const named = namedSchema.parse({
       matches: await bestMatches(sql, ads, slugs),
       next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
+      groups: groupsShort(ads, slugs),
     });
     const payload = reportPayloadSchema.parse({
       version: REPORT_VERSION,

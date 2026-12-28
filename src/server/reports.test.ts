@@ -26,6 +26,7 @@ test("names the matching ads and next skills, and keeps them after a new ingest"
   const before = (await findReport(id))!;
   expect(before.named!.matches).toMatchObject([{ title: "Test full match", percent: 100 }]);
   expect(before.named!.next).toMatchObject([{ slug: "typescript", adsMoved: 1 }]);
+  expect(before.named!.groups).toEqual({ one: 1, two: 0, more: 0 });
 
   await getSql()`update ads set closed_at = now(), title = 'Test renamed'`;
   await insertAd({ id: "later", skills: { react: "required", css: "required" } });
