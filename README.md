@@ -1,2 +1,128 @@
-# stackgap
-Which skills do developer job ads really ask for, and which one should you learn next? Built on real job ads.
+# Stackgap
+
+Which skills do developer job ads really ask for, and which one should you learn next?
+
+Stackgap reads live job ads, records which technologies each one asks for, and shows how your
+match changes if you learn one more. An ad is "over the line" when your skills cover at least 70 %
+of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
+which 1.5. An ad with fewer than two tracked technologies gets no score.
+
+Every number in the interface comes from a named query, listed with its SQL on `/methods`.
+
+## Pages
+
+| Path | What it is |
+| --- | --- |
+| `/` | The field: every live ad is a dot, on one side of the line or the other |
+| `/jobs` | Ads with filters, your match and saved jobs |
+| `/trends` | Monthly share of Swedish IT ads per skill since January 2016 |
+| `/r/[id]` | A shared report, frozen at the moment it was made |
+| `/methods` | Definitions, the SQL behind each number, accuracy, known faults, privacy |
+| `/data` | The public API, its limits, sources and licences |
+
+## Screenshots
+
+Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`.
+
+![The methods page on a wide screen](docs/screenshots/methods-1440.png)
+
+![The data page on a phone, dark](docs/screenshots/data-390-dark.png)
+
+## Set up
+
+You need Node 22.22 or newer and PostgreSQL 16 with the `pg_trgm` extension.
+
+    cp .env.example .env      # point DATABASE_URL at your PostgreSQL
+    npm ci && npm run db:rebuild
+
+`db:rebuild` creates the database if it is missing, migrates it, loads the committed monthly
+history, reads the live ads from their sources and checks the result. It is safe to run again.
+
+    npm run dev               # http://localhost:3000
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run build`, `npm start` | Production build and server |
+| `npm run check` | Lint, type check and unit tests (the tests use the database) |
+| `npm run format:check` | Formatting |
+| `npm run e2e` | Playwright in Chromium and WebKit, against the production build |
+| `npm run ingest` | Read the live ads again |
+| `npm run history` | Download and aggregate the historical ads (several gigabytes) |
+| `npm run codegen` | Regenerate the typed GraphQL client |
+| `npm run verify:data` | Check counts, duplicates and contact details in the database |
+| `npm run verify:numbers` | Check each number on each page against its query (running app) |
+| `npm run verify:lighthouse` | Lighthouse on each page (running app) |
+| `npx tsx scripts/verify-axe.ts` | Accessibility check on each page (running app) |
+
+For the browsers used by the tests: `npx playwright install --with-deps chromium webkit`.
+Deploying is described in [DEPLOY.md](DEPLOY.md).
+
+## Architecture
+
+Next.js (App Router) and TypeScript, Tailwind CSS, PostgreSQL with Drizzle, GraphQL Yoga with
+Pothos and DataLoader, TanStack Query for server values, Redux Toolkit for your skills and their
+undo history. Filters live in the URL.
+
+    src/contract/    types and schemas shared by everything
+    src/db/          schema and migrations
+    src/lib/         skills list, text-to-skills extractor, match rule, metrics registry
+    src/ingest/      Platsbanken, Greenhouse and Ashby readers, contact scrubber
+    src/history/     historical ads to monthly totals (committed in data/trends/)
+    src/server/      queries used by the API and the pages
+    src/graphql/     schema, loaders, limits and typed client
+    src/simulator/   your skills, undo and redo
+    src/field/       canvas renderer of the field
+    src/components/  design system and page components
+    src/app/         pages and routes
+    scripts/         command line entry points
+    evaluation/      sampling, labelling guidelines and scoring of the extractor
+
+The match rule has one implementation (`src/lib/match/`); the SQL used for sorting and for the
+listed queries is tested against it. Ad text is processed in memory and discarded: the database
+keeps metadata, the skills found and one short quote for each, with contact details removed.
+
+## Data sources
+
+| Source | What is read |
+| --- | --- |
+| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field |
+| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles in Spain or Dubai, or remote and open to Europe |
+| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same |
+| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Data/IT ads from 2016 to September 2026, stored as monthly totals |
+
+Reuse terms, as read on 28 December 2026: Arbetsförmedlingen says its open data and APIs are free
+for anyone to use, but the pages read name no licence. The Greenhouse and Ashby documentation
+states no licence or reuse terms for third parties, and the ads belong to the employers. `/data`
+says more. Check the terms yourself before reusing anything.
+
+## Limits
+
+The API takes no key. Outside callers get 60 requests a minute per address, the site's own pages
+600, and new reports are limited to 10 an hour. Queries have a depth limit of 8 and a cost limit.
+A rate limited request gets HTTP 429 with `Retry-After`. Addresses are only told apart behind a
+proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
+
+## Known faults
+
+- Many ads get no score: they name fewer than two tracked technologies. The current count is on
+  `/methods`.
+- The same job can be counted twice, from a company board and from Platsbanken.
+- Some Platsbanken ads are not labelled Data/IT, about 5 % of what its field filter returns. They
+  are kept.
+- Which board jobs are kept is decided by rules on title, department and location.
+- Older history is classified differently: before 2020 by occupation code, not field label.
+- The historical archive has lost sentences from 2020-01 to 2022-07 and from 2023-01 on. Those
+  months are marked partial and undercount skills.
+- Reuse terms are not fully stated by the sources.
+- An employer's internal names can be counted when they match a technology.
+- Some bare product names are missed, such as "Oracle" or "Elastic" outside a list.
+- Required and preferred are read from headings and phrases, and can be wrong.
+- Removing contact names is a rule of thumb.
+- Only listed technologies are seen.
+- The accuracy figures are judged by AI, not by people.
+
+## How it was built
+
+Stackgap was built with Claude Code.
