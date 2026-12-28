@@ -1,0 +1,117 @@
+/** What is known to be wrong or weak. /methods lists these; README.md repeats them. */
+
+export interface KnownFault {
+  id: string;
+  area: "Counting" | "Reading ads" | "Sources and history" | "Measurement";
+  title: string;
+  detail: string;
+}
+
+export const KNOWN_FAULTS: readonly KnownFault[] = [
+  {
+    id: "unscored",
+    area: "Counting",
+    title: "Many ads get no score",
+    detail:
+      "An ad that names fewer than two tracked technologies has no score. It stays in the lists, " +
+      "but it counts neither as over the line nor as short of it.",
+  },
+  {
+    id: "duplicates",
+    area: "Counting",
+    title: "The same job can be counted twice",
+    detail:
+      "A job published both on a company board and on Platsbanken is stored once for each source. " +
+      "The two are not matched up.",
+  },
+  {
+    id: "field-filter",
+    area: "Sources and history",
+    title: "Some Platsbanken ads are not labelled Data/IT",
+    detail:
+      "Platsbanken's Data/IT field filter also returns ads whose own field label is something " +
+      "else, about 5 % of the reply. They are kept, so the count here matches the source.",
+  },
+  {
+    id: "board-rules",
+    area: "Sources and history",
+    title: "Which board jobs are kept is decided by rules",
+    detail:
+      "Company boards give free text. Whether a job is a technical role, and whether it is open " +
+      "from Europe, Spain or Dubai, is read from its title, department and location. Some jobs " +
+      "are wrongly kept or left out.",
+  },
+  {
+    id: "old-history",
+    area: "Sources and history",
+    title: "Older history is classified differently",
+    detail:
+      "Historical ads before 2020 carry no occupation field label. They are placed in Data/IT " +
+      "through their occupation code, so trends across 2020 compare two ways of choosing ads.",
+  },
+  {
+    id: "archive-sentences",
+    area: "Sources and history",
+    title: "The historical archive has lost sentences",
+    detail:
+      "From 2020-01 to 2022-07, and from 2023-01 on, the archive's ad descriptions lack whole " +
+      "sentences, so skills are undercounted in those months. They are marked partial, and a rise " +
+      "or fall across such a break cannot be read as a change in demand. For 128 ads found both " +
+      "live and in the archive for July to September 2026, the archive text was 20 % shorter.",
+  },
+  {
+    id: "licences",
+    area: "Sources and history",
+    title: "Reuse terms are not fully stated by the sources",
+    detail:
+      "We found no named licence for any of the three sources. See the sources section of the " +
+      "data page before reusing anything.",
+  },
+  {
+    id: "product-names",
+    area: "Reading ads",
+    title: "An employer's internal names can be counted",
+    detail:
+      "A team, system or product inside a company that happens to be called like a technology " +
+      "can be read as that technology.",
+  },
+  {
+    id: "bare-vendors",
+    area: "Reading ads",
+    title: "Some bare product names are missed",
+    detail:
+      'A word such as "Oracle" or "Elastic" standing alone, outside a list of technologies, may ' +
+      "not be counted.",
+  },
+  {
+    id: "requirement",
+    area: "Reading ads",
+    title: "Required and preferred are read from headings and phrases",
+    detail:
+      "An ad with an unusual layout or wording can have a skill in the wrong class, which changes " +
+      "its weight and therefore its match.",
+  },
+  {
+    id: "contacts",
+    area: "Reading ads",
+    title: "Removing contact names is a rule of thumb",
+    detail:
+      "Email addresses and phone numbers are removed by pattern, and sentences that look like " +
+      "they name a contact person are dropped. A name written in an unusual way can slip through " +
+      "into a short evidence quote.",
+  },
+  {
+    id: "taxonomy",
+    area: "Reading ads",
+    title: "Only listed technologies are seen",
+    detail: "A technology that is not in the list is invisible, both to the counts and to a match.",
+  },
+  {
+    id: "labels",
+    area: "Measurement",
+    title: "The accuracy figures are judged by AI, not by people",
+    detail:
+      "The reference labels come from AI agents. They can share blind spots with each other and " +
+      "with the rules they are checking.",
+  },
+];

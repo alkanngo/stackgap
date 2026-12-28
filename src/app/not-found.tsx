@@ -1,14 +1,23 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { buttonClass } from "@/components/button";
+import { DeadEnd } from "@/components/docs/dead-end";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <main className="p-6">
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <p>
-        <Link href="/" className="underline">
-          Go to the start page
-        </Link>
-      </p>
+    <main>
+      <DeadEnd
+        title="Page not found"
+        actions={
+          <Link href="/" className={buttonClass("solid")}>
+            Go to the start page
+          </Link>
+        }
+      >
+        <p>There is nothing at this address. The link may be mistyped, or the page has moved.</p>
+      </DeadEnd>
     </main>
   );
 }
