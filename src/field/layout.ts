@@ -28,28 +28,31 @@ export const TABLET_FROM = 640;
  * Grid step in CSS pixels and columns of each kind of box. Where a box is narrower than its
  * columns at that step, the step shrinks with it. The over side has a column to itself, so its
  * dots are the largest.
+ *
+ * A mass (`one` and everything further off) fills the width of its column: its columns here only
+ * give the box its height, and the step and columns drawn follow from the width.
  */
 export const SHAPES = {
   phone: {
     bar: { pitch: 8, cols: 12, rows: 6 },
     over: { pitch: 10, cols: 7 },
     one: { pitch: 8, cols: 30 },
-    far: { pitch: 5, cols: 70 },
-    quiet: { pitch: 5, cols: 90 },
+    far: { pitch: 3.5, cols: 70 },
+    quiet: { pitch: 4, cols: 90 },
   },
   tablet: {
     bar: { pitch: 10, cols: 24, rows: 5 },
     over: { pitch: 14, cols: 12 },
-    one: { pitch: 9, cols: 48 },
-    far: { pitch: 5, cols: 100 },
-    quiet: { pitch: 5, cols: 160 },
+    one: { pitch: 9, cols: 54 },
+    far: { pitch: 5, cols: 96 },
+    quiet: { pitch: 5, cols: 140 },
   },
   wide: {
     bar: { pitch: 12, cols: 16, rows: 5 },
     over: { pitch: 18, cols: 16 },
-    one: { pitch: 9, cols: 90 },
-    far: { pitch: 5, cols: 84 },
-    quiet: { pitch: 5, cols: 230 },
+    one: { pitch: 9, cols: 93 },
+    far: { pitch: 4, cols: 82 },
+    quiet: { pitch: 5, cols: 240 },
   },
 } as const;
 
@@ -69,8 +72,33 @@ export function boxShape(key: GroupKey, n: number, mode: Mode): Shape {
   return { cols, rows: Math.ceil(n / cols), pitch };
 }
 
+export const isMass = (key: GroupKey) => key !== "over" && !key.startsWith("row");
+
 /** A measured box, in CSS pixels from the top left of the field. */
-export type Box = { key: GroupKey; left: number; top: number; width: number; height: number };
+export type Box = {
+  key: GroupKey;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** A mass under a label that reads from the left: it starts at that edge too. */
+  start?: boolean;
+};
+
+const dotSize = (step: number, p: number) => Math.max(2, Math.round(step * (p < 6 ? 0.72 : 0.82)));
+
+/**
+ * The grid of a mass, in device pixels: the largest whole step, at most a fifth over the usual one,
+ * at which the ads fit the box when every row is as wide as the box allows. The last dot of a row
+ * needs no gap after it, so what is left over is less than a step.
+ */
+function fill(n: number, width: number, height: number, usual: number, dpr: number) {
+  const across = (step: number) =>
+    Math.max(1, Math.floor((width + step - dotSize(step, step / dpr)) / step));
+  let step = Math.round(usual * 1.2);
+  while (step > 1 && Math.ceil(n / across(step)) * step > height) step -= 1;
+  return { step, cols: across(step) };
+}
 
 export type Frame = { width: number; height: number; lineX: number; dpr: number; mode: Mode };
 
@@ -131,18 +159,35 @@ export function layoutField(
         ? pile
         : rest[key as "one" | "two" | "more" | "unscored"];
     if (!ads.length) continue;
-    const { cols, rows } = boxShape(key, ads.length, mode);
+    const shape = boxShape(key, ads.length, mode);
+    const { rows } = shape;
+    const mass = isMass(key);
+    const { step, cols } = mass
+      ? fill(
+          ads.length,
+          Math.floor(box.width * dpr + 0.01),
+          Math.ceil(box.height * dpr),
+          shape.pitch * dpr,
+          dpr,
+        )
+      : {
+          step: Math.max(1, Math.floor((box.width * dpr) / shape.cols + 0.01)),
+          cols: shape.cols,
+        };
     // the grid step and its start fall on whole device pixels, or the gaps would be uneven
-    const p = Math.max(1, Math.floor((box.width * dpr) / cols + 0.01)) / dpr;
-    const fromRight = key !== "over" && key !== "unscored";
-    const edge = Math.round((fromRight ? box.left + box.width : box.left) * dpr) / dpr;
+    const p = step / dpr;
+    // bars end at the line; a mass keeps to the edge of its label
+    const fromRight = mass ? !box.start : key !== "over";
+    const dot = dotSize(step, p);
+    // a mass's dots themselves reach its edge; elsewhere each stands in the middle of its cell
+    const inset = (mass ? dot : step) / 2 / dpr;
+    const snap = !mass ? Math.round : fromRight ? Math.floor : Math.ceil;
+    const edge = snap((fromRight ? box.left + box.width : box.left) * dpr) / dpr;
     const top = Math.round(box.top * dpr) / dpr;
-    const dot = Math.max(2, Math.round(p * dpr * (p < 6 ? 0.72 : 0.82)));
-    // the short side fills from the line leftwards, the rest from the left
     ads.forEach((i, k) => {
       const across = row ? Math.floor(k / rows) : k % cols;
       const down = row ? k % rows : Math.floor(k / cols);
-      x[i] = fromRight ? edge - (across + 0.5) * p : edge + (across + 0.5) * p;
+      x[i] = fromRight ? edge - inset - across * p : edge + inset + across * p;
       y[i] = top + (down + 0.5) * p;
       size[i] = dot;
       far[i] = key === "two" || key === "more" ? 1 : 0;
