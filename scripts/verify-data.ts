@@ -9,7 +9,13 @@ import { BOARDS } from "../src/ingest/boards";
 import { createFetchJson } from "../src/ingest/http";
 import { searchUrl } from "../src/ingest/platsbanken";
 import { closeUnlisted, jobsFor, runIngest } from "../src/ingest/run";
-import { duplicates, failedBoards, liveBySource, scanForContacts } from "../src/ingest/verify";
+import {
+  duplicates,
+  failedBoards,
+  liveBySource,
+  misplaced,
+  scanForContacts,
+} from "../src/ingest/verify";
 
 const { values } = parseArgs({
   options: { rerun: { type: "boolean" }, offline: { type: "boolean" } },
@@ -64,6 +70,11 @@ if (Math.abs(1 - share) > TOLERANCE) violations.push("platsbanken count outside 
 const dup = await duplicates(sql);
 console.log(`duplicates: (source, external_id)=${dup.external} id=${dup.id}`);
 if (dup.external || dup.id) violations.push("duplicate ads");
+
+const wrong = await misplaced(sql);
+console.log(`city-country pairs: ${wrong.reduce((n, w) => n + w.ads, 0)} violations`);
+for (const w of wrong) console.log(`  ${w.city}, ${w.country}: ${w.ads}`);
+if (wrong.length) violations.push("city and country disagree");
 
 const [skills] = await sql<{ rows: number; ads: number; unscored: number }[]>`
   select

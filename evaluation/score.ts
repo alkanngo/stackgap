@@ -1,12 +1,11 @@
 /**
  * tsx evaluation/score.ts [--disagreements]
  *
- * Reads evaluation/labels/{a,b}.json and adjudication.json, runs the extractor on the sampled
- * texts and writes evaluation/results.json: ids, links, labels and predictions, never ad text.
+ * Reads evaluation/labels/{a,b}.json, adjudication.json and the predictions that sample.ts stored,
+ * and writes evaluation/results.json: ids, links, labels and predictions, never ad text.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { EXTRACTOR_VERSION, extract } from "../src/lib/extract";
 import { QUALITY_FILE } from "../src/lib/metrics/registry";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 import {
@@ -19,7 +18,7 @@ import {
   type Labels,
 } from "./labels";
 import { agreement, presence, qualitySummary, requirementScores } from "./metrics";
-import { manifestSchema, SAMPLE_MANIFEST, SAMPLE_TEXTS, textsSchema } from "./sample-file";
+import { manifestSchema, predictionsPath, predictionsSchema, SAMPLE_MANIFEST } from "./sample-file";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 
@@ -36,13 +35,15 @@ if (process.argv.includes("--disagreements")) {
 
 const adjudication = adjudicationSchema.parse(json("evaluation/labels/adjudication.json"));
 const gold = reference(a, b, adjudication);
-const texts = new Map(textsSchema.parse(json(SAMPLE_TEXTS)).map((t) => [t.id, t]));
+const output = predictionsSchema.parse(json(predictionsPath()));
+if (output.sampledAt !== manifest.sampledAt) {
+  throw new Error("the predictions belong to another sample; run eval:sample again");
+}
 const predicted = new Map<string, Labels>(
   ids.map((id) => {
-    const ad = texts.get(id);
-    if (!ad) throw new Error(`${id}: no text in ${SAMPLE_TEXTS}; run sample.ts again`);
-    const input = { title: ad.title, text: ad.text, company: ad.company };
-    return [id, toLabels(extract(input))];
+    const found = output.ads[id];
+    if (!found) throw new Error(`${id}: no prediction`);
+    return [id, toLabels(found)];
   }),
 );
 
@@ -61,7 +62,7 @@ const results = {
   generatedAt: new Date().toISOString(),
   seed: manifest.seed,
   sampledAt: manifest.sampledAt,
-  extractorVersion: EXTRACTOR_VERSION,
+  extractorVersion: output.extractorVersion,
   labellers: "two independent blind labellers and an adjudicator",
   sampleSize: ids.length,
   precision: scores.micro.precision,

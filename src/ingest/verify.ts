@@ -1,5 +1,6 @@
 /** Checks on what is actually stored. Reports where a problem is, never the matched value. */
 import type postgres from "postgres";
+import { countryOfCity } from "./geo";
 import { findContacts } from "./scrub";
 
 /**
@@ -74,6 +75,17 @@ export async function liveBySource(sql: postgres.Sql) {
       (count(*) filter (where closed_at is not null))::int as closed,
       (count(distinct board) filter (where closed_at is null))::int as boards
     from ads group by 1 order by 1`;
+}
+
+/** Stored cities that are known to lie in another country than the one stored beside them. */
+export async function misplaced(sql: postgres.Sql) {
+  const rows = await sql<{ city: string; country: string; ads: number }[]>`
+    select city, country, count(*)::int as ads from ads
+    where city is not null and country is not null group by 1, 2`;
+  return rows.filter((row) => {
+    const home = countryOfCity(row.city);
+    return home !== null && home !== row.country;
+  });
 }
 
 /** Boards whose most recent run failed. */

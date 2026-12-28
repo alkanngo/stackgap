@@ -1,5 +1,5 @@
 {
-  "id": "3b48b054-3d3a-4991-be5a-37460d7c213d",
+  "id": "8231ddef-7b3f-4bdf-bcbd-8085cd7d3f24",
   "prevId": "36058bb5-befc-4c1e-a8d9-08544b9be9f3",
   "version": "7",
   "dialect": "postgresql",
@@ -215,6 +215,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "text_hash": {
+          "name": "text_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -283,6 +289,22 @@
           "columns": [
             {
               "expression": "workplace",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ads\".\"closed_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ads_live_text_hash_idx": {
+          "name": "ads_live_text_hash_idx",
+          "columns": [
+            {
+              "expression": "text_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -754,13 +776,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "raw_ads": {
-          "name": "raw_ads",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "status": {
           "name": "status",

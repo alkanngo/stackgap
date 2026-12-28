@@ -1,6 +1,6 @@
 /** The pages the verify scripts visit, on an already running production build. */
 import { randomInt } from "node:crypto";
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 export const BASE_URL = (
   process.env.BASE_URL ?? `http://localhost:${process.env.PORT ?? 3000}`
@@ -33,6 +33,20 @@ async function graphql<T>(query: string, variables: Record<string, unknown> = {}
   return body.data;
 }
 
+/**
+ * Opens a page and waits until it is ready: loaded, its heading shown and no loading state left.
+ * Not "networkidle", which link prefetches can keep from ever happening.
+ */
+export async function openPage(page: Page, path: string) {
+  const response = await page.goto(`${BASE_URL}${path}`, { waitUntil: "load" });
+  await page.locator("h1").first().waitFor({ state: "attached" });
+  // LoadingState (src/components/states.tsx) draws hidden placeholder rows; aria-busy also counts.
+  await page.waitForFunction(
+    () => !document.querySelector('[role="status"] [aria-hidden="true"], [aria-busy="true"]'),
+  );
+  return response;
+}
+
 /** Freezes a real report for the three most asked for skills. */
 async function createReportPath(): Promise<string> {
   const { skills } = await graphql<{ skills: { slug: string; ads: number }[] }>(
@@ -53,8 +67,10 @@ async function createReportPath(): Promise<string> {
 async function findJobPath(browser: Browser): Promise<string> {
   const page = await browser.newPage();
   try {
-    await page.goto(`${BASE_URL}/jobs`, { waitUntil: "networkidle" });
+    await openPage(page, "/jobs");
     const detail = /^\/jobs(\/[^/?#]+|\?(.*&)?(job|id)=)/;
+    // The list is filled after load.
+    await page.locator('a[href^="/jobs/"], a[href*="job="], a[href*="id="]').first().waitFor();
     const hrefs = await page
       .locator("a[href]")
       .evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));

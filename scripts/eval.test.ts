@@ -17,6 +17,7 @@ import {
   wilson,
 } from "../evaluation/metrics";
 import { stratifiedSample } from "../evaluation/sampling";
+import { scrubForLabelling } from "../evaluation/scrub-text";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 
 // Every ad and label below is test-only.
@@ -144,6 +145,15 @@ describe("scores", () => {
       items: 9,
     });
   });
+});
+
+test("labellers see no contact details or contact persons", () => {
+  // Invented test input.
+  const text = scrubForLabelling(
+    "You know React.\nContact Anna Testsson for questions.\nMail test@example.com or ring 070-000 00 00.",
+  );
+  expect(text).toContain("You know React.");
+  expect(text).not.toMatch(/Anna|Testsson|@|070/);
 });
 
 test("the labelling guidelines list every skill in the taxonomy", () => {

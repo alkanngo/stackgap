@@ -6,33 +6,43 @@ export const ZONE = { short: 0, over: 1, unscored: 2 } as const;
 /** Per ad: half-weight held and half-weight in total. */
 export type Scores = { have: Int32Array; total: Int32Array };
 
-export type Lane = { skill: number; ads: number[] };
+export const MAX_ROWS = 5;
+
+export type Row = {
+  skill: number;
+  /** Ads this skill alone would move over the line (the metric stack.moved). */
+  moved: number;
+  /** The ads drawn in this row: those of `moved` that no row above has drawn. */
+  ads: number[];
+};
 
 export type FieldModel = Scores & {
   n: number;
+  /** The stack the model was built for. */
+  owned: string[];
   skillCount: Int32Array;
   zone: Uint8Array;
   /** Fewest skills to add to get over the line; 0 when over or unscored. */
   need: Uint8Array;
-  /**
-   * Ads one skill short, each in exactly one lane: the first lane is the skill
-   * that carries the most of them, the next the most of the rest, and so on.
-   */
-  lanes: Lane[];
+  /** The skills that move most ads, the next best skill first. */
+  rows: Row[];
+  /** Ads over the line, best match first. */
+  over: number[];
 };
 
-/** What the layouts need, from the shared scores: zones, distance to the line, lanes. */
+/** What the layout and the page need, from the shared scores. */
 export function buildModel(
   payload: FieldPayload,
   index: FieldIndex,
   scores: FieldScores,
   owned: ReadonlySet<string>,
+  best: string | null = null,
 ): FieldModel {
   const n = index.adCount;
   const zone = new Uint8Array(n);
   const need = new Uint8Array(n);
   const carriers = new Map<number, number[]>();
-  const oneShort: number[] = [];
+  const over: number[] = [];
 
   for (let i = 0; i < n; i++) {
     const have = scores.have[i]!;
@@ -43,6 +53,7 @@ export function buildModel(
     }
     if (scores.over[i]) {
       zone[i] = ZONE.over;
+      over.push(i);
       continue;
     }
     const missing: { skill: number; weight: number }[] = [];
@@ -60,7 +71,6 @@ export function buildModel(
     }
     need[i] = Math.min(added, 255);
     if (added !== 1) continue;
-    oneShort.push(i);
     for (const m of missing) {
       if (!isOver(have + m.weight, total)) continue;
       const list = carriers.get(m.skill);
@@ -68,26 +78,24 @@ export function buildModel(
       else carriers.set(m.skill, [i]);
     }
   }
+  // compared by cross-multiplication: no rounding
+  over.sort((a, b) => scores.have[b]! * index.totals[a]! - scores.have[a]! * index.totals[b]!);
 
-  const lanes: Lane[] = [];
-  const left = new Set(oneShort);
   const slug = (skill: number) => payload.skills[skill]!.slug;
-  while (left.size > 0) {
-    let best: Lane | undefined;
-    for (const [skill, ads] of carriers) {
-      const free = ads.filter((i) => left.has(i));
-      if (
-        !best ||
-        free.length > best.ads.length ||
-        (free.length === best.ads.length && slug(skill) < slug(best.skill))
-      ) {
-        best = { skill, ads: free };
-      }
-    }
-    if (!best || best.ads.length === 0) break;
-    lanes.push(best);
-    carriers.delete(best.skill);
-    for (const i of best.ads) left.delete(i);
+  const ranked = [...carriers].sort(
+    ([a, x], [b, y]) =>
+      Number(slug(b) === best) - Number(slug(a) === best) ||
+      y.length - x.length ||
+      (slug(a) < slug(b) ? -1 : 1),
+  );
+  const drawn = new Uint8Array(n);
+  const rows: Row[] = [];
+  for (const [skill, ads] of ranked) {
+    if (rows.length === MAX_ROWS) break;
+    const free = ads.filter((i) => !drawn[i]);
+    if (free.length === 0) continue;
+    for (const i of free) drawn[i] = 1;
+    rows.push({ skill, moved: ads.length, ads: free });
   }
 
   return {
@@ -95,10 +103,34 @@ export function buildModel(
     total: index.totals,
     skillCount: index.skillCounts,
     n,
+    owned: [...owned],
     zone,
     need,
-    lanes,
+    rows,
+    over,
   };
+}
+
+/** A whole percent, rounded down. */
+export function percent(model: FieldModel, ad: number): number {
+  return Math.floor((100 * model.have[ad]!) / model.total[ad]!);
+}
+
+/** The groups under the rows: ads short of the line that no row draws. */
+export function restGroups(model: FieldModel) {
+  const drawn = new Uint8Array(model.n);
+  for (const row of model.rows) for (const i of row.ads) drawn[i] = 1;
+  const one: number[] = [];
+  const two: number[] = [];
+  const more: number[] = [];
+  const unscored: number[] = [];
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] === ZONE.unscored) unscored.push(i);
+    else if (model.zone[i] === ZONE.short && !drawn[i]) {
+      (model.need[i]! <= 1 ? one : model.need[i] === 2 ? two : more).push(i);
+    }
+  }
+  return { one, two, more, unscored };
 }
 
 /** Ten-point match step, in integers: steps 7 to 9 are exactly the ads over the line. */

@@ -11,7 +11,7 @@ import postgres from "postgres";
 import { bindParams, type MetricParams } from "../src/lib/metrics/bind";
 import { METRICS, type Metric } from "../src/lib/metrics/registry";
 import { EXEMPT_SELECTOR, mismatch, strayNumbers, type QueryValue } from "./verify-numbers-core";
-import { BASE_URL, pagePaths } from "./verify-pages";
+import { openPage, pagePaths } from "./verify-pages";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
@@ -61,7 +61,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   let checked = 0;
   for (const { name, path } of await pagePaths(browser)) {
-    const response = await page.goto(`${BASE_URL}${path}`, { waitUntil: "networkidle" });
+    const response = await openPage(page, path);
     if (!response?.ok()) failures.push(`${name}: HTTP ${response?.status()}`);
     const { hasMain, metrics, texts } = await collect(page);
     if (!hasMain) failures.push(`${name}: no <main> content`);

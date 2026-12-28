@@ -66,6 +66,22 @@ export function contentHash(ad: NormalizedAd): string {
     .digest("hex");
 }
 
+/** Below this many letters and digits, equal texts say nothing about being the same ad. */
+const FINGERPRINT_MIN = 200;
+
+/**
+ * One-way fingerprint of the description, so that reposts can be told apart from new ads. Case,
+ * punctuation and layout are ignored.
+ */
+export function textHash(text: string): string | null {
+  const words =
+    text
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? "";
+  return words.length < FINGERPRINT_MIN ? null : createHash("sha256").update(words).digest("hex");
+}
+
 /** The ad's text is read here and goes no further. */
 function toRows(ad: NormalizedAd, now: Date) {
   const id = adId(ad.source, ad.externalId);
@@ -79,6 +95,7 @@ function toRows(ad: NormalizedAd, now: Date) {
       lastSeenAt: now,
       closedAt: null,
       contentHash: contentHash(ad),
+      textHash: textHash(text),
       extractorVersion: EXTRACTOR_VERSION,
     },
     skills: extract({ title: ad.title, text, company: ad.company }).map((skill) => ({

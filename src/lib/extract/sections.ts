@@ -1,4 +1,5 @@
 import type { Requirement } from "../../contract";
+import { SELF_HEADING } from "./noise";
 
 /** Headings and inline cues that say whether a mention is required or merely preferred. */
 
@@ -9,7 +10,8 @@ const REQUIRED_HEADING =
 const OTHER_HEADING =
   /^(?:om (?:oss|rollen|tjänsten|företaget|arbetsplatsen|uppdraget|jobbet|teamet)|arbetsuppgifter|dina arbetsuppgifter|(?:det )?vi erbjuder|vad vi erbjuder|villkor|ansökan|övrigt|så ansöker|rollen|tjänsten|uppdraget|about (?:us|the|our)|company|responsibilities|(?:key|your) responsibilities|what you(?:(?:'|’)ll| will) (?:do|be|work)|in this role|benefits|perks|what we offer|we offer|how to apply|the role|your role|compensation|salary|location|why )/i;
 
-export type Section = "required" | "preferred" | "other";
+/** `self`: the employer talking about itself or its benefits. */
+export type Section = "required" | "preferred" | "other" | "self";
 
 const BULLET = /^\s*(?:[-*•·▪◦‣–]|\d{1,2}[.)])\s+/;
 
@@ -25,6 +27,7 @@ export function headingOf(line: string): Section | null {
   text = text.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[\s:?*_–-]+$/u, "");
   if (!text || text.split(/\s+/).length > 11) return null;
   if (PREFERRED_HEADING.test(text)) return "preferred";
+  if (SELF_HEADING.test(text)) return "self";
   if (REQUIRED_HEADING.test(text)) return "required";
   if (OTHER_HEADING.test(text)) return "other";
   return marked || /:$/.test(line.trim()) ? "other" : null;

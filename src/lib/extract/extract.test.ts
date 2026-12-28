@@ -94,8 +94,10 @@ describe("extractor", () => {
       "- PostgreSQL",
       "Meriterande",
       "- Docker",
+      "Arbetsuppgifter",
+      "Drift av Kubernetes.",
       "Vi erbjuder",
-      "Kurser i Kubernetes.",
+      "Kurser i Terraform.",
     ].join("\n");
     expect(requirements(text)).toEqual({
       jira: "unknown",
@@ -131,6 +133,45 @@ describe("extractor", () => {
     expect(slugs(`${boilerplate}\nRequirements\n- Grafana`, "Engineer", "Grafana Labs")).toEqual([
       "grafana",
     ]);
+  });
+
+  test.each([
+    "Testco has 35,000+ GitHub stars and a busy community.",
+    "Follow us on GitHub.",
+    "We raised a Series B to grow our Kubernetes offering.",
+    "We may use machine learning to review applications.",
+    "You work with teams in Product, Compliance, Machine Learning, and Support.",
+    "Testco is the Postgres platform for everyone.",
+    "The Testco Zero Trust Exchange platform protects companies.",
+    "We are an IT consulting company delivering Java solutions.",
+    "A platform that helps businesses run AI/ML workloads.",
+    "Behind the iOS and Android apps is a great crew.",
+    "Our database is the only one available across AWS and Azure.",
+    "Testco är ett konsultbolag med fokus på Java.",
+    "About Testco\nKubernetes is part of the story.",
+    "Our full-stack platform that supports every team runs Kubernetes.",
+    "Our models are live on Hugging Face.",
+    "Many of our engineers switched from Swift.",
+    "Benefits\nA course in Python every year.",
+  ])("a company fact is not a skill: %s", (text) => {
+    expect(slugs(text, "Engineer", "Testco")).toEqual([]);
+  });
+
+  test.each([
+    ["Our tech stack is Python and Postgres.", "postgresql python"],
+    ["We are a platform company and you will write Go services.", "go"],
+    ["About us\nWe use Terraform daily.", "terraform"],
+    ["About the role\nMaintain our Kafka clusters.", "kafka"],
+    [
+      "Requirements\n- Git\n- Experience with platforms used by millions of users on AWS",
+      "aws git",
+    ],
+    ["Coding within the Testco platform (SQL and Python)", "python sql"],
+    ["Success calls for deep fluency with Grafana across teams worldwide.", "grafana"],
+    ["Services worldwide are written primarily in Go.", "go"],
+    ["Lead AI risk assessments across ML models and applications.", "machine-learning"],
+  ])("but the stack still counts: %s", (text, expected) => {
+    expect(slugs(text, "Engineer", "Testco")).toEqual(expected.split(" "));
   });
 
   test("a company name is not a skill", () => {
