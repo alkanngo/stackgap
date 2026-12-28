@@ -20,6 +20,11 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
     /opengraph-image/,
   );
 
+  // the ads are named, and the report is nobody's "current page" in the navigation
+  await expect(page.locator('[data-metric="report.match.percent"]').first()).toBeVisible();
+  await expect(page.locator('nav[aria-label="Main"] [aria-current]')).toHaveCount(0);
+  await expect(page).toHaveTitle(/ads? match/);
+
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(
     page.getByText("Link copied.").or(page.getByText("Copy the address below.")),

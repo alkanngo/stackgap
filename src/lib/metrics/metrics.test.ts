@@ -6,7 +6,7 @@ import { createFieldIndex, nextBestSkill, scoreAd, scoreAll } from "@/lib/match"
 import { getFieldPayload } from "@/server/field";
 import { loadTrendsPage } from "@/app/trends/data";
 import { findJobs, type JobFilter } from "@/server/jobs";
-import { createReport } from "@/server/reports";
+import { createReport, findReport } from "@/server/reports";
 import { createTestDatabase, insertAd } from "@/server/testing";
 import { METRICS } from "./registry";
 import { runMetric } from "./run";
@@ -246,6 +246,15 @@ test("report numbers are the frozen ones", async () => {
   expect(await runMetric("report.skill.ads", { id, skill: "css" })).toBe(payload.skills[1]!.ads);
   expect(await runMetric("report.histogram", { id, bucket: 7 })).toBe(payload.histogram[7]);
   expect(await runMetric("report.moved", { id })).toBe(payload.nextBest?.adsMoved ?? null);
+  const { named } = (await findReport(id))!;
+  expect(named!.next.length).toBeGreaterThan(0);
+  expect(named!.matches.length).toBeGreaterThan(0);
+  for (const { slug, adsMoved } of named!.next) {
+    expect(await runMetric("report.next.moved", { id, skill: slug })).toBe(adsMoved);
+  }
+  for (const { id: ad, percent } of named!.matches) {
+    expect(await runMetric("report.match.percent", { id, ad })).toBe(percent);
+  }
 });
 
 test("wrong or unexpected parameters are refused", async () => {

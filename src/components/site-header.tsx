@@ -24,8 +24,8 @@ export function SiteHeader() {
       <nav aria-label="Main" className="max-[359px]:w-full">
         <ul className="-mr-1.5 flex max-[359px]:-mx-1 max-[359px]:justify-between sm:gap-2">
           {NAV.map(({ href, label }) => {
-            const current =
-              href === "/" ? path === "/" || path.startsWith("/r/") : path.startsWith(href);
+            // a report is a page of its own: nothing is current there
+            const current = href === "/" ? path === "/" : path.startsWith(href);
             return (
               <li key={href}>
                 <Link

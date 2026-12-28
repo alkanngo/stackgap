@@ -435,4 +435,22 @@ where reports.id = $1::text and entry ->> 'slug' = $2::text`,
     z.object({ id }),
     REPORT("'{nextBest,adsMoved}'"),
   ),
+  metric(
+    "report.next.moved",
+    "Ads one of a report's next skills would move",
+    "Ads the skill alone would have moved over the line, as frozen in the report.",
+    z.object({ id, skill }),
+    `select (entry ->> 'adsMoved')::int as value
+from reports, jsonb_array_elements(payload #> '{named,next}') as entry
+where reports.id = $1::text and entry ->> 'slug' = $2::text`,
+  ),
+  metric(
+    "report.match.percent",
+    "Match of an ad named in a report",
+    "Share of the ad's skill weight the report's skills covered, as frozen in the report.",
+    z.object({ id, ad: id }),
+    `select (entry ->> 'percent')::int as value
+from reports, jsonb_array_elements(payload #> '{named,matches}') as entry
+where reports.id = $1::text and entry ->> 'id' = $2::text`,
+  ),
 ];

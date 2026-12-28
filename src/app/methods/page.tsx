@@ -516,8 +516,9 @@ over   = scored && 10 * have >= 7 * total`}</Code>
               year. The database stores that id with the ids of the saved ads.
             </Entry>
             <Entry term="Reports" words value="Skills and counts">
-              A shared report stores the chosen skills and the numbers at that moment, with no id of
-              yours. Anyone who has its link can read it.
+              A shared report stores the chosen skills, the numbers at that moment and the titles
+              and companies of its best matching ads, with no id of yours. Anyone who has its link
+              can read it.
             </Entry>
             <Entry term="Request limits" words value="A hashed address">
               To limit request rates, a keyed hash of your IP address is counted in the database and

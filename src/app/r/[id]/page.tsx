@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { formatCount } from "@/lib/format";
-import { longDate, ReportView } from "@/components/report/report-view";
+import { ReportView } from "@/components/report/report-view";
+import { gain, headline, longDate } from "@/components/report/words";
 import { findReport } from "@/server/reports";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +14,13 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const report = await load((await params).id);
   if (!report) return { title: "Report not found", robots: { index: false } };
-  const { counts, skills } = report.payload;
-  const title = `${formatCount(counts.over)} ads over the line`;
-  const description = `Frozen on ${longDate(report.createdAt)}: the live job ads covered by ${skills
-    .map((s) => s.name)
-    .join(", ")}.`;
+  const title = headline(report.payload);
+  const description = [
+    gain(report.payload),
+    `Live job ads, counted and frozen on ${longDate(report.createdAt)}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const url = `/r/${report.id}`;
   return {
     title,
