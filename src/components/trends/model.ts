@@ -137,32 +137,60 @@ export function segments(
 }
 
 /**
- * The line drawn through a run of incomplete months: one pooled share per calendar year of the
- * run, flat to the run's ends. Single months swing too much to follow, and are minimums anyway.
+ * A run of incomplete months as the outline of an area from zero: one flat step per month, from
+ * edge to edge. It is a floor to fill, not a line to follow. `x` and `y` are percentages.
  */
-export function yearlyMeans(
-  segment: Segment,
-  series: Series,
+export function floorArea(
+  points: Segment["points"],
+  x: (index: number) => number,
+  y: (share: number) => number,
+): string {
+  const steps = points.map(
+    (p) => `L${x(p.index - 0.5)} ${y(p.share)}L${x(p.index + 0.5)} ${y(p.share)}`,
+  );
+  const left = x(points[0]!.index - 0.5);
+  const right = x(points.at(-1)!.index + 0.5);
+  return `M${left} ${y(0)}${steps.join("")}L${right} ${y(0)}Z`;
+}
+
+/** The most skills that are drawn as areas; more would be mud, and get a mark per year. */
+export const MAX_AREAS = 2;
+
+/** One floor mark per calendar year of a run: the pooled share of its months in that year. */
+export function yearlyFloors(
+  points: Segment["points"],
   months: readonly Month[],
-): Segment["points"] {
-  const years = new Map<string, { index: number; ads: number; total: number; n: number }>();
-  for (const { index } of segment.points) {
+): { first: number; last: number; share: number }[] {
+  const years = new Map<string, { first: number; last: number; ads: number; total: number }>();
+  for (const { index, share } of points) {
     const key = months[index]!.month.slice(0, 4);
-    const year = years.get(key) ?? { index: 0, ads: 0, total: 0, n: 0 };
-    year.index += index;
-    year.ads += series.ads[index]!;
+    const year = years.get(key) ?? { first: index, last: index, ads: 0, total: 0 };
+    year.last = index;
+    year.ads += share * months[index]!.total!;
     year.total += months[index]!.total!;
-    year.n += 1;
     years.set(key, year);
   }
-  const means = [...years.values()].map((y) => ({ index: y.index / y.n, share: y.ads / y.total }));
-  const first = segment.points[0]!.index;
-  const last = segment.points.at(-1)!.index;
-  return [
-    { index: first, share: means[0]!.share },
-    ...means,
-    { index: last, share: means.at(-1)!.share },
-  ];
+  return [...years.values()].map((y) => ({
+    first: y.first,
+    last: y.last,
+    share: y.ads / y.total,
+  }));
+}
+
+/** One place per calendar year of a run to say "higher than this": above its highest month. */
+export function floorArrows(
+  points: Segment["points"],
+  months: readonly Month[],
+): { index: number; share: number }[] {
+  const years = new Map<string, Segment["points"]>();
+  for (const point of points) {
+    const key = months[point.index]!.month.slice(0, 4);
+    years.set(key, [...(years.get(key) ?? []), point]);
+  }
+  return [...years.values()].map((year) => ({
+    index: (year[0]!.index + year.at(-1)!.index) / 2,
+    share: Math.max(...year.map((p) => p.share)),
+  }));
 }
 
 /** Whole calendar years read as years, anything else by its months. */

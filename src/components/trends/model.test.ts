@@ -9,7 +9,9 @@ import {
   pickMovers,
   scaleTop,
   periodName,
-  yearlyMeans,
+  floorArea,
+  floorArrows,
+  yearlyFloors,
   defaultCursor,
   parseSelection,
   periodRange,
@@ -168,7 +170,7 @@ describe("the finding the page opens with", () => {
   });
 });
 
-describe("the line through incomplete months", () => {
+describe("incomplete months as floors", () => {
   const months = ["2020-11", "2020-12", "2021-01", "2021-02", "2021-03"].map((month) => ({
     month,
     status: "partial" as const,
@@ -177,13 +179,33 @@ describe("the line through incomplete months", () => {
   }));
   const series = { slug: "go", name: "Go", ads: [10, 30, 3, 6, 9] };
 
-  it("is one pooled share per year, flat to both ends of the run", () => {
+  it("is an area from zero with one step per month", () => {
+    const [run] = segments(series, months, 0, 1);
+    expect(
+      floorArea(
+        run!.points,
+        (i) => i * 10,
+        (s) => 100 - s * 100,
+      ),
+    ).toBe("M-5 100L-5 90L5 90L5 70L15 70L15 100Z");
+  });
+
+  it("is one pooled mark a year for many skills", () => {
     const [run] = segments(series, months, 0, 4);
-    expect(yearlyMeans(run!, series, months)).toEqual([
-      { index: 0, share: 0.2 },
-      { index: 0.5, share: 0.2 },
-      { index: 3, share: 0.06 },
-      { index: 4, share: 0.06 },
+    const marks = yearlyFloors(run!.points, months);
+    expect(marks.map((m) => [m.first, m.last])).toEqual([
+      [0, 1],
+      [2, 4],
+    ]);
+    expect(marks[0]!.share).toBeCloseTo(0.2, 12);
+    expect(marks[1]!.share).toBeCloseTo(0.06, 12);
+  });
+
+  it("has one arrow a year, above the year's highest month", () => {
+    const [run] = segments(series, months, 0, 4);
+    expect(floorArrows(run!.points, months)).toEqual([
+      { index: 0.5, share: 0.3 },
+      { index: 3, share: 0.09 },
     ]);
   });
 
