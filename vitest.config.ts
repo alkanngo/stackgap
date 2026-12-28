@@ -16,6 +16,9 @@ export default defineConfig({
           name: "node",
           environment: "node",
           include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          // One copy of graphql: without this Vite loads its development build for our imports
+          // while Node loads the other one for Yoga and Pothos, and graphql refuses the mix.
+          server: { deps: { inline: [/node_modules\/(graphql|@graphql-|@pothos|@envelop)/] } },
         },
       },
       {
