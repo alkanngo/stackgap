@@ -1,0 +1,103 @@
+/**
+ * Every number shown in the UI has an entry here; /methods lists them with their SQL. Each query
+ * returns one row with one column, `value`. Numbers that do not come from the database name the
+ * committed file they are read from instead.
+ */
+import { MIN_SKILLS_FOR_SCORE, type MetricDefinition } from "@/contract";
+
+export type SqlMetric = MetricDefinition & { kind: "sql" };
+export type FileMetric = MetricDefinition & { kind: "file"; file: string; key: string };
+export type Metric = SqlMetric | FileMetric;
+
+/** Written by the extraction evaluation; absent until it has been run. */
+export const QUALITY_FILE = "data/quality/extraction.json";
+
+function fromSql(id: string, label: string, description: string, sql: string): SqlMetric {
+  return { kind: "sql", id, label, description, sql };
+}
+
+function fromQualityFile(id: string, label: string, key: string, description: string): FileMetric {
+  const sql = `-- Not a database query: "${key}" in ${QUALITY_FILE}, committed to the repository.`;
+  return { kind: "file", id, label, description, sql, file: QUALITY_FILE, key };
+}
+
+const liveBySource = (source: string, name: string) =>
+  fromSql(
+    `ads.live.${source}`,
+    `Live ads from ${name}`,
+    `Ads from ${name} that were still published at the last ingest.`,
+    `select count(*)::int as value from ads where closed_at is null and source = '${source}'`,
+  );
+
+export const METRICS: readonly Metric[] = [
+  fromSql(
+    "ads.live",
+    "Live ads",
+    "Ads that were still published at the last ingest.",
+    "select count(*)::int as value from ads where closed_at is null",
+  ),
+  liveBySource("platsbanken", "Platsbanken"),
+  liveBySource("greenhouse", "Greenhouse boards"),
+  liveBySource("ashby", "Ashby boards"),
+  fromSql(
+    "ads.scored",
+    "Ads with a score",
+    `Live ads that name at least ${MIN_SKILLS_FOR_SCORE} tracked skills.`,
+    `select count(*)::int as value
+from ads a
+where a.closed_at is null
+  and (select count(*) from ad_skills k where k.ad_id = a.id) >= ${MIN_SKILLS_FOR_SCORE}`,
+  ),
+  fromSql(
+    "companies.live",
+    "Companies",
+    "Distinct company names on live ads, ignoring letter case.",
+    "select count(distinct lower(company))::int as value from ads where closed_at is null",
+  ),
+  fromSql(
+    "boards.live",
+    "Company job boards",
+    "Greenhouse and Ashby boards with at least one live ad.",
+    `select count(distinct (source, board))::int as value
+from ads
+where closed_at is null and source in ('greenhouse', 'ashby')`,
+  ),
+  fromSql(
+    "skills.tracked",
+    "Skills tracked",
+    "Skills in the taxonomy that ad texts are searched for.",
+    "select count(*)::int as value from skills",
+  ),
+  fromSql(
+    "ingest.last",
+    "Last ingest",
+    "When the newest successful or partly successful ingest finished.",
+    `select to_char(max(finished_at) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as value
+from ingest_runs
+where status in ('ok', 'partial')`,
+  ),
+  fromSql(
+    "trends.months",
+    "Months of history",
+    "Calendar months with aggregated history, not counting gaps.",
+    "select count(*)::int as value from trend_totals where status <> 'gap'",
+  ),
+  fromSql(
+    "trends.ads",
+    "Historical ads analysed",
+    "Ads behind the monthly history, not counting gap months.",
+    "select coalesce(sum(total_ads), 0)::int as value from trend_totals where status <> 'gap'",
+  ),
+  fromQualityFile(
+    "quality.precision",
+    "Extraction precision",
+    "precision",
+    "Share of extracted skills that the labelled sample confirms.",
+  ),
+  fromQualityFile(
+    "quality.recall",
+    "Extraction recall",
+    "recall",
+    "Share of the labelled sample's skills that the extractor found.",
+  ),
+];
