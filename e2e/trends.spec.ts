@@ -47,7 +47,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(page.locator("#movers")).toContainText("ads open at the last read");
   // Three lines, the headline's among them, and no month beside today until one is picked.
   await expect(chips(page)).toHaveCount(3);
-  await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
   await expect(page.getByTestId("month-hint")).toBeVisible();
   await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
@@ -260,7 +260,7 @@ test("adds and removes skills, and keeps them in the URL", async ({ page }) => {
   await page.reload();
   await expect(chips(page)).toHaveCount(2);
   await expect(async () => {
-    await page.getByRole("button", { name: "Remove Python" }).click();
+    await page.getByRole("button", { name: "Remove Python", exact: true }).click();
     await expect(chips(page)).toHaveCount(1, { timeout: 500 });
   }).toPass();
   await expect(page).toHaveURL(/skills=docker$/);
@@ -280,7 +280,7 @@ test("picks a period", async ({ page }) => {
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "47");
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
   await expect(page.locator("[data-at-least]")).toHaveCount(0);
-  await page.getByLabel("From").selectOption("2019-01");
+  await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-01");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
   await page.getByRole("button", { name: "All months" }).click();
   await expect(page).toHaveURL(/\/trends$/);
@@ -321,15 +321,54 @@ test("puts a riser on the chart without moving, and takes it off again", async (
   const at = () => page.evaluate(() => scrollY);
   const before = await at();
   await add.click();
-  const undo = page.getByRole("button", { name: `${name} In chart · Undo` });
-  await expect(undo).toContainText("In chart");
-  await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
+  const remove = page.getByRole("button", { name: `Remove ${name} from the chart` });
+  await expect(remove).toBeFocused();
+  await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
   expect(Math.abs((await at()) - before)).toBeLessThan(5);
-  const row = page.locator("[data-mover]").filter({ has: undo });
-  await row.getByRole("link", { name: "See in chart" }).click();
+  const row = page.locator("[data-mover]").filter({ has: remove });
+  await row.getByRole("link", { name: "In chart" }).click();
   await expect(page.getByRole("heading", { name: "Month by month" })).toBeInViewport();
-  await undo.click();
-  await expect(page.getByRole("button", { name: `Remove ${name}` })).toHaveCount(0);
+  await remove.click();
+  await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toHaveCount(0);
+});
+
+test("keeps a row in the chart as tall as the others, its bar ending at the arrowhead", async ({
+  page,
+}) => {
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trends?skills=java,python");
+    const rows = page.locator("#movers li:not([data-lead])");
+    const heights = await rows.evaluateAll((all) =>
+      all.map((li) => Math.round(li.getBoundingClientRect().height)),
+    );
+    // A long name may take two lines; the controls add nothing.
+    for (const slug of ["java", "python"]) {
+      const own = await page.locator(`[data-mover="${slug}"]`).boundingBox();
+      expect(Math.round(own!.height), `${slug} at ${width}`).toBe(Math.min(...heights));
+    }
+    const box = await page
+      .getByRole("button", { name: "Remove Java from the chart" })
+      .boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(24);
+    // [bar start, bar end, head left, head right] of a rise and of a fall.
+    for (const [slug, up] of [
+      ["python", true],
+      ["java", false],
+    ] as const) {
+      const [bar, head] = await page
+        .locator(`[data-mover="${slug}"] > span[aria-hidden]`)
+        .first()
+        .evaluate((track) =>
+          [track.firstElementChild!, track.lastElementChild!].map((el) => {
+            const box = el.getBoundingClientRect();
+            return { left: box.left, right: box.right };
+          }),
+        );
+      const gap = up ? bar!.right - head!.left : head!.right - bar!.left;
+      expect(Math.abs(gap), `${slug} at ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
 });
 
 test("says so when a line cannot be loaded, and retries", async ({ page }) => {

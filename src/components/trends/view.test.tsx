@@ -127,18 +127,14 @@ describe("the head of the page and the month shown", () => {
     expect(container.querySelector("[data-cursor]")).not.toBeNull();
   });
 
-  it("adds and undoes from the comparison where it stands", () => {
+  it("links a row in the chart to it, and removes from there", () => {
     view({
       ...complete,
       movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
     });
     const replace = vi.spyOn(window.history, "replaceState");
-    const button = screen.getByRole("button", { name: "Go In chart · Undo" });
-    expect(button.textContent).toContain("In chart · Undo");
-    expect(screen.getByRole("link", { name: "See in chart" }).getAttribute("href")).toBe(
-      "#timeline",
-    );
-    fireEvent.click(button);
+    expect(screen.getByRole("link", { name: "In chart" }).getAttribute("href")).toBe("#timeline");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Go from the chart" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
     replace.mockRestore();
   });
