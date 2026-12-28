@@ -194,7 +194,10 @@ type TrendPoint {
   month: String!
   status: TrendStatus!
   ads: Int
+  "Distinct ads of the month: a repost counts once."
   totalAds: Int
+  "Ads of the month before reposts were merged."
+  rawAds: Int
   share: Float
   "Why the month is partial or a gap; null for an ok month."
   reason: String

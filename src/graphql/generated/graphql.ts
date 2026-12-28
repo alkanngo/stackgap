@@ -112,7 +112,7 @@ export type TrendsQueryVariables = Exact<{
 }>;
 
 
-export type TrendsQuery = { trends: Array<{ slug: string, name: string, points: Array<{ month: string, status: TrendStatus, ads: number | null, totalAds: number | null, share: number | null, reason: string | null }> }> };
+export type TrendsQuery = { trends: Array<{ slug: string, name: string, points: Array<{ month: string, status: TrendStatus, ads: number | null, totalAds: number | null, rawAds: number | null, share: number | null, reason: string | null }> }> };
 
 export type SaveJobMutationVariables = Exact<{
   id: string | number;
@@ -316,6 +316,7 @@ export const TrendsDocument = new TypedDocumentString(`
       status
       ads
       totalAds
+      rawAds
       share
       reason
     }

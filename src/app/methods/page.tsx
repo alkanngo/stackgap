@@ -390,7 +390,7 @@ over   = scored && 10 * have >= 7 * total`}</Code>
                   term="History: ads"
                   value={<Metric id="trends.ads" value={totals.historical} />}
                 >
-                  Data/IT ads behind those months.
+                  Distinct Data/IT ads behind those months.
                 </Entry>
               </>
             )}
@@ -409,9 +409,11 @@ over   = scored && 10 * have >= 7 * total`}</Code>
                 trends
               </Link>{" "}
               come from Arbetsförmedlingen&apos;s archive of published ads, Data/IT only, read with
-              the same extractor and stored as monthly totals. Months that cannot be trusted are
-              drawn as gaps or marked partial. The archive has removed sentences from the
-              descriptions for long stretches (see{" "}
+              the same extractor and stored as monthly totals. An ad repeated within a month counts
+              once: same employer, same skills and at least 90 % of its five-word runs, ignoring
+              case, digits and punctuation. Months that cannot be trusted are drawn as gaps or
+              marked partial. The archive has removed sentences from the descriptions for long
+              stretches (see{" "}
               <a href="#faults" className="underline">
                 known faults
               </a>

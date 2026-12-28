@@ -8,6 +8,7 @@ import { EXTRACTOR_VERSION } from "../lib/extract";
 import { CACHE_DIR, cachePath, readStats, type FileStats } from "./cache";
 import { BASE_URL } from "./download";
 import { assessMonths, monthRange, type MonthHealth } from "./months";
+import { repostFinder } from "./reposts";
 import type { ExtractedAd } from "./worker";
 
 export const TRENDS_PATH = "data/trends/trends.json";
@@ -25,6 +26,8 @@ function extractFile(path: string): Promise<ExtractedAd[]> {
 }
 
 interface Tally {
+  /** Ads before reposts are merged. */
+  raw: number;
   total: number;
   empty: number;
   withoutSkills: number;
@@ -59,6 +62,7 @@ export async function aggregate(
     months.map((m) => [
       m,
       {
+        raw: 0,
         total: 0,
         empty: 0,
         withoutSkills: 0,
@@ -70,10 +74,14 @@ export async function aggregate(
   );
   // Files are taken in name order, so the first file to carry an id decides its month.
   const seen = new Set<string>();
+  const repostOf = repostFinder<ExtractedAd>();
+  const reposts = new Map<string, number>();
   files.forEach((file, i) => {
     let repeated = 0;
     let outside = 0;
-    for (const [id, month, length, slugs, employer] of results[i]!) {
+    for (const ad of results[i]!) {
+      const { id, month, length, employer } = ad;
+      const slugs = new Set(ad.skills);
       if (seen.has(id)) {
         repeated += 1;
         continue;
@@ -84,17 +92,25 @@ export async function aggregate(
         outside += 1;
         continue;
       }
+      tally.raw += 1;
+      if (repostOf(ad)) {
+        const year = month.slice(0, 4);
+        reposts.set(year, (reposts.get(year) ?? 0) + 1);
+        continue;
+      }
       tally.total += 1;
       tally.lengths.push(length);
       if (employer) tally.employers.set(employer, (tally.employers.get(employer) ?? 0) + 1);
       if (length === 0) tally.empty += 1;
-      if (slugs.length === 0) tally.withoutSkills += 1;
-      for (const slug of new Set(slugs)) tally.skills.set(slug, (tally.skills.get(slug) ?? 0) + 1);
+      if (slugs.size === 0) tally.withoutSkills += 1;
+      for (const slug of slugs) tally.skills.set(slug, (tally.skills.get(slug) ?? 0) + 1);
     }
     log(
       `${file.name}: ads=${results[i]!.length} alreadyInEarlierFile=${repeated} outsidePeriod=${outside}`,
     );
   });
+
+  for (const [year, merged] of [...reposts].sort()) log(`${year}: reposts merged=${merged}`);
 
   const health: MonthHealth[] = months.map((month) => {
     const t = tallies.get(month)!;
@@ -130,6 +146,7 @@ export async function aggregate(
         status,
         ...(reason ? { reason } : {}),
         totalAds: t.total,
+        rawAds: t.raw,
         withoutSkills: t.withoutSkills,
         skills: Object.fromEntries([...t.skills].sort(([a], [b]) => (a < b ? -1 : 1))),
       };
@@ -140,7 +157,8 @@ export async function aggregate(
   const count = (s: string) => assessed.filter((m) => m.status === s).length;
   log(
     `months=${assessed.length} ok=${count("ok")} partial=${count("partial")} gap=${count("gap")} ` +
-      `ads=${data.months.reduce((n, m) => n + m.totalAds, 0)} extractor=v${EXTRACTOR_VERSION} -> ${out}`,
+      `ads=${data.months.reduce((n, m) => n + m.totalAds, 0)} ` +
+      `beforeReposts=${data.months.reduce((n, m) => n + m.rawAds, 0)} extractor=v${EXTRACTOR_VERSION} -> ${out}`,
   );
   return data;
 }

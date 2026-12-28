@@ -139,7 +139,8 @@ export function TrendsView({
           <h1 className="wide text-xl font-extrabold">What Swedish IT job ads ask for</h1>
           <p className="mt-2 max-w-prose text-ink-2">
             The share of Data/IT ads on Platsbanken that name each skill, month by month,{" "}
-            {monthName(first)} to {monthName(last)}.
+            {monthName(first)} to {monthName(last)}. An employer&apos;s repeated copies of an ad
+            within a month count once.
           </p>
         </div>
         <div className="over-side self-end text-sm text-ink-2">

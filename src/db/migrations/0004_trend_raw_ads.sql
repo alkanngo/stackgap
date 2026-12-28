@@ -1,0 +1,1 @@
+ALTER TABLE "trend_totals" ADD COLUMN "raw_ads" integer DEFAULT 0 NOT NULL;

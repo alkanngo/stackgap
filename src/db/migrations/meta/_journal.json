@@ -29,6 +29,13 @@
       "when": 1798468242229,
       "tag": "0003_ads_text_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798469514926,
+      "tag": "0004_trend_raw_ads",
+      "breakpoints": true
     }
   ]
 }

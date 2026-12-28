@@ -98,7 +98,7 @@ where status in ('ok', 'partial')`,
   fromSql(
     "trends.ads",
     "Historical ads analysed",
-    "Ads behind the monthly history, not counting gap months.",
+    "Distinct ads behind the monthly history, not counting gap months.",
     "select coalesce(sum(total_ads), 0)::int as value from trend_totals where status <> 'gap'",
   ),
   fromQualityFile(

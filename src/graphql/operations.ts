@@ -106,6 +106,7 @@ export const TrendsQuery = graphql(`
         status
         ads
         totalAds
+        rawAds
         share
         reason
       }

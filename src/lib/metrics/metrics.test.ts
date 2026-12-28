@@ -23,9 +23,9 @@ const random = (n: number) => {
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 const ads = new Map<string, { slug: string; requirement: Requirement }[]>();
 const months: TrendsFile["months"] = [
-  { month: "2026-01", status: "gap", totalAds: 0, skills: {} },
-  { month: "2026-02", status: "ok", totalAds: 7, skills: { react: 3 } },
-  { month: "2026-03", status: "partial", totalAds: 9, skills: { go: 2 } },
+  { month: "2026-01", status: "gap", totalAds: 0, rawAds: 0, skills: {} },
+  { month: "2026-02", status: "ok", totalAds: 7, rawAds: 8, skills: { react: 3 } },
+  { month: "2026-03", status: "partial", totalAds: 9, rawAds: 12, skills: { go: 2 } },
 ];
 
 beforeAll(async () => {
@@ -51,7 +51,8 @@ beforeAll(async () => {
   await insertAd({ id: "closed", closedAt: "2026-01-01T00:00:00Z", skills: { react: "required" } });
   const sql = getSql();
   for (const m of months) {
-    await sql`insert into trend_totals values (${m.month}, ${m.totalAds}, ${m.status})`;
+    await sql`insert into trend_totals (month, total_ads, raw_ads, status)
+      values (${m.month}, ${m.totalAds}, ${m.rawAds}, ${m.status})`;
     for (const [slug, n] of Object.entries(m.skills)) {
       await sql`insert into trend_months values (${m.month}, ${slug}, ${n})`;
     }
