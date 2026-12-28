@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function SiteFooter() {
   return (
-    <footer className="split mt-16 border-t border-hairline text-sm text-ink-3">
+    <footer className="split mt-12 border-t border-hairline text-sm text-ink-3">
       <div className="short-side py-6">
         <p className="max-w-prose">
           Job ads from Platsbanken (Arbetsförmedlingen), Greenhouse and Ashby job boards. Ad text is

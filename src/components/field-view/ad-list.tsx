@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/components/button";
+import { Dialog } from "@/components/dialog";
+import type { AdLine } from "@/field/summary";
+import { jobPath } from "./ad-sheet";
+
+const PAGE = 30;
+
+/** One ad as a link: title, company and how much of it the stack covers. */
+export function AdLink({ ad }: { ad: AdLine }) {
+  return (
+    <Link
+      href={jobPath(ad.id)}
+      prefetch={false}
+      data-number-source="ad"
+      className="group flex min-h-12 items-baseline gap-2 py-1.5"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold group-hover:underline">
+          {ad.title}
+        </span>
+        <span className="block truncate text-xs text-ink-3">{ad.company}</span>
+      </span>
+      <span className="shrink-0 text-sm text-ink-2">
+        {ad.percent === null ? "No score" : `${ad.percent} %`}
+      </span>
+    </Link>
+  );
+}
+
+/** The ads of one group of dots. Mount it anew for another group. */
+export function AdList({
+  title,
+  total,
+  ad,
+  onClose,
+}: {
+  title: string;
+  total: number;
+  /** The n-th ad of the group. */
+  ad: (n: number) => AdLine;
+  onClose: () => void;
+}) {
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <Dialog open onClose={onClose} title={title}>
+      <ul className="divide-y divide-hairline">
+        {Array.from({ length: Math.min(shown, total) }, (_, n) => (
+          <li key={n}>
+            <AdLink ad={ad(n)} />
+          </li>
+        ))}
+      </ul>
+      {shown < total && (
+        <Button className="mt-3 w-full" onClick={() => setShown(shown + PAGE)}>
+          Show more
+        </Button>
+      )}
+    </Dialog>
+  );
+}

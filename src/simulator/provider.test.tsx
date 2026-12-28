@@ -22,7 +22,7 @@ function Probe() {
   return (
     <>
       <output>{`${skills.join(",")}${isExample ? " (example)" : ""}`}</output>
-      <button onClick={() => dispatch(simulatorActions.add("python"))}>add</button>
+      <button onClick={() => dispatch(simulatorActions.add("rust"))}>add</button>
       <input aria-label="search" type="search" />
       <input aria-label="tick" type="checkbox" />
       <textarea aria-label="note" />
@@ -43,7 +43,7 @@ const app = (
 );
 const shown = () => screen.getByRole("status").textContent;
 const example = `${EXAMPLE_SKILLS.join(",")} (example)`;
-const added = `${EXAMPLE_SKILLS.join(",")},python`;
+const added = `${EXAMPLE_SKILLS.join(",")},rust`;
 const press = (init: KeyboardEventInit, target: Element = document.body) =>
   fireEvent.keyDown(target, init);
 

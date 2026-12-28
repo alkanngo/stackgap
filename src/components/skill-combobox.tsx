@@ -118,7 +118,7 @@ export function SkillCombobox({
           >
             <span className="font-medium">{o.name}</span>
             <span className="narrow shrink-0 opacity-80">
-              <Metric id="field.skill-ads" value={o.ads} /> ads
+              <Metric id="skill.ads" params={{ skill: o.slug }} value={o.ads} /> ads
             </span>
           </li>
         ))}

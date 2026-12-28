@@ -1,43 +1,66 @@
 import { DataTable } from "@/components/data-table";
 import { Metric } from "@/components/metric";
-import { stepCounts, zoneCounts, type FieldModel } from "@/field/model";
+import type { FieldSummary } from "@/field/summary";
 
-type Row = { key: string; label: string; metric: string; value: number };
+type Row = { key: string; label: string; value: React.ReactNode };
 
-/** The field as text: the same ads, counted by ten-point match step. */
-export function FieldTable({ model }: { model: FieldModel }) {
-  const { over, short, unscored } = zoneCounts(model);
-  const rows: Row[] = [
-    ...stepCounts(model).map((value, step) => ({
-      key: `s${step}`,
-      label: `${step * 10} to ${step === 9 ? 100 : step * 10 + 9} % match${step >= 7 ? " (over the line)" : ""}`,
-      metric: `field.step-${step}`,
-      value,
+const derived = (value: number) => (
+  <span data-number-source="/api/field">{value.toLocaleString("en-GB")}</span>
+);
+
+/** The field as text: every group of dots, and the same ads by ten-point match step. */
+export function FieldTable({ summary }: { summary: FieldSummary }) {
+  const skills = summary.owned;
+  const groups: Row[] = [
+    {
+      key: "over",
+      label: "Over the line",
+      value: <Metric id="stack.over" params={{ skills }} value={summary.over} />,
+    },
+    {
+      key: "short",
+      label: "Short of the line",
+      value: <Metric id="stack.short" params={{ skills }} value={summary.short} />,
+    },
+    ...summary.rows.map((row) => ({
+      key: row.slug,
+      label: `Short, and over the line if you add ${row.name}`,
+      value: <Metric id="stack.moved" params={{ skills, skill: row.slug }} value={row.moved} />,
     })),
-    { key: "short", label: "All short of the line", metric: "field.short", value: short },
-    { key: "over", label: "All over the line", metric: "field.over", value: over },
+    { key: "one", label: "Short, one other skill away", value: derived(summary.rest.one) },
+    { key: "two", label: "Short, two skills away", value: derived(summary.rest.two) },
+    { key: "more", label: "Short, three or more skills away", value: derived(summary.rest.more) },
     {
       key: "none",
-      label: "No score (fewer than 2 skills)",
-      metric: "field.unscored",
-      value: unscored,
+      label: "No score: fewer than 2 skills",
+      value: <Metric id="ads.unscored" value={summary.unscored} />,
     },
-    { key: "all", label: "All live ads", metric: "field.live", value: model.n },
+    { key: "all", label: "All live ads", value: <Metric id="ads.live" value={summary.live} /> },
   ];
-  return (
+  const steps: Row[] = summary.steps.map((value, step) => ({
+    key: `s${step}`,
+    label: `${step * 10} to ${step === 9 ? 100 : step * 10 + 9} %${step >= 7 ? ", over the line" : ""}`,
+    value: derived(value),
+  }));
+  const table = (caption: string, first: string, rows: Row[]) => (
     <DataTable
-      caption="Live ads by how much of them you match"
+      caption={caption}
       rowKey={(r) => r.key}
       rows={rows}
       columns={[
-        { key: "label", header: "Match", cell: (r) => r.label },
         {
-          key: "ads",
-          header: "Ads",
-          numeric: true,
-          cell: (r) => <Metric id={r.metric} value={r.value} />,
+          key: "label",
+          header: first,
+          cell: (r) => <span data-number-source="definition">{r.label}</span>,
         },
+        { key: "ads", header: "Ads", numeric: true, cell: (r) => r.value },
       ]}
     />
+  );
+  return (
+    <div className="space-y-8">
+      {table("The groups of dots", "Group", groups)}
+      {table("Scored ads by how much of them you match", "Match", steps)}
+    </div>
   );
 }

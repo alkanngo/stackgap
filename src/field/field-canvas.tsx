@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Metric } from "@/components/metric";
 import type { Direction } from "./hit";
-import { LAYOUTS, type FieldLayout, type Note, type Variant } from "./layout";
+import { layoutField, type FieldLayout, type GroupKey } from "./layout";
 import type { FieldModel } from "./model";
 import { FieldRenderer, type FieldColors } from "./renderer";
 
@@ -13,6 +12,9 @@ const KEYS: Record<string, Direction> = {
   ArrowUp: "up",
   ArrowDown: "down",
 };
+
+/** Matches the `.field` breakpoint in globals.css. */
+const NARROW = "(max-width: 767px)";
 
 function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
@@ -26,68 +28,71 @@ function readColors(): FieldColors {
   };
 }
 
+type Box = { width: number; dpr: number; narrow: boolean };
+
 export type FieldCanvasProps = {
   model: FieldModel;
-  variant: Variant;
-  /** Names the skill of a lane, by skill index. */
-  skillName: (skill: number) => string;
   label: string;
-  /** The ad the keyboard or a tap is on, or -1. */
+  /** The ad the keyboard or a click is on, or -1. */
   selected: number;
   onSelect: (ad: number) => void;
-  /** A click, a tap or Enter: show the whole ad. */
+  /** A click or Enter on one dot: show that ad. */
   onOpen: (ad: number) => void;
-  /** True while the whole ad is shown, so that the small note is not. */
-  opened: boolean;
-  /** Where the keyboard starts and where Home and End go. */
-  first: number;
-  last: number;
-  /** The note beside a dot the pointer or the arrow keys are on. */
+  /** A finger on a group of dots, which are too small to pick one by one. */
+  onGroup: (key: GroupKey) => void;
+  /** The layout now on screen, for placing words beside the dots. */
+  onLayout: (layout: FieldLayout) => void;
+  /** The dots of `model` have arrived. */
+  onLand: (model: FieldModel) => void;
+  /** True while a sheet covers the field, so that the small note is not shown. */
+  covered: boolean;
   describe: (ad: number) => React.ReactNode;
-  preview: Uint8Array | null;
-  onLane: (skill: number) => void;
-  onLanePreview: (skill: number | null) => void;
-  /** Height of the field; fixed by CSS so nothing shifts when it draws. */
-  className?: string;
+  /** Ads that the skill under the pointer would move. */
+  preview: number[];
 };
 
+/** The dots. It fills its parent; everything written is the parent's business. */
 export function FieldCanvas({
   model,
-  variant,
-  skillName,
   label,
   selected,
   onSelect,
   onOpen,
-  opened,
-  first,
-  last,
+  onGroup,
+  onLayout,
+  onLand,
+  covered,
   describe,
   preview,
-  onLane,
-  onLanePreview,
-  className = "h-[27rem] sm:h-[31rem]",
 }: FieldCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<FieldRenderer | null>(null);
-  const drawnSize = useRef("");
+  const touched = useRef(false);
   const help = useId();
   const [hover, setHover] = useState(-1);
-  const [tip, setTip] = useState<{ ad: number; x: number; y: number } | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [box, setBox] = useState<Box | null>(null);
 
   useLayoutEffect(() => {
     const element = host.current!;
     const field = new FieldRenderer(canvas.current!);
     renderer.current = field;
-    drawnSize.current = "";
     field.setColors(readColors());
+    const narrow = window.matchMedia(NARROW);
     const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
-      if (width < 1 || height < 1) return;
-      field.resize(width, height, window.devicePixelRatio || 1);
-      setSize((old) => (old?.width === width && old.height === height ? old : { width, height }));
+      const { width } = element.getBoundingClientRect();
+      if (width < 1) return;
+      const next = {
+        width,
+        dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
+        narrow: narrow.matches,
+      };
+      setBox((old) =>
+        old?.width === next.width && old.dpr === next.dpr && old.narrow === next.narrow
+          ? old
+          : next,
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -106,36 +111,33 @@ export function FieldCanvas({
     };
   }, []);
 
-  const layout: FieldLayout | null = useMemo(
-    () => (size ? LAYOUTS[variant](model, size.width, size.height) : null),
-    [model, variant, size],
+  const layout = useMemo(
+    () => (box ? layoutField(model, box.width, box.dpr, box.narrow) : null),
+    [model, box],
   );
 
   useLayoutEffect(() => {
     if (!layout) return;
-    const key = `${variant}:${layout.width}x${layout.height}`;
-    const still =
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches || drawnSize.current !== key;
-    renderer.current?.setLayout(layout, model.zone, !still);
-    drawnSize.current = key;
-  }, [layout, model, variant]);
+    onLayout(layout);
+    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    renderer.current?.setLayout(layout, model.zone, animate, () => onLand(model));
+  }, [layout, model, onLayout, onLand]);
 
-  // the pointer wins over the keyboard's dot; a dot that no longer exists is none
+  // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
-  useEffect(() => {
-    renderer.current?.setSelected(marked);
-    const at = marked >= 0 ? renderer.current?.position(marked) : null;
-    setTip(at ? { ad: marked, ...at } : null);
-  }, [marked, layout]);
+  useEffect(() => renderer.current?.setSelected(marked), [marked, layout]);
   useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   const at = (e: React.PointerEvent | React.MouseEvent) => {
-    const box = host.current!.getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
+    const rect = host.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const noted = covered ? -1 : hover >= 0 ? hover : focused ? selected : -1;
+  const tip = layout && noted >= 0 && noted < layout.x.length ? noted : -1;
+
   return (
-    <div className={`relative w-full ${className}`}>
+    <>
       <div
         ref={host}
         tabIndex={0}
@@ -143,24 +145,40 @@ export function FieldCanvas({
         aria-roledescription="dot field"
         aria-label={label}
         aria-describedby={help}
-        className="absolute inset-0 cursor-crosshair touch-manipulation focus-visible:outline-offset-8"
+        className="absolute inset-0 cursor-crosshair touch-manipulation focus-visible:outline-offset-4"
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          setHover(-1);
+        }}
+        onPointerDown={(e) => (touched.current = e.pointerType !== "mouse")}
         onPointerMove={(e) => {
           if (e.pointerType !== "mouse") return;
           const { x, y } = at(e);
-          setHover(renderer.current?.hitTest(x, y, 10) ?? -1);
+          setHover(renderer.current?.hitTest(x, y, 8) ?? -1);
         }}
         onPointerLeave={() => setHover(-1)}
         onClick={(e) => {
           const { x, y } = at(e);
-          const hit = renderer.current?.hitTest(x, y, 22) ?? -1;
           setHover(-1);
+          if (touched.current) {
+            const group = layout?.groups.find(
+              (g) => g.ads.length > 0 && x >= g.left && x < g.right && y >= g.top && y < g.bottom,
+            );
+            if (group) onGroup(group.key);
+            return;
+          }
+          const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
           onSelect(hit);
           onOpen(hit);
         }}
         onKeyDown={(e) => {
+          const first = model.over[0] ?? model.rows[0]?.ads[0] ?? 0;
+          const last = model.rows[0]?.ads[0] ?? first;
           const direction = KEYS[e.key];
           if (direction) {
             e.preventDefault();
+            setHover(-1);
             onSelect(
               selected < 0 ? first : (renderer.current?.neighbour(selected, direction) ?? first),
             );
@@ -171,100 +189,39 @@ export function FieldCanvas({
             e.preventDefault();
             onOpen(selected);
           } else if (e.key === "Escape") {
+            setHover(-1);
             onSelect(-1);
-            onOpen(-1);
           }
         }}
       >
-        <canvas ref={canvas} aria-hidden="true" className="block size-full" />
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          className="block"
+          style={layout ? { width: layout.width, height: layout.height } : undefined}
+        />
       </div>
-      {tip && !(opened && hover < 0) && layout && (
+      {tip >= 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 w-64 rounded-control border border-ink bg-raised px-3 py-2 text-sm shadow-lg"
+          data-testid="dot-note"
+          data-number-source="ad"
+          className="pointer-events-none absolute z-20 w-64 rounded-control border border-ink bg-raised px-3 py-2 text-sm shadow-lg"
           style={{
-            left: Math.min(Math.max(0, tip.x - 128), layout.width - 256),
-            top: tip.y,
-            transform: tip.y > 120 ? "translateY(calc(-100% - 14px))" : "translateY(14px)",
+            left: Math.min(Math.max(0, layout!.x[tip]! - 128), layout!.width - 256),
+            top: layout!.y[tip],
+            transform:
+              layout!.y[tip]! > 120 ? "translateY(calc(-100% - 14px))" : "translateY(14px)",
           }}
         >
-          {describe(tip.ad)}
+          {describe(tip)}
         </div>
       )}
       <p id={help} className="sr-only">
-        One dot per live job ad. Ads on the right of the vertical line match 70 % or more of their
-        skills. Use the arrow keys to move between dots, Enter to open an ad, Home and End to jump,
-        Escape to let go.
+        One dot per live job ad. Ads right of the vertical line are over it. Use the arrow keys to
+        move between dots, Enter to open an ad, Home and End to jump, Escape to let go. The same
+        counts are in the table after the field.
       </p>
-      {layout?.notes.map((note) => (
-        <FieldNote
-          key={note.id}
-          note={note}
-          width={layout.width}
-          skillName={skillName}
-          onLane={onLane}
-          onLanePreview={onLanePreview}
-        />
-      ))}
-    </div>
-  );
-}
-
-function FieldNote({
-  note,
-  width,
-  skillName,
-  onLane,
-  onLanePreview,
-}: {
-  note: Note;
-  width: number;
-  skillName: (skill: number) => string;
-  onLane: (skill: number) => void;
-  onLanePreview: (skill: number | null) => void;
-}) {
-  if (note.kind === "lane") {
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          onLanePreview(null);
-          onLane(note.skill);
-        }}
-        onPointerEnter={() => onLanePreview(note.skill)}
-        onPointerLeave={() => onLanePreview(null)}
-        onFocus={() => onLanePreview(note.skill)}
-        onBlur={() => onLanePreview(null)}
-        className="group absolute flex h-11 items-center justify-end gap-2 pl-4 text-sm whitespace-nowrap"
-        style={{ right: width - note.x, top: note.y }}
-      >
-        <span className="font-semibold underline decoration-edge underline-offset-4 group-hover:decoration-ink">
-          + {skillName(note.skill)}
-        </span>
-        <span className="text-ink-2">
-          <Metric id="field.lane" value={note.count} />
-          <span className="sr-only"> ads would cross the line</span>
-        </span>
-      </button>
-    );
-  }
-  const shift = { left: "0", center: "-50%", right: "-100%" }[note.align];
-  return (
-    <p
-      className={`narrow pointer-events-none absolute text-xs whitespace-nowrap ${
-        note.tone === "over" ? "font-bold text-over" : "text-ink-2"
-      }`}
-      style={{ left: note.x, top: note.y, transform: `translateX(${shift})` }}
-    >
-      {note.kind === "label" ? (
-        note.text
-      ) : (
-        <>
-          {note.before}
-          <Metric id={note.metric} value={note.value} />
-          {note.after}
-        </>
-      )}
-    </p>
+    </>
   );
 }
