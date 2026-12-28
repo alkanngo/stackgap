@@ -55,13 +55,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
-      - name: Compare every rendered number with its query
+      - name: Compare every rendered number with its query, and look for layout faults
         run: |
           TRUST_PROXY=1 npm start > server.log 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/api/health
           npm run verify:numbers
+          # four of the eight widths, to keep the step near a minute; a full run is `npm run verify:layout`
+          LAYOUT_WIDTHS=320,390,1024,1440 npm run verify:layout
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
