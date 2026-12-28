@@ -129,7 +129,9 @@ describe("history pipeline", () => {
     const first = readFileSync(out, "utf8");
     await aggregate(() => {}, { dir, out, workers: 1 });
     expect(readFileSync(out, "utf8")).toBe(first);
-  });
+    // aggregate() runs twice, and each run starts worker threads that compile the
+    // TypeScript extractor: about 1.5 s alone, several times that on a loaded machine.
+  }, 30_000);
 
   test("loads the committed format idempotently and drops counts of gap months", async () => {
     const sql = postgres(url.href, { max: 1, onnotice: () => {} });

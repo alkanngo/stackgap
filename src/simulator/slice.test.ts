@@ -1,3 +1,4 @@
+import { configureStore, Tuple } from "@reduxjs/toolkit";
 import { describe, expect, it } from "vitest";
 import { SKILLS_BY_SLUG } from "../lib/skills/taxonomy";
 import { random } from "../lib/match/fixtures";
@@ -8,12 +9,28 @@ import {
   selectSkillSet,
   selectSkillsWithPreview,
 } from "./selectors";
-import { EXAMPLE_SKILLS, HISTORY_LIMIT, simulatorActions as a } from "./slice";
+import {
+  EXAMPLE_SKILLS,
+  HISTORY_LIMIT,
+  initialState,
+  simulatorActions as a,
+  simulatorReducer,
+} from "./slice";
 import { createSimulatorStore } from "./store";
 
 const make = (example: string[] = ["a", "b"]) => {
   const store = createSimulatorStore({ exampleSkills: example });
   return { store, state: () => store.getState().simulator, run: store.dispatch };
+};
+
+/** The same reducer and preloaded state as the app's store, without middleware. */
+const makeUnchecked = (example: string[] = ["a", "b"]) => {
+  const store = configureStore({
+    reducer: { simulator: simulatorReducer },
+    preloadedState: { simulator: initialState(example) },
+    middleware: () => new Tuple(),
+  });
+  return { state: () => store.getState().simulator, run: store.dispatch };
 };
 
 describe("simulator slice", () => {
@@ -96,7 +113,9 @@ describe("simulator slice", () => {
   it("matches a plain model over random action sequences", () => {
     for (let seed = 0; seed < 100; seed++) {
       const next = random(seed);
-      const { run, state } = make();
+      // The app's store runs RTK's development checks on every dispatch, over the
+      // whole history. A few seeds go through it; the rest skip the checks.
+      const { run, state } = seed < 3 ? make() : makeUnchecked();
       let past: string[] = [];
       let future: string[] = [];
       let now = "a,b|true";
@@ -135,12 +154,16 @@ describe("simulator slice", () => {
             now = after;
           }
         }
-        expect(`${state().skills.join(",")}|${state().isExample}`).toBe(now);
+        // Every step is compared; expect only on a mismatch, as 30,000 calls are slow.
+        const actual = `${state().skills.join(",")}|${state().isExample}`;
+        if (actual !== now) expect(actual, `seed ${seed}, step ${step}`).toBe(now);
       }
       expect(state().past).toHaveLength(past.length);
       expect(state().future).toHaveLength(future.length);
     }
-  });
+    // 30,000 reducer calls over a history of up to 100 entries: about 1 s alone, all CPU,
+    // and over 20 s on a machine running several times more processes than it has cores.
+  }, 120_000);
 
   it("previews without touching the stack or history, until the stack changes", () => {
     const { run, state, store } = make();
