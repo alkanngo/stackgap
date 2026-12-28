@@ -84,25 +84,46 @@ describe("the head of the page and the month shown", () => {
     lead: { slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02, multiple: 1.2 },
   };
 
-  it("leads with the finding, each figure traceable to its query", () => {
-    view(complete);
+  const moving: TrendsData = {
+    ...complete,
+    movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
+  };
+
+  it("heads the page with the multiple and its rule, the proof right under it", () => {
+    view(moving);
     const lead = screen.getByTestId("lead");
-    expect(lead.querySelector("h1")!.textContent).toBe("Go grew fastest in Swedish IT job ads");
-    expect([...lead.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
+    expect(lead.querySelector("h1")!.textContent).toBe("Go grew 1.2-fold in Swedish IT job ads");
+    expect(lead.textContent).toContain("The largest multiple among skills in at least 1%");
+    const row = document.querySelector("#movers [data-lead]")!;
+    expect([...row.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
       "10.0%",
+      "11.0%",
       "12.0%",
-      "1.2×",
+      "+2.0",
     ]);
     expect(screen.getByTestId("month-counts").closest("header")).toBeNull();
   });
 
-  it("presents the month as one of the history, and marks none on the plot until picked", () => {
+  it("names a skill that gained more points than the headline's", () => {
+    view({
+      ...moving,
+      movers: [
+        ...moving.movers,
+        { slug: "rust", before: 0.3, middle: 0.3, today: 0.34, change: 0.04 },
+      ],
+    });
+    expect(screen.getByTestId("lead").textContent).toContain(
+      "rust gained more percentage points: +4.0.",
+    );
+  });
+
+  it("shows no month until one is picked, and then as one of the history", () => {
     const { container } = view(complete);
-    const role = () => screen.getByTestId("month-role").textContent;
-    expect(role()).toBe("Latest complete month of the history");
+    expect(screen.queryByTestId("month-status")).toBeNull();
     expect(container.querySelector("[data-cursor]")).toBeNull();
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
-    expect(role()).toBe("A month of the history");
+    fireEvent.click(screen.getByRole("button", { name: "Read a month" }));
+    expect(screen.getByTestId("month-role").textContent).toBe("A month of the history");
+    expect(screen.getByRole("heading", { name: "Feb 2020" })).toBeTruthy();
     expect(container.querySelector("[data-cursor]")).not.toBeNull();
   });
 });

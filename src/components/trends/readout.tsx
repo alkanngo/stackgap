@@ -14,7 +14,6 @@ export function Readout({
   cursor,
   onCursor,
   liveAds,
-  automatic,
 }: {
   months: readonly Month[];
   range: [number, number];
@@ -22,18 +21,13 @@ export function Readout({
   cursor: number;
   onCursor: (index: number) => void;
   liveAds: number;
-  /** True until the visitor picks a month: the readout then says which it shows. */
-  automatic: boolean;
 }) {
   const month = months[cursor]!;
-  const latestComplete = months.findLast((m) => m.status === "ok")?.month;
   return (
     <section aria-labelledby="readout-title" className="text-sm">
-      {/* A month of the history, said before its name, so that it is not taken for today. */}
+      {/* Said before the name, so that a month of the history is not taken for today. */}
       <p data-testid="month-role" className="text-xs text-ink-2">
-        {automatic && month.month === latestComplete
-          ? "Latest complete month of the history"
-          : "A month of the history"}
+        A month of the history
       </p>
       <div className="flex items-center justify-between gap-2">
         <h2 id="readout-title" className="text-base font-bold whitespace-nowrap">
@@ -65,9 +59,7 @@ export function Readout({
           <div className="border-t-4 border-ink pt-1.5">
             <p className="font-semibold">Complete texts</p>
             <p className="mt-0.5 text-xs text-ink-2">
-              {automatic
-                ? "Point at the chart, or use its arrow keys, to read another month."
-                : "Can be compared with other complete months and with today’s open ads."}
+              Can be compared with other complete months and with today’s open ads.
             </p>
           </div>
         ) : (
