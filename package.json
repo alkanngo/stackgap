@@ -82,6 +82,7 @@
     "verify:numbers": "tsx --env-file-if-exists=.env scripts/verify-numbers.ts",
     "verify:lighthouse": "tsx --env-file-if-exists=.env scripts/verify-lighthouse.ts",
     "verify:axe": "tsx --env-file-if-exists=.env scripts/verify-axe.ts",
+    "verify:layout": "tsx --env-file-if-exists=.env scripts/verify-layout.ts",
     "eval:sample": "tsx --env-file-if-exists=.env evaluation/sample.ts",
     "eval:score": "tsx evaluation/score.ts"
   }

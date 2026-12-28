@@ -13,7 +13,7 @@ async function firstCompany(page: Page) {
 
 /** Waits until the page is interactive: a skill stored in the browser would be read by now. */
 async function ready(page: Page) {
-  await expect(page.getByRole("status").filter({ hasText: "ads match" })).toBeAttached();
+  await expect(page.getByRole("status").filter({ hasText: /ads match|ad matches/ })).toBeAttached();
 }
 
 test.describe("without JavaScript", () => {
@@ -265,6 +265,65 @@ test("an ad that repeats an earlier one says so, and is still counted", async ({
   const title = await row.getByRole("heading", { level: 2 }).innerText();
   expect(await titles(page).filter({ hasText: title }).count()).toBeGreaterThan(1);
 });
+
+test("one ad is an ad, not ads", async ({ page }) => {
+  const found = await page.request.post("/api/graphql", {
+    data: { query: "{ jobs(sort: NEWEST, first: 50) { edges { node { company } } } }" },
+  });
+  const names: string[] = (await found.json()).data.jobs.edges.map(
+    (e: { node: { company: string } }) => e.node.company,
+  );
+  let single: string | undefined;
+  for (const name of names) {
+    const res = await page.request.post("/api/graphql", {
+      data: {
+        query: "query($q: String) { jobs(filter: { q: $q }) { totalCount } }",
+        variables: { q: name },
+      },
+    });
+    if ((await res.json()).data.jobs.totalCount === 1) {
+      single = name;
+      break;
+    }
+  }
+  expect(single).toBeDefined();
+  await page.goto(`/jobs?q=${encodeURIComponent(single!)}`);
+  await ready(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: "filters" })).toContainText(
+    "1 ad matches the filters",
+  );
+  await expect(page.getByRole("main")).not.toContainText(/(^|[^\d,])1 ads/);
+});
+
+for (const [width, height, atLeast] of [
+  [1440, 900, 6],
+  [390, 844, 4],
+] as const) {
+  test(`${atLeast} ads or more fit on a ${width} by ${height} screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/jobs?sort=newest");
+    await ready(page);
+    // On a phone the count is taken after a short scroll, with the list at the top.
+    if (width < 640) {
+      await page.getByTestId("job-list").evaluate((list) => list.scrollIntoView());
+    }
+    const whole = await rows(page).evaluateAll(
+      (items) =>
+        items.filter((li) => {
+          const box = li.getBoundingClientRect();
+          return box.top >= -1 && box.bottom <= window.innerHeight + 1;
+        }).length,
+    );
+    expect(whole).toBeGreaterThanOrEqual(atLeast);
+    // Save stays a touch target, and the bar stays slim.
+    const first = rows(page).first();
+    const save = (await first.getByRole("button", { name: /^Saved?:/ }).boundingBox())!;
+    expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
+    const bar = (await page.locator("[data-testid=job-list] [data-bar]").first().boundingBox())!;
+    expect(bar.height).toBeLessThanOrEqual(6);
+  });
+}
 
 /** The ad with the most skills that the list can reach: the hardest one to label. */
 async function adWithMostSkills(page: Page) {

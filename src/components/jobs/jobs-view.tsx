@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { plural } from "@/lib/plural";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/button";
@@ -165,18 +166,21 @@ function Header({
       </Link>
     </li>
   );
-  const big = "narrow text-display font-bold";
+  const big = "narrow text-xl font-bold";
+  // A figure and its words: stacked on a phone, on one line beside the title from there up.
+  const figure = "flex flex-col sm:min-h-11 sm:flex-row sm:items-baseline sm:gap-x-2";
+  const label = "text-sm font-semibold";
   const savedCount = savedRows.length;
   const mineSet = new Set(mine);
   const savedMatches = savedRows.map((job) => matchOf(job.skills, mineSet));
   const savedOver = savedMatches.filter((m) => m.over).length;
   const savedUnscored = savedMatches.filter((m) => m.percent === null).length;
   return (
-    <div className="split items-end pt-8 pb-4 md:pt-12">
-      <div className="short-side flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-        <div>
+    <div className="split items-end pt-3 pb-2 md:pt-5">
+      <div className="short-side flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
+        <div className="sm:flex sm:items-center sm:gap-5">
           <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
-          <nav aria-label="Lists" className="mt-1">
+          <nav aria-label="Lists">
             <ul className="flex">
               {tab("all", "All live ads")}
               {tab(
@@ -192,13 +196,11 @@ function Header({
           </nav>
         </div>
         {params.view === "saved" && savedCount > 0 && (
-          <p data-match className="flex flex-col items-end text-right text-ink-2">
+          <p data-match className={`${figure} items-end text-right text-ink-2 sm:justify-end`}>
             <span className={big} data-number-source="your saved ads">
               {savedCount - savedOver - savedUnscored}
             </span>
-            <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
-              saved, short of the line
-            </span>
+            <span className={label}>saved, short of the line</span>
             {savedUnscored > 0 && (
               <span className="text-sm text-ink-3" data-number-source="your saved ads">
                 {savedUnscored} more without a score
@@ -207,7 +209,7 @@ function Header({
           </p>
         )}
         {params.view === "all" && (
-          <p data-match className="flex flex-col items-end text-right text-ink-2">
+          <p data-match className={`${figure} items-end text-right text-ink-2`}>
             {data ? (
               <Metric
                 id="jobs.count"
@@ -220,14 +222,16 @@ function Header({
                 –
               </span>
             )}
-            <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
-              {data?.params.over ? "short ones hidden" : "ads short of the line"}
+            <span className={label}>
+              {data?.params.over
+                ? `short ${plural(data.short, "one", "ones")} hidden`
+                : `${plural(data?.short ?? 0, "ad", "ads")} short of the line`}
             </span>
           </p>
         )}
       </div>
       {params.view === "all" && (
-        <p data-match className="over-side flex flex-col items-start text-over">
+        <p data-match className={`over-side ${figure} items-start text-over`}>
           {data ? (
             <Metric id="jobs.count" params={countParams(true)} value={data.over} className={big} />
           ) : (
@@ -235,17 +239,18 @@ function Header({
               –
             </span>
           )}
-          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
-            <span className="max-md:sr-only">ads </span>over the line
+          <span className={label}>
+            <span className="max-md:sr-only">{plural(data?.over ?? 0, "ad", "ads")} </span>over the
+            line
           </span>
         </p>
       )}
       {params.view === "saved" && savedCount > 0 && (
-        <p data-match className="over-side flex flex-col items-start text-over">
+        <p data-match className={`over-side ${figure} items-start text-over`}>
           <span className={big} data-number-source="your saved ads">
             {savedOver}
           </span>
-          <span className="mt-1 text-sm font-semibold max-[359px]:text-xs sm:text-lg">
+          <span className={label}>
             <span className="max-md:sr-only">saved, </span>over the line
           </span>
         </p>
@@ -253,9 +258,9 @@ function Header({
       <p role="status" className="sr-only">
         {hydrated && data && params.view === "all" && (
           <>
-            <Metric id="jobs.count" params={countParams()} value={data.all} /> ads match the
-            filters, <Metric id="jobs.count" params={countParams(true)} value={data.over} /> over
-            the line.
+            <Metric id="jobs.count" params={countParams()} value={data.all} />{" "}
+            {plural(data.all, "ad matches", "ads match")} the filters,{" "}
+            <Metric id="jobs.count" params={countParams(true)} value={data.over} /> over the line.
           </>
         )}
       </p>
@@ -269,7 +274,7 @@ function Basis({ mine, skills }: { mine: string[]; skills: Skill[] }) {
   const example = isExampleStack(mine);
   const names = new Map(skills.map((s) => [s.slug, s.name]));
   return (
-    <div className="split pt-3 pb-2">
+    <div className="split py-1.5">
       <p data-match className="short-side text-sm text-ink-2" data-number-source="skill names">
         {example ? "Matched against an example stack: " : "Matched against your skills: "}
         <span className="font-semibold text-ink">

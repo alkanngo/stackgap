@@ -10,7 +10,7 @@ const answered = (page: Page) =>
 
 async function firstRow(page: Page) {
   await page.goto("/jobs?sort=newest");
-  await expect(page.getByRole("status").filter({ hasText: "ads match" })).toBeAttached();
+  await expect(page.getByRole("status").filter({ hasText: /ads match|ad matches/ })).toBeAttached();
   const row = rows(page).first();
   return {
     title: await row.getByRole("heading", { level: 2 }).innerText(),

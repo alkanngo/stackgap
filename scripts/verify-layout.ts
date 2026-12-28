@@ -1,0 +1,170 @@
+/**
+ * Text that overlaps, is covered (also by the dots of a canvas) or is cut off, and pages that
+ * scroll sideways, on every page of a running production build. No list of accepted faults.
+ * LAYOUT_WIDTHS=390,1440 narrows the run.
+ */
+import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { findFaults, KINDS, type Fault } from "./verify-layout-check";
+import { selfTest } from "./verify-layout-selftest";
+import { BASE_URL, openPage, pagePaths, type PagePath } from "./verify-pages";
+
+const WIDTHS = (process.env.LAYOUT_WIDTHS ?? "320,390,640,768,1024,1280,1440,1920")
+  .split(",")
+  .map(Number);
+/** Also seen with the web font refused, so that the fallback font's metrics are covered. */
+const BLOCKED_WIDTHS = [390, 1440].filter((w) => WIDTHS.includes(w));
+const STACK_KEY = "stackgap:simulator:v1";
+
+/** The dots have arrived and nothing is still moving. */
+async function settle(page: Page) {
+  // only the Field has dots; they arrive after their data
+  if (new URL(page.url()).pathname === "/") {
+    await page.locator('[role="application"][data-flight="landed"]').waitFor();
+  }
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running"),
+  );
+}
+
+/** Down the page a screen at a time, so that what renders only when seen is there. */
+async function scrollThrough(page: Page) {
+  // a bound: the job list loads more for as long as it is scrolled
+  for (let step = 1; step <= 12; step++) {
+    const end = await page.evaluate((n) => {
+      scrollTo({ top: n * innerHeight * 0.8, behavior: "instant" });
+      return scrollY + innerHeight >= document.documentElement.scrollHeight;
+    }, step);
+    await page.waitForTimeout(60);
+    if (end) break;
+  }
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+}
+
+interface State {
+  name: string;
+  path: string;
+  /** The stack to start with, instead of the example one. */
+  stack?: string[];
+  act?: (page: Page) => Promise<unknown>;
+}
+
+async function states(pages: PagePath[]): Promise<State[]> {
+  const response = await fetch(`${BASE_URL}/api/graphql`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: "{ skills { slug ads } }" }),
+  });
+  const { data } = (await response.json()) as { data: { skills: { slug: string; ads: number }[] } };
+  const top = data.skills.sort((a, b) => b.ads - a.ads || a.slug.localeCompare(b.slug));
+  const slugs = top.map((s) => s.slug);
+  return [
+    ...pages.map(({ name, path }) => ({ name, path })),
+    { name: "/ 1 skill", path: "/", stack: slugs.slice(0, 1) },
+    { name: "/ 12 skills", path: "/", stack: slugs.slice(0, 12) },
+    {
+      name: "/ best added",
+      path: "/",
+      act: async (page) => {
+        await page.locator('.field-row[data-slot="0"] .field-pill').click();
+        await page.getByTestId("done").waitFor();
+      },
+    },
+    { name: "/jobs saved", path: "/jobs?view=saved" },
+  ];
+}
+
+/** Gives the context's visitor three saved ads, so that the saved view has rows. */
+async function saveAds(context: BrowserContext) {
+  const post = async (query: string, variables?: Record<string, unknown>) => {
+    const response = await context.request.post(`${BASE_URL}/api/graphql`, {
+      data: { query, variables },
+    });
+    const body = (await response.json()) as { data?: unknown; errors?: unknown };
+    if (!body.data || body.errors) throw new Error(`GraphQL: ${JSON.stringify(body.errors)}`);
+    return body.data;
+  };
+  const { jobs } = (await post("{ jobs(first: 3) { edges { node { id } } } }")) as {
+    jobs: { edges: { node: { id: string } }[] };
+  };
+  for (const { node } of jobs.edges) {
+    await post("mutation ($id: ID!) { saveJob(id: $id) { id } }", { id: node.id });
+  }
+}
+
+const started = Date.now();
+const browser = await chromium.launch();
+let total = 0;
+try {
+  const wrong = await selfTest(browser);
+  if (wrong.length) throw new Error(`the self-test failed:\n${wrong.join("\n")}`);
+  console.log("self-test: every kind of fault is found, and none where there is none");
+
+  const all = await states(await pagePaths(browser));
+  const jobs = [
+    ...WIDTHS.map((width) => ({ width, blocked: false })),
+    ...BLOCKED_WIDTHS.map((width) => ({ width, blocked: true })),
+  ];
+  const reports: string[][] = [];
+
+  const run = async ({ width, blocked }: (typeof jobs)[number]) => {
+    const lines: string[] = [];
+    const context = await browser.newContext({
+      viewport: { width, height: width < 640 ? 844 : 900 },
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      // as for verify-pages: keeps this run out of the shared rate limit
+      extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${(width % 200) + (blocked ? 40 : 1)}` },
+    });
+    if (blocked) await context.route(/\.woff2(\?|$)/, (route) => route.abort());
+    await saveAds(context);
+    for (const state of all) {
+      const page = await context.newPage();
+      await page.addInitScript(
+        ([key, stack]) => {
+          if (stack) localStorage.setItem(key!, stack);
+          else localStorage.removeItem(key!);
+        },
+        [STACK_KEY, state.stack ? JSON.stringify({ v: 1, skills: state.stack }) : null],
+      );
+      await openPage(page, state.path);
+      await settle(page);
+      if (state.act) {
+        await state.act(page);
+        await settle(page);
+      }
+      await scrollThrough(page);
+      await settle(page);
+      const faults = await findFaults(page);
+      await page.close();
+      total += faults.length;
+      const count = (kind: Fault["kind"]) => faults.filter((f) => f.kind === kind).length;
+      const label = `${state.name.padEnd(14)} ${String(width).padStart(4)} ${blocked ? "no-font" : "light  "}`;
+      lines.push(`${label} ${KINDS.map((k) => `${k}=${count(k)}`).join(" ")}`);
+      for (const f of faults) {
+        lines.push(
+          `  FAIL ${state.name} ${width}${blocked ? " no-font" : ""} ${f.kind}: ${f.detail}`,
+        );
+      }
+    }
+    await context.close();
+    return lines;
+  };
+
+  // two at a time: the machine is shared
+  let next = 0;
+  await Promise.all(
+    [0, 1].map(async () => {
+      while (next < jobs.length) {
+        const i = next++;
+        reports[i] = await run(jobs[i]!);
+      }
+    }),
+  );
+  console.log(reports.flat().join("\n"));
+} finally {
+  await browser.close();
+}
+console.log(`verify:layout: ${total} faults in ${Math.round((Date.now() - started) / 1000)} s`);
+if (total > 0) process.exit(1);
