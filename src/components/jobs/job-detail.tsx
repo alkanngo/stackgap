@@ -19,6 +19,7 @@ import {
   formatDate,
   matchOf,
   placeOf,
+  quotedFrom,
   REQUIREMENT_HEADINGS,
   SOURCE_NAMES,
   type JobRow,
@@ -56,8 +57,18 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
     isOver(match.have + WEIGHT[requirement], match.total);
   const single = job.skills.filter((s) => crosses(s.slug, s.requirement));
 
+  // The number stands on the side of the line that the ad is on: under the title when short,
+  // past the line when over.
   const score = match.percent !== null && (
-    <p data-match className={match.over ? "text-over" : "text-right text-ink"}>
+    <p
+      data-match
+      data-score
+      className={
+        match.over
+          ? "flex basis-full flex-col items-start text-over max-sm:flex-row max-sm:items-center max-sm:gap-3"
+          : "mt-3 flex items-center gap-3"
+      }
+    >
       <Metric
         id="job.match"
         params={{ id: job.id, skills: mineList }}
@@ -65,11 +76,13 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         format={formatPercent}
         className="narrow block text-xl font-bold md:text-display"
       />
-      <span className="text-sm font-semibold sm:text-lg">
-        {match.over ? "over the line" : "short of the line"}
-      </span>
-      <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
-        {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
+      <span>
+        <span className="block text-sm font-semibold sm:text-lg">
+          {match.over ? "over the line" : "short of the line"}
+        </span>
+        <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
+          {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
+        </span>
       </span>
     </p>
   );
@@ -105,8 +118,10 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               <span className="font-semibold text-ink">{job.company}</span>
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
+            {!match.over && score}
           </header>
-          <div className="over-side flex flex-col items-start gap-2 pt-2 pb-5 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-4 max-sm:pt-0 max-sm:pb-4 max-sm:pl-0">
+          <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-0 max-sm:pb-4 max-sm:pl-0">
+            {match.over && score}
             <SaveButton job={job} initial={saved} />
             {link && (
               <a
@@ -129,11 +144,6 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           </h2>
           {match.percent !== null ? (
             <>
-              {/* The number stands on the side of the line that the ad is on. */}
-              <div className="split items-end pt-4 pb-3">
-                <div className="short-side">{!match.over && score}</div>
-                <div className="over-side">{match.over && score}</div>
-              </div>
               <div data-match className="pt-8 pb-2">
                 <SkillBar
                   skills={job.skills}
@@ -177,6 +187,14 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           )}
         </section>
 
+        {job.skills.length > 0 && (
+          <div className="split max-sm:bg-surface">
+            <p className="short-side pt-3 text-sm text-ink-3">
+              {quotedFrom(job.language)} Contact details are removed.
+            </p>
+          </div>
+        )}
+
         {ORDER.map((requirement) => {
           const group = job.skills.filter((s) => s.requirement === requirement);
           if (group.length === 0) return null;
@@ -211,18 +229,26 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                       </div>
                       <div
                         data-match
-                        className="over-side flex items-start py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
+                        className="over-side flex flex-wrap content-start items-center gap-x-3 py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
                       >
+                        {have && (
+                          <span className="flex min-h-11 items-center gap-1.5 text-sm font-semibold">
+                            <span aria-hidden="true">✓</span>You have it
+                          </span>
+                        )}
+                        {/* One button in both states, so that focus stays on it. */}
                         <Button
-                          className={`needs-js whitespace-nowrap ${have ? "border-ink! bg-raised" : ""}`}
-                          aria-pressed={have}
-                          aria-label={`${have ? "You have it" : "Add to my skills"}: ${s.name}`}
+                          variant={have ? "quiet" : "outline"}
+                          className={`needs-js whitespace-nowrap ${have ? "px-2! underline underline-offset-4" : ""}`}
+                          aria-label={
+                            have ? `Remove ${s.name} from my skills` : `Add to my skills: ${s.name}`
+                          }
                           onClick={() =>
                             dispatch(simulatorActions[have ? "remove" : "add"](s.slug))
                           }
                         >
-                          <span aria-hidden="true">{have ? "✓" : "+"}</span>
-                          {have ? "You have it" : "Add to my skills"}
+                          {!have && <span aria-hidden="true">+</span>}
+                          {have ? "Remove" : "Add to my skills"}
                         </Button>
                       </div>
                     </li>
@@ -232,13 +258,10 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
             </section>
           );
         })}
-        {job.skills.length > 0 && (
+        {canUndo && (
           <div className="split needs-js max-sm:bg-surface">
-            <div className="short-side flex flex-wrap items-center gap-3 py-3 text-sm text-ink-3">
-              <p>Quoted lines are from the ad, with contact details removed.</p>
-              {canUndo && (
-                <Button onClick={() => dispatch(simulatorActions.undo())}>Undo skill change</Button>
-              )}
+            <div className="short-side py-3">
+              <Button onClick={() => dispatch(simulatorActions.undo())}>Undo skill change</Button>
             </div>
           </div>
         )}

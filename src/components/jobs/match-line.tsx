@@ -29,15 +29,40 @@ export function MatchFigure({
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
+  const figure = (
+    <Metric
+      id="job.match"
+      params={{ id, skills: [...mine].sort() }}
+      value={percent}
+      format={formatPercent}
+      className={percent === 100 ? "" : "narrow block text-lg leading-none font-bold sm:text-xl"}
+    />
+  );
+  // Nothing is missing, so there is no bar to draw: what it rests on is the figure to read.
+  if (percent === 100) {
+    return (
+      <p
+        data-match
+        data-figure
+        className="text-over max-sm:flex max-sm:w-full max-sm:items-baseline max-sm:justify-end max-sm:gap-x-2"
+      >
+        <span
+          className="narrow block text-lg leading-none font-bold sm:text-xl"
+          data-number-source="this ad's skills"
+        >
+          {held} of {skills.length}
+        </span>
+        <span className="sr-only"> skills, match over the line, </span>
+        <span className="narrow block text-xs text-ink-3 sm:mt-0.5 sm:text-sm">
+          <span aria-hidden="true">skills · </span>
+          {figure}
+        </span>
+      </p>
+    );
+  }
   return (
     <p data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
-      <Metric
-        id="job.match"
-        params={{ id, skills: [...mine].sort() }}
-        value={percent}
-        format={formatPercent}
-        className="narrow block text-lg leading-none font-bold sm:text-xl"
-      />
+      {figure}
       <span className="sr-only">
         {over ? " match, over the line, " : " match, short of the line, "}
       </span>
@@ -51,7 +76,10 @@ export function MatchFigure({
   );
 }
 
-/** The ad's bar taken apart, across the whole content width, so that its 70 % is the page's rule. */
+/**
+ * The ad's bar taken apart, across the whole content width, so that its 70 % is the page's rule.
+ * It shows what is missing: a full match has none.
+ */
 export function MatchBar({
   mine,
   skills,
@@ -60,7 +88,7 @@ export function MatchBar({
   skills: readonly JobRowSkill[];
 }) {
   const { percent, over, have, total } = matchOf(skills, mine);
-  if (percent === null) return null;
+  if (percent === null || percent === 100) return null;
   return (
     <div data-match className="py-1">
       <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} compact />

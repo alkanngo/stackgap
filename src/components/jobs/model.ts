@@ -114,6 +114,19 @@ export function placeOf(job: Pick<JobRow, "city" | "country" | "workplace">): st
     .join(" · ");
 }
 
+const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+
+/** Says whose words the evidence is. A language that is not known is not guessed. */
+export function quotedFrom(language: string | null): string {
+  let name: string | undefined;
+  try {
+    name = language ? languages.of(language) : undefined;
+  } catch {
+    name = undefined;
+  }
+  return name ? `Quoted from the ad, in ${name}.` : "Quoted from the ad.";
+}
+
 const dates = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
