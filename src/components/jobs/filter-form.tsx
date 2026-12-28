@@ -33,13 +33,13 @@ function Select({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+    <label className="flex min-w-0 flex-col text-xs font-semibold">
       {label}
       <select
         name={name}
         value={value}
         onChange={(e) => onChange(name, e.target.value)}
-        className={`${FIELD} font-normal`}
+        className={`${FIELD} text-sm font-normal`}
       >
         {children}
       </select>
@@ -101,7 +101,7 @@ export function FilterForm({
     <form action="/jobs" method="get" role="search" onSubmit={submit} aria-label="Filter jobs">
       {/* A real checkbox, so the filters open on a narrow screen without script. */}
       <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
-      <div className="split border-t border-hairline pt-4 peer-focus-visible:[&_[for=more-filters]]:outline-2">
+      <div className="split border-t border-hairline pt-2 peer-focus-visible:[&_[for=more-filters]]:outline-2">
         <div className="short-side flex flex-wrap content-start gap-2">
           <label className="min-w-32 flex-1">
             <span className="sr-only">Title or company</span>
@@ -112,18 +112,15 @@ export function FilterForm({
               maxLength={100}
               placeholder="Title or company"
               onChange={(e) => setText({ of: params.q, value: e.target.value })}
-              className={`${FIELD} min-h-12 px-3 placeholder:text-ink-3`}
+              className={`${FIELD} px-3 placeholder:text-ink-3`}
             />
           </label>
-          <button
-            type="submit"
-            className={`${buttonClass("solid")} min-h-12 px-3! max-[359px]:w-full`}
-          >
+          <button type="submit" className={`${buttonClass("solid")} px-3! max-[359px]:w-full`}>
             Search
           </button>
         </div>
         <div className="over-side flex items-center">
-          <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-over">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-over">
             <input
               type="checkbox"
               name="over"
@@ -151,7 +148,7 @@ export function FilterForm({
         </div>
       </div>
 
-      <div className="split pt-3 max-md:hidden max-md:peer-checked:grid">
+      <div className="split pt-1.5 max-md:hidden max-md:peer-checked:grid">
         <div className="short-side grid grid-cols-1 content-start gap-2.5 min-[30rem]:grid-cols-2 lg:grid-cols-4">
           <Select label="Source" name="source" value={params.source ?? ""} onChange={set}>
             <option value="">Any source</option>
@@ -210,7 +207,7 @@ export function FilterForm({
       ))}
 
       {on > 0 && (
-        <div className="split pt-3">
+        <div className="split pt-1">
           <ul
             aria-label="Chosen filters"
             className="short-side flex flex-wrap items-center gap-1.5"
@@ -223,7 +220,8 @@ export function FilterForm({
                     e.preventDefault();
                     apply({ ...params, asks: params.asks.filter((a) => a !== slug) });
                   }}
-                  aria-label={`Stop asking for ${names.get(slug) ?? slug}`}
+                  // The name starts with the words shown.
+                  aria-label={`Asks for ${names.get(slug) ?? slug}: remove`}
                   className={`${buttonClass("outline")} font-medium`}
                 >
                   Asks for {names.get(slug) ?? slug}

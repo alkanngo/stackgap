@@ -42,7 +42,7 @@ export function MatchFigure({
         {over ? " match, over the line, " : " match, short of the line, "}
       </span>
       <span
-        className="narrow block text-xs whitespace-nowrap text-ink-3 sm:mt-1 sm:text-sm"
+        className="narrow block text-xs whitespace-nowrap text-ink-3 sm:mt-0.5"
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
@@ -62,7 +62,7 @@ export function MatchBar({
   const { percent, over, have, total } = matchOf(skills, mine);
   if (percent === null) return null;
   return (
-    <div data-match className="pt-1">
+    <div data-match className="py-1">
       <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} compact />
     </div>
   );

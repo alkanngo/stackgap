@@ -34,7 +34,7 @@ export function SkillBar({
 }) {
   const ordered = inBarOrder(skills, mine);
   return (
-    <div aria-hidden="true" data-bar className={`relative ${compact ? "h-2.5" : "h-12"}`}>
+    <div aria-hidden="true" data-bar className={`relative ${compact ? "h-1.5" : "h-12"}`}>
       {!compact && <div className="absolute inset-0 border-y border-edge" />}
       <div
         className={`absolute inset-y-0 left-0 transition-[width,background-color] duration-(--duration-cross) ease-cross ${
@@ -51,7 +51,7 @@ export function SkillBar({
             // read as blocks and not as a rule.
             className={`flex min-w-0 items-center ${
               compact
-                ? "border-surface border-r-4 last:border-r-0"
+                ? "border-surface border-r-2 last:border-r-0"
                 : `border-r-2 ${mine.has(s.slug) ? "border-surface" : "border-edge"}`
             }`}
             style={{ width: `${(100 * WEIGHT[s.requirement]) / total}%` }}
@@ -63,7 +63,8 @@ export function SkillBar({
       <div
         data-rule
         className={`absolute left-[70%] w-[1.5px] -translate-x-1/2 bg-ink ${
-          compact ? "-inset-y-1" : "-inset-y-2"
+          // In a row the line passes through a clear gap in the bar.
+          compact ? "-inset-y-1 shadow-[0_0_0_3px_var(--surface)]" : "-inset-y-2"
         }`}
       />
       {!compact && (
