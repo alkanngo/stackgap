@@ -12,7 +12,7 @@ export function SaveButton({
 }: {
   job: JobRow;
   initial: JobRow[];
-  /** In list rows a phone shows the mark alone; the name stays for screen readers. */
+  /** A list row's button: no box, and a phone shows the mark alone (the name is still read). */
   iconOnPhone?: boolean;
 }) {
   const { saved, pending, toggle, failure } = useToggleSave(job, initial);
@@ -25,7 +25,12 @@ export function SaveButton({
         aria-label={`${saved ? "Saved" : "Save"}: ${job.title}, ${job.company}`}
         aria-busy={pending}
         onClick={toggle}
-        className={`${buttonClass(saved ? "solid" : "outline")} gap-1.5 px-2.5! sm:px-3.5!`}
+        // In a list the figures are what differ: the button there has no box.
+        className={`gap-1.5 px-2.5! ${
+          iconOnPhone
+            ? `${buttonClass("quiet")} ${saved ? "text-ink! font-bold" : ""}`
+            : `${buttonClass(saved ? "solid" : "outline")} sm:px-3.5!`
+        }`}
       >
         <svg aria-hidden="true" viewBox="0 0 12 14" className="h-3.5 w-3">
           <path

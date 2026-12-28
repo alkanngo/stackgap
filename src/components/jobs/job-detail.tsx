@@ -91,7 +91,8 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
   );
 
   return (
-    <main>
+    // The rule belongs to the bar here: down the page it would only run beside and through text.
+    <main data-own-line>
       <div className="split max-sm:bg-surface">
         <div className="short-side pt-2">
           <BackLink />

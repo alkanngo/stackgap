@@ -16,6 +16,9 @@ const LINE = 70;
 /** How wide a block has to be for a name of this length, at 8 px a letter. */
 const nameWidth = (name: string) => 8 * name.length + 12;
 
+/** Space kept between a name and the line. */
+const CLEAR = 6;
+
 /** Narrower blocks than this have no room for a number under them either. */
 const NUMBER_WIDTH = 16;
 
@@ -44,7 +47,7 @@ export function BarLabels({
   const named = Math.max(
     ...ordered.map((s, i) => {
       const room = labelRoom((100 * before(i)) / total, (100 * before(i + 1)) / total);
-      return Math.ceil((100 * nameWidth(s.name)) / room);
+      return Math.ceil((100 * (nameWidth(s.name) + CLEAR)) / room);
     }),
   );
   const thinnest = Math.min(...skills.map((s) => WEIGHT[s.requirement]));
@@ -86,11 +89,12 @@ function BlockLabel({
   const through = start < LINE && end > LINE;
   const leftSide = LINE - start >= end - LINE;
   const cut = `${(100 * (LINE - start)) / (end - start)}%`;
+  // A block the line passes through names itself on its wider side, clear of the line.
   const box = !through
     ? { left: 0, right: 0 }
     : leftSide
-      ? { left: 0, width: cut }
-      : { left: cut, right: 0 };
+      ? { left: 0, width: `calc(${cut} - ${CLEAR}px)` }
+      : { left: `calc(${cut} + ${CLEAR}px)`, right: 0 };
   // Close to the line, the number leans away from it.
   const lean =
     (through && leftSide) || (end <= LINE && end > LINE - 3)
