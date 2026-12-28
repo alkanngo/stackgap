@@ -1,14 +1,18 @@
 /** The metric SQL must agree with src/lib/match and with the job queries. */
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { getSql } from "@/db/client";
 import type { Requirement, TrendsFile } from "@/contract";
 import { createFieldIndex, nextBestSkill, scoreAd, scoreAll } from "@/lib/match";
 import { getFieldPayload } from "@/server/field";
+import { loadTrendsPage } from "@/app/trends/data";
 import { findJobs, type JobFilter } from "@/server/jobs";
 import { createReport } from "@/server/reports";
 import { createTestDatabase, insertAd } from "@/server/testing";
 import { METRICS } from "./registry";
 import { runMetric } from "./run";
+
+// The page's own query is checked against the metric; it may only be imported on the server.
+vi.mock("server-only", () => ({}));
 
 const SLUGS = ["react", "typescript", "python", "go", "sql", "css"];
 const REQUIREMENTS: Requirement[] = ["required", "unknown", "preferred"];
@@ -171,6 +175,27 @@ test("share of open Platsbanken ads ignores other sources and closed ads", async
   const platsbanken = [...ads].filter(([id]) => id.startsWith("platsbanken:"));
   const react = platsbanken.filter(([, a]) => a.some((s) => s.slug === "react")).length;
   expect(await runMetric("trend.live.share", { skill: "react" })).toBe(react / platsbanken.length);
+});
+
+test("an employer's copies of one text count once in today's share", async () => {
+  const sql = getSql();
+  const share = () => runMetric("trend.live.share", { skill: "react" });
+  const before = await share();
+  const open = [...ads.keys()].filter((id) => id.startsWith("platsbanken:")).length;
+  const copies = ["copy-1", "copy-2", "copy-3"];
+  for (const id of copies) {
+    await insertAd({ id, company: "Copying AB", skills: { react: "required" } });
+  }
+  try {
+    const withReact = (before as number) * open;
+    // Without a fingerprint every copy counts.
+    expect(await share()).toBeCloseTo((withReact + 3) / (open + 3), 12);
+    await sql`update ads set text_hash = 'same' where external_id = any(${copies})`;
+    expect(await share()).toBeCloseTo((withReact + 1) / (open + 1), 12);
+    expect((await loadTrendsPage([])).live.react).toBeCloseTo((withReact + 1) / (open + 1), 12);
+  } finally {
+    await sql`delete from ads where external_id = any(${copies})`;
+  }
 });
 
 test("report numbers are the frozen ones", async () => {

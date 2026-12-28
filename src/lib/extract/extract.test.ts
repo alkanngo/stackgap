@@ -259,6 +259,18 @@ describe("extractor", () => {
     }
   });
 
+  test("Java APIs, certificates and TensorRT are not the AI skills", () => {
+    expect(slugs("Java with JAX-RS and JAX-WS.")).not.toContain("jax");
+    expect(slugs("Training in JAX and PyTorch.")).toContain("jax");
+    expect(slugs("MCP/MCSA certification preferred.")).not.toContain("mcp");
+    expect(slugs("MCP or CCNA qualifications.")).not.toContain("mcp");
+    expect(slugs("You build MCP servers.")).toContain("mcp");
+    expect(slugs("Our LLM agents call tools through MCP.")).toContain("mcp");
+    expect(slugs("Experience with Model Context Protocol.")).toContain("mcp");
+    expect(slugs("CUDA and TensorRT.")).not.toContain("vllm");
+    expect(slugs("We serve models with vLLM.")).toContain("vllm");
+  });
+
   test("a company name is not a skill", () => {
     expect(slugs("At Scala, we sell displays.", "Engineer", "Scala AB")).toEqual([]);
     expect(slugs("Join Grafana Labs today.", "Engineer", "Grafana Labs")).toEqual([]);
