@@ -453,4 +453,22 @@ where reports.id = $1::text and entry ->> 'slug' = $2::text`,
 from reports, jsonb_array_elements(payload #> '{named,matches}') as entry
 where reports.id = $1::text and entry ->> 'id' = $2::text`,
   ),
+  metric(
+    "report.reach",
+    "Ads a number of skills short in a report",
+    "Scored ads that one, two, or three or more further skills would take over the line, taking each ad's heaviest missing skills first, as frozen in the report.",
+    z.object({ id, group: z.enum(["one", "two", "more"]) }),
+    REPORT("array['named', 'groups', $2::text]"),
+  ),
+  metric(
+    "report.match.band",
+    "Ads of a match range in a report",
+    "Scored ads short of the line by match: far is 0 to 29%, mid 30 to 49%, near 50 to 69%. For reports that did not keep how many skills each ad was short.",
+    z.object({ id, band: z.enum(["far", "mid", "near"]) }),
+    `select sum(h.ads::int)::int as value
+from reports, jsonb_array_elements_text(payload -> 'histogram') with ordinality as h(ads, place)
+where reports.id = $1::text
+  and h.place between case $2::text when 'far' then 1 when 'mid' then 4 else 6 end
+    and case $2::text when 'far' then 3 when 'mid' then 5 else 7 end`,
+  ),
 ];
