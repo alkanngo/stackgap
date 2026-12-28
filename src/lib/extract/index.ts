@@ -11,11 +11,12 @@ import {
 import { isContactSentence, redactContacts } from "../../ingest/scrub";
 import { ALIASES, COMBINED, COMPOUND_STEMS, COMPOUND_SUFFIXES } from "./aliases";
 import { ownProducts } from "./employer";
+import { isNoise } from "./noise";
 import { RULES, type Mention } from "./rules";
 import { headingOf, requirementOf, type Section } from "./sections";
 
 /** Bump whenever the same input can give a different result. */
-export const EXTRACTOR_VERSION = 2;
+export const EXTRACTOR_VERSION = 3;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;
@@ -315,6 +316,13 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
     if (sentence.contact) continue;
     const section: Section = inTitle ? "other" : sentence.section;
     const requirement = requirementOf(raw, hit.start - sentence.start, section);
+    if (
+      requirement === "unknown" &&
+      !inTitle &&
+      isNoise(raw, section === "self", input.company ?? null)
+    ) {
+      continue;
+    }
     // A file extension or path segment in a link is not a skill.
     if (inUrl(text, hit.start, hit.end)) continue;
     // Customer and investor lists name companies, not the stack.
@@ -323,7 +331,7 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
       /^(?:['’]s\b|\s+(?:Labs|Inc|AB)\b)/.test(text.slice(hit.end, hit.end + 6)) ||
       /\b(?:At|Join)\s+$/.test(text.slice(Math.max(0, hit.start - 6), hit.start));
     for (const slug of hit.slugs) {
-      if (own.has(slug) && (section === "other" || employer)) continue;
+      if (own.has(slug) && (section === "other" || section === "self" || employer)) continue;
       const current = found.get(slug);
       if (current && RANK[current.requirement] >= RANK[requirement]) {
         // A body sentence is better evidence than the bare title.

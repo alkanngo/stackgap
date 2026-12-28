@@ -7,7 +7,7 @@ import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
 import { closeUnlisted, describeError, runIngest, type Job } from "./run";
-import { hasContact, scanForContacts } from "./verify";
+import { hasContact, misplaced, scanForContacts } from "./verify";
 
 // A real, throwaway PostgreSQL database. All ads are made up for these tests.
 const baseUrl = process.env.DATABASE_URL;
@@ -152,6 +152,29 @@ describe("ingest run", () => {
     expect(await liveIds()).toEqual([]);
     // Listed again, the ads reopen.
     expect(await run(all)).toMatchObject({ inserted: 0, updated: 4, status: "ok" });
+  });
+
+  test("city and country must agree", async () => {
+    await run(all);
+    await sql`update ads set city = 'Berlin', country = 'ES' where external_id = '1'`;
+    await sql`update ads set city = 'Madrid', country = 'ES' where external_id = '2'`;
+    expect(await misplaced(sql)).toEqual([{ city: "Berlin", country: "ES", ads: 1 }]);
+  });
+
+  test("identical descriptions get one fingerprint", async () => {
+    const long = `Requirements\n- Java\n${"We build things together. ".repeat(20)}`;
+    await run([
+      ad("1", long),
+      ad("2", long.replace("- Java", "*   JAVA!")),
+      ad("3", `${long} Extra line.`),
+      ad("4", "Too short."),
+    ]);
+    const rows = await sql`select text_hash from ads order by external_id`;
+    const hashes = rows.map((r) => r.text_hash as string | null);
+    expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashes[1]).toBe(hashes[0]);
+    expect(hashes[2]).not.toBe(hashes[0]);
+    expect(hashes[3]).toBeNull();
   });
 
   test("error messages never quote query parameters", () => {
