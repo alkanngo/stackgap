@@ -9,8 +9,6 @@ import {
   pickMovers,
   scaleTop,
   periodName,
-  floorArea,
-  floorArrows,
   yearlyFloors,
   defaultCursor,
   parseSelection,
@@ -142,9 +140,10 @@ describe("the finding the page opens with", () => {
     expect(leadingRiser([m("fell", 0.2, 0.1)])).toBeNull();
   });
 
-  it("is the one line the chart starts with", () => {
-    expect(defaultSkills("rust")).toEqual(["rust"]);
-    expect(defaultSkills(null)).toEqual(["python"]);
+  it("is among the few lines the chart starts with", () => {
+    expect(defaultSkills("rust")).toEqual(["rust", "java", "python"]);
+    expect(defaultSkills("python")).toEqual(["python", "java"]);
+    expect(defaultSkills(null)).toEqual(["java", "python"]);
   });
 
   it("is said in words that never exceed the figure", () => {
@@ -179,34 +178,15 @@ describe("incomplete months as floors", () => {
   }));
   const series = { slug: "go", name: "Go", ads: [10, 30, 3, 6, 9] };
 
-  it("is an area from zero with one step per month", () => {
-    const [run] = segments(series, months, 0, 1);
-    expect(
-      floorArea(
-        run!.points,
-        (i) => i * 10,
-        (s) => 100 - s * 100,
-      ),
-    ).toBe("M-5 100L-5 90L5 90L5 70L15 70L15 100Z");
-  });
-
-  it("is one pooled mark a year for many skills", () => {
+  it("is one pooled floor a year", () => {
     const [run] = segments(series, months, 0, 4);
-    const marks = yearlyFloors(run!.points, months);
-    expect(marks.map((m) => [m.first, m.last])).toEqual([
+    const floors = yearlyFloors(run!.points, months);
+    expect(floors.map((f) => [f.first, f.last])).toEqual([
       [0, 1],
       [2, 4],
     ]);
-    expect(marks[0]!.share).toBeCloseTo(0.2, 12);
-    expect(marks[1]!.share).toBeCloseTo(0.06, 12);
-  });
-
-  it("has one arrow a year, above the year's highest month", () => {
-    const [run] = segments(series, months, 0, 4);
-    expect(floorArrows(run!.points, months)).toEqual([
-      { index: 0.5, share: 0.3 },
-      { index: 3, share: 0.09 },
-    ]);
+    expect(floors[0]!.share).toBeCloseTo(0.2, 12);
+    expect(floors[1]!.share).toBeCloseTo(0.06, 12);
   });
 
   it("names whole years as years", () => {
