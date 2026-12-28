@@ -14,6 +14,7 @@ const archivo = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "Stackgap", template: "%s · Stackgap" },
   description: "Which technologies live job ads ask for, and what learning one more changes.",
   icons: { icon: "/icon.svg" },

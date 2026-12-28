@@ -7,7 +7,14 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 export const HISTORY_LIMIT = 100;
 
 /** Shown to a first-time visitor, labelled as an example until they change it. */
-export const EXAMPLE_SKILLS: readonly string[] = ["javascript", "react", "sql", "git"];
+export const EXAMPLE_SKILLS: readonly string[] = [
+  "python",
+  "linux",
+  "cpp",
+  "git",
+  "docker",
+  "ci-cd",
+];
 
 /** One point in history. */
 export interface Stack {
