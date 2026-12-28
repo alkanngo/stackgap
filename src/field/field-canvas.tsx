@@ -6,9 +6,11 @@ import {
   layoutField,
   TABLET_FROM,
   WIDE_FROM,
+  type Box,
   type FieldLayout,
+  type Frame,
   type GroupKey,
-  type Screen,
+  type Mode,
 } from "./layout";
 import type { FieldModel } from "./model";
 import { FieldRenderer, type FieldColors } from "./renderer";
@@ -21,12 +23,44 @@ const KEYS: Record<string, Direction> = {
 };
 
 /** The same breakpoints as `.field` in globals.css. */
-const mode = () =>
+const mode = (): Mode =>
   window.matchMedia(`(min-width: ${WIDE_FROM}px)`).matches
     ? "wide"
     : window.matchMedia(`(min-width: ${TABLET_FROM}px)`).matches
       ? "tablet"
       : "phone";
+
+/**
+ * The boxes the page has laid out for the dots, and where its line stands: the right edge of the
+ * element marked `data-line`. All from the top left of `stage`.
+ */
+function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
+  const at = stage.getBoundingClientRect();
+  if (at.width < 1) return null;
+  const boxes = [...stage.querySelectorAll<HTMLElement>("[data-dots]")].map((element): Box => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return {
+      key: element.dataset.dots as GroupKey,
+      left: left - at.left,
+      top: top - at.top,
+      width,
+      height,
+    };
+  });
+  return {
+    frame: {
+      width: at.width,
+      height: at.height,
+      lineX: stage.querySelector("[data-line]")!.getBoundingClientRect().right - at.left,
+      dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
+      mode: mode(),
+    },
+    boxes,
+  };
+}
+
+/** Air kept under the field, so that a change of skills seldom moves what follows it. */
+const SLACK = 64;
 
 function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
@@ -52,12 +86,6 @@ export type FieldCanvasProps = {
   onOpen: (ad: number) => void;
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
-  /** The layout now on screen, for placing words beside the dots. */
-  onLayout: (layout: FieldLayout) => void;
-  /** The dots of `model` have arrived. */
-  onLand: (model: FieldModel) => void;
-  /** Where the words beside the field end, in viewport pixels, read as they are now. */
-  wordsBottom: () => number;
   /** While they are on their way: the share of the crossing ones that have arrived. */
   onProgress: (model: FieldModel, share: number) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
@@ -73,11 +101,8 @@ export function FieldCanvas({
   onSelect,
   onOpen,
   onGroup,
-  onLayout,
-  onLand,
   onProgress,
   covered,
-  wordsBottom,
   describe,
 }: FieldCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -87,76 +112,86 @@ export function FieldCanvas({
   const help = useId();
   const [hover, setHover] = useState(-1);
   const [focused, setFocused] = useState(false);
-  const [box, setBox] = useState<Screen | null>(null);
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
+  /** Measures the page and draws the latest model into it, if anything has changed. */
+  const redraw = useRef<(changed: boolean) => void>(() => {});
+  const latest = useRef({ model, onProgress });
 
   useLayoutEffect(() => {
     const element = host.current!;
+    const stage = element.parentElement!;
     const field = new FieldRenderer(canvas.current!);
     renderer.current = field;
     field.setColors(readColors());
-    const measure = () => {
-      const { width } = element.getBoundingClientRect();
-      if (width < 1) return;
-      const next: Screen = {
-        width,
-        dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
-        mode: mode(),
-      };
-      setBox((old) =>
-        old?.width === next.width && old.dpr === next.dpr && old.mode === next.mode ? old : next,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    const theme = window.matchMedia("(prefers-color-scheme: dark)");
-    const recolor = () => field.setColors(readColors());
-    theme.addEventListener("change", recolor);
-    // moving the window to a screen of another density does not resize the element
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      theme.removeEventListener("change", recolor);
-      window.removeEventListener("resize", measure);
-      field.destroy();
-      renderer.current = null;
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!box || !renderer.current) return;
-    // those already over the line keep their places, so the new ones arrive beside them
-    const before = renderer.current.current;
+    let drawn = "";
+    let width = 0;
     let timer = 0;
-    const show = () => {
-      // read now, with the chips of this very stack in place
-      const words = wordsBottom() - host.current!.getBoundingClientRect().top;
-      const next = layoutField(
-        model,
-        { ...box, words },
-        before?.width === box.width ? before : null,
-      );
-      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let tallest = 0;
+
+    const draw = (changed: boolean) => {
+      const { model, onProgress } = latest.current;
+      if (width !== stage.clientWidth) {
+        width = stage.clientWidth;
+        tallest = 0;
+      }
+      // a change of skills never pulls up what follows the field
+      // the room is held by a margin, which the grid's rows do not share; on the first paint a
+      // little more is taken, below the fold, for the few rows a change may add
+      const { height } = stage.getBoundingClientRect();
+      tallest = Math.max(height + (tallest ? 0 : SLACK), tallest);
+      stage.style.marginBottom = `${tallest - height}px`;
+      const page = measure(stage);
+      if (!page) return;
+      const signature = JSON.stringify(page);
+      if (!changed && signature === drawn) return;
+      drawn = signature;
+      const before = field.current;
+      const next = layoutField(model, page.frame, page.boxes, before);
+      const animate =
+        (changed || element.dataset.flight === "flying") &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const landed = () => (element.dataset.flight = "landed");
       setOwnLayout(next);
-      onLayout(next);
-      const element = host.current!;
-      const landed = () => {
-        element.dataset.flight = "landed";
-        onLand(model);
-      };
       element.dataset.flight = "flying";
-      renderer.current!.setLayout(next, model.zone, animate, {
+      field.setLayout(next, model.zone, animate, {
         onProgress: (share) => onProgress(model, share),
         // on the first paint the words follow in a task of their own
         onLand: before ? landed : () => (timer = window.setTimeout(landed)),
       });
     };
     // the first paint is heavy: scoring, placing and drawing get a task each
-    if (before) show();
-    else timer = window.setTimeout(show);
-    return () => clearTimeout(timer);
-  }, [box, model, onLayout, onLand, onProgress, wordsBottom]);
+    redraw.current = (changed) => {
+      clearTimeout(timer);
+      if (field.current) draw(changed);
+      else timer = window.setTimeout(() => draw(changed));
+    };
+
+    // whatever moves a box resizes the field or one of the blocks above it: also a font that loads
+    const again = () => field.current && draw(false);
+    const observer = new ResizeObserver(again);
+    observer.observe(stage);
+    for (const block of stage.querySelectorAll("[data-flow]")) observer.observe(block);
+    document.fonts.addEventListener("loadingdone", again);
+    const theme = window.matchMedia("(prefers-color-scheme: dark)");
+    const recolor = () => field.setColors(readColors());
+    theme.addEventListener("change", recolor);
+    // moving the window to a screen of another density does not resize the element
+    window.addEventListener("resize", again);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", again);
+      theme.removeEventListener("change", recolor);
+      window.removeEventListener("resize", again);
+      field.destroy();
+      renderer.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    latest.current = { model, onProgress };
+    redraw.current(true);
+  }, [model, onProgress]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
@@ -174,13 +209,14 @@ export function FieldCanvas({
     <>
       <div
         ref={host}
+        data-field
         tabIndex={0}
         role="application"
         aria-roledescription="dot field"
         aria-label={label}
         aria-describedby={help}
         // focus is two level bars, above and below: an outline would draw two more upright rules
-        className="absolute inset-0 cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_3px_0_var(--ink),inset_0_-3px_0_var(--ink)] focus-visible:outline-none"
+        className="absolute inset-0 overflow-hidden cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_3px_0_var(--ink),inset_0_-3px_0_var(--ink)] focus-visible:outline-none"
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);
@@ -248,7 +284,8 @@ export function FieldCanvas({
             top: layout!.y[tip],
             // under the dot near the top, where above it would cover the totals
             transform:
-              layout!.y[tip]! > (layout!.mode === "wide" ? 340 : 240)
+              layout!.y[tip]! > (layout!.mode === "wide" ? 340 : 240) &&
+              layout!.x[tip]! < layout!.lineX
                 ? "translateY(calc(-100% - 14px))"
                 : "translateY(14px)",
           }}
