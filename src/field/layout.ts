@@ -20,7 +20,7 @@ export const THICK = 5;
  * side. `.field` in globals.css repeats these to place words before any dot.
  */
 export const MODES = {
-  phone: { cols: 34, maxPitch: 9 },
+  phone: { cols: 40, maxPitch: 9 },
   tablet: { cols: 60, maxPitch: 9 },
   wide: { cols: 84, maxPitch: 10 },
 } as const;
@@ -33,7 +33,7 @@ export const TABLET_FROM = 640;
 /** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
 const PLACES = {
   /** Words and controls sit beside the bars: captions are inline. */
-  wide: { rows: 216, row: 62, barTop: 0, restGap: 14, restTop: 460, quietHead: 40 },
+  wide: { rows: 188, row: 56, barTop: 0, restGap: 10, restTop: 440, quietHead: 40 },
   /** Captions above each bar. */
   stacked: { rows: 148, row: null, barTop: 48, restGap: 10, restTop: 190, quietHead: 64 },
 } as const;
