@@ -141,10 +141,11 @@ test.describe("by touch", () => {
   test("a tap on a group of dots lists its ads", async ({ page }) => {
     await open(page);
     const label = page.getByText(/ads are two skills short/);
-    await label.scrollIntoViewIfNeeded();
+    // mid-screen: the dots below the label must be on the screen too
+    await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const box = (await label.boundingBox())!;
-    // the dots of the group start under its label
-    await page.touchscreen.tap(box.x + 120, box.y + box.height + 20);
+    // the dots of the group start under its label, which ends where they do, at the line
+    await page.touchscreen.tap(box.x + box.width - 30, box.y + box.height + 20);
     const dialog = page.getByRole("dialog", { name: "Two skills short" });
     await expect(dialog.getByRole("link").first()).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).tap();

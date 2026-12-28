@@ -110,6 +110,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const totals = useRef<HTMLDivElement>(null);
   /** What the two totals read when the dots set out. */
   const counted = useRef({ over: 0, short: 0 });
+  const wordsBottom = useCallback(() => stack.current?.getBoundingClientRect().bottom ?? 0, []);
   const stack = useRef<HTMLDivElement>(null);
   const open = (ad: number) => {
     setOpened(ad);
@@ -300,7 +301,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         {/* beside the bars on wide screens, above the field otherwise */}
         <div ref={stack} className="words">
           <h1 className="wide text-xl font-extrabold">How far your skills reach</h1>
-          <p className="mt-2 text-sm text-ink-2 max-sm:mt-1 min-[1180px]:text-base">
+          <p className="mt-2 text-sm text-ink-2 max-sm:mt-1 max-sm:text-xs min-[1180px]:text-base">
             An ad is over the line when you have at least {formatPercent(70)} of what it asks for.{" "}
             <Metric id="ads.live" value={shown.live} /> live ads, read{" "}
             <time dateTime={shown.generatedAt}>
@@ -397,6 +398,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               onLayout={setLayout}
               onLand={setLanded}
               onProgress={onProgress}
+              wordsBottom={wordsBottom}
               covered={opened >= 0 || list !== null}
               describe={describe}
               preview={preview}
@@ -475,7 +477,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     onPointerLeave={() => setPreviewSlug(null)}
                     onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
                     onBlur={() => setPreviewSlug(null)}
-                    className="field-pill pointer-events-auto flex min-h-11 items-center gap-2 rounded-control px-2.5 text-left text-sm leading-tight max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0.5 max-sm:px-2 sm:px-3.5"
+                    className="field-pill pointer-events-auto flex min-h-11 items-center gap-2 rounded-control px-2.5 text-left text-sm leading-tight max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0 max-sm:px-2 sm:px-3.5"
                   >
                     <span className="min-w-0 flex-1 max-sm:flex-none">
                       <span className="font-bold">Learn {row.name}</span>{" "}
@@ -513,6 +515,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               top !== undefined && (
                 <p
                   key={key}
+                  data-moving={said.was ? true : undefined}
                   className="field-caption text-xs text-ink-2 sm:text-sm"
                   style={{ transform: `translateY(${top}px)` }}
                 >

@@ -56,6 +56,8 @@ export type FieldCanvasProps = {
   onLayout: (layout: FieldLayout) => void;
   /** The dots of `model` have arrived. */
   onLand: (model: FieldModel) => void;
+  /** Where the words beside the field end, in viewport pixels, read as they are now. */
+  wordsBottom: () => number;
   /** While they are on their way: the share of the crossing ones that have arrived. */
   onProgress: (model: FieldModel, share: number) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
@@ -77,6 +79,7 @@ export function FieldCanvas({
   onLand,
   onProgress,
   covered,
+  wordsBottom,
   describe,
   preview,
 }: FieldCanvasProps) {
@@ -130,7 +133,13 @@ export function FieldCanvas({
     const before = renderer.current.current;
     let timer = 0;
     const show = () => {
-      const next = layoutField(model, box, before?.width === box.width ? before : null);
+      // read now, with the chips of this very stack in place
+      const words = wordsBottom() - host.current!.getBoundingClientRect().top;
+      const next = layoutField(
+        model,
+        { ...box, words },
+        before?.width === box.width ? before : null,
+      );
       const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       setOwnLayout(next);
       onLayout(next);
@@ -150,7 +159,7 @@ export function FieldCanvas({
     if (before) show();
     else timer = window.setTimeout(show);
     return () => clearTimeout(timer);
-  }, [box, model, onLayout, onLand, onProgress]);
+  }, [box, model, onLayout, onLand, onProgress, wordsBottom]);
 
   // the pointer wins over the keyboard's dot
   const marked = hover >= 0 ? hover : selected;
