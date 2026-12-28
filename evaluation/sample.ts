@@ -1,11 +1,11 @@
 /**
  * npm run eval:sample
  *
- * Picks 60 live ads from the database (seeded and stratified, none from the development round), fetches their text again with the
+ * Picks 60 live ads from the database (seeded and stratified, none from a development round), fetches their text again with the
  * ingest adapters and writes what the labellers read. The extractor's output on the same input the
  * ingest gives it goes to a separate folder, so a labeller never sees it.
  */
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { NormalizedAd } from "../src/contract";
 import { closeDb, getSql } from "../src/db/client";
@@ -14,34 +14,30 @@ import { createFetchJson, mapLimit } from "../src/ingest/http";
 import { jobsFor, textHash } from "../src/ingest/run";
 import { findContacts } from "../src/ingest/scrub";
 import { EXTRACTOR_VERSION, extract } from "../src/lib/extract";
-import {
-  DEVELOPMENT_MANIFEST,
-  manifestSchema,
-  predictionsPath,
-  SAMPLE_MANIFEST,
-  textsDir,
-} from "./sample-file";
-import { SEED, seededOrder, stratifiedSample } from "./sampling";
+import { developmentAds, predictionsPath, SAMPLE_MANIFEST, textsDir } from "./sample-file";
+import { SEED, seededOrder, stratifiedSample, unseen } from "./sampling";
 import { scrubForLabelling } from "./scrub-text";
 
-const development = manifestSchema.parse(JSON.parse(readFileSync(DEVELOPMENT_MANIFEST, "utf8")));
-const used = development.ads.map((ad) => ad.id);
+const used = developmentAds().map((ad) => ad.id);
 
 const sql = getSql();
-// Not only the same ids: the same job posted again (same company and title) is left out too.
-const live = await sql<
-  { id: string; source: string; board: string; language: string | null; url: string }[]
->`
-  select id, source, board, language, url from ads a
-  where closed_at is null and id <> all(${used})
-    and not exists (select 1 from ads u where u.id = any(${used})
-      and lower(u.company) = lower(a.company) and lower(u.title) = lower(a.title))
-  order by id`;
-const usedBoards = await sql<{ source: string; board: string }[]>`
-  select distinct source, board from ads where id = any(${used})`;
+type Row = {
+  id: string;
+  source: string;
+  board: string;
+  language: string | null;
+  url: string;
+  company: string;
+  title: string;
+  textHash: string | null;
+};
+const columns = sql`id, source, board, language, url, company, title, text_hash as "textHash"`;
+const live = await sql<Row[]>`select ${columns} from ads where closed_at is null order by id`;
+// Closed ones too: what an earlier round has read stays read.
+const known = await sql<Row[]>`select ${columns} from ads where id = any(${used})`;
 await closeDb();
 
-const wanted = new Set([...live, ...usedBoards].map((ad) => `${ad.source}/${ad.board}`));
+const wanted = new Set([...live, ...known].map((ad) => `${ad.source}/${ad.board}`));
 const jobs = jobsFor(createFetchJson(), BOARDS).filter((j) => wanted.has(`${j.source}/${j.board}`));
 console.log(`fetching ${jobs.length} source boards again`);
 const fetched = new Map<string, NormalizedAd>(
@@ -49,17 +45,26 @@ const fetched = new Map<string, NormalizedAd>(
     .flatMap((result) => result.ads)
     .map((ad) => [`${ad.source}:${ad.externalId}`, ad]),
 );
-// Also out: the same description as a development ad, or as another ad already in the sample. An
-// ad withdrawn since the ingest is skipped: the next one in the seeded order takes its place.
-const fingerprint = (id: string) => textHash(fetched.get(id)!.text) ?? id;
-const seen = new Set(used.filter((id) => fetched.has(id)).map(fingerprint));
-const candidates = seededOrder(live.filter((ad) => fetched.has(ad.id))).filter((ad) => {
-  const key = fingerprint(ad.id);
-  if (seen.has(key)) return false;
-  seen.add(key);
-  return true;
-});
+// Descriptions are hashed again from what was just fetched, for live ads and development ads alike.
+// An ad withdrawn since the ingest is skipped: the next one in the seeded order takes its place.
+const current = (ad: Row) => {
+  const now = fetched.get(ad.id);
+  return now ? { ...ad, textHash: textHash(now.text) } : ad;
+};
+const candidates = unseen(seededOrder(live.filter((ad) => fetched.has(ad.id))).map(current), [
+  ...known,
+  ...known.map(current),
+  // An ad the database no longer holds is still excluded by its id.
+  ...used.map((id) => ({ id, company: id, title: "", textHash: null })),
+]);
 const sample = stratifiedSample(candidates);
+// --check: everything up to here can fail (database, sources, a stratum too small); draw nothing.
+if (process.argv.includes("--check")) {
+  console.log(
+    `ready: ${candidates.length} unseen ads, ${used.length} excluded ids; nothing written`,
+  );
+  process.exit(0);
+}
 const sampledAt = new Date().toISOString();
 
 mkdirSync(textsDir(), { recursive: true });

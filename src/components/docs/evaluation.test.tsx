@@ -23,7 +23,7 @@ describe("Evaluation", () => {
     expect(screen.getByText(/The labels are AI-made/)).toBeTruthy();
   });
 
-  it("tells an unscored second round from a scored one", () => {
+  it("tells an unscored published round from a scored one", () => {
     const { rerender } = render(<Evaluation quality={{ summary: null, results: null }} />);
     expect(screen.getByText(/has not been scored yet/)).toBeTruthy();
     expect(screen.getByText(/agreement overstates/)).toBeTruthy();

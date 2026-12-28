@@ -5,6 +5,6 @@ export const PROVENANCE = {
   caveats: [
     "The reference labels are AI-made. No person has checked them.",
     "Both labellers are instances of the same AI model, so their agreement overstates how reliable the labels are.",
-    "An earlier sample was a development round: the extractor was tuned on it. These figures come from a fresh sample without its ads.",
+    "Two earlier samples were development rounds: the extractor was tuned on them. These figures come from a fresh sample without their ads.",
   ],
 } as const;

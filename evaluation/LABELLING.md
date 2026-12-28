@@ -8,8 +8,8 @@ whole point.
 
 ## Input
 
-The folder `evidence/eval2/` (you may be given another path to it) holds one JSON file per ad,
-`01.json` to `60.json`, with `id`, `source`, `title`, `company` and `text` (Swedish or English;
+The folder `evidence/eval3/` (you may be given another path to it) holds one JSON file per ad,
+`01.json` to `60.json` (the number is only a file name),  with `id`, `source`, `title`, `company` and `text` (Swedish or English;
 contact details and contact persons have been removed), and `index.json` listing them. Label
 every ad, from the title and the text together. Open nothing else under `evidence/`. Do not look
 the ad up and do not use knowledge about the company beyond what the ad says.
@@ -49,6 +49,15 @@ The employer's own products need care. When the ad is from the company that make
 technology (or has a product with such a name), mark it only if the person in this role works with
 it. Naming the product to describe the company is not enough.
 
+Borderline cases, decided:
+
+- "shell scripting" alone is not `bash`;
+- "CIS benchmarks" are not `cis-controls`;
+- "GitHub Copilot" is only `copilot`, not also `github`;
+- "hypervisor" alone is not `virtualisation`;
+- SoapUI is not `soap`;
+- a role title in a list of who is in the team ("a Scrum master, two testers") is not a skill.
+
 ## Requirement class
 
 Give each marked skill exactly one class:
@@ -60,6 +69,9 @@ Give each marked skill exactly one class:
   "preferably", "meriterande", "gärna".
 - `unknown`: the ad names it without saying either, for example in a description of the tasks or
   the stack.
+
+A soft lead-in ("ser gärna", "great if you have", a wish list) makes everything listed under it
+`preferred`, until the next heading.
 
 When a skill appears more than once, take the strongest class: `required` over `preferred` over
 `unknown`.
@@ -77,6 +89,9 @@ One JSON file, `evaluation/labels/a.json` or `evaluation/labels/b.json`, as you 
   }
 }
 ```
+
+**Labels are keyed by the ad's `id`** (the field inside its file, such as
+`platsbanken:12345678`), never by the file number.
 
 Every ad id from the input must be present, also with an empty list. List each slug once per ad.
 Never copy ad text into the file.
