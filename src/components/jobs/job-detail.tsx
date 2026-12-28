@@ -27,7 +27,7 @@ import {
 } from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
-import { allNamed, inBarOrder, SkillBar } from "./skill-bar";
+import { BarLabels, inBarOrder, SkillBar } from "./skill-bar";
 import { SkillLegend } from "./skill-legend";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
@@ -38,7 +38,6 @@ export type JobDetailData = Omit<JobRow, "skills"> & {
 };
 
 /** The bar's width at the narrowest `lg` screen. */
-const NARROWEST_WIDE_BAR = 940;
 
 const ORDER: readonly Requirement[] = ["required", "unknown", "preferred"];
 const WEIGHT = { required: 4, unknown: 3, preferred: 2 } as const;
@@ -108,8 +107,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
       )}
       <article aria-labelledby="job-title">
         {/* On a phone the title needs the width: this block covers the rule, actions go under. */}
-        <div className="split max-sm:block max-sm:bg-surface">
-          <header className="short-side pt-1 pb-5 max-sm:pr-0 max-sm:pb-2">
+        {/* In this order on a phone: title, company, score, actions, whose skills, bar. */}
+        <div className="split max-sm:block max-sm:bg-surface sm:grid-rows-[auto_1fr]">
+          <header className="short-side pt-1 max-sm:pr-0">
             <h1
               id="job-title"
               lang={job.language ?? undefined}
@@ -123,13 +123,8 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
             {!match.over && score}
-            {match.percent !== null && (
-              <div className="mt-2">
-                <Basis />
-              </div>
-            )}
           </header>
-          <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-0 max-sm:pb-4 max-sm:pl-0">
+          <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-1 max-sm:pb-0 max-sm:pl-0 sm:row-span-2">
             {match.over && score}
             <SaveButton job={job} initial={saved} />
             {link && (
@@ -145,6 +140,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               </a>
             )}
           </div>
+          <div className="short-side self-start pt-2 pb-5 max-sm:pt-0 max-sm:pr-0 max-sm:pb-1">
+            {match.percent !== null && <Basis />}
+          </div>
         </div>
 
         <section aria-labelledby="match-heading" className="border-t border-ink">
@@ -152,15 +150,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
             Your match
           </h2>
           {match.percent !== null ? (
-            <>
+            <BarLabels skills={job.skills} mine={mine} total={match.total}>
               {/* On a phone the line is the bar's own: it ends below it. */}
-              <div
-                data-match
-                // Room for the numbers, which a wide screen does not need when every name fits.
-                className={`pt-8 pb-11 max-sm:bg-surface ${
-                  allNamed(job.skills, mine, match.total, NARROWEST_WIDE_BAR) ? "lg:pb-3" : ""
-                }`}
-              >
+              <div data-match data-bar-space className="pt-8 pb-11 max-sm:bg-surface">
                 <SkillBar
                   skills={job.skills}
                   mine={mine}
@@ -194,7 +186,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                   )}
                 </div>
               </div>
-            </>
+            </BarLabels>
           ) : (
             <div className="split py-4">
               <p className="short-side text-ink-2">

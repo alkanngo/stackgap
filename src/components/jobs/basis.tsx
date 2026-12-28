@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/button";
 import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
 import { EXAMPLE_SKILLS, selectSkills, simulatorActions } from "@/simulator";
 import { useAppDispatch, useAppSelector } from "@/simulator";
@@ -20,6 +19,16 @@ function focusSkillInput(frames = 0) {
   else if (frames < 600) requestAnimationFrame(() => focusSkillInput(frames + 1));
 }
 
+/** How many names go on one line of a narrow screen: as many as fit about 18 letters, at least one. */
+function shown(names: readonly string[]) {
+  let count = 1;
+  while (count < names.length && names.slice(0, count + 1).join(", ").length <= 18) count += 1;
+  return count;
+}
+
+const TEXT_LINK =
+  "inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4";
+
 /** Whose skills the matches are for, and the way to make them the visitor's own. */
 export function Basis() {
   const stack = useAppSelector(selectSkills);
@@ -31,32 +40,42 @@ export function Basis() {
     router.push("/");
     focusSkillInput();
   };
+  const names = [...stack].sort().map((s) => SKILLS_BY_SLUG.get(s)?.name ?? s);
+  const first = names.slice(0, shown(names));
+  const rest = names.slice(first.length);
   return (
-    <div data-match className="flex flex-wrap items-center gap-x-4">
-      <p className="text-sm text-ink-2" data-number-source="skill names">
-        {example ? "Matched against an example stack: " : "Matched against your skills: "}
+    <div data-match className="flex flex-wrap items-center gap-x-1.5">
+      <p className="min-w-0 text-sm text-ink-2" data-number-source="skill names">
+        {example ? "Example stack: " : "Your skills: "}
         <span className="font-semibold text-ink">
-          {stack.length
-            ? [...stack]
-                .sort()
-                .map((s) => SKILLS_BY_SLUG.get(s)?.name ?? s)
-                .join(", ")
-            : "none yet"}
+          {names.length ? first.join(", ") : "none yet"}
+          {rest.length > 0 && (
+            <>
+              {/* A narrow screen counts the rest; a screen reader still hears them. */}
+              <span className="max-lg:sr-only">, {rest.join(", ")}</span>
+              <span aria-hidden="true" className="lg:hidden">
+                {" "}
+                +{rest.length}
+              </span>
+            </>
+          )}
         </span>
-        .
       </p>
-      {example ? (
-        <Button className="needs-js" onClick={start}>
-          Start with mine
-        </Button>
-      ) : (
-        <Link
-          href="/"
-          className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-        >
-          Change skills
-        </Link>
-      )}
+      {/* The dot goes where the link goes, should they need a second line. */}
+      <span className="flex items-center gap-x-1.5">
+        <span aria-hidden="true" className="text-sm text-ink-3 max-[379px]:hidden">
+          ·
+        </span>
+        {example ? (
+          <button type="button" className={`needs-js cursor-pointer ${TEXT_LINK}`} onClick={start}>
+            Start with mine
+          </button>
+        ) : (
+          <Link href="/" className={TEXT_LINK}>
+            Change skills
+          </Link>
+        )}
+      </span>
     </div>
   );
 }

@@ -62,7 +62,7 @@ test("a search that matches nothing says so", async ({ page }) => {
 
 test("a visitor's own skills decide the numbers", async ({ page }) => {
   await page.goto("/jobs?skills=python,linux,kubernetes");
-  await expect(page.getByText(/^Matched against your skills: /)).toContainText("Kubernetes");
+  await expect(page.getByText(/^Your skills: /)).toContainText("Kubernetes");
   await ready(page);
   await expect(page).toHaveURL(/\/jobs$/);
   await page.getByRole("checkbox", { name: /Over.*only/ }).check();
@@ -411,15 +411,31 @@ function labelFaults(page: Page) {
         box.left < x && box.right > x && box.top < rule.bottom && box.bottom > rule.top;
       if (crossed || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
     }
-    for (const block of main.querySelectorAll("[data-bar] [data-block]")) {
-      const labels = [...block.querySelectorAll("[data-block-name], [data-block-number]")];
-      if (labels.filter(shown).length !== 1) faults.push("unlabelled block");
-    }
+    // One way for the whole bar: all names, or all numbers, or (thin blocks only) neither.
+    const blocks = [...main.querySelectorAll("[data-bar] [data-block]")];
+    const count = (selector: string) => [...main.querySelectorAll(selector)].filter(shown).length;
+    const names = count("[data-bar] [data-block-name]");
+    const numbers = count("[data-bar] [data-block-number]");
+    const chips = count("[data-legend] [data-chip]");
+    const headings = count("[data-legend] [data-group-name]");
+    const thinnest = Math.min(...blocks.map((b) => b.getBoundingClientRect().width));
+    const all = blocks.length;
+    const is = (...want: number[]) => [names, numbers, chips, headings].join() === want.join();
+    const groups = main.querySelectorAll("[data-legend] [data-group]").length;
+    const way = is(all, 0, 0, 0)
+      ? "names"
+      : is(0, all, all, 0)
+        ? "numbers"
+        : is(0, 0, 0, groups) && thinnest < 16.5
+          ? "groups"
+          : `mixed: ${names} names, ${numbers} numbers, ${chips} chips, ${headings} headings`;
+    if (way.startsWith("mixed")) faults.push(way);
+    if (way === "numbers" && thinnest < 15.5) faults.push(`numbers under ${thinnest} px blocks`);
     return faults;
   });
 }
 
-for (const width of [390, 1440]) {
+for (const width of [390, 768, 1440]) {
   test(`at ${width} every block of a long ad and a short one is labelled, clear of the line`, async ({
     page,
   }) => {
@@ -468,7 +484,7 @@ test("an ad says whose skills it is matched against, and starting with yours lan
   await page.goto("/jobs");
   await ready(page);
   await titles(page).first().getByRole("link").click();
-  await expect(page.getByText(/^Matched against an example stack:/)).toBeVisible();
+  await expect(page.getByText(/^Example stack:/)).toBeVisible();
   await page.getByRole("button", { name: "Start with mine" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("section[aria-labelledby=skills-heading] input")).toBeFocused();
@@ -570,3 +586,48 @@ for (const scheme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("on a phone the list starts high and its controls end at one edge", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  const box = async (of: Locator) => (await of.boundingBox())!;
+  const field = await box(page.getByRole("searchbox", { name: "Title or company" }));
+  const search = await box(page.getByRole("button", { name: "Search" }));
+  const over = await box(page.locator("label").filter({ hasText: "Over the line only" }));
+  const filters = await box(page.locator("label[for=more-filters]"));
+  expect(search.y).toBe(field.y);
+  expect(filters.y).toBe(over.y);
+  expect(filters.height).toBe(over.height);
+  for (const control of [search, filters]) expect(control.x + control.width).toBeCloseTo(374, 0);
+  const start = await box(page.getByRole("button", { name: "Start with mine" }));
+  const stack = await box(page.getByText(/^Example stack:/));
+  expect(start.y + start.height / 2).toBeCloseTo(stack.y + stack.height / 2, -1);
+  expect((await box(titles(page).first())).y).toBeLessThanOrEqual(340);
+});
+
+test("on a phone an ad reads title, company, score, actions, whose skills, bar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const url of ["/jobs?sort=newest&min=70", "/jobs?sort=newest"]) {
+    await page.goto(url);
+    await ready(page);
+    const row = rows(page)
+      .filter({ has: page.locator("[data-bar]") })
+      .first();
+    await row.getByRole("heading").getByRole("link").click();
+    await page.waitForURL(/\/jobs\/./);
+    const tops: number[] = [];
+    for (const part of [
+      page.getByRole("heading", { level: 1 }),
+      page.locator("article header p").first(),
+      page.locator("[data-score]"),
+      page.getByRole("button", { name: /^Saved?:/ }),
+      page.getByText(/^Example stack:/),
+      page.locator("[data-bar]"),
+    ])
+      tops.push((await part.boundingBox())!.y);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  }
+});

@@ -110,7 +110,7 @@ export function FilterForm({
       {/* A real checkbox, so the filters open on a narrow screen without script. */}
       <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
       <div className="split border-t border-hairline pt-2 max-sm:block peer-focus-visible:[&_[for=more-filters]]:outline-2">
-        <div className="short-side flex flex-wrap content-start gap-2">
+        <div className="short-side flex flex-wrap content-start gap-2 max-sm:pr-0">
           <label className="min-w-32 flex-1">
             <span className="sr-only">Title or company</span>
             <input
@@ -123,11 +123,12 @@ export function FilterForm({
               className={`${FIELD} px-3 placeholder:text-ink-3`}
             />
           </label>
-          <button type="submit" className={`${buttonClass("solid")} px-3! max-[359px]:w-full`}>
+          <button type="submit" className={`${buttonClass("solid")} px-3!`}>
             Search
           </button>
         </div>
-        <div className="over-side flex items-center max-sm:pl-0">
+        {/* On a phone the switch and the filters button share a line, and end where the field does. */}
+        <div className="over-side flex flex-wrap items-center justify-between gap-x-2 max-sm:pt-2 max-sm:pl-0">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-over">
             <input
               type="checkbox"
@@ -139,14 +140,9 @@ export function FilterForm({
             />
             <span>Over the line only</span>
           </label>
-        </div>
-      </div>
-
-      <div className="split pt-2 md:hidden">
-        <div className="short-side">
           <label
             htmlFor="more-filters"
-            className={`${buttonClass("outline")} w-full cursor-pointer`}
+            className={`${buttonClass("outline")} cursor-pointer px-2.5! md:hidden`}
           >
             Filters and sorting
             {narrowed > 0 && (

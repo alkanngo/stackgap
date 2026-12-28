@@ -85,7 +85,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
       ) : (
         <>
           <FilterForm params={params} skills={skills} countries={countries} apply={apply} />
-          <div className="split py-1.5 max-sm:block max-sm:bg-surface">
+          <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
             <div className="short-side max-sm:pr-0">
               <Basis />
             </div>
@@ -175,10 +175,10 @@ function Header({
   return (
     <div className="split items-end pt-3 pb-2 md:pt-5">
       <div className="short-side flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
-        <div className="sm:flex sm:items-center sm:gap-5">
+        <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
           <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
           <nav aria-label="Lists">
-            <ul className="flex">
+            <ul className="flex max-sm:[&_li:last-child_a]:pr-0">
               {tab("all", "All live ads")}
               {tab(
                 "saved",
