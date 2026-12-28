@@ -59,6 +59,7 @@ export function SkillBar({
         ))}
       </div>
       <div
+        data-rule
         className={`absolute left-[70%] w-[1.5px] -translate-x-1/2 bg-ink ${
           compact ? "-inset-y-1" : "-inset-y-2"
         }`}

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
@@ -27,7 +27,7 @@ test.describe("without JavaScript", () => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/[?&]q=/);
     await expect(rows(page).first()).toContainText(company);
-    await expect(page.getByRole("button", { name: /^Save:/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Saved?:/ })).toHaveCount(0);
   });
 });
 
@@ -164,7 +164,7 @@ test("on a phone rows take the full width and nothing runs past the screen", asy
   await page.goto("/jobs");
   await ready(page);
   const row = rows(page).first();
-  const save = row.getByRole("button", { name: /^Save:/ });
+  const save = row.getByRole("button", { name: /^Saved?:/ });
   const box = (await save.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.width).toBeLessThan(60);
@@ -187,6 +187,55 @@ test("on a phone rows take the full width and nothing runs past the screen", asy
   });
   expect(overflow).toEqual([]);
 });
+
+/**
+ * Texts of a row that the line runs through. Beside a right column the line runs the whole row,
+ * so no text may cross it. A phone row covers the page's rule: there it is the figure's text that
+ * keeps to one side, and nothing may touch the tick on the bar.
+ */
+function struckThrough(row: Locator, wholeRow: boolean) {
+  return row.evaluate((li, wholeRow) => {
+    const tick = li.querySelector("[data-rule]")!.getBoundingClientRect();
+    const x = tick.x + tick.width / 2;
+    const struck: string[] = [];
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement!;
+      if (!node.textContent!.trim() || parent.getBoundingClientRect().width <= 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const box of range.getClientRects()) {
+        const crosses = box.left < x && box.right > x;
+        const onTick = crosses && box.top < tick.bottom && box.bottom > tick.top;
+        if (onTick || (crosses && (wholeRow || parent.closest("[data-figure]")))) {
+          struck.push(node.textContent!);
+        }
+      }
+    }
+    return struck;
+  }, wholeRow);
+}
+
+for (const width of [1440, 390]) {
+  test(`the line runs through no text of a row just over it, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?sort=newest&min=70");
+    await ready(page);
+    const near = rows(page).filter({
+      has: page.locator("[data-figure] data", { hasText: /^7[0-8]%$/ }),
+    });
+    await expect(async () => {
+      if ((await near.count()) === 0) {
+        await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+      }
+      expect(await near.count()).toBeGreaterThan(0);
+    }).toPass();
+    for (const row of await near.all()) {
+      expect(await struckThrough(row, width >= 640)).toEqual([]);
+    }
+  });
+}
 
 for (const scheme of ["light", "dark"] as const) {
   test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {
