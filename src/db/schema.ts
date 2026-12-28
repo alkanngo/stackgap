@@ -58,6 +58,8 @@ export const ads = pgTable(
     closedAt: instant("closed_at"),
     contentHash: text("content_hash").notNull(),
     extractorVersion: integer("extractor_version").notNull(),
+    /** Hash of the normalised description; equal for identical reposts. */
+    textHash: text("text_hash"),
   },
   (t) => [
     check("ads_id_matches", sql`${t.id} = ${t.source}::text || ':' || ${t.externalId}`),
@@ -74,6 +76,10 @@ export const ads = pgTable(
       .where(sql`${t.closedAt} is null`),
     index("ads_live_workplace_idx")
       .on(t.workplace)
+      .where(sql`${t.closedAt} is null`),
+    // Finding reposts among live ads.
+    index("ads_live_text_hash_idx")
+      .on(t.textHash)
       .where(sql`${t.closedAt} is null`),
     // Free text filter `q`.
     index("ads_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),

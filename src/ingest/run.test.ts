@@ -161,6 +161,22 @@ describe("ingest run", () => {
     expect(await misplaced(sql)).toEqual([{ city: "Berlin", country: "ES", ads: 1 }]);
   });
 
+  test("identical descriptions get one fingerprint", async () => {
+    const long = `Requirements\n- Java\n${"We build things together. ".repeat(20)}`;
+    await run([
+      ad("1", long),
+      ad("2", long.replace("- Java", "*   JAVA!")),
+      ad("3", `${long} Extra line.`),
+      ad("4", "Too short."),
+    ]);
+    const rows = await sql`select text_hash from ads order by external_id`;
+    const hashes = rows.map((r) => r.text_hash as string | null);
+    expect(hashes[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashes[1]).toBe(hashes[0]);
+    expect(hashes[2]).not.toBe(hashes[0]);
+    expect(hashes[3]).toBeNull();
+  });
+
   test("error messages never quote query parameters", () => {
     const error = new Error("Failed query: insert ... params: secret ad text");
     expect(describeError(error)).not.toContain("secret");
