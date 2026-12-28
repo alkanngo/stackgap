@@ -5,6 +5,9 @@ import {
   comparablePeriods,
   defaultSkills,
   leadingRiser,
+  fold,
+  pickMovers,
+  scaleTop,
   periodName,
   yearlyMeans,
   defaultCursor,
@@ -90,7 +93,7 @@ describe("periods", () => {
 
 describe("selection", () => {
   const defaults = defaultSkills(null);
-  const known = new Set([...defaults, "go", "rust", "sql"]);
+  const known = new Set(["java", "javascript", "python", "react", "go", "rust", "sql"]);
 
   it("reads skills and months from the URL and drops what it does not know", () => {
     expect(parseSelection({ skills: "go,nope,go,rust", from: "2020-13" }, known, defaults)).toEqual(
@@ -137,9 +140,31 @@ describe("the finding the page opens with", () => {
     expect(leadingRiser([m("fell", 0.2, 0.1)])).toBeNull();
   });
 
-  it("goes first on the chart, once", () => {
-    expect(defaultSkills("rust")).toEqual(["rust", "kubernetes", "python", "java"]);
-    expect(defaultSkills("python")).toEqual(["python", "kubernetes", "java", "javascript"]);
+  it("is the one line the chart starts with", () => {
+    expect(defaultSkills("rust")).toEqual(["rust"]);
+    expect(defaultSkills(null)).toEqual(["python"]);
+  });
+
+  it("is said in words that never exceed the figure", () => {
+    expect([9.35, 9.99, 2, 40.3, 1.79].map(fold)).toEqual([
+      "ninefold",
+      "ninefold",
+      "twofold",
+      "40-fold",
+      "1.7-fold",
+    ]);
+  });
+
+  it("heads the rises, ahead of skills that gained more points", () => {
+    const m = (slug: string, change: number) => ({ slug, change });
+    const movers = [m("python", 0.12), m("kubernetes", 0.09), m("java", -0.06), m("css", -0.07)];
+    const { rose, fell } = pickMovers(movers, "kubernetes");
+    expect(rose.map((r) => r.slug)).toEqual(["kubernetes", "python"]);
+    expect(fell.map((r) => r.slug)).toEqual(["css", "java"]);
+  });
+
+  it("shares one scale, ending on a tenth", () => {
+    expect([0.309, 0.3, 0].map(scaleTop)).toEqual([0.4, 0.3, 0.1]);
   });
 });
 

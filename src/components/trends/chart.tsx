@@ -140,7 +140,7 @@ export function TrendChart({
 
       <div aria-hidden="true" className={styles.plot}>
         {spans(months, from, to).map((s) =>
-          s.status === "ok" ? null : (
+          s.status !== "gap" ? null : (
             <div
               key={s.from}
               data-band={s.status}

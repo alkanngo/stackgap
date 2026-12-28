@@ -3,11 +3,45 @@ import { formatPercent } from "@/lib/format";
 import type { TrendSeries, TrendStatus } from "@/contract";
 
 export const MAX_SKILLS = 6;
-/** Two that rose and two that fell; the skill in the headline goes first. */
-const USUAL_SKILLS = ["kubernetes", "python", "java", "javascript"];
-
+/** The chart starts with one line, the headline's, and is calm until more are added. */
 export function defaultSkills(lead: string | null): string[] {
-  return [...new Set([...(lead ? [lead] : []), ...USUAL_SKILLS])].slice(0, 4);
+  return [lead ?? "python"];
+}
+
+export const SHOWN = 6;
+
+/**
+ * What the comparison lists: the skills that gained and lost the most points, with the
+ * headline's skill first among those that rose.
+ */
+export function pickMovers<T extends { slug: string; change: number }>(
+  movers: readonly T[],
+  lead: string | null,
+): { rose: T[]; fell: T[] } {
+  const byChange = [...movers].sort((a, b) => b.change - a.change || a.slug.localeCompare(b.slug));
+  const up = byChange.filter((m) => m.change > 0);
+  const first = up.filter((m) => m.slug === lead);
+  return {
+    rose: [...first, ...up.filter((m) => m.slug !== lead)].slice(0, SHOWN),
+    fell: byChange
+      .filter((m) => m.change < 0)
+      .reverse()
+      .slice(0, SHOWN),
+  };
+}
+
+const FOLDS = "two three four five six seven eight nine ten eleven twelve".split(" ");
+
+/** A multiple in words, rounded down so that it never says more than the figure does. */
+export function fold(multiple: number): string {
+  if (multiple < 2) return `${(Math.floor(multiple * 10) / 10).toFixed(1)}-fold`;
+  const whole = Math.floor(multiple);
+  return whole <= 12 ? `${FOLDS[whole - 2]}fold` : `${whole}-fold`;
+}
+
+/** The end of the comparison's scale: the next tenth above the largest share. */
+export function scaleTop(largest: number): number {
+  return Math.max(1, Math.ceil(largest * 10 - 1e-9)) / 10;
 }
 
 /** A skill must be this common to lead the page, so that a tiny base cannot win. */

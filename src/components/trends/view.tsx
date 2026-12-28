@@ -27,8 +27,7 @@ import {
   type Selection,
   type Series,
 } from "./model";
-import { Lead } from "./lead";
-import { Movers } from "./movers";
+import { Compare } from "./compare";
 import { Readout } from "./readout";
 import { TrendTable } from "./table";
 import styles from "./trends.module.css";
@@ -93,6 +92,11 @@ export function TrendsView({
     if (selection.skills.length >= MAX_SKILLS || selection.skills.includes(slug)) return;
     change({ ...selection, skills: [...selection.skills, slug] });
   };
+  // From the comparison the chart is off screen: go there, so that the new line is seen.
+  const addAndShow = (slug: string) => {
+    add(slug);
+    document.getElementById("timeline")?.scrollIntoView?.({ block: "start" });
+  };
   const remove = (slug: string) => {
     setStill((previous) => new Set([...previous].filter((s) => s !== slug)));
     change({ ...selection, skills: selection.skills.filter((s) => s !== slug) });
@@ -134,12 +138,25 @@ export function TrendsView({
 
   return (
     <main data-own-line className={styles.palette}>
-      <Lead
-        lead={data.lead}
+      <Compare
         comparison={comparison}
-        name={data.lead ? (names.get(data.lead.slug) ?? data.lead.slug) : ""}
+        movers={data.movers}
+        lead={data.lead}
         readOn={data.readOn}
+        names={names}
+        slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
+        full={selection.skills.length >= MAX_SKILLS}
+        onAdd={addAndShow}
       />
+
+      <div className="mt-12 pb-3">
+        <h2 id="timeline" className="wide scroll-mt-4 text-xl font-bold">
+          Month by month
+        </h2>
+        <p className="mt-1 text-sm text-ink-2">
+          Share of the ads published each month that name a skill. Add skills to compare them.
+        </p>
+      </div>
 
       <section aria-label="Choose what to compare" className="pb-3">
         <div>
@@ -200,7 +217,7 @@ export function TrendsView({
           title="Nothing to draw"
           action={
             <Button onClick={() => change({ ...selection, skills: [...data.defaults] })}>
-              Show the starting four
+              Show the starting line
             </Button>
           }
         >
@@ -266,31 +283,38 @@ export function TrendsView({
             </div>
           </section>
           <div className="mt-4 md:row-span-2 md:mt-0 md:pl-5">
-            <Readout
-              months={months}
-              range={[from, to]}
-              lines={lines}
-              cursor={cursor}
-              onCursor={setPicked}
-              automatic={cursor !== picked}
-              liveAds={data.liveAds}
-            />
+            {/* No month is shown until one is picked: an old month must not pass for today. */}
+            {cursor === picked ? (
+              <Readout
+                months={months}
+                range={[from, to]}
+                lines={lines}
+                cursor={cursor}
+                onCursor={setPicked}
+                liveAds={data.liveAds}
+              />
+            ) : (
+              <div data-testid="month-hint" className="max-w-prose text-sm text-ink-2">
+                <p className="mb-2">
+                  Point at the chart, tap it or use its arrow keys to read one month.
+                </p>
+                <Button onClick={() => setPicked(cursor)}>Read a month</Button>
+              </div>
+            )}
           </div>
           <div className="mt-4 min-w-0 pb-2 md:pr-6">
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
-                <h2 className="font-semibold">Why some months are dashed</h2>
+                <h3 className="font-semibold">Why some months are dashed</h3>
                 <p className="mt-1 text-sm text-ink-2">
-                  The public archive they come from has lost whole sentences from many ad texts (
+                  The public archive has lost whole sentences from ad texts (
                   {broken
                     .map(
                       (s) =>
                         `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`,
                     )
                     .join(" and ")}
-                  ), so mentions are missed, far more for some skills than for others. Their shares
-                  are minimums: compare complete months with each other and with today’s open ads.
-                  Lines are never joined across the change.
+                  ), so those shares are minimums. Lines are never joined across the change.
                 </p>
                 <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
                   <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
@@ -347,17 +371,6 @@ export function TrendsView({
             </div>
           </div>
         </div>
-      )}
-
-      {comparison && (
-        <Movers
-          comparison={comparison}
-          movers={data.movers}
-          names={names}
-          slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
-          full={selection.skills.length >= MAX_SKILLS}
-          onAdd={add}
-        />
       )}
     </main>
   );

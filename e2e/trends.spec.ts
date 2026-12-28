@@ -31,23 +31,35 @@ test("draws complete and incomplete months apart and says why", async ({ page })
   await expect(page.getByRole("heading", { name: "What rose and what fell" })).toBeVisible();
 });
 
-test("opens with the fastest grower, on the chart from the start", async ({ page }) => {
+test("opens with the multiple, its rule and the proof, then one calm line", async ({ page }) => {
   await page.goto("/trends");
   const lead = page.getByTestId("lead");
-  const heading = await lead.getByRole("heading", { level: 1 }).textContent();
-  const name = heading!.replace(/ grew fastest.*$/, "");
-  await expect(lead.locator('[data-metric="trend.period.share"]')).toHaveCount(1);
-  await expect(lead.locator('[data-metric="trend.live.share"]')).toHaveCount(1);
-  await expect(lead).toContainText("of ads, 2016 to 2019");
-  await expect(lead).toContainText("of ads open today");
-  await expect(lead).not.toContainText("2022");
-  await expect(lead.locator('[data-metric="trend.growth.top"]')).toBeVisible();
-  await expect(lead).toContainText("ads open at the last read");
+  const heading = lead.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/ grew [a-z]+fold in Swedish IT job ads$/);
+  await expect(heading.locator('[data-metric="trend.growth.top"]')).toBeVisible();
+  await expect(lead).toContainText("The largest multiple among skills in at least 1%");
+  await expect(lead).toContainText("gained more percentage points");
+  const name = (await heading.textContent())!.replace(/ grew .*$/, "");
+  const proof = page.locator("#movers [data-lead]");
+  await expect(proof).toContainText(name);
+  await expect(proof.locator('[data-metric="trend.period.share"]').first()).toBeVisible();
+  await expect(proof.locator('[data-metric="trend.live.share"]')).toBeVisible();
+  await expect(page.locator("#movers li").first()).toHaveAttribute("data-lead", "true");
+  await expect(page.locator("#movers")).toContainText("ads open at the last read");
+  // One line, the headline's, and no month beside today until one is picked.
+  await expect(chips(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
-  await expect(page.getByTestId("month-role")).toHaveText("Latest complete month of the history");
+  await expect(page.getByTestId("month-hint")).toBeVisible();
+  await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // The counts of months are a footnote of the chart, not the headline.
   await expect(page.getByTestId("month-counts")).toContainText("months are complete");
+  await expect(async () => {
+    await page.getByRole("button", { name: "Read a month" }).click({ timeout: 500 });
+    await expect(page.getByTestId("month-role")).toHaveText("A month of the history", {
+      timeout: 500,
+    });
+  }).toPass();
 });
 
 test("leaves the lines on the chart alone when one is added", async ({ page }) => {
@@ -66,28 +78,79 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
   expect(await path("java").getAttribute("d")).toBe(before);
 });
 
-test("draws incomplete months as a calm line, and compares what moved with today", async ({
+test("draws incomplete months as a quiet line, and compares what moved with today", async ({
   page,
 }) => {
-  await page.goto("/trends");
+  await page.goto("/trends?skills=java");
   const calm = page.locator('svg[data-line="java"] path[data-status="partial"]');
   await expect(calm).toHaveCount(2);
   // One point per year of the run and one at each end, not one per month.
   for (const d of await calm.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")!))) {
     expect(d.split("L").length).toBeLessThanOrEqual(6);
   }
-  await expect(calm.first()).toHaveCSS("opacity", "1");
-  const row = page.locator("[data-mover]").first();
+  await expect(calm.first()).toHaveCSS("stroke-width", "1px");
+  await expect(page.locator("[data-band]")).toHaveCount(0);
+  const row = page.locator("[data-mover]").nth(1);
   await expect(row.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
   await expect(row.locator('[data-metric="trend.live.share"]')).toHaveCount(1);
   await expect(row.locator('[data-metric="trend.live.change"]')).toHaveCount(1);
-  await expect(page.locator("#movers")).not.toContainText("months from a busy");
+});
+
+test("puts the headline and the first comparisons on a phone's first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/trends");
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+  for (const i of [0, 1, 2]) {
+    await expect(page.locator("#movers li").nth(i)).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("lays text out without overlap or cut at every width", async ({ page }) => {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const clashes = await page.evaluate(() => {
+      const texts: { text: string; box: DOMRect; row: Element }[] = [];
+      const scale = "#movers [data-number-source='axis scale']";
+      for (const row of document.querySelectorAll(`#movers li, [data-live], ${scale}`)) {
+        const words = row.matches(scale)
+          ? ":scope > span"
+          : "button > span:last-child, [data-metric]";
+        for (const el of row.querySelectorAll(words)) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = range.getBoundingClientRect();
+          if (box.width > 1 && el.checkVisibility()) {
+            texts.push({ text: el.textContent!, box, row });
+          }
+        }
+      }
+      return texts.flatMap((a, i) => {
+        const cut = a.box.left < 0 || a.box.right > innerWidth ? [`${a.text} is off the page`] : [];
+        const over = texts
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              b.row === a.row &&
+              Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+              Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 3,
+          )
+          .map((b) => `${a.text} over ${b.text}`);
+        return [...cut, ...over];
+      });
+    });
+    expect(clashes, `at ${width}`).toEqual([]);
+    // A track squeezed between the columns says nothing.
+    const track = (await page.locator("#movers li > span").first().boundingBox())!;
+    expect(track.width, `at ${width}`).toBeGreaterThan(200);
+  }
 });
 
 test("keeps figures clear of every upright rule", async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/trends");
+    await open(page);
     const crowded = await page.evaluate(() => {
       // The text itself, not the cell around it.
       const boxes = (el: Element) => {
@@ -95,8 +158,6 @@ test("keeps figures clear of every upright rule", async ({ page }) => {
         range.selectNodeContents(el);
         return range.getBoundingClientRect();
       };
-      const near = (rule: number, box: DOMRect, air: number) =>
-        box.left - air < rule && rule < box.right + air;
       const readout = document.querySelector('[aria-labelledby="readout-title"]')!;
       const rules = [...readout.querySelectorAll("*")].flatMap((el) => {
         const style = getComputedStyle(el);
@@ -106,25 +167,17 @@ test("keeps figures clear of every upright rule", async ({ page }) => {
           ...(parseFloat(style.borderRightWidth) && el.tagName !== "BUTTON" ? [box.right] : []),
         ];
       });
-      const inReadout = [...readout.querySelectorAll("th, td, [data-metric]")].filter((el) =>
-        rules.some((rule) => near(rule, boxes(el), 8)),
-      );
-      // In rose and fell the bars start at the zero line; names and figures stay off it.
-      const inMovers = [...document.querySelectorAll("#movers li")].flatMap((row) => {
-        const item = row.getBoundingClientRect();
-        const zero = item.left + item.width * 0.7;
-        return [...row.querySelectorAll("button, [data-metric]")].filter(
-          // 5.5 px: the padding of a bar's own label, which belongs to the line.
-          (el) => near(zero, boxes(el), 5.5),
-        );
-      });
-      return [...inReadout, ...inMovers].map((el) => el.textContent);
+      return [...readout.querySelectorAll("th, td, [data-metric]")]
+        .filter((el) =>
+          rules.some((rule) => boxes(el).left - 8 < rule && rule < boxes(el).right + 8),
+        )
+        .map((el) => el.textContent);
     });
     expect(crowded).toEqual([]);
   }
 });
 
-test("draws the line at the zero of rose and fell, and nowhere else", async ({ page }) => {
+test("has no upright page rule", async ({ page }) => {
   await page.goto("/trends");
   const rules = await page.evaluate(() =>
     [...document.querySelectorAll("#main, #main *")]
@@ -134,7 +187,7 @@ test("draws the line at the zero of rose and fell, and nowhere else", async ({ p
       })
       .map((el) => el.tagName),
   );
-  expect(rules).toEqual(["UL", "UL"]);
+  expect(rules).toEqual([]);
 });
 
 test("reads out a month by arrow keys and buttons", async ({ page }) => {
