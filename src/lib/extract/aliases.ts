@@ -151,7 +151,7 @@ export const ALIASES: Readonly<Record<string, string>> = {
   aws: "=AWS|=aws|amazon web services",
   azure: "azure|microsoft azure",
   gcp: "=GCP|google cloud|google cloud platform",
-  "aws-lambda": "aws lambda|=Lambda",
+  "aws-lambda": "aws lambda|=Lambda|=Lambdas",
   "amazon-ecs": "amazon ecs|aws ecs|=ECS",
   "amazon-eks": "amazon eks|aws eks|=EKS",
   "amazon-s3": "amazon s3|aws s3|=S3",
@@ -274,7 +274,7 @@ export const ALIASES: Readonly<Record<string, string>> = {
   vault: "=Vault|hashicorp vault",
   "iso-27001": "iso 27001|iso27001|iso/iec 27001|iso 27000",
   "network-security": "network security|nätverkssäkerhet",
-  cryptography: "cryptography|kryptografi",
+  cryptography: "cryptography|kryptografi|kryptering|encryption",
 
   git: "git",
   github: "github",

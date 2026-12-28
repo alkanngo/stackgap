@@ -174,6 +174,41 @@ describe("extractor", () => {
     expect(slugs(text, "Engineer", "Testco")).toEqual(expected.split(" "));
   });
 
+  const levels = (text: string) =>
+    Object.fromEntries(
+      extract({ title: "Engineer", text }).map((skill) => [skill.slug, skill.requirement]),
+    );
+
+  test.each([
+    [
+      "Det är extra intressant om du också har erfarenhet av:\n- PowerShell",
+      "powershell preferred",
+    ],
+    ["Krav\nDet är meriterande om du har erfarenhet av Git.", "git preferred"],
+    ["Krav\nErfarenhet av systemutveckling, gärna Kotlin, samt Java.", "kotlin preferred"],
+    ["Krav\nErfarenhet av systemutveckling, gärna Kotlin, samt Java.", "java required"],
+    ["Experience with Linux (Debian or Ubuntu preferred)", "linux required"],
+    ["Preferred: 2+ years consulting, deploying or selling Kafka", "kafka preferred"],
+    ["Optional things we value\n- Experience with Terraform", "terraform preferred"],
+    ["Requirements\nPython, but you don't need to have experience with it.", "python unknown"],
+    ["Krav\nDu behöver inte kunna Python.", "python unknown"],
+    ["This might be for you if you have:\n- Python", "python required"],
+    ["Vem vi tror att du är\n- Python", "python required"],
+    ["## Vi söker dig som har\n## Frontend\n- Javascript", "javascript required"],
+    ["You should be comfortable writing Python, Go, or similar.", "python required"],
+  ])("requirement class: %j", (text, expected) => {
+    const [slug, requirement] = expected.split(" ");
+    expect(levels(text)[slug!]).toBe(requirement);
+  });
+
+  test("found in storage, in the plural and in the title", () => {
+    expect(slugs("Object storage (S3 or similar) and kryptering.")).toContain("amazon-s3");
+    expect(slugs("We run AWS with Lambdas and kryptering.")).toEqual(
+      expect.arrayContaining(["aws-lambda", "cryptography"]),
+    );
+    expect(slugs("Build things.", "Engineer, Docker Desktop", "Docker")).toEqual(["docker"]);
+  });
+
   test("a company name is not a skill", () => {
     expect(slugs("At Scala, we sell displays.", "Engineer", "Scala AB")).toEqual([]);
     expect(slugs("Join Grafana Labs today.", "Engineer", "Grafana Labs")).toEqual([]);

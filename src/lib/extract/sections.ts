@@ -4,14 +4,17 @@ import { SELF_HEADING } from "./noise";
 /** Headings and inline cues that say whether a mention is required or merely preferred. */
 
 const PREFERRED_HEADING =
-  /meriterande|^(?:meriter|extra (?:plus|meriter)|plus(?:poäng)?\b|bonus|nice[- ]to[- ]haves?|good to have|preferred|desirable|(?:it(?:'|’)?s |it is )?(?:a )?(?:plus|bonus) if|even better if|extra credit|det är (?:ett )?plus)/i;
+  /meriterande|^(?:meriter|meritorious|optional\b|extra (?:plus|meriter|intressant)|det är (?:extra )?(?:intressant|en fördel)|it would be (?:a )?(?:plus|bonus)|plus(?:poäng)?\b|bonus|nice[- ]to[- ]haves?|good to have|preferred|desirable|(?:it(?:'|’)?s |it is )?(?:a )?(?:plus|bonus) if|even better if|extra credit|det är (?:ett )?plus)/i;
 const REQUIRED_HEADING =
-  /^(?:krav\b|kraven|skallkrav|ska-krav|kravprofil|kvalifikation|kompetenskrav|kompetenser?\b|din (?:bakgrund|profil|kompetens|erfarenhet)|vem är du|vi söker\b|vi (?:tror|ser) att du|du som söker|du (?:har|ska ha|bör ha|behöver)|om dig|profil(?:en)?\b|för att lyckas|vi förväntar|requirements?|(?:minimum|basic|required|key) (?:qualifications|requirements|skills|experience)|qualifications?|must[- ]haves?|what you(?:(?:'|’)ll| will)? (?:need|bring|have)|what you(?:(?:'|’)?re)? bringing|what we(?:(?:'|’)re| are)? looking for|what we(?:(?:'|’)d)? (?:need|like to see)|who you are|who we(?:(?:'|’)re| are) looking for|about you|you (?:have|bring|are|might be|may be)|your (?:profile|background|experience|skills|qualifications)|skills\b|experience\b|we(?:(?:'|’)d| would) love to hear from you|to be successful|you should apply|ideal candidate)/i;
+  /^(?:krav\b|kraven|skallkrav|ska-krav|kravprofil|kvalifikation|kompetenskrav|kompetenser?\b|din (?:bakgrund|profil|kompetens|erfarenhet)|vem är du|vi söker\b|(?:vem )?vi (?:tror|ser) (?:att )?(?:vem )?du|this (?:might|could) be for you|core (?:qualifications|requirements|skills|competenc)|du som söker|du (?:har|ska ha|bör ha|behöver)|om dig|profil(?:en)?\b|för att lyckas|vi förväntar|requirements?|(?:minimum|basic|required|key) (?:qualifications|requirements|skills|experience)|qualifications?|must[- ]haves?|what you(?:(?:'|’)ll| will)? (?:need|bring|have)|what you(?:(?:'|’)?re)? bringing|what we(?:(?:'|’)re| are)? looking for|what we(?:(?:'|’)d)? (?:need|like to see)|who you are|who we(?:(?:'|’)re| are) looking for|about you|you (?:have|bring|are|might be|may be)|your (?:profile|background|experience|skills|qualifications)|skills\b|experience\b|we(?:(?:'|’)d| would) love to hear from you|to be successful|you should apply|ideal candidate)/i;
 const OTHER_HEADING =
   /^(?:om (?:oss|rollen|tjänsten|företaget|arbetsplatsen|uppdraget|jobbet|teamet)|arbetsuppgifter|dina arbetsuppgifter|(?:det )?vi erbjuder|vad vi erbjuder|villkor|ansökan|övrigt|så ansöker|rollen|tjänsten|uppdraget|about (?:us|the|our)|company|responsibilities|(?:key|your) responsibilities|what you(?:(?:'|’)ll| will) (?:do|be|work)|in this role|benefits|perks|what we offer|we offer|how to apply|the role|your role|compensation|salary|location|why )/i;
 
 /** `self`: the employer talking about itself or its benefits. */
 export type Section = "required" | "preferred" | "other" | "self";
+
+const CATEGORY_HEADING =
+  /^(?:front[- ]?end|back[- ]?end|full[- ]?stack|databas(?:es?|er)?|cloud|moln|devops|tools|verktyg|languages|programmeringsspråk|språk|infrastru[ck]tur[e]?|testing|test|data|security|säkerhet|övrigt|other)$/i;
 
 const BULLET = /^\s*(?:[-*•·▪◦‣–]|\d{1,2}[.)])\s+/;
 
@@ -30,17 +33,51 @@ export function headingOf(line: string): Section | null {
   if (SELF_HEADING.test(text)) return "self";
   if (REQUIRED_HEADING.test(text)) return "required";
   if (OTHER_HEADING.test(text)) return "other";
+  // "Frontend" or "Databaser" groups a list inside the section it stands in.
+  if (CATEGORY_HEADING.test(text)) return null;
   return marked || /:$/.test(line.trim()) ? "other" : null;
 }
 
 const PREFERRED_CUE =
-  /(?<![\p{L}])(?:meriterande|meriterar|merit\b|ett (?:stort )?plus|stort plus|plus(?:poäng)?(?=\s*(?:[.!,)]|$|om\b|if\b|:))|a (?:big |strong |huge |definite )?plus|is a bonus|are a bonus|a bonus\b|bonus points|bonus if|bonus:|nice[- ]to[- ]haves?|good to have|preferred|preferably|advantage(?:ous)?|beneficial|desirable|an asset|gärna|(?:en |stor )fördel|not (?:a )?(?:required|requirement|must)|inget krav|inte ett krav|even better)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:meriterande|meriterar|merit\b|ett (?:stort )?plus|stort plus|plus(?:poäng)?(?=\s*(?:[.!,)]|$|om\b|if\b|:))|a (?:big |strong |huge |definite )?plus|is a bonus|are a bonus|a bonus\b|bonus points|bonus if|bonus:|nice[- ]to[- ]haves?|good to have|preferred|preferably|advantage(?:ous)?|beneficial|desirable|an asset|gärna|(?:en |stor )fördel|not (?:a )?(?:required|requirement|must)|inget krav|inte ett krav|even better|extra intressant)(?![\p{L}])/iu;
 const REQUIRED_CUE =
-  /(?<![\p{L}])(?:required|requirements?|you must|must[- ]haves?|is a must|are a must|mandatory|essential|we require|you(?:'|’)ll need|you need|you have|you(?:'|’)ve|you bring|proficien(?:t|cy)|(?:strong|solid|deep|proven|extensive|hands[- ]on|professional) (?:experience|knowledge|understanding|skills|background|expertise)|\d+\+? (?:years?|yrs)|expertise in|fluent in|krav(?:et)?\b|kräver|krävs|du (?:har|måste|behöver|ska|kan|besitter|är (?:van|trygg|duktig|skicklig|kunnig))|(?:mycket )?god(?:a)? (?:kunskap(?:er)?|erfarenhet|förmåga|vana)|(?:gedigen|flerårig|dokumenterad|bred|stark|djup|flera års|några års) (?:erfarenhet|kunskap(?:er)?|vana)|minst \d+ år|års (?:arbetslivs)?erfarenhet)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:required|requirements?|you must|must[- ]haves?|is a must|are a must|mandatory|essential|we require|you(?:'|’)ll need|you need|you have|you(?:'|’)ve|you bring|proficien(?:t|cy)|(?:strong|solid|deep|proven|extensive|hands[- ]on|professional) (?:experience|knowledge|understanding|skills|background|expertise)|\d+\+? (?:years?|yrs)|expertise in|fluent in|you should (?:be|have|know)|comfortable (?:with|working|writing|in|using)|(?:deep|good|basic|working|practical) (?:understanding|knowledge)|(?:relevant |practical |hands[- ]on )?experience (?:working )?with|familiar(?:ity)? with|krav(?:et)?\b|kräver|krävs|du (?:har|måste|behöver|ska|kan|besitter|är (?:van|trygg|duktig|skicklig|kunnig))|(?:mycket )?god(?:a)? (?:kunskap(?:er)?|erfarenhet|förmåga|vana|förståelse)|(?:gedigen|flerårig|dokumenterad|bred|stark|djup|flera års|några års) (?:erfarenhet|kunskap(?:er)?|vana)|minst \d+ år|års (?:arbetslivs)?erfarenhet)(?![\p{L}])/iu;
+
+/** A label that makes the whole sentence a wish: "Preferred: …", "Det är meriterande om …". */
+const PREFERRED_LABEL =
+  /^\W*(?:preferred\s*:|nice[- ]to[- ]haves?\b|bonus(?: points)?\s*[:-]|(?:det (?:är|ses som) )?(?:extra |också |även |särskilt |starkt |mycket )?(?:meriterande|ett (?:stort )?plus) (?:om|ifall|med)\b|meriterande\s*:|it(?:['’]s| is| would be) (?:also )?(?:a )?(?:big |strong )?(?:plus|bonus) if)/iu;
+/** "gärna AWS", "preferably Azure": the wish reaches only the item that follows. */
+const NARROW_CUE = /(?<![\p{L}])(?:gärna|preferably)(?![\p{L}])/iu;
+
+/** "You don't need to know it", "Du behöver inte": neither asked for nor wished. */
+const WAIVED =
+  /(?<![\p{L}])(?:(?:do not|don['’]t) (?:need|have) to (?:have|know|be)|no (?:prior )?(?:experience|knowledge) (?:is )?(?:needed|required|necessary)|du behöver (?:inte|ingen)|(?:det )?krävs (?:inte|ingen)|behöver du inte)(?![\p{L}])/iu;
 
 function cueOf(text: string): Requirement | null {
   if (PREFERRED_CUE.test(text)) return "preferred";
   return REQUIRED_CUE.test(text) ? "required" : null;
+}
+
+/** The sentence as it bears on the mention at `at`: asides about something else are left out. */
+function scopeOf(sentence: string, at: number): string {
+  let text = sentence;
+  // "Linux (Debian or Ubuntu preferred)" prefers a distribution, not Linux.
+  text = text.replace(/\([^()]*\)/g, (aside, offset: number) =>
+    PREFERRED_CUE.test(aside) && (at < offset || at >= offset + aside.length)
+      ? " ".repeat(aside.length)
+      : aside,
+  );
+  const narrow = NARROW_CUE.exec(text);
+  if (narrow) {
+    const rest = text
+      .slice(narrow.index)
+      .search(/[,;]|\.(?=\s|$)|\s(?:samt|och även|as well as)\s/iu);
+    const end = rest < 0 ? text.length : narrow.index + rest;
+    if (at < narrow.index || at >= end) {
+      text = text.slice(0, narrow.index) + text.slice(narrow.index + narrow[0].length);
+    }
+  }
+  return text;
 }
 
 /**
@@ -48,19 +85,22 @@ function cueOf(text: string): Requirement | null {
  * Kotlin is a plus") only the clause around the mention decides.
  */
 export function requirementOf(sentence: string, at: number, section: Section): Requirement {
-  let cue = cueOf(sentence);
-  if (cue === "preferred" && REQUIRED_CUE.test(sentence.replace(PREFERRED_CUE, ""))) {
+  if (PREFERRED_LABEL.test(sentence)) return "preferred";
+  if (WAIVED.test(sentence)) return PREFERRED_CUE.test(sentence) ? "preferred" : "unknown";
+  const scoped = scopeOf(sentence, at);
+  let cue = cueOf(scoped);
+  if (cue === "preferred" && REQUIRED_CUE.test(scoped.replace(PREFERRED_CUE, ""))) {
     const breaks = /[,;]|\s(?:but|while|whereas|men|medan)\s/giu;
     let start = 0;
-    let end = sentence.length;
-    for (const m of sentence.matchAll(breaks)) {
+    let end = scoped.length;
+    for (const m of scoped.matchAll(breaks)) {
       if (m.index < at) start = m.index + m[0].length;
       else {
         end = m.index;
         break;
       }
     }
-    cue = cueOf(sentence.slice(start, end));
+    cue = cueOf(scoped.slice(start, end));
   }
   if (cue === "preferred") return "preferred";
   if (section === "preferred") return "preferred";

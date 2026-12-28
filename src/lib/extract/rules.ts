@@ -130,10 +130,18 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   "azure-synapse": { synapse: (m) => m.inList() || m.inAd(new Set(["azure"])) },
   "microsoft-sentinel": { sentinel: (m) => m.inAd(set("siem azure")) },
   "entra-id": { entra: (m) => !/^\s+(?:i|in|som|to)\b/i.test(m.after) },
-  "aws-lambda": { lambda: (m) => m.inAd(new Set(["aws"])) },
+  "aws-lambda": {
+    lambda: (m) => m.inAd(new Set(["aws"])),
+    lambdas: (m) => m.inAd(new Set(["aws"])),
+  },
   "amazon-ecs": { ecs: (m) => m.inAd(new Set(["aws"])) },
   "amazon-eks": { eks: (m) => m.inAd(new Set(["aws"])) },
-  "amazon-s3": { s3: (m) => m.inAd(set("aws aws-lambda")) || m.inList() },
+  "amazon-s3": {
+    s3: (m) =>
+      m.inAd(set("aws aws-lambda")) ||
+      m.inList() ||
+      /(?:storage|lagring|bucket)/i.test(m.before + m.after),
+  },
   "azure-aks": { aks: (m) => m.inAd(set("azure kubernetes")) },
   "azure-devops": { ado: (m) => m.inAd(new Set(["azure"])) },
   "kotlin-multiplatform": { kmp: (m) => m.inAd(set("kotlin android")) },
