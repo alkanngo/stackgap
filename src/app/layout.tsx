@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { PageFrame } from "@/components/page-frame";
+import { Providers } from "./providers";
 import "./globals.css";
 
 // Archivo (SIL Open Font License, see src/components/fonts/OFL.txt): weight and width axes.
@@ -29,7 +30,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={archivo.variable}>
       <body>
-        <PageFrame>{children}</PageFrame>
+        <Providers>
+          <PageFrame>{children}</PageFrame>
+        </Providers>
       </body>
     </html>
   );
