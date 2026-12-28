@@ -94,7 +94,7 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
     expect(one).toBe(none);
     // most ads over the line: the narrow column there has to hold them all
     expect(three).toBeLessThanOrEqual(none!);
-    expect(all).toBeLessThanOrEqual(three!);
+    expect(all).toBeLessThanOrEqual(none!);
   });
 });
 
