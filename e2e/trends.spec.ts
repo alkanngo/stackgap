@@ -84,6 +84,46 @@ test("draws incomplete months as a calm line, and compares what moved with today
   await expect(page.locator("#movers")).not.toContainText("months from a busy");
 });
 
+test("keeps figures clear of every upright rule", async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trends");
+    const crowded = await page.evaluate(() => {
+      // The text itself, not the cell around it.
+      const boxes = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      };
+      const near = (rule: number, box: DOMRect, air: number) =>
+        box.left - air < rule && rule < box.right + air;
+      const readout = document.querySelector('[aria-labelledby="readout-title"]')!;
+      const rules = [...readout.querySelectorAll("*")].flatMap((el) => {
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return [
+          ...(parseFloat(style.borderLeftWidth) && el.tagName !== "BUTTON" ? [box.left] : []),
+          ...(parseFloat(style.borderRightWidth) && el.tagName !== "BUTTON" ? [box.right] : []),
+        ];
+      });
+      const inReadout = [...readout.querySelectorAll("th, td, [data-metric]")].filter((el) =>
+        rules.some((rule) => near(rule, boxes(el), 8)),
+      );
+      // In rose and fell the bars start at the zero line; names and figures stay off it.
+      const inMovers = [...document.querySelectorAll("#movers li")].flatMap((row) => {
+        const item = row.getBoundingClientRect();
+        const zero = item.left + item.width * 0.7;
+        return [...row.querySelectorAll("button, [data-metric]")].filter(
+          // 5.5 px: the padding of a bar's own label, which belongs to the line.
+          (el) => near(zero, boxes(el), 5.5),
+        );
+      });
+      return [...inReadout, ...inMovers].map((el) => el.textContent);
+    });
+    expect(crowded).toEqual([]);
+  }
+});
+
 test("draws the line at the zero of rose and fell, and nowhere else", async ({ page }) => {
   await page.goto("/trends");
   const rules = await page.evaluate(() =>

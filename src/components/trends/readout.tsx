@@ -94,7 +94,7 @@ export function Readout({
             <th scope="col" className="py-1.5 pl-2 text-right font-semibold">
               This month
             </th>
-            <th scope="col" className="border-l border-ink py-1.5 pl-2 text-right font-semibold">
+            <th scope="col" className="py-1.5 pl-4 text-right font-semibold">
               Open today
             </th>
           </tr>
@@ -137,7 +137,7 @@ export function Readout({
                     </>
                   )}
                 </td>
-                <td className="border-l border-ink py-2 pl-2 text-right align-top text-base">
+                <td className="py-2 pl-4 text-right align-top text-base">
                   <Metric
                     id="trend.live.share"
                     params={{ skill: series.slug }}
