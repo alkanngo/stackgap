@@ -4,8 +4,10 @@
  * Reads evaluation/labels/{a,b}.json and adjudication.json, runs the extractor on the sampled
  * texts and writes evaluation/results.json: ids, links, labels and predictions, never ad text.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { EXTRACTOR_VERSION, extract } from "../src/lib/extract";
+import { QUALITY_FILE } from "../src/lib/metrics/registry";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 import {
   adjudicationSchema,
@@ -16,7 +18,7 @@ import {
   toLabels,
   type Labels,
 } from "./labels";
-import { agreement, presence, requirementScores } from "./metrics";
+import { agreement, presence, qualitySummary, requirementScores } from "./metrics";
 import { manifestSchema, SAMPLE_MANIFEST, SAMPLE_TEXTS, textsSchema } from "./sample-file";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
@@ -83,6 +85,9 @@ const results = {
   })),
 };
 writeFileSync("evaluation/results.json", `${JSON.stringify(results, null, 2)}\n`);
+// The short form that the app reads (QUALITY_FILE in src/lib/metrics/registry.ts).
+mkdirSync(dirname(QUALITY_FILE), { recursive: true });
+writeFileSync(QUALITY_FILE, `${JSON.stringify(qualitySummary(results), null, 2)}\n`);
 const pct = (v: number | null) => (v === null ? "n/a" : (100 * v).toFixed(1));
 console.log(
   `precision ${pct(results.precision)} % recall ${pct(results.recall)} % F1 ${pct(results.f1)} %`,

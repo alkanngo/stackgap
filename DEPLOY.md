@@ -19,7 +19,11 @@ Several providers have free tiers for both. Check their current terms: limits ch
 | `DATABASE_URL` | app, ingest | connection string; add `?sslmode=require` if the provider asks |
 | `IP_HASH_SALT` | app | long random secret, for example `openssl rand -hex 32` |
 | `NEXT_PUBLIC_SITE_URL` | app, at build time and run time | public origin, `https://...` |
-| `TRUST_PROXY` | app | set to `1` only behind a proxy that overwrites `x-forwarded-for` |
+| `TRUST_PROXY` | app | `1` behind a proxy that sets `x-forwarded-for` (Vercel and most hosts) |
+
+Set `TRUST_PROXY` only if a proxy sets or appends to `x-forwarded-for`: the last entry is taken
+as the client address. Without it every visitor shares one rate limit, including the 10 new
+reports an hour.
 
 ## Steps
 

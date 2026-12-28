@@ -159,3 +159,22 @@ export function agreement(
     },
   };
 }
+
+export function qualitySummary(results: {
+  generatedAt: string;
+  extractorVersion: number;
+  sampleSize: number;
+  presence: ReturnType<typeof presence>;
+}) {
+  const { micro } = results.presence;
+  return {
+    precision: micro.precision,
+    recall: micro.recall,
+    n: results.sampleSize,
+    precisionInterval: micro.precisionInterval,
+    recallInterval: micro.recallInterval,
+    extractorVersion: results.extractorVersion,
+    date: results.generatedAt.slice(0, 10),
+    labelledBy: "AI",
+  };
+}

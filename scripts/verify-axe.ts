@@ -13,7 +13,9 @@ try {
       const page = await context.newPage();
       for (const { name, path } of pages) {
         await page.goto(`${BASE_URL}${path}`, { waitUntil: "networkidle" });
-        const { violations } = await new AxeBuilder({ page }).analyze();
+        // The cast bridges two copies of playwright-core's types (axe resolves a newer one).
+        const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+        const { violations } = await new AxeBuilder(options).analyze();
         const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         failures += bad.length;
         console.log(`${name.padEnd(14)} ${width} ${colorScheme.padEnd(5)} serious=${bad.length}`);

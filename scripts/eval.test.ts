@@ -8,14 +8,29 @@ import {
   toLabels,
   type Labels,
 } from "../evaluation/labels";
-import { agreement, cohenKappa, presence, requirementScores, wilson } from "../evaluation/metrics";
+import {
+  agreement,
+  cohenKappa,
+  presence,
+  qualitySummary,
+  requirementScores,
+  wilson,
+} from "../evaluation/metrics";
 import { stratifiedSample } from "../evaluation/sampling";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 
 // Every ad and label below is test-only.
 const ads = [
-  ...Array.from({ length: 80 }, (_, i) => ({ id: `p:${i}`, source: "platsbanken", language: "sv" })),
-  ...Array.from({ length: 20 }, (_, i) => ({ id: `e:${i}`, source: "platsbanken", language: "en" })),
+  ...Array.from({ length: 80 }, (_, i) => ({
+    id: `p:${i}`,
+    source: "platsbanken",
+    language: "sv",
+  })),
+  ...Array.from({ length: 20 }, (_, i) => ({
+    id: `e:${i}`,
+    source: "platsbanken",
+    language: "en",
+  })),
   ...Array.from({ length: 20 }, (_, i) => ({ id: `g:${i}`, source: "greenhouse", language: "en" })),
   ...Array.from({ length: 20 }, (_, i) => ({ id: `a:${i}`, source: "ashby", language: null })),
 ];
@@ -87,6 +102,18 @@ describe("scores", () => {
       precision: 0,
       recall: null,
     });
+  });
+
+  test("the summary the app reads", () => {
+    const summary = qualitySummary({
+      generatedAt: "2000-01-02T03:04:05Z",
+      extractorVersion: 1,
+      sampleSize: 3,
+      presence: presence(gold, predicted),
+    });
+    expect(summary).toMatchObject({ precision: 0.5, recall: 1 / 3, n: 3, labelledBy: "AI" });
+    expect(summary.date).toBe("2000-01-02");
+    expect(summary.recallInterval).not.toBeNull();
   });
 
   test("requirement class on shared skills", () => {

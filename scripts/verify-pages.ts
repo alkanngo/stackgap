@@ -1,8 +1,10 @@
 /** The pages the verify scripts visit, on an already running production build. */
+import { randomInt } from "node:crypto";
 import type { Browser } from "@playwright/test";
 
-export const BASE_URL = (process.env.BASE_URL ?? `http://localhost:${process.env.PORT ?? 3000}`)
-  .replace(/\/$/, "");
+export const BASE_URL = (
+  process.env.BASE_URL ?? `http://localhost:${process.env.PORT ?? 3000}`
+).replace(/\/$/, "");
 
 const STATIC_PATHS = ["/", "/jobs", "/trends", "/data", "/methods"] as const;
 
@@ -15,7 +17,12 @@ export interface PagePath {
 async function graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await fetch(`${BASE_URL}/api/graphql`, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      // Read only by a server started with TRUST_PROXY: keeps reruns out of one shared limit.
+      "x-forwarded-for": `198.51.100.${randomInt(1, 255)}`,
+    },
     body: JSON.stringify({ query, variables }),
   });
   const body = (await response.json()) as { data?: T; errors?: { message: string }[] };
@@ -48,9 +55,9 @@ async function findJobPath(browser: Browser): Promise<string> {
   try {
     await page.goto(`${BASE_URL}/jobs`, { waitUntil: "networkidle" });
     const detail = /^\/jobs(\/[^/?#]+|\?(.*&)?(job|id)=)/;
-    const hrefs = await page.locator("a[href]").evaluateAll((links) =>
-      links.map((a) => a.getAttribute("href") ?? ""),
-    );
+    const hrefs = await page
+      .locator("a[href]")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
     const found = hrefs.find((href) => detail.test(href));
     if (!found) throw new Error("no job detail link found on /jobs (set JOB_PATH to override)");
     return found;

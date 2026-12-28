@@ -12,8 +12,7 @@ const LOCAL_CHROME = "/opt/pw-browsers/chromium";
 const browser = await chromium.launch();
 const pages = await pagePaths(browser).finally(() => browser.close());
 
-const chromePath =
-  process.env.CHROME_PATH ?? (existsSync(LOCAL_CHROME) ? LOCAL_CHROME : undefined);
+const chromePath = process.env.CHROME_PATH ?? (existsSync(LOCAL_CHROME) ? LOCAL_CHROME : undefined);
 const chrome = await launch({ chromePath, chromeFlags: ["--headless=new", "--no-sandbox"] });
 const rows: { name: string; run: Run }[] = [];
 const failures: string[] = [];

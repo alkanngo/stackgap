@@ -20,7 +20,8 @@ function isPlatsbanken(ad: Candidate, language: string) {
   return ad.source === "platsbanken" && ad.language === language;
 }
 
-const rank = (seed: string, id: string) => createHash("sha256").update(`${seed}:${id}`).digest("hex");
+const rank = (seed: string, id: string) =>
+  createHash("sha256").update(`${seed}:${id}`).digest("hex");
 
 /** Every candidate of a stratum in its seeded order; the sample is the first `size` of each. */
 export function seededOrder<T extends Candidate>(ads: readonly T[], seed = SEED): T[] {
