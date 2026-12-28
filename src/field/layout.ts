@@ -26,8 +26,8 @@ export const TABLET_FROM = 640;
 
 /**
  * Grid step in CSS pixels and columns of each kind of box. Where a box is narrower than its
- * columns at that step, the step shrinks with it. The over side has a column to itself, so its
- * dots are the largest.
+ * columns at that step, the step shrinks with it. One skill away and over the line share a step,
+ * so that their counts compare by eye; only the further-off dots are smaller.
  *
  * A mass (`one` and everything further off) fills the width of its column: its columns here only
  * give the box its height, and the step and columns drawn follow from the width.
@@ -35,24 +35,24 @@ export const TABLET_FROM = 640;
 export const SHAPES = {
   phone: {
     bar: { pitch: 8, cols: 12, rows: 6 },
-    over: { pitch: 10, cols: 7 },
+    over: { pitch: 8, cols: 10 },
     one: { pitch: 8, cols: 30 },
-    far: { pitch: 3.5, cols: 70 },
-    quiet: { pitch: 4, cols: 90 },
+    far: { pitch: 4, cols: 89 },
+    quiet: { pitch: 4, cols: 89 },
   },
   tablet: {
     bar: { pitch: 10, cols: 24, rows: 5 },
-    over: { pitch: 14, cols: 12 },
-    one: { pitch: 9, cols: 54 },
-    far: { pitch: 5, cols: 96 },
-    quiet: { pitch: 5, cols: 140 },
+    over: { pitch: 10, cols: 18 },
+    one: { pitch: 10, cols: 46 },
+    far: { pitch: 4, cols: 172 },
+    quiet: { pitch: 4, cols: 172 },
   },
   wide: {
     bar: { pitch: 12, cols: 16, rows: 5 },
-    over: { pitch: 18, cols: 16 },
-    one: { pitch: 9, cols: 93 },
-    far: { pitch: 4, cols: 82 },
-    quiet: { pitch: 5, cols: 240 },
+    over: { pitch: 12, cols: 24 },
+    one: { pitch: 12, cols: 44 },
+    far: { pitch: 4, cols: 66 },
+    quiet: { pitch: 4, cols: 66 },
   },
 } as const;
 
@@ -88,14 +88,14 @@ export type Box = {
 const dotSize = (step: number, p: number) => Math.max(2, Math.round(step * (p < 6 ? 0.72 : 0.82)));
 
 /**
- * The grid of a mass, in device pixels: the largest whole step, at most a fifth over the usual one,
+ * The grid of a mass, in device pixels: the largest whole step, at most `most`,
  * at which the ads fit the box when every row is as wide as the box allows. The last dot of a row
  * needs no gap after it, so what is left over is less than a step.
  */
-function fill(n: number, width: number, height: number, usual: number, dpr: number) {
+function fill(n: number, width: number, height: number, most: number, dpr: number) {
   const across = (step: number) =>
     Math.max(1, Math.floor((width + step - dotSize(step, step / dpr)) / step));
-  let step = Math.round(usual * 1.2);
+  let step = Math.round(most);
   while (step > 1 && Math.ceil(n / across(step)) * step > height) step -= 1;
   return { step, cols: across(step) };
 }
@@ -167,7 +167,8 @@ export function layoutField(
           ads.length,
           Math.floor(box.width * dpr + 0.01),
           Math.ceil(box.height * dpr),
-          shape.pitch * dpr,
+          // one skill away keeps the step of the pile; further off may grow a little
+          shape.pitch * dpr * (key === "one" ? 1 : 1.2),
           dpr,
         )
       : {

@@ -75,10 +75,10 @@ function readColors(): FieldColors {
   return {
     short: v("--dot-short"),
     over: v("--over-dot"),
-    quiet: v("--dot-quiet"),
+    // further away is one block in one colour, scored or not
+    quiet: v("--dot-far"),
     ink: v("--ink"),
     surface: v("--surface"),
-    newOver: v("--dot-new"),
     far: v("--dot-far"),
   };
 }
@@ -222,8 +222,8 @@ export function FieldCanvas({
         aria-roledescription="dot field"
         aria-label={label}
         aria-describedby={help}
-        // focus is two level bars, above and below: an outline would draw two more upright rules
-        className="absolute inset-0 overflow-hidden cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_3px_0_var(--ink),inset_0_-3px_0_var(--ink)] focus-visible:outline-none"
+        // focus is a whole ring, inside the field, where nothing clips it
+        className="absolute inset-0 overflow-hidden cursor-crosshair touch-manipulation focus-visible:shadow-[inset_0_0_0_3px_var(--ink)] focus-visible:outline-none"
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);

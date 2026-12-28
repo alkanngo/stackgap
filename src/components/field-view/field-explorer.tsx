@@ -15,6 +15,7 @@ import { restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
 import {
   adLine,
   bestAds,
+  closestSteps,
   BEST_SHOWN,
   fieldIndex,
   fieldModel,
@@ -38,6 +39,8 @@ import {
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet } from "./ad-sheet";
 import { FieldTable } from "./field-table";
+import { TotalsBar } from "./totals-bar";
+import { useSheetHistory } from "./use-sheet-history";
 
 export type FieldExplorerProps = {
   /** The dots' data; absent until it has loaded. */
@@ -141,14 +144,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   if (written.current === null) written.current = { over: initial.over, short: initial.short };
-  const open = (ad: number) => {
-    setOpened(ad);
-    // after it has rendered
-    if (ad >= 0) requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
-  };
-  const close = () => {
+  const closeList = useSheetHistory(list !== null, () => setList(null));
+  const closeAd = useSheetHistory(opened >= 0, () => {
     setOpened(-1);
     setSelected(-1);
+  });
+  const open = (ad: number) => {
+    if (ad < 0) {
+      if (opened >= 0) closeAd();
+      return;
+    }
+    setOpened(ad);
+    // after it has rendered
+    requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
+  };
+  const close = () => {
+    closeAd();
     main.current?.querySelector<HTMLElement>("[role=application]")?.focus({ preventScroll: true });
   };
 
@@ -201,7 +212,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   if (model && said.model !== model) setSaid({ model, was: said.model });
   // by how much the totals move, and which ads are new over the line
   const change = useMemo(() => {
-    if (!model || model !== said.model || !said.was) return null;
+    // emptying the stack is a fresh start, not a loss to report
+    if (!model || model !== said.model || !said.was || model.owned.length === 0) return null;
     const were = new Set(said.was.over);
     const added = model.owned.filter((s) => !said.was!.owned.includes(s));
     const removed = said.was.owned.filter((s) => !model.owned.includes(s));
@@ -319,6 +331,17 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   ) as React.CSSProperties;
   const starters = shown.owned.length === 0 && skills.length === 0;
   const common = [...options].sort((a, b) => b.ads - a.ads).slice(0, 6);
+  // when no single skill moves an ad, the nearest step that does
+  const stuck = shown.rows.length === 0;
+  const next = useMemo(
+    () => (payload && model && stuck ? closestSteps(payload, model) : null),
+    [payload, model, stuck],
+  );
+  const skillName = (skill: number) => payload!.skills[skill]!.name;
+  /** Where the dots of a row were when it was tapped, for the bar to send after them. */
+  const originRef = useRef<DOMRect | null>(null);
+  const overTotal = useRef<HTMLDivElement>(null);
+  const revertNow = revert && (() => dispatch(revert()));
   const [one, two, more] = rest;
   const caption = ({ key, value, text }: (typeof rest)[number]) =>
     value > 0 && (
@@ -353,22 +376,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         )}
         {/* beside the bars on wide screens, above the field otherwise */}
         <div ref={stack} data-flow className="words">
-          <h1 className="wide text-xl font-extrabold max-sm:text-base min-[1180px]:text-lg">
-            Add your skills. Ads you match move over the line.
-          </h1>
-          <p className="mt-2 text-sm text-balance text-ink-2 max-sm:mt-1 max-sm:text-xs">
-            Match: you have {formatPercent(70)} or more of what an ad asks for.
-          </p>
-          <section
-            aria-labelledby="skills-heading"
-            className="min-w-0 pt-3 pb-2 max-sm:pt-1 max-sm:pb-0"
-          >
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+          <div className="words-head">
+            <h1 className="wide text-xl font-extrabold max-sm:text-base min-[1180px]:text-lg">
+              Add your skills. Ads you match move over the line.
+            </h1>
+            <p className="mt-2 text-sm text-balance text-ink-2 max-sm:mt-1 max-sm:text-xs">
+              Match: you have {formatPercent(70)} or more of what an ad asks for.
+            </p>
+          </div>
+          <section aria-labelledby="skills-heading" className="skills min-w-0">
+            <div className="skills-head">
               <h2 id="skills-heading" className="wide text-base font-bold">
                 {isExample ? "Example, not yours" : "Your skills"}
               </h2>
               {isExample && (
-                <Button variant="outline" onClick={startWithMine}>
+                <Button variant="solid" onClick={startWithMine}>
                   Start with mine
                 </Button>
               )}
@@ -394,23 +416,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 </div>
               )}
             </div>
-            <div className="mt-1 flex items-start gap-2">
-              <div className="min-w-0 flex-1 sm:max-w-72">
-                <SkillCombobox
-                  label="Add a skill you know"
-                  options={options}
-                  owned={owned}
-                  onAdd={addSkill}
-                />
-              </div>
-              <ShareButton skills={skills} className="shrink-0 pt-0.5" />
+            <div className="skills-input">
+              <SkillCombobox
+                label="Add a skill you know"
+                options={options}
+                owned={owned}
+                onAdd={addSkill}
+              />
             </div>
-            <ul
-              ref={chips}
-              aria-label="Skills counted as yours"
-              className="chips"
-              data-starters={starters || undefined}
-            >
+            <ul ref={chips} aria-label="Skills counted as yours" className="chips">
               {skills.map((slug, at) => (
                 <li key={slug}>
                   <Chip
@@ -422,22 +436,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   </Chip>
                 </li>
               ))}
-              {starters && (
-                <li className="w-full max-sm:pt-1">
-                  <p id="starters" className="text-sm font-semibold">
-                    Tap the ones you know. These are asked for most:
-                  </p>
-                  <ul aria-labelledby="starters" className="mt-1 flex flex-wrap gap-1">
-                    {common.map((skill) => (
-                      <li key={skill.slug}>
-                        <Chip pressed={false} onToggle={() => addSkill(skill.slug)}>
-                          {skill.name}
-                        </Chip>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              )}
             </ul>
           </section>
         </div>
@@ -445,22 +443,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <div ref={totals} className="contents">
           <div className="short-column">
             <div data-flow data-line className="on-field head-short">
-              <p className="hero items-end text-right text-ink-2">
+              <h2 className="column-head">One skill away</h2>
+              <p className="hero short-total text-ink-2">
                 <Metric
                   id="stack.short"
                   params={params}
                   value={shown.short}
-                  className="narrow text-display font-bold"
+                  className="narrow text-3xl font-bold sm:text-4xl"
                 />
-                <span className="text-sm font-semibold sm:text-lg">
+                <span className="text-xs font-semibold sm:text-sm">
                   {plural(shown.short, "ad", "ads")} short of the line
                 </span>
               </p>
             </div>
 
             <div data-flow className="on-field choices">
-              <div className="field-how text-right">
-                {shown.rows.length > 0 && <h2 className="text-sm font-bold">One more skill</h2>}
+              <div className="field-how">
                 <p role="status" className="text-xs text-ink-2">
                   {change ? (
                     <span data-testid="done">
@@ -489,7 +487,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                             )}
                           </strong>{" "}
                           {plural(Math.abs(change.delta), "ad", "ads")}{" "}
-                          {change.delta > 0 ? "crossed the line (highlighted)." : "fell back."}
+                          {change.delta > 0 ? "crossed the line." : "fell back."}
                         </>
                       )}{" "}
                       {revert && (
@@ -505,13 +503,92 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     </span>
                   ) : (
                     <>
-                      <span className="max-sm:hidden">Add one, and its ads cross the line. </span>
+                      {!stuck && (
+                        <span className="max-sm:hidden">Add one, and its ads cross the line. </span>
+                      )}
                       Each dot is one live ad.
                       <span className="pointer-coarse:hidden"> Pick one to open it.</span>
                     </>
                   )}
                 </p>
               </div>
+
+              {next && (
+                <div data-testid="next-steps" className="field-next">
+                  {starters && (
+                    <>
+                      <p id="starters" className="text-base font-bold">
+                        Tap the ones you know. These are asked for most:
+                      </p>
+                      <ul aria-labelledby="starters" className="mt-2 flex flex-wrap gap-2">
+                        {common.map((skill) => (
+                          <li key={skill.slug}>
+                            <Chip pressed={false} onToggle={() => addSkill(skill.slug)}>
+                              {skill.name}
+                            </Chip>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {next.pairs.length > 0 ? (
+                    <>
+                      <p id="pairs" className="mt-4 text-sm text-ink-2">
+                        No single skill takes an ad over the line yet. Two together do:
+                      </p>
+                      <ul aria-labelledby="pairs" className="mt-1">
+                        {next.pairs.map((pair) => {
+                          const [a, b] = [slugOf(pair.first), slugOf(pair.second)];
+                          return (
+                            <li key={`${a} ${b}`} className="field-pair">
+                              <button
+                                type="button"
+                                className="field-pill"
+                                onClick={() => {
+                                  chose.current = true;
+                                  dispatch(simulatorActions.setAll([...skills, a, b]));
+                                }}
+                              >
+                                <span aria-hidden="true">+</span>
+                                <span className="min-w-0 font-bold wrap-anywhere">
+                                  {skillName(pair.first)} and {skillName(pair.second)}
+                                </span>
+                              </button>
+                              <span className="text-sm whitespace-nowrap text-ink-2">
+                                <Metric
+                                  id="stack.moved"
+                                  params={{ skills: [...shown.owned, a], skill: b }}
+                                  value={pair.ads}
+                                  className="font-bold text-ink"
+                                />{" "}
+                                {plural(pair.ads, "ad", "ads")}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  ) : (
+                    next.ads.length > 0 && (
+                      <>
+                        <p id="closest" className="mt-4 text-sm text-ink-2">
+                          The closest ads, and what they still ask for:
+                        </p>
+                        <ul aria-labelledby="closest" className="mt-1">
+                          {next.ads.map(({ ad, missing }) => (
+                            <li key={ad} className="border-b border-hairline">
+                              <AdLink ad={adLine(payload!, model!, ad)} />
+                              <p className="pb-2 text-xs text-ink-2">
+                                Also asks for {missing.map(skillName).join(", ")}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )
+                  )}
+                </div>
+              )}
 
               <ul aria-label="Skills that move ads over the line" style={longest}>
                 {shown.rows.map((row, slot) => {
@@ -530,6 +607,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                             onClick={(e) => {
                               if (tooSoon(e)) return;
                               chose.current = true;
+                              originRef.current = e.currentTarget
+                                .closest("li")!
+                                .querySelector(".field-bar")!
+                                .getBoundingClientRect();
                               addSkill(row.slug);
                             }}
                             className="field-pill"
@@ -576,12 +657,17 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     </li>
                   );
                 })}
+                {one.value > 0 && <li className="field-rare">{caption(one)}</li>}
               </ul>
             </div>
           </div>
 
           <div className="over-column">
-            <div data-flow className="head-over">
+            <div ref={overTotal} data-flow className="head-over">
+              <span data-number-source="definition" className="line-label">
+                {formatPercent(70)}
+              </span>
+              <h2 className="column-head">Over the line</h2>
               <p className="hero items-start text-over">
                 <span className="flex flex-wrap items-baseline gap-x-1.5">
                   <Metric
@@ -600,20 +686,20 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   )}
                 </span>
                 <span className="text-sm font-semibold sm:text-lg">
-                  <span className="max-sm:sr-only">{plural(shown.over, "ad", "ads")} </span>over the
-                  line
+                  {plural(shown.over, "ad matches", "ads match")}
                 </span>
               </p>
             </div>
 
             <div data-flow className="pile">
               <Dots group="over" n={shown.over} />
+              <ShareButton skills={skills} className="share" />
             </div>
 
             <div data-flow className="best">
               {best.length > 0 && (
                 <>
-                  <h2 className="text-sm font-bold">Best matches</h2>
+                  <h3 className="text-sm font-bold">Best matches</h3>
                   <ul aria-label="Best matches" className="best-list">
                     {best.map((ad, slot) => (
                       <li
@@ -640,26 +726,26 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </div>
         </div>
 
-        <div data-flow className="on-field mass-one">
-          {caption(one)}
-        </div>
-        <div data-flow className="mass-far">
-          {caption(two)}
-          {caption(more)}
-        </div>
-
-        <div data-flow className="field-quiet border-t border-hairline">
-          <p className="max-w-xl text-sm text-balance text-ink-2">
-            <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> of{" "}
-            <Metric id="ads.live" value={shown.live} /> live {plural(shown.live, "ad", "ads")}, read{" "}
-            <time dateTime={shown.generatedAt}>
-              {dateFormat.format(new Date(shown.generatedAt))}
-            </time>
-            , {plural(shown.unscored, "names", "name")} fewer than two technologies and{" "}
-            {plural(shown.unscored, "gets", "get")} no score.
-          </p>
-          <Dots group="unscored" n={shown.unscored} />
-        </div>
+        <section data-flow aria-labelledby="further" className="further">
+          <h2 id="further" className="column-head">
+            Further away <span className="text-xs font-normal text-ink-3">smaller dots</span>
+          </h2>
+          <div className="band">{caption(two)}</div>
+          <div className="band">{caption(more)}</div>
+          <div className="band">
+            <p className="field-caption text-xs text-ink-2 sm:text-sm">
+              <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> of{" "}
+              <Metric id="ads.live" value={shown.live} /> live {plural(shown.live, "ad", "ads")},
+              read{" "}
+              <time dateTime={shown.generatedAt}>
+                {dateFormat.format(new Date(shown.generatedAt))}
+              </time>
+              , {plural(shown.unscored, "names", "name")} fewer than two technologies and{" "}
+              {plural(shown.unscored, "gets", "get")} no score.
+            </p>
+            <Dots group="unscored" n={shown.unscored} />
+          </div>
+        </section>
 
         {failed && (
           <div role="alert" className="field-failed">
@@ -679,6 +765,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         </details>
       </div>
 
+      <TotalsBar
+        watch={overTotal}
+        over={shown.over}
+        short={shown.short}
+        delta={change?.delta ?? 0}
+        onUndo={revertNow}
+        originRef={originRef}
+      />
+
       <p aria-live="polite" className="sr-only">
         {selectedLine
           ? `${selectedLine.title}, ${selectedLine.company}. ${
@@ -695,7 +790,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           title={groupTitle(list)}
           total={sorted.length}
           ad={listLine}
-          onClose={() => setList(null)}
+          onClose={closeList}
         />
       )}
       {model && opened >= 0 && opened < model.n && (
