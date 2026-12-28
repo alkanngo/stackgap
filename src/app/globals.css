@@ -1,1 +1,164 @@
 @import "tailwindcss";
+
+/*
+ * The design system of "the line": one vertical rule at 70 % of the content
+ * width. Everything is quiet except what is over it.
+ */
+:root {
+  color-scheme: light dark;
+  --surface: #f4f5f5;
+  --raised: #ffffff;
+  --ink: #121517;
+  --ink-2: #474f55;
+  --ink-3: #5c656b;
+  --hairline: #d5d9dc;
+  --edge: #80888e;
+  --over: #bd3806; /* text and controls, AA on surface and raised */
+  --over-dot: #e2480c;
+  --dot-short: #7b848b;
+  --dot-quiet: #aab1b6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #0f1112;
+    --raised: #181b1d;
+    --ink: #eef0f1;
+    --ink-2: #b4bcc2;
+    --ink-3: #98a1a8;
+    --hairline: #2b3034;
+    --edge: #6b747a;
+    --over: #ff7e47;
+    --over-dot: #ff6a2b;
+    --dot-short: #78828a;
+    --dot-quiet: #4b5258;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-hairline: var(--hairline);
+  --color-edge: var(--edge);
+  --color-over: var(--over);
+  --color-over-dot: var(--over-dot);
+  --color-dot-short: var(--dot-short);
+  --color-dot-quiet: var(--dot-quiet);
+  --color-transparent: transparent;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --text-xl--line-height: 1.15;
+  --text-display: clamp(3rem, 1.4rem + 6.6vw, 6.5rem);
+  --text-display--line-height: 0.92;
+
+  --ease-cross: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --duration-quick: 160ms;
+  --duration-cross: 480ms;
+  --radius-control: 0.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--surface);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--ink);
+    color: var(--surface);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/*
+ * The frame. `.frame` is the content box; `.split` puts two columns on either
+ * side of the rule. No column gap: the boundary is exactly the rule.
+ */
+@layer components {
+  .shell {
+    --gutter: clamp(1rem, 4vw, 3rem);
+    padding-inline: var(--gutter);
+  }
+  .frame {
+    position: relative;
+    max-width: 76rem;
+    margin-inline: auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+  }
+  .frame::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(70% - 0.75px);
+    width: 1.5px;
+    background: var(--ink);
+    z-index: -1;
+    pointer-events: none;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  }
+  .short-side {
+    padding-right: clamp(0.625rem, 2vw, 1.5rem);
+    min-width: 0;
+  }
+  .over-side {
+    padding-left: clamp(0.625rem, 2vw, 1.5rem);
+    min-width: 0;
+  }
+  /* Opaque blocks that must cross the rule, such as dialogs and tables. */
+  .across {
+    background: var(--surface);
+  }
+  .wide {
+    font-stretch: 118%;
+    letter-spacing: -0.012em;
+  }
+  .narrow {
+    font-stretch: 82%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
