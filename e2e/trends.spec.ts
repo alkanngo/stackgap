@@ -24,10 +24,54 @@ test("draws complete and incomplete months apart and says why", async ({ page })
   await expect(page.locator('[data-span="ok"]').first()).toBeAttached();
   await expect(page.locator('[data-span="partial"]').first()).toBeAttached();
   await expect(page.locator('[data-line] path[data-status="partial"]').first()).toBeAttached();
+  await expect(page.getByTestId("chart-key")).toContainText("lost text in the archive");
   const note = page.getByTestId("source-note");
   await expect(note).toContainText("lost whole sentences");
   await expect(note.getByRole("link")).toHaveAttribute("href", "/methods");
   await expect(page.getByRole("heading", { name: "What rose and what fell" })).toBeVisible();
+});
+
+test("opens with the fastest grower, on the chart from the start", async ({ page }) => {
+  await page.goto("/trends");
+  const lead = page.getByTestId("lead");
+  const heading = await lead.getByRole("heading", { level: 1 }).textContent();
+  const name = heading!.replace(/ grew fastest.*$/, "");
+  await expect(lead.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
+  await expect(lead.locator('[data-metric="trend.growth.top"]')).toBeVisible();
+  await expect(lead).toContainText("Fastest means");
+  await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
+  await expect(page.getByTestId("month-status")).toContainText("Latest complete month: Dec 2022");
+  // The counts of months are a footnote of the chart, not the headline.
+  await expect(page.getByTestId("month-counts")).toContainText("months are complete");
+});
+
+test("leaves the lines on the chart alone when one is added", async ({ page }) => {
+  await open(page, "/trends?skills=java,python");
+  const path = (slug: string) => page.locator(`svg[data-line="${slug}"] path`).first();
+  const before = await path("java").getAttribute("d");
+  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("animation-name", "none");
+  const box = page.getByRole("combobox", { name: "Add a skill" });
+  await box.click();
+  await box.pressSequentially("Docker");
+  await page.getByRole("option", { name: /^Docker/ }).click();
+  await expect(page.locator('svg[data-line="docker"]')).not.toHaveCSS("animation-name", "none");
+  // The pointer now rests where the new chip appeared: nothing may dim or move for that.
+  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("opacity", "1");
+  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("animation-name", "none");
+  expect(await path("java").getAttribute("d")).toBe(before);
+});
+
+test("draws the line at the zero of rose and fell, and nowhere else", async ({ page }) => {
+  await page.goto("/trends");
+  const rules = await page.evaluate(() =>
+    [...document.querySelectorAll("#main, #main *")]
+      .filter((el) => {
+        const style = getComputedStyle(el, "::before");
+        return style.display !== "none" && style.content !== "none" && style.width === "1.5px";
+      })
+      .map((el) => el.tagName),
+  );
+  expect(rules).toEqual(["UL", "UL"]);
 });
 
 test("reads out a month by arrow keys and buttons", async ({ page }) => {
@@ -148,6 +192,11 @@ test("fits a phone, with targets a finger can hit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  // No column beside the introduction, and no empty column for today beside the chart: the
+  // table under it has those figures.
+  const intro = (await page.getByTestId("lead").boundingBox())!;
+  expect(intro.width).toBeGreaterThan(340);
+  await expect(page.locator("[data-live]")).toBeHidden();
   const small = await page.locator("main").evaluate((main) =>
     [...main.querySelectorAll("button, select, summary, input, a")]
       .filter((el) => el.checkVisibility())

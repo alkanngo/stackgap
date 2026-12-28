@@ -14,6 +14,7 @@ export function Readout({
   cursor,
   onCursor,
   liveAds,
+  automatic,
 }: {
   months: readonly Month[];
   range: [number, number];
@@ -21,8 +22,11 @@ export function Readout({
   cursor: number;
   onCursor: (index: number) => void;
   liveAds: number;
+  /** True until the visitor picks a month: the readout then says which it shows. */
+  automatic: boolean;
 }) {
   const month = months[cursor]!;
+  const latestComplete = months.findLast((m) => m.status === "ok")?.month;
   return (
     <section aria-labelledby="readout-title" className="text-sm">
       <div className="flex items-center justify-between gap-2">
@@ -50,12 +54,18 @@ export function Readout({
       </div>
 
       {/* Room for the longest note, so that scrubbing does not move the page. */}
-      <div className="min-h-18 md:min-h-24" data-testid="month-status">
+      <div className="min-h-18 md:min-h-20" data-testid="month-status">
         {month.status === "ok" ? (
           <div className="border-t-4 border-ink pt-1.5">
-            <p className="font-semibold">Complete texts</p>
+            <p className="font-semibold">
+              {automatic && month.month === latestComplete
+                ? `Latest complete month: ${monthName(month.month)}`
+                : "Complete texts"}
+            </p>
             <p className="mt-0.5 text-xs text-ink-2">
-              Can be compared with other complete months and with today’s open ads.
+              {automatic
+                ? "Point at the chart, or use its arrow keys, to read another month."
+                : "Can be compared with other complete months and with today’s open ads."}
             </p>
           </div>
         ) : (

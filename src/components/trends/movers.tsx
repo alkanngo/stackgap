@@ -4,6 +4,7 @@ import type { Comparison, Mover } from "@/app/trends/data";
 import { Mark } from "./mark";
 import { Metric } from "@/components/metric";
 import { monthName, percent, points } from "./model";
+import styles from "./trends.module.css";
 
 const SHOWN = 6;
 export function pickMovers(movers: readonly Mover[]) {
@@ -119,9 +120,13 @@ export function Movers({
   };
 
   return (
-    <section aria-labelledby="movers-title" className="mt-14 [--reach:19%] md:[--reach:24%]">
-      <div className="split">
-        <div className="short-side">
+    <section
+      id="movers"
+      aria-labelledby="movers-title"
+      className="mt-14 [--reach:19%] md:[--reach:24%]"
+    >
+      <div>
+        <div>
           <h2 id="movers-title" className="wide text-xl font-bold">
             What rose and what fell
           </h2>
@@ -154,7 +159,8 @@ export function Movers({
               {span(before)} → {span(after)}
             </p>
           </div>
-          <ul>{list.map(row)}</ul>
+          {/* The one rule on this page: no change. What rose is over it. */}
+          <ul className={styles.zero}>{list.map(row)}</ul>
         </div>
       ))}
     </section>

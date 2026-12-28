@@ -264,6 +264,31 @@ select b.share - a.share as value
 from shares a join shares b on a.period = 1 and b.period = 2`,
   ),
   metric(
+    "trend.growth.top",
+    "Largest growth of a skill's share",
+    "The largest factor by which any skill's share of ads grew from the complete months of the " +
+      "first period to those of the second, among skills in at least 1 % of the ads of the first " +
+      "and 5 % of the second.",
+    z.object({ from: monthSchema, to: monthSchema, sinceFrom: monthSchema, sinceTo: monthSchema }),
+    `with totals as (
+  select
+    sum(total_ads) filter (where month between $1::text and $2::text)::float8 as a,
+    sum(total_ads) filter (where month between $3::text and $4::text)::float8 as b
+  from trend_totals
+  where status = 'ok'
+),
+shares as (
+  select
+    coalesce(sum(m.ads) filter (where t.month between $1::text and $2::text), 0) / x.a as before,
+    coalesce(sum(m.ads) filter (where t.month between $3::text and $4::text), 0) / x.b as after
+  from trend_months m
+  join trend_totals t on t.month = m.month and t.status = 'ok'
+  cross join totals x
+  group by m.skill_slug, x.a, x.b
+)
+select max(after / before) as value from shares where before >= 0.01 and after >= 0.05`,
+  ),
+  metric(
     "trend.period.months",
     "Complete months in a period",
     "Months from from to to (inclusive) with complete texts.",
