@@ -389,9 +389,15 @@ function List({
     );
   }
   return (
-    <section aria-label="Job ads" aria-busy={isPlaceholderData}>
+    <section aria-label="Job ads" aria-busy={isPlaceholderData} className="relative">
+      {/* The old rows stay readable while the new ones load: they are marked, never dimmed. */}
+      {isPlaceholderData && (
+        <p className="absolute top-0 right-0 z-10 -translate-y-1/2 bg-surface pl-2 text-xs font-semibold text-ink-2">
+          Updating the list
+        </p>
+      )}
       <ol
-        className={`border-t border-ink ${isPlaceholderData ? "opacity-50" : ""}`}
+        className={`border-t border-ink ${isPlaceholderData ? "border-dashed" : ""}`}
         data-testid="job-list"
       >
         {jobs.map((job) => (

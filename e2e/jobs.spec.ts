@@ -363,6 +363,38 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
 });
 
 for (const scheme of ["light", "dark"] as const) {
+  test(`the list stays readable while it loads again, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // A visitor with skills of their own. The server draws the example's list, and the list for
+    // theirs is held back, so that the state in between can be looked at.
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "stackgap:simulator:v1",
+        JSON.stringify({ v: 1, skills: ["python", "linux"] }),
+      ),
+    );
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/graphql", async (route) => {
+      await held;
+      await route.continue();
+    });
+    // Not "load": WebKit may hold that event back while the request above is pending.
+    await page.goto("/jobs", { waitUntil: "domcontentloaded" });
+    const list = page.getByRole("region", { name: "Job ads" });
+    await expect(list).toHaveAttribute("aria-busy", "true");
+    await expect(list.getByText("Updating the list")).toBeVisible();
+    await expect(titles(page).first()).toBeVisible();
+    const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+    const found = await new AxeBuilder(options).withRules(["color-contrast"]).analyze();
+    expect(found.violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+    release();
+    await expect(list).toHaveAttribute("aria-busy", "false");
+    await expect(list.getByText("Updating the list")).toHaveCount(0);
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
   test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const width of [390, 1440]) {
