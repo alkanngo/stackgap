@@ -19,7 +19,6 @@ import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay, formatInstant } from "@/components/docs/values";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
-import { Figure } from "@/components/page-header";
 import { HALF_WEIGHT, SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
 import { BOARDS } from "@/ingest/boards";
 import { EXTRACTOR_VERSION } from "@/lib/extract";
@@ -77,27 +76,21 @@ export default async function MethodsPage() {
   const exampleParams = (skills: string[]) => ({ id: example!.ad.id, skills });
 
   return (
-    <main>
-      <DocHeader
-        title="Methods"
-        contents={CONTENTS}
-        figure={
-          <Figure value={<Fixed source="SPEC.md, the line">{formatPercent(70)}</Fixed>} tone="over">
-            <p>is the line</p>
-            {data.sources[0]?.last && (
-              <p className="text-sm font-normal text-ink-3">
-                Data from{" "}
-                <time dateTime={String(data.sources[0].last)}>
-                  {formatDay(String(data.sources[0].last))}
-                </time>
-              </p>
-            )}
-          </Figure>
-        }
-      >
+    <main data-own-line>
+      <DocHeader title="Methods" contents={CONTENTS}>
         <p>
           What is counted, how a match is computed, where it can be wrong, and the query behind
           every number on this site.
+          {data.sources[0]?.last && (
+            <>
+              {" "}
+              Data from{" "}
+              <time dateTime={String(data.sources[0].last)}>
+                {formatDay(String(data.sources[0].last))}
+              </time>
+              .
+            </>
+          )}
         </p>
       </DocHeader>
 
@@ -127,7 +120,7 @@ export default async function MethodsPage() {
               The share of an ad&apos;s skill weight that your skills cover.
             </Entry>
             <Entry term="Over the line" value={<span className="text-over">70%</span>}>
-              A match of 70% or more. The vertical rule on every page marks it.
+              A match of 70% or more. A vertical rule marks it wherever ads are placed by match.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
@@ -143,7 +136,7 @@ export default async function MethodsPage() {
       <DocSection
         id="match"
         title="The match rule"
-        note={<p>The same code scores the lists, the field and frozen reports.</p>}
+        ruled
         wide={
           example && (
             <div data-testid="worked-example">
@@ -153,17 +146,17 @@ export default async function MethodsPage() {
                 names={names}
                 caption={
                   <>
-                    With <span data-number-source="skill names">{stackNames}</span>:{" "}
-                    <strong>
-                      <Metric
-                        id="job.match"
-                        params={exampleParams(stack)}
-                        value={example.before}
-                        format={formatPercent}
-                      />
-                    </strong>
-                    , short of the line.
+                    With <span data-number-source="skill names">{stackNames}</span>: short of the
+                    line.
                   </>
+                }
+                figure={
+                  <Metric
+                    id="job.match"
+                    params={exampleParams(stack)}
+                    value={example.before}
+                    format={formatPercent}
+                  />
                 }
               />
               <MatchLine
@@ -172,20 +165,20 @@ export default async function MethodsPage() {
                 names={names}
                 caption={
                   <>
-                    Add <span data-number-source="skill names">{name(example.added)}</span>:{" "}
-                    <strong className="text-over">
-                      <Metric
-                        id="job.match"
-                        params={exampleParams([...stack, example.added])}
-                        value={example.after}
-                        format={formatPercent}
-                      />
-                    </strong>
-                    , over the line.
+                    Add <span data-number-source="skill names">{name(example.added)}</span>: over
+                    the line.
                   </>
                 }
+                figure={
+                  <Metric
+                    id="job.match"
+                    params={exampleParams([...stack, example.added])}
+                    value={example.after}
+                    format={formatPercent}
+                  />
+                }
               />
-              <p className="mt-2 w-[68%] text-sm text-ink-3">
+              <p className="mt-2 text-sm text-ink-3 md:w-[68%]">
                 One live ad:{" "}
                 <Link
                   href={`/jobs/${encodeURIComponent(example.ad.id)}`}
@@ -195,7 +188,7 @@ export default async function MethodsPage() {
                   {example.ad.title}, {example.ad.company}
                 </Link>
               </p>
-              <div className="w-[68%] max-md:w-full">
+              <div className="md:w-[68%]">
                 <DataTable
                   caption="The skills in this ad"
                   rowKey={(s) => s.slug}
@@ -251,6 +244,7 @@ export default async function MethodsPage() {
           figure rests on. Sorted by match, ads with the same match are ordered by how many of their
           skills you have, then newest first. This changes the order only, never the figure.
         </p>
+        <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2
 over   = scored && 10 * have >= 7 * total`}</Code>
       </DocSection>
@@ -427,7 +421,7 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         after={
           <>
             <p>
-              The figure past the line is the number of live ads. An ad is closed when a complete
+              The figure for each source is its number of live ads. An ad is closed when a complete
               read of its source no longer contains it. A read that fails or returns less than half
               as much as the one before closes nothing.
             </p>
@@ -483,7 +477,16 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         wide={
           <Ledger testId="known-faults">
             {KNOWN_FAULTS.map((fault) => (
-              <Entry key={fault.id} term={fault.title} words value={fault.area}>
+              <Entry
+                key={fault.id}
+                words
+                term={
+                  <>
+                    {fault.title}
+                    <span className="block text-sm font-normal text-ink-3">{fault.area}</span>
+                  </>
+                }
+              >
                 <p data-number-source="documented limitation">{fault.detail}</p>
                 {fault.id === "unscored" && (
                   <p>
@@ -529,8 +532,8 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         }
       >
         <p>
-          There are no accounts, no analytics and no third-party scripts. What is kept is named past
-          the line.
+          There are no accounts, no analytics and no third-party scripts. Everything that is kept is
+          listed here.
         </p>
       </DocSection>
     </main>

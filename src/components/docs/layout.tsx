@@ -1,47 +1,46 @@
-import { PageHeader } from "@/components/page-header";
+import { PAGE_TITLE } from "@/components/page-header";
 
 /**
- * The frame of a document page. From `md` up, text stays short of the line and notes sit past it.
- * Below that, text needs the full width: each section then covers the line, which stays visible
- * in the page heading and wherever a figure is drawn against it.
+ * The frame of a document page. These pages place nothing by match, so the page's rule is off
+ * (`main[data-own-line]`): from `lg` up headings stand in a rail and content takes the rest.
+ * Only a `ruled` section, which explains the match, draws the line.
  */
 
 export type Contents = readonly { id: string; title: string }[];
 
-const SHORT = "min-w-0 md:pr-6";
-const OVER = "min-w-0 md:pl-6";
-const ROW = "md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]";
-const BODY = "mt-4 space-y-4 [&>p]:max-w-prose";
+const RAIL = "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-12";
+const BODY = "space-y-4 [&>p]:max-w-prose";
 
 export function DocHeader({
   title,
   children,
-  figure,
   contents,
 }: {
   title: string;
   children: React.ReactNode;
-  /** The one figure past the line. */
-  figure: React.ReactNode;
   contents: Contents;
 }) {
   return (
-    <PageHeader title={title} intro={children} figure={figure}>
-      <nav aria-label="On this page" className="mt-3">
-        <ul className="flex flex-wrap gap-x-5">
-          {contents.map((c) => (
-            <li key={c.id}>
-              <a
-                href={`#${c.id}`}
-                className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
-              >
-                {c.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </PageHeader>
+    <header className={`pt-8 pb-8 md:pt-12 ${RAIL}`}>
+      <h1 className={PAGE_TITLE}>{title}</h1>
+      <div className="min-w-0">
+        <div className="mt-2 max-w-prose text-base text-ink-2 lg:mt-0">{children}</div>
+        <nav aria-label="On this page" className="mt-3">
+          <ul className="flex flex-wrap gap-x-5">
+            {contents.map((c) => (
+              <li key={c.id}>
+                <a
+                  href={`#${c.id}`}
+                  className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
+                >
+                  {c.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
   );
 }
 
@@ -51,53 +50,76 @@ export function DocSection({
   note,
   wide,
   after,
+  ruled = false,
   children,
 }: {
   id: string;
   title: string;
-  /** Sits past the line from `md` up, under the text below that. */
+  /** Beside the text where there is room, under it otherwise. */
   note?: React.ReactNode;
-  /** Drawn across the full width, so that its 70 % is the line. */
+  /** Takes the whole content column. */
   wide?: React.ReactNode;
-  /** More text short of the line, under the full-width part. */
+  /** More text, under the wide part. */
   after?: React.ReactNode;
+  /** The line runs through the section: text stays short of it, `wide` crosses it. */
+  ruled?: boolean;
   children?: React.ReactNode;
 }) {
+  const heading = (
+    <h2
+      id={`${id}-title`}
+      className={`wide text-xl font-bold ${ruled ? "" : "lg:sticky lg:top-4 lg:self-start"}`}
+    >
+      {title}
+    </h2>
+  );
+  const content = (
+    <div className={`mt-4 min-w-0 space-y-6 ${ruled ? "" : "lg:mt-0"}`}>
+      {(children || note) && (
+        <div className={note ? "xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-x-10" : ""}>
+          <div className={`${BODY} ${ruled ? "md:w-[70%] md:pr-6" : ""}`}>{children}</div>
+          {note && (
+            <aside
+              aria-label={`Note on ${title.toLowerCase()}`}
+              className="mt-6 text-sm text-ink-3 xl:mt-0"
+            >
+              {note}
+            </aside>
+          )}
+        </div>
+      )}
+      {wide}
+      {after && <div className={BODY}>{after}</div>}
+    </div>
+  );
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-4 border-t border-hairline py-10 max-md:bg-surface"
+      className={`scroll-mt-4 border-t border-hairline py-10 ${ruled ? "ruled" : RAIL}`}
     >
-      <div className={ROW}>
-        <div className={SHORT}>
-          <h2 id={`${id}-title`} className="wide text-xl font-bold">
-            {title}
-          </h2>
-          {children && <div className={BODY}>{children}</div>}
-        </div>
-        {note && (
-          <aside aria-label={`Note on ${title.toLowerCase()}`} className={`${OVER} mt-6 md:mt-0`}>
-            <div className="text-sm text-ink-3 md:pt-14">{note}</div>
-          </aside>
-        )}
-      </div>
-      {wide && <div className="mt-6">{wide}</div>}
-      {after && (
-        <div className={ROW}>
-          <div className={SHORT}>
-            <div className={BODY}>{after}</div>
-          </div>
-        </div>
-      )}
+      {heading}
+      {content}
     </section>
   );
 }
 
-/** Rows that run across the line: what it is short of it, the figure past it. */
-export function Ledger({ children, testId }: { children: React.ReactNode; testId?: string }) {
+/** Ruled rows of term, figure or phrase, and explanation. */
+export function Ledger({
+  children,
+  testId,
+  columns = false,
+}: {
+  children: React.ReactNode;
+  testId?: string;
+  /** Short rows run in two columns where there is room. */
+  columns?: boolean;
+}) {
   return (
-    <dl data-testid={testId} className="border-t border-ink">
+    <dl
+      data-testid={testId}
+      className={`border-t border-ink ${columns ? "lg:grid lg:grid-cols-2 lg:gap-x-12" : ""}`}
+    >
       {children}
     </dl>
   );
@@ -107,28 +129,42 @@ export function Entry({
   term,
   value,
   words = false,
+  compact = false,
   children,
 }: {
   term: React.ReactNode;
   value?: React.ReactNode;
   /** The value is a phrase, not a figure, and is set smaller. */
   words?: boolean;
+  /** For two-column ledgers: the value ends the term's row at every width. */
+  compact?: boolean;
   children?: React.ReactNode;
 }) {
+  // A phrase without a value is a titled note: the title gets the room of both.
+  const titled = words && value === undefined;
+  const columns = compact
+    ? ""
+    : titled
+      ? "md:grid-cols-[18rem_minmax(0,1fr)]"
+      : words
+        ? "md:grid-cols-[12rem_10rem_minmax(0,1fr)]"
+        : "md:grid-cols-[12rem_7rem_minmax(0,1fr)]";
+  const text = compact
+    ? "col-span-2"
+    : `col-span-2 md:col-span-1 md:row-start-1 ${titled ? "md:col-start-2" : "md:col-start-3"}`;
   return (
-    <div className="split grid-rows-[auto_1fr] border-b border-hairline">
-      <dt className="short-side col-start-1 pt-3 font-semibold">{term}</dt>
-      <dd className="short-side col-start-1 pb-3">
-        {children && <div className="max-w-prose text-ink-2">{children}</div>}
-      </dd>
-      {/* Below `md` the section covers the page's line, so the row draws its own piece. */}
-      <dd className="over-side col-start-2 row-span-2 row-start-1 py-3 max-md:border-l-[1.5px] max-md:border-ink">
-        <div
-          className={`wrap-break-word ${words ? "text-sm font-semibold" : "wide text-lg font-bold md:text-xl"}`}
+    <div
+      className={`grid grid-cols-[minmax(0,1fr)_auto] content-start items-baseline gap-x-4 border-b border-hairline py-3 md:gap-x-6 ${columns}`}
+    >
+      <dt className={`font-semibold ${titled ? "col-span-2 md:col-span-1" : ""}`}>{term}</dt>
+      {value !== undefined && (
+        <dd
+          className={`wrap-break-word ${words ? "col-span-2 text-sm font-semibold" : "wide text-lg font-bold"} ${compact ? "text-right" : "md:col-span-1 md:col-start-2 md:row-start-1"}`}
         >
           {value}
-        </div>
-      </dd>
+        </dd>
+      )}
+      {children && <dd className={`max-w-prose text-ink-2 ${text}`}>{children}</dd>}
     </div>
   );
 }

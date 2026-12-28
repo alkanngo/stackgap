@@ -12,18 +12,29 @@ export function MatchLine({
   held,
   names,
   caption,
+  figure,
 }: {
   skills: LiveAd["skills"];
   held: ReadonlySet<string>;
   names: ReadonlyMap<string, string>;
   caption: React.ReactNode;
+  /** The match, set on the side of the line that it falls on. */
+  figure: React.ReactNode;
 }) {
   const { over } = scoreAd(skills, held);
   const filled = over ? "border-surface bg-over" : "border-surface bg-ink-2";
   const ordered = barOrder(skills, held);
   return (
     <figure className="mt-8">
-      <figcaption className="mb-1 w-[68%] text-sm">{caption}</figcaption>
+      <figcaption className="split items-end">
+        <span className="short-side flex items-end justify-between gap-3">
+          <span className="text-sm">{caption}</span>
+          {!over && <span className="narrow text-xl font-bold text-ink-2">{figure}</span>}
+        </span>
+        <span className="over-side">
+          {over && <span className="narrow text-xl font-bold text-over">{figure}</span>}
+        </span>
+      </figcaption>
       {/* The list below the figures says the same in text. */}
       <div className="relative py-2" aria-hidden="true">
         <div className="flex h-12 w-full">

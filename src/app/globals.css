@@ -444,6 +444,21 @@
     padding-left: clamp(0.625rem, 2vw, 1.5rem);
     min-width: 0;
   }
+  /* A section of a document that draws its own piece of the rule; phones let its figures do so. */
+  @media (min-width: 768px) {
+    .ruled {
+      position: relative;
+    }
+    .ruled::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      left: calc(70% - 0.75px);
+      width: 1.5px;
+      background: var(--line);
+      pointer-events: none;
+    }
+  }
   /* Opaque blocks that must cross the rule, such as dialogs and tables. */
   .across {
     background: var(--surface);
