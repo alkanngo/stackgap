@@ -1,0 +1,67 @@
+{
+  "ads": {
+    "platsbanken:31737895": {
+      "iam": null
+    },
+    "platsbanken:31887435": {
+      "sql-server": "required"
+    },
+    "platsbanken:31878285": {
+      "sql-server": "required"
+    },
+    "platsbanken:31828313": {
+      "network-security": null
+    },
+    "platsbanken:31847155": {
+      "prompt-engineering": null
+    },
+    "platsbanken:31760921": {
+      "observability": "preferred"
+    },
+    "platsbanken:31842654": {
+      "rag": null
+    },
+    "greenhouse:5296733007": {
+      "zero-trust": null
+    },
+    "ashby:463d8cd7-3092-44eb-b80e-8d21008e569e": {
+      "aws": "preferred",
+      "c": "required",
+      "ceph": "required",
+      "ci-cd": null,
+      "cpp": "required",
+      "css": null,
+      "ebpf": "required",
+      "go": "required",
+      "graphql": null,
+      "kubernetes": "required",
+      "linux": "required",
+      "nodejs": null,
+      "observability": "unknown",
+      "react": null,
+      "redis": null,
+      "rust": "required",
+      "typescript": null
+    },
+    "ashby:188cc71b-a625-4022-94dc-7c43fa1a8b06": {
+      "aws": null,
+      "c": null,
+      "ceph": null,
+      "ci-cd": "unknown",
+      "cpp": null,
+      "css": "required",
+      "ebpf": null,
+      "go": null,
+      "graphql": "preferred",
+      "kubernetes": null,
+      "linux": null,
+      "nodejs": "preferred",
+      "observability": null,
+      "react": "required",
+      "redis": "preferred",
+      "rust": null,
+      "supabase": null,
+      "typescript": "required"
+    }
+  }
+}

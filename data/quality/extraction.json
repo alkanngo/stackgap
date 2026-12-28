@@ -1,0 +1,22 @@
+{
+  "precision": 0.954248366013072,
+  "recall": 0.9521739130434783,
+  "n": 60,
+  "precisionInterval": {
+    "low": 0.9310728922667942,
+    "high": 0.9698835626884373
+  },
+  "recallInterval": {
+    "low": 0.9286511094911638,
+    "high": 0.9682070562349421
+  },
+  "extractorVersion": 6,
+  "date": "2026-12-28",
+  "labelledBy": "AI",
+  "labellers": "two instances of the same AI model, working blind, and an adjudicator",
+  "caveats": [
+    "The reference labels are AI-made. No person has checked them.",
+    "Both labellers are instances of the same AI model, so their agreement overstates how reliable the labels are.",
+    "Two earlier samples were development rounds: the extractor was tuned on them. These figures come from a fresh sample without their ads."
+  ]
+}
