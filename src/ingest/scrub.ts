@@ -1,0 +1,111 @@
+/**
+ * Removes contact details before anything reaches the database. Pure and dependency free: the
+ * extractor uses it for snippets, the adapters for titles.
+ */
+
+const AT = String.raw`(?:@|\s?[([{<]\s*(?:at|a|snabel-?a)\s*[)\]}>]\s?|\s+snabel-?a\s+)`;
+const DOT = String.raw`(?:\.|\s?[([{<]\s*(?:dot|punkt)\s*[)\]}>]\s?|\s+(?:dot|punkt)\s+)`;
+const EMAIL = new RegExp(
+  String.raw`[\p{L}\p{N}._%+-]+${AT}[\p{L}\p{N}-]+(?:${DOT}[\p{L}\p{N}-]+)*${DOT}\p{L}{2,}`,
+  "giu",
+);
+/** "name at domain dot se", spelled out without brackets. */
+const SPELLED_EMAIL = /[\p{L}\p{N}._-]+\s+at\s+[\p{L}\p{N}-]+\s+(?:dot|punkt)\s+\p{L}{2,}/giu;
+/** "name (at) domain" even without a top-level domain. */
+const BRACKET_AT = /[\p{L}\p{N}._-]+\s?[([{]\s*(?:at|snabel-?a)\s*[)\]}]\s?[\p{L}\p{N}.-]+/giu;
+
+/** Starts with +, 00 or a trunk 0; separators as people write them; 7 to 15 digits. */
+const PHONE =
+  /(?<![\p{L}\p{N}_/=#-])(?:\+\s?[1-9]|\(\+\s?[1-9]|00\s?[1-9]|\(?0[1-9])(?:[\s\u00a0().\/–-]{0,3}\d){4,14}(?![\p{L}\p{N}_])/gu;
+/** North American forms without a leading + or 0. */
+const PHONE_US = /(?<![\p{L}\p{N}_-])(?:\(\d{3}\)\s?|\d{3}[.-])\d{3}[.-]\d{4}(?![\p{L}\p{N}_-])/gu;
+/** A number announced as a phone number, in any format. */
+const PHONE_LABELLED =
+  /(?<![\p{L}])(?:tel|telefon|telefonnummer|phone|mobil|mobile|ring|sms|whatsapp)\s*(?:no|nr|number)?\s*[.:]?\s*\+?\d(?:[\s\u00a0().\/–-]{0,3}\d){4,14}/giu;
+
+function digits(value: string): number {
+  return value.replace(/\D/g, "").length;
+}
+
+const DATE_LIKE = /^\(?0?\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2}$/;
+
+export interface ContactMatch {
+  kind: "email" | "phone";
+  index: number;
+  length: number;
+}
+
+/** Every email address or phone number in `text`. Used to scrub and to verify the database. */
+export function findContacts(text: string): ContactMatch[] {
+  const found: ContactMatch[] = [];
+  const hasAt = /@|[([{<]\s*(?:at|a|snabel)|snabel|\s(?:dot|punkt)\s/i.test(text);
+  if (hasAt) {
+    for (const re of [EMAIL, SPELLED_EMAIL, BRACKET_AT]) {
+      for (const m of text.matchAll(re)) {
+        found.push({ kind: "email", index: m.index, length: m[0].length });
+      }
+    }
+  }
+  if (/\d/.test(text)) {
+    for (const re of [PHONE, PHONE_US, PHONE_LABELLED]) {
+      for (const m of text.matchAll(re)) {
+        const count = digits(m[0]);
+        if (count > 15 || DATE_LIKE.test(m[0].trim())) continue;
+        if (re === PHONE && count < 7) continue;
+        found.push({ kind: "phone", index: m.index, length: m[0].length });
+      }
+    }
+  }
+  return found;
+}
+
+const CONTACT_CUE =
+  /(?<![\p{L}])(?:kontakta|kontaktperson(?:er)?|kontaktuppgifter|frågor|rekryterare|rekryteringsansvarig|ansvarig rekryterare|rekryterande chef|facklig\p{L}*|contact(?!\s*(?:cent|form|less))|reach out|get in touch|recruiter|hiring manager|talent (?:partner|acquisition)|questions?|enquiries|inquiries)(?![\p{L}])/iu;
+/** Cue directly followed by a name: "kontakta Anna", "contact our recruiter Anna". */
+const CUE_THEN_NAME =
+  /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact|[Rr]each out to|[Gg]et in touch with|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Hh]iring [Mm]anager)\s*(?:is|är|:|,|-|–)?\s*(?:(?:our|vår|the|me,?|mig,?)\s+(?:\p{Ll}+\s+){0,2})?(\p{Lu}\p{Ll}+)/u;
+const FULL_NAME = /(?<=[\p{Ll},:]\s)(\p{Lu}\p{Ll}+)[ -](\p{Lu}\p{Ll}+)/u;
+const NOT_A_NAME = new Set(
+  (
+    "Us Our The Team Me Oss Vår Mig Data Cloud Apache Amazon Microsoft Google Azure Web Spring Visual Power Active " +
+    "Machine Software Senior Junior Lead Staff Engineer Developer Center Centre Please Vid Om Sweden Stockholm " +
+    "Göteborg Malmö Europe Spain Dubai Talent Human Resources People Recruitment Relations"
+  ).split(" "),
+);
+
+/** True for a sentence that carries contact details or names a contact person. */
+export function isContactSentence(sentence: string): boolean {
+  if (findContacts(sentence).length > 0) return true;
+  if (!CONTACT_CUE.test(sentence)) return false;
+  const direct = CUE_THEN_NAME.exec(sentence);
+  if (direct && !NOT_A_NAME.has(direct[1]!)) return true;
+  const full = FULL_NAME.exec(sentence);
+  return full !== null && !NOT_A_NAME.has(full[1]!) && !NOT_A_NAME.has(full[2]!);
+}
+
+export function redactContacts(text: string): string {
+  const found = findContacts(text).sort((a, b) => a.index - b.index);
+  if (found.length === 0) return text;
+  let out = "";
+  let at = 0;
+  for (const { index, length } of found) {
+    if (index >= at) out += text.slice(at, index);
+    at = Math.max(at, index + length);
+  }
+  return (out + text.slice(at)).replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/** Titles keep their wording minus contact details and "contact X" tails. */
+export function scrubTitle(title: string): string {
+  const parts = title.split(/(\s+[-–|•]\s+|\s*\|\s*|(?<=[.!?])\s+)/u);
+  let out = "";
+  for (let i = 0; i < parts.length; i += 2) {
+    const part = parts[i]!;
+    if (isContactSentence(part) && findContacts(part).length === 0) continue;
+    out += (out ? (parts[i - 1] ?? " ") : "") + redactContacts(part);
+  }
+  return out
+    .replace(/\s+/g, " ")
+    .replace(/[\s,:;(–|-]+$/u, "")
+    .trim();
+}

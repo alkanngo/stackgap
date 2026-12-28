@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -42,13 +42,26 @@ jobs:
       - run: npm run typecheck
       - run: npm run db:migrate
       - run: npm test
+      # From here on the database holds real data: trends from the repository, live ads from the
+      # public APIs (the ingest retries with backoff).
+      - run: npm run db:rebuild
       - run: npm run build
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
+      - name: Compare every rendered number with its query
+        run: |
+          TRUST_PROXY=1 npm start > server.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/api/health
+          npm run verify:numbers
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

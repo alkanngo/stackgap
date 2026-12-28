@@ -1,0 +1,173 @@
+import { describe, expect, test } from "vitest";
+import { SNIPPET_MAX_LENGTH, extractedSkillSchema, type ExtractorModule } from "../../contract";
+import { SKILLS_BY_SLUG, TAXONOMY } from "../skills/taxonomy";
+import { ALIASES, COMBINED } from "./aliases";
+import * as module from "./index";
+import { extract } from "./index";
+
+// Every sentence here is written for these tests; none is a real ad.
+const slugs = (text: string, title = "Test role", company?: string) =>
+  extract({ title, text, company })
+    .map((s) => s.slug)
+    .sort();
+const requirements = (text: string) =>
+  Object.fromEntries(extract({ title: "Test role", text }).map((s) => [s.slug, s.requirement]));
+
+describe("extractor", () => {
+  test("satisfies the contract module", () => {
+    const contract: ExtractorModule = module;
+    expect(contract.EXTRACTOR_VERSION).toBeGreaterThan(0);
+  });
+
+  test("aliases cover exactly the taxonomy", () => {
+    expect(Object.keys(ALIASES).sort()).toEqual(TAXONOMY.map((s) => s.slug).sort());
+    for (const list of Object.values(COMBINED)) {
+      for (const slug of list) expect(SKILLS_BY_SLUG.has(slug)).toBe(true);
+    }
+  });
+
+  test.each([
+    ["We use C++, C#, .NET and Node.js with CI/CD.", "c-sharp ci-cd cpp dotnet nodejs"],
+    ["Erfarenhet av Java och JavaScript krävs.", "java javascript"],
+    ["Vi söker en Javautvecklare med vana av Linuxmiljö.", "java linux"],
+    ["Du arbetar i .NET-miljö och ASP.NET Core.", "aspnet dotnet"],
+    ["Experience with Azure DevOps and Azure.", "azure azure-devops"],
+    ["SQL, MySQL, NoSQL and SQL Server.", "mysql sql sql-server"],
+    ["Git, GitHub and GitLab CI/CD.", "ci-cd git github gitlab-ci"],
+    ["Services written in Go.", "go"],
+    ["Backend in Python, Go and Rust.", "go python rust"],
+    ["We are hiring Golang engineers.", "go"],
+    ["Statistics in R or Python.", "python r"],
+    ["Firmware in C/C++.", "c cpp"],
+    ["Mjukvara i C och/eller C++.", "c cpp"],
+    ["Apps in Swift and Kotlin for iOS.", "ios kotlin swift"],
+    ["Java, Spring and Hibernate.", "hibernate java spring"],
+    ["Built with Spring Boot.", "spring"],
+    ["Frontend in React and TypeScript.", "react typescript"],
+    ["Node, Express and MongoDB with JavaScript.", "express javascript mongodb nodejs"],
+    ["Flutter apps written in Dart.", "dart flutter"],
+    ["Oracle, PostgreSQL and SQL.", "oracle-database postgresql sql"],
+    ["Konsult inom SAP och S/4HANA.", "sap"],
+    ["Ansible, Chef and Puppet.", "ansible chef puppet"],
+    ["Ruby on Rails.", "rails"],
+  ])("finds %s", (text, expected) => {
+    expect(slugs(text)).toEqual(expected.split(" "));
+  });
+
+  test.each([
+    "Ready to go the extra mile? Go to our website and apply on the go.",
+    "You own our go-to-market plan. Let us go!",
+    "You join the R&D department led by J. R. Tolkien.",
+    "You meet C-level stakeholders, hold a B, C driving licence and take vitamin C.",
+    "We react quickly to incidents and help you react when needed.",
+    "A swift response to SWIFT payment messages is expected.",
+    "Rust protection is applied to the steel.",
+    "We start in spring 2027 and express our views.",
+    "You excel at teamwork, with access to Teams and Word.",
+    "Du rapporterar till vår chef och är flink och noggrann.",
+    "Each node in the cluster has an elastic capacity, said the oracle.",
+    "The rest of the team sits near the rail station in Phoenix.",
+    "Contact Julia or Ruby at the front desk.",
+    "We spark joy and bootstrap a new office.",
+    "Visit example.net for more.",
+    "You need a category C/CE licence.",
+    "Customers, including Salesforce, rely on us.",
+    "We are backed by leading investors such as Vercel.",
+  ])("ignores ordinary words: %s", (text) => {
+    expect(slugs(text)).toEqual([]);
+  });
+
+  test("Java is not JavaScript and Azure DevOps is not Azure", () => {
+    expect(slugs("JavaScript only.")).toEqual(["javascript"]);
+    expect(slugs("Azure DevOps only.")).toEqual(["azure-devops"]);
+    expect(slugs("MySQL only.")).toEqual(["mysql"]);
+  });
+
+  test("reads Swedish and English section headings", () => {
+    const text = [
+      "Om rollen",
+      "Vi använder Jira.",
+      "Kvalifikationer",
+      "- Python",
+      "- PostgreSQL",
+      "Meriterande",
+      "- Docker",
+      "Vi erbjuder",
+      "Kurser i Kubernetes.",
+    ].join("\n");
+    expect(requirements(text)).toEqual({
+      jira: "unknown",
+      python: "required",
+      postgresql: "required",
+      docker: "preferred",
+      kubernetes: "unknown",
+    });
+    expect(
+      requirements("## Must have\nTypeScript\n## Nice to have\nGraphQL\n## Our stack\nRedis"),
+    ).toEqual({ typescript: "required", graphql: "preferred", redis: "unknown" });
+  });
+
+  test("inline cues beat the absence of a heading, clause by clause", () => {
+    expect(requirements("Det är meriterande med Docker.")).toEqual({ docker: "preferred" });
+    expect(requirements("Docker is a plus.")).toEqual({ docker: "preferred" });
+    expect(requirements("Java is required, Kotlin is a plus.")).toEqual({
+      java: "required",
+      kotlin: "preferred",
+    });
+    expect(requirements("Du har goda kunskaper i Python.")).toEqual({ python: "required" });
+  });
+
+  test("the strongest mention wins: required, then preferred, then unknown", () => {
+    const text = "We use Python daily.\nRequirements\n- Python\nBonus\n- Python\n- Linux\nLinux.";
+    expect(requirements(text)).toEqual({ python: "required", linux: "preferred" });
+  });
+
+  test("an employer's own product needs a requirement section", () => {
+    const boilerplate = "Grafana is our open source project.";
+    expect(slugs(boilerplate, "Engineer", "Grafana Labs")).toEqual([]);
+    expect(slugs(boilerplate, "Engineer", "Test AB")).toEqual(["grafana"]);
+    expect(slugs(`${boilerplate}\nRequirements\n- Grafana`, "Engineer", "Grafana Labs")).toEqual([
+      "grafana",
+    ]);
+  });
+
+  test("a company name is not a skill", () => {
+    expect(slugs("At Scala, we sell displays.", "Engineer", "Scala AB")).toEqual([]);
+    expect(slugs("Join Grafana Labs today.", "Engineer", "Grafana Labs")).toEqual([]);
+    expect(slugs("About you\nYou share GitLab's values.", "Engineer", "GitLab")).toEqual([]);
+  });
+
+  test("skills in the title count and prefer body evidence", () => {
+    const [skill] = extract({ title: "Python developer", text: "You write Python services." });
+    expect(skill).toEqual({
+      slug: "python",
+      requirement: "unknown",
+      snippet: "You write Python services.",
+    });
+    expect(slugs("No stack here.", "Kotlin developer")).toEqual(["kotlin"]);
+  });
+
+  test("snippets are one sentence, cut at word borders, within the limit", () => {
+    const long = `Intro. ${"alpha ".repeat(60)}Python ${"omega ".repeat(60)}end. Outro.`;
+    const [skill] = extract({ title: "Test", text: long });
+    expect(skill!.snippet.length).toBeLessThanOrEqual(SNIPPET_MAX_LENGTH);
+    expect(skill!.snippet).toMatch(/^…alpha .* Python .* omega…$/);
+    expect(extractedSkillSchema.safeParse(skill).success).toBe(true);
+  });
+
+  test("snippets never carry contact details or contact persons", () => {
+    const text = [
+      "Frågor om Java-rollen besvaras av Test Testsson.",
+      "Send your Python code to jobs (at) example.com.",
+      "Ring 070-000 00 00 om Docker.",
+      "We use Linux.",
+    ].join("\n");
+    expect(extract({ title: "Test", text }).map((s) => s.slug)).toEqual(["linux"]);
+  });
+
+  test("is deterministic and keeps one entry per skill", () => {
+    const input = { title: "Test", text: "Java. Java. Java." };
+    expect(extract(input)).toEqual(extract(input));
+    expect(extract(input)).toHaveLength(1);
+  });
+});
