@@ -194,7 +194,7 @@ where t.month = $2::text and t.status <> 'gap'`,
   metric(
     "trend.month.total",
     "Historical ads in a month",
-    "All historical ads published in the month. No value for a gap.",
+    "Historical ads published in the month, a repost counted once. No value for a gap.",
     z.object({ month: monthSchema }),
     "select total_ads as value from trend_totals where month = $1::text and status <> 'gap'",
   ),

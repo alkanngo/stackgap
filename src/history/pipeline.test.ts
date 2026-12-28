@@ -111,6 +111,8 @@ describe("history pipeline", () => {
       ad("1", "2016-01-05", "Vi söker någon som kan React och Docker."),
       ad("4", "2016-01-20", "Vi söker någon som kan React. React varje dag."),
       ad("5", "2015-12-31", "Vi söker någon som kan React."),
+      // A repost of ad 4 with a new reference number.
+      ad("6", "2016-01-25", "Vi söker någon som kan React. React varje dag. 123"),
     ]);
     const data = await aggregate(() => {}, { dir, out, workers: 2 });
     expect(data.months).toHaveLength(129);
@@ -118,6 +120,7 @@ describe("history pipeline", () => {
       month: "2016-01",
       status: "partial",
       totalAds: 2,
+      rawAds: 3,
       skills: { docker: 1, react: 2 },
     });
     expect(data.months[1]).toMatchObject({ month: "2016-02", totalAds: 1, skills: { docker: 1 } });
@@ -144,6 +147,7 @@ describe("history pipeline", () => {
       expect(first.totals[0]).toEqual({
         month: "2016-01",
         total_ads: 2,
+        raw_ads: 3,
         status: "partial",
         reason: source.months[0]!.reason,
       });

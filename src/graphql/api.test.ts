@@ -70,9 +70,10 @@ beforeAll(async () => {
     values ('platsbanken', 'all', '2026-12-20T00:00:00Z', '2026-12-20T01:00:00Z', 'ok'),
            ('ashby', 'x', '2026-12-21T00:00:00Z', '2026-12-21T01:00:00Z', 'failed')`;
   await sql`
-    insert into trend_totals (month, total_ads, status, reason)
-    values ('2026-01', 200, 'ok', null), ('2026-02', 0, 'gap', 'no Data/IT ads in the source'),
-      ('2026-04', 100, 'partial', 'sentences removed; 40 % of "usual"')`;
+    insert into trend_totals (month, total_ads, raw_ads, status, reason)
+    values ('2026-01', 200, 230, 'ok', null),
+      ('2026-02', 0, 0, 'gap', 'no Data/IT ads in the source'),
+      ('2026-04', 100, 100, 'partial', 'sentences removed; 40 % of "usual"')`;
   await sql`
     insert into trend_months (month, skill_slug, ads)
     values ('2026-01', 'react', 50), ('2026-04', 'go', 10)`;
@@ -409,15 +410,23 @@ describe("reports", () => {
 describe("trends", () => {
   test("gaps have no numbers", async () => {
     const res = await gql(
-      `{ trends(skills: ["react"], from: "2026-01") { slug name points { month status ads totalAds share reason } } }`,
+      `{ trends(skills: ["react"], from: "2026-01") { slug name points { month status ads totalAds rawAds share reason } } }`,
     );
-    const gap = { status: "GAP", ads: null, totalAds: null, share: null };
+    const gap = { status: "GAP", ads: null, totalAds: null, rawAds: null, share: null };
     expect(res.data.trends).toEqual([
       {
         slug: "react",
         name: "React",
         points: [
-          { month: "2026-01", status: "OK", ads: 50, totalAds: 200, share: 0.25, reason: null },
+          {
+            month: "2026-01",
+            status: "OK",
+            ads: 50,
+            totalAds: 200,
+            rawAds: 230,
+            share: 0.25,
+            reason: null,
+          },
           { month: "2026-02", ...gap, reason: "no Data/IT ads in the source" },
           { month: "2026-03", ...gap, reason: "no aggregate for this month" },
           {
@@ -425,6 +434,7 @@ describe("trends", () => {
             status: "PARTIAL",
             ads: 0,
             totalAds: 100,
+            rawAds: 100,
             share: 0,
             reason: 'sentences removed; 40 % of "usual"',
           },
@@ -439,15 +449,15 @@ describe("trends", () => {
       'attachment; filename="stackgap-trends.csv"',
     );
     expect((await res.text()).split("\r\n")).toEqual([
-      "month,skill,status,ads,total_ads,share,reason",
-      "2026-01,go,ok,0,200,0.000000,",
-      "2026-01,react,ok,50,200,0.250000,",
-      "2026-02,go,gap,,,,no Data/IT ads in the source",
-      "2026-02,react,gap,,,,no Data/IT ads in the source",
-      "2026-03,go,gap,,,,no aggregate for this month",
-      "2026-03,react,gap,,,,no aggregate for this month",
-      '2026-04,go,partial,10,100,0.100000,"sentences removed; 40 % of ""usual"""',
-      '2026-04,react,partial,0,100,0.000000,"sentences removed; 40 % of ""usual"""',
+      "month,skill,status,ads,total_ads,raw_ads,share,reason",
+      "2026-01,go,ok,0,200,230,0.000000,",
+      "2026-01,react,ok,50,200,230,0.250000,",
+      "2026-02,go,gap,,,,,no Data/IT ads in the source",
+      "2026-02,react,gap,,,,,no Data/IT ads in the source",
+      "2026-03,go,gap,,,,,no aggregate for this month",
+      "2026-03,react,gap,,,,,no aggregate for this month",
+      '2026-04,go,partial,10,100,100,0.100000,"sentences removed; 40 % of ""usual"""',
+      '2026-04,react,partial,0,100,100,0.000000,"sentences removed; 40 % of ""usual"""',
       "",
     ]);
     const bad = await getCsv(new Request("http://localhost/trends.csv?skills=nope"));

@@ -12,6 +12,7 @@ type Row = {
   reason: string | null;
   ads: number | null;
   totalAds: number | null;
+  rawAds: number | null;
 };
 
 /**
@@ -36,7 +37,8 @@ async function trendRows(slugs: string[] | null, from: string | null, to: string
       coalesce(t.status::text, 'gap') as status,
       case when t.month is null then 'no aggregate for this month' else t.reason end as reason,
       case when t.status <> 'gap' then coalesce(k.ads, 0) end as ads,
-      case when t.status <> 'gap' then t.total_ads end as "totalAds"
+      case when t.status <> 'gap' then t.total_ads end as "totalAds",
+      case when t.status <> 'gap' then t.raw_ads end as "rawAds"
     from months m
     cross join (${wanted}) w
     left join trend_totals t on t.month = m.month
@@ -46,9 +48,9 @@ async function trendRows(slugs: string[] | null, from: string | null, to: string
     order by m.month, w.slug collate "C"`;
 }
 
-function toPoint({ month, status, reason, ads, totalAds }: Row) {
+function toPoint({ month, status, reason, ads, totalAds, rawAds }: Row) {
   const share = ads !== null && totalAds ? ads / totalAds : null;
-  return { month, status, ads, totalAds, share, reason };
+  return { month, status, ads, totalAds, rawAds, share, reason };
 }
 
 function parseMonth(value: string | null | undefined): string | null {
@@ -86,8 +88,16 @@ export async function trendsCsv(skills?: readonly string[] | null): Promise<stri
   const lines = rows.map((row) => {
     const p = toPoint(row);
     const share = p.share === null ? "" : p.share.toFixed(6);
-    const values = [p.month, row.slug, p.status, p.ads ?? "", p.totalAds ?? "", share];
+    const values = [
+      p.month,
+      row.slug,
+      p.status,
+      p.ads ?? "",
+      p.totalAds ?? "",
+      p.rawAds ?? "",
+      share,
+    ];
     return [...values, csvText(p.reason)].join(",");
   });
-  return ["month,skill,status,ads,total_ads,share,reason", ...lines, ""].join("\r\n");
+  return ["month,skill,status,ads,total_ads,raw_ads,share,reason", ...lines, ""].join("\r\n");
 }

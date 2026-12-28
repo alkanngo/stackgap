@@ -194,7 +194,14 @@ const TrendPointType = builder.objectRef<TrendPoint>("TrendPoint").implement({
     month: t.exposeString("month"),
     status: t.field({ type: TrendStatusEnum, resolve: (p) => p.status }),
     ads: t.exposeInt("ads", { nullable: true }),
-    totalAds: t.exposeInt("totalAds", { nullable: true }),
+    totalAds: t.exposeInt("totalAds", {
+      nullable: true,
+      description: "Distinct ads of the month: a repost counts once.",
+    }),
+    rawAds: t.exposeInt("rawAds", {
+      nullable: true,
+      description: "Ads of the month before reposts were merged.",
+    }),
     share: t.exposeFloat("share", { nullable: true }),
     reason: t.exposeString("reason", {
       nullable: true,

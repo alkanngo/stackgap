@@ -22,6 +22,13 @@
       "when": 1798467082577,
       "tag": "0002_trend_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798468909140,
+      "tag": "0003_trend_raw_ads",
+      "breakpoints": true
     }
   ]
 }

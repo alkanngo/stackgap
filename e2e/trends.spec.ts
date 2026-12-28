@@ -113,8 +113,8 @@ test("offers the chart as a table and as CSV", async ({ page, request }) => {
 
   const href = await page.getByRole("link", { name: "CSV of these skills" }).getAttribute("href");
   const csv = await (await request.get(href!)).text();
-  expect(csv.split("\r\n")[0]).toBe("month,skill,status,ads,total_ads,share,reason");
-  expect(csv).toMatch(/\n2023-01,react,partial,\d+,\d+,0\.\d+,.*sentences/);
+  expect(csv.split("\r\n")[0]).toBe("month,skill,status,ads,total_ads,raw_ads,share,reason");
+  expect(csv).toMatch(/\n2023-01,react,partial,\d+,\d+,\d+,0\.\d+,.*sentences/);
   await expect(page.getByRole("link", { name: "CSV of everything" })).toHaveAttribute(
     "href",
     "/trends.csv",

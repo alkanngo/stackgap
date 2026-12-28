@@ -11,6 +11,8 @@ export const trendPointSchema = z.object({
   /** `ads`, `totalAds` and `share` are null for a gap: draw it as a gap, never as zero. */
   ads: countSchema.nullable(),
   totalAds: countSchema.nullable(),
+  /** All ads of the month before reposts were merged; null for a gap. */
+  rawAds: countSchema.nullable(),
   share: z.number().min(0).max(1).nullable(),
   /** Why the month is partial or a gap; null for an ok month. */
   reason: z.string().nullable(),
@@ -34,7 +36,10 @@ export const trendsFileSchema = z.object({
       status: trendStatusSchema,
       /** Present for partial and gap months. */
       reason: z.string().optional(),
+      /** Distinct ads: a repost in the same month counts once. */
       totalAds: countSchema,
+      /** Ads before reposts were merged. */
+      rawAds: countSchema,
       /** Ads per skill slug; slugs with zero ads may be omitted. */
       skills: z.record(skillSlugSchema, countSchema),
     }),

@@ -13,6 +13,7 @@ export async function writeTrendRows(url: string, file: TrendsFile) {
   const totals = file.months.map((m) => ({
     month: m.month,
     total_ads: m.totalAds,
+    raw_ads: m.rawAds,
     status: m.status,
     reason: m.reason ?? null,
   }));
