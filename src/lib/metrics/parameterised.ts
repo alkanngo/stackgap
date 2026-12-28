@@ -4,7 +4,13 @@
  * without the `@/` alias, hence the relative path.
  */
 import { z } from "zod";
-import { monthSchema, skillSlugSchema, sourceSchema, workplaceSchema } from "../../contract";
+import {
+  monthSchema,
+  skillSlugSchema,
+  sourceSchema,
+  trendStatusSchema,
+  workplaceSchema,
+} from "../../contract";
 import type { SqlMetric } from "./registry";
 
 const skill = skillSlugSchema;
@@ -215,6 +221,67 @@ where t.month between $2::text and $3::text and t.status <> 'gap' and t.total_ad
 order by t.month ${end === "first" ? "asc" : "desc"}
 limit 1`,
     ),
+  ),
+  metric(
+    "trend.months.status",
+    "Months of history by quality",
+    "Aggregated months that are complete (ok), partial or a gap.",
+    z.object({ status: trendStatusSchema }),
+    "select count(*)::int as value from trend_totals where status::text = $1::text",
+  ),
+  metric(
+    "trend.period.share",
+    "Share of a period's ads",
+    "Ads asking for the skill in the complete (ok) months from from to to, divided by all ads " +
+      "of those months, 0 to 1.",
+    z.object({ skill, from: monthSchema, to: monthSchema }),
+    `select sum(coalesce(m.ads, 0))::float8 / nullif(sum(t.total_ads), 0) as value
+from trend_totals t
+left join trend_months m on m.month = t.month and m.skill_slug = $1::text
+where t.month between $2::text and $3::text and t.status = 'ok'`,
+  ),
+  metric(
+    "trend.period.change",
+    "Change in share between two periods",
+    "Share in the complete months of the second period minus the share in those of the first, " +
+      "0 to 1. Incomplete months are never compared.",
+    z.object({
+      skill,
+      from: monthSchema,
+      to: monthSchema,
+      sinceFrom: monthSchema,
+      sinceTo: monthSchema,
+    }),
+    `with shares as (
+  select p.period,
+    sum(coalesce(m.ads, 0))::float8 / nullif(sum(t.total_ads), 0) as share
+  from (values (1, $2::text, $3::text), (2, $4::text, $5::text)) as p(period, lo, hi)
+  join trend_totals t on t.month between p.lo and p.hi and t.status = 'ok'
+  left join trend_months m on m.month = t.month and m.skill_slug = $1::text
+  group by p.period
+)
+select b.share - a.share as value
+from shares a join shares b on a.period = 1 and b.period = 2`,
+  ),
+  metric(
+    "trend.period.months",
+    "Complete months in a period",
+    "Months from from to to (inclusive) with complete texts.",
+    z.object({ from: monthSchema, to: monthSchema }),
+    `select count(*)::int as value
+from trend_totals
+where month between $1::text and $2::text and status = 'ok'`,
+  ),
+  metric(
+    "trend.live.share",
+    "Share of open Platsbanken ads",
+    "Platsbanken ads open at the last ingest that ask for the skill, divided by all of them, " +
+      "0 to 1. Their texts are complete.",
+    z.object({ skill }),
+    `select count(k.ad_id)::float8 / nullif(count(*), 0) as value
+from ads a
+left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text
+where a.closed_at is null and a.source = 'platsbanken'`,
   ),
   metric(
     "boards.live.source",
