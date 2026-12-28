@@ -89,6 +89,15 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
             <div className="short-side max-sm:pr-0">
               <Basis />
             </div>
+            {/* What the query does with equal matches: see src/server/jobs.ts. */}
+            <p
+              data-order
+              className="over-side self-center text-xs text-ink-3 max-sm:pb-1 max-sm:pl-0"
+            >
+              {params.sort === "match"
+                ? "Best match first, then most of your skills, then newest"
+                : "Newest first"}
+            </p>
           </div>
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
@@ -173,7 +182,7 @@ function Header({
   const savedOver = savedMatches.filter((m) => m.over).length;
   const savedUnscored = savedMatches.filter((m) => m.percent === null).length;
   return (
-    <div className="split items-end pt-3 pb-2 md:pt-5">
+    <div className="split items-end pt-2 pb-1 sm:pt-3 sm:pb-2 md:pt-5">
       <div className="short-side flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
         <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
           <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
