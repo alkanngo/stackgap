@@ -11,16 +11,17 @@ export type FieldColors = {
 };
 
 /*
- * A change of layout: the dots that cross the line travel to it, and nothing
- * else is seen to move. The others dissolve from where they were into where they
- * now belong, so no dot ever flies through words.
+ * A change of layout: the ads that cross the line leave in a wave, nearest the
+ * line first, and travel to their new places, changing colour at the line.
+ * Nothing else is seen to move: a place that is filled before and after stays as
+ * it is, the rest dissolve. No dot ever flies through words.
  */
-export const DURATION_MS = 640;
-const FADE_START = 120;
-const FADE_MS = 360;
-const TRAVEL_START = 60;
-const TRAVEL_MS = 460;
-const STAGGER_MS = 100;
+export const DURATION_MS = 660;
+const OUT_START = 60;
+const OUT_MS = 240;
+const IN_START = 380;
+const WAVE_MS = 240;
+const TRAVEL_MS = 400;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
@@ -30,6 +31,8 @@ type Kind = "short" | "over" | "quiet" | "would";
 type Move = {
   /** Dots that cross: where they start and the bend they pass through. */
   crossers: number[];
+  /** Each crosser's start in the wave. */
+  delays: number[];
   fromX: Float32Array;
   fromY: Float32Array;
   stay: HTMLCanvasElement;
@@ -113,19 +116,31 @@ export class FieldRenderer {
     const out = layer();
     const into = layer();
     const crossers: number[] = [];
-    for (let i = 0; i < layout.x.length; i++) {
-      const is = this.kind(zone, i);
-      const was = this.kind(beforeZone, i);
-      if (is !== was) crossers.push(i);
-      else if (before.x[i] === layout.x[i] && before.y[i] === layout.y[i]) {
-        this.stamp(stay, is, layout.x[i]!, layout.y[i]!);
-      } else {
-        this.stamp(out, was, before.x[i]!, before.y[i]!);
-        this.stamp(into, is, layout.x[i]!, layout.y[i]!);
+    // places filled before and after, by position and colour
+    type Place = { kind: Kind; x: number; y: number };
+    const places = (l: FieldLayout, z: Uint8Array, skip: Set<number>) => {
+      const map = new Map<string, Place>();
+      for (let i = 0; i < l.x.length; i++) {
+        if (skip.has(i)) continue;
+        const kind = this.kind(z, i);
+        const [x, y] = [l.x[i]!, l.y[i]!];
+        map.set(`${kind} ${Math.round(x * l.dpr)} ${Math.round(y * l.dpr)}`, { kind, x, y });
       }
+      return map;
+    };
+    for (let i = 0; i < layout.x.length; i++) {
+      if (this.kind(zone, i) !== this.kind(beforeZone, i)) crossers.push(i);
     }
+    const skip = new Set(crossers);
+    const were = places(before, beforeZone, skip);
+    const are = places(layout, zone, skip);
+    for (const [key, at] of are) this.stamp(were.has(key) ? stay : into, at.kind, at.x, at.y);
+    for (const [key, at] of were) if (!are.has(key)) this.stamp(out, at.kind, at.x, at.y);
+
+    const far = Math.max(1, ...crossers.map((i) => Math.abs(before.x[i]! - layout.lineX)));
     this.move = {
       crossers,
+      delays: crossers.map((i) => (WAVE_MS * Math.abs(before.x[i]! - layout.lineX)) / far),
       fromX: before.x,
       fromY: before.y,
       stay: stay.canvas,
@@ -146,6 +161,11 @@ export class FieldRenderer {
   setPreview(ads: number[]) {
     this.preview = ads;
     if (!this.move) this.draw();
+  }
+
+  /** The layout on screen. */
+  get current() {
+    return this.layout;
   }
 
   hitTest(x: number, y: number, radius: number): number {
@@ -223,23 +243,20 @@ export class FieldRenderer {
     const move = this.move!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(move.stay, 0, 0);
-    const faded = clamp((elapsed - FADE_START) / FADE_MS);
-    ctx.globalAlpha = faded;
-    ctx.drawImage(move.into, 0, 0);
-    ctx.globalAlpha = 1 - faded;
+    ctx.globalAlpha = 1 - clamp((elapsed - OUT_START) / OUT_MS);
     ctx.drawImage(move.out, 0, 0);
+    ctx.globalAlpha = clamp((elapsed - IN_START) / (DURATION_MS - IN_START));
+    ctx.drawImage(move.into, 0, 0);
     ctx.globalAlpha = 1;
     const { x, y, lineX } = layout!;
     move.crossers.forEach((i, k) => {
-      const delay = TRAVEL_START + (STAGGER_MS * k) / move.crossers.length;
-      const t = ease(clamp((elapsed - delay) / TRAVEL_MS));
-      // a bend at the line: up or down on the short side of it, then across
-      const short = Math.min(move.fromX[i]!, x[i]!);
-      const bendY = x[i]! > move.fromX[i]! ? y[i]! : move.fromY[i]!;
-      const bendX = Math.max(short, lineX - 8);
+      const t = ease(clamp((elapsed - move.delays[k]!) / TRAVEL_MS));
+      const [fx, fy, tx, ty] = [move.fromX[i]!, move.fromY[i]!, x[i]!, y[i]!];
+      // the bend is on the far side of the line, where there are no words
+      const [bx, by] = tx > fx ? [tx, fy] : [fx, ty];
       const u = 1 - t;
-      const atX = u * u * move.fromX[i]! + 2 * u * t * bendX + t * t * x[i]!;
-      const atY = u * u * move.fromY[i]! + 2 * u * t * bendY + t * t * y[i]!;
+      const atX = u * u * fx + 2 * u * t * bx + t * t * tx;
+      const atY = u * u * fy + 2 * u * t * by + t * t * ty;
       this.stamp(ctx, atX > lineX ? "over" : "short", atX, atY);
     });
   }
@@ -252,7 +269,7 @@ export class FieldRenderer {
     for (let i = 0; i < layout.x.length; i++) {
       this.stamp(ctx, would.has(i) ? "would" : this.kind(this.zone, i), layout.x[i]!, layout.y[i]!);
     }
-    let ghost = this.zone.reduce((n, z) => n + Number(z === ZONE.over), 0);
+    let ghost = layout.overOrder.length;
     for (let k = 0; k < this.preview.length; k++) {
       const at = layout.overSlot(ghost++);
       this.stamp(ctx, "would", at.x, at.y);

@@ -8,7 +8,7 @@ import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
-import { GEOMETRY, type FieldLayout, type GroupKey } from "@/field/layout";
+import { THICK, type FieldLayout, type GroupKey } from "@/field/layout";
 import { restGroups, ZONE, type FieldModel } from "@/field/model";
 import { adLine, fieldModel, summarize, type FieldSummary, type SkillName } from "@/field/summary";
 import { createFieldIndex, previewSkill, skillAdCounts } from "@/lib/match";
@@ -195,28 +195,37 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     return `One skill short: ${shown.rows[Number(key.slice(3))]?.name ?? ""}`;
   };
 
-  // the block over the line is followed by the best of its ads, where there is room
-  // with room for the outlines of a previewed skill, so that hovering moves nothing
+  // the block over the line is followed by the best of its ads, where there is room;
+  // with space for the outlines of a previewed skill, so that hovering moves nothing
   const most = Math.max(0, ...shown.rows.map((row) => row.moved));
-  const pileBottom = layout && landed ? layout.overBottom(most) : GEOMETRY.wide.head + 40;
-  const roomFor = Math.max(0, Math.floor((GEOMETRY.wide.main - pileBottom - 96) / 56));
+  const pileBottom = layout && landed ? layout.overBottom(most) : 0;
+  const roomFor = layout ? Math.max(0, Math.floor((layout.main - pileBottom - 96) / 56)) : 0;
   const best = shown.best.slice(0, roomFor);
-  const groupTop = (key: GroupKey) => layout?.groups.find((g) => g.key === key)?.top ?? 0;
+  const groupTop = (key: GroupKey) => layout?.groups.find((g) => g.key === key)?.top;
   const rest = [
     { key: "one", value: shown.rest.one, text: "ads are one other skill short" },
     { key: "two", value: shown.rest.two, text: "ads are two skills short" },
-    { key: "more", value: shown.rest.more, text: "ads are three or more short" },
+    { key: "more", value: shown.rest.more, text: "ads are three or more skills short" },
   ] as const;
-  const shared = shown.rows.some((row) => row.moved !== row.drawn);
   const params = { skills: shown.owned };
+  const moving = model !== null && landed !== null && model !== landed;
+  // the drawn pitch, once known: the captions beside the bars are placed by it
+  const fieldStyle = {
+    "--scored": shown.short + shown.over,
+    "--unscored": shown.unscored,
+    ...(layout && {
+      "--px": `${layout.pitch / layout.dpr}px`,
+      "--foot": `${layout.main}px`,
+    }),
+  } as React.CSSProperties;
 
   return (
     <main data-own-line>
-      {/* narrow: words, stack, numbers, so that the line runs unbroken from the numbers down */}
-      <div ref={stack} className="split">
-        <div className="col-span-2 pt-4 pb-3 md:col-span-1 md:col-start-1 md:row-start-1 md:max-w-md md:self-end md:pb-4">
+      <div className="stage">
+        {/* beside the bars on wide screens, above the field otherwise */}
+        <div ref={stack} className="words">
           <h1 className="wide text-xl font-extrabold">How far your skills reach</h1>
-          <p className="mt-1 text-sm text-ink-2 md:text-base">
+          <p className="mt-2 text-sm text-ink-2 min-[1180px]:text-base">
             An ad is over the line when you have at least 70 % of what it asks for.{" "}
             <Metric id="ads.live" value={shown.live} /> live ads, read{" "}
             <time dateTime={shown.generatedAt}>
@@ -224,77 +233,50 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </time>
             .
           </p>
-        </div>
-        <p className="short-side col-start-1 row-start-3 flex flex-col items-end self-end pt-4 pb-2 text-right text-ink-2 md:row-start-1 md:justify-self-end md:pb-3">
-          <Metric
-            id="stack.short"
-            params={params}
-            value={shown.short}
-            className="narrow text-display font-bold"
-          />
-          <span className="text-sm font-semibold md:text-lg">ads short of the line</span>
-        </p>
-        <p className="over-side on-line col-start-2 row-start-3 flex flex-col items-start justify-end pt-4 pb-2 text-over md:row-start-1 md:pb-3">
-          <Metric
-            id="stack.over"
-            params={params}
-            value={shown.over}
-            className="narrow text-display font-bold"
-          />
-          <span className="text-sm font-semibold md:text-lg">
-            <span className="max-md:sr-only">ads </span>over the line
-          </span>
-        </p>
-        <section
-          aria-labelledby="skills-heading"
-          className="col-span-2 row-start-2 min-w-0 pt-1 pb-1 md:col-span-1 md:col-start-1 md:pr-6 md:pb-3"
-        >
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-            <h2 id="skills-heading" className="wide text-base font-bold">
-              {isExample ? "Example skills" : "Your skills"}
-              {isExample && (
-                <span className="ml-2 text-sm font-normal tracking-normal text-ink-3 max-md:hidden">
-                  Add your own, or remove these.
-                </span>
-              )}
-            </h2>
-            <div className="-mr-2 flex md:mr-0">
-              {(
-                [
-                  ["Undo", canUndo, simulatorActions.undo],
-                  ["Redo", canRedo, simulatorActions.redo],
-                  ["Reset", !isExample, simulatorActions.reset],
-                ] as const
-              ).map(([label, can, action]) => (
-                <Button
-                  key={label}
-                  variant="quiet"
-                  aria-disabled={!can}
-                  onClick={() => can && dispatch(action())}
-                  className="px-2 aria-disabled:opacity-40 md:px-3.5"
-                >
-                  {label}
-                </Button>
-              ))}
+          <section aria-labelledby="skills-heading" className="min-w-0 pt-3 pb-2">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+              <h2 id="skills-heading" className="wide text-base font-bold">
+                {isExample ? "Example skills" : "Your skills"}
+              </h2>
+              <div className="-mr-2 flex">
+                {(
+                  [
+                    ["Undo", canUndo, simulatorActions.undo],
+                    ["Redo", canRedo, simulatorActions.redo],
+                    ["Reset", !isExample, simulatorActions.reset],
+                  ] as const
+                ).map(([label, can, action]) => (
+                  <Button
+                    key={label}
+                    variant="quiet"
+                    aria-disabled={!can}
+                    onClick={() => can && dispatch(action())}
+                    className="px-2 aria-disabled:opacity-40"
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="mt-1 flex flex-col gap-2 md:flex-row md:items-center">
-            <div className="md:w-60 md:shrink-0">
-              <SkillCombobox
-                label="Add a skill you know"
-                options={options}
-                owned={owned}
-                onAdd={addSkill}
-              />
+            <div className="mt-1 flex items-start gap-2">
+              <div className="min-w-0 flex-1 sm:max-w-72">
+                <SkillCombobox
+                  label="Add a skill you know"
+                  options={options}
+                  owned={owned}
+                  onAdd={addSkill}
+                />
+              </div>
+              <ShareButton skills={skills} className="shrink-0 pt-0.5" />
             </div>
-            {/* one line that scrolls: more skills must not push the field down */}
+            {/* a fixed height: more skills scroll, they do not push the field down */}
             <ul
               ref={chips}
               onScroll={(e) => {
                 e.currentTarget.dataset.scrolled = String(e.currentTarget.scrollLeft > 1);
               }}
               aria-label="Skills counted as yours"
-              className="scroll-row -m-1 flex h-13 min-w-0 items-center gap-1 overflow-x-auto p-1 pr-8 md:gap-1.5"
+              className="chips"
             >
               {skills.map((slug, at) => (
                 <li key={slug} className="shrink-0">
@@ -311,166 +293,175 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 <li className="text-sm text-ink-3">None yet. Every scored ad is short.</li>
               )}
             </ul>
-          </div>
-        </section>
-        <div className="over-side on-line col-start-2 row-start-2 flex items-end pb-3 max-md:hidden">
-          <ShareButton skills={skills} />
-        </div>
-      </div>
-
-      <div ref={field} className="field relative">
-        <div aria-hidden="true" className="field-line" />
-        {model && (
-          <FieldCanvas
-            model={model}
-            label={`Field of live job ads. ${formatCount(model.over.length)} over the line, ${formatCount(model.n - model.over.length - initial.unscored)} short of it, ${formatCount(initial.unscored)} without a score.`}
-            selected={selected}
-            onSelect={setSelected}
-            onOpen={open}
-            onGroup={setList}
-            onLayout={setLayout}
-            onLand={setLanded}
-            covered={opened >= 0 || list !== null}
-            describe={describe}
-            preview={preview}
-          />
-        )}
-
-        <div className="pointer-events-none absolute inset-x-0 top-0 w-[70%] border-t border-hairline pt-1.5 pr-3">
-          <h2 className="text-sm font-bold">One skill short</h2>
-          <p className="text-xs text-ink-2">
-            Choose a skill to see its ads cross.
-            {shared && (
-              <span className="max-md:hidden">
-                {" "}
-                An ad that two skills would move is drawn once, in the upper row.
-              </span>
-            )}
-          </p>
+          </section>
         </div>
 
-        {/* a leader from each name to its bar */}
-        {layout &&
-          !layout.narrow &&
-          layout.groups.map(
-            (group) =>
-              group.barLeft !== undefined && (
-                <div
-                  key={group.key}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-[14.25rem] border-t border-hairline"
-                  style={{
-                    width: Math.max(0, group.barLeft - 228 - 8),
-                    transform: `translateY(${group.top + 26}px)`,
-                  }}
-                />
-              ),
+        <div ref={field} className="field relative" style={fieldStyle}>
+          <div aria-hidden="true" className="field-line" />
+          {model && (
+            <FieldCanvas
+              model={model}
+              label={`Field of live job ads. ${formatCount(model.over.length)} over the line, ${formatCount(model.n - model.over.length - initial.unscored)} short of it, ${formatCount(initial.unscored)} without a score.`}
+              selected={selected}
+              onSelect={setSelected}
+              onOpen={open}
+              onGroup={setList}
+              onLayout={setLayout}
+              onLand={setLanded}
+              covered={opened >= 0 || list !== null}
+              describe={describe}
+              preview={preview}
+            />
           )}
 
-        <ul aria-label="Skills that move ads over the line">
-          {Array.from({ length: 5 }, (_, slot) => {
-            const row = shown.rows[slot];
-            if (!row) return null;
-            const top = slot === 0;
-            return (
-              <li
-                key={slot}
-                className="field-row"
-                style={{ "--slot": slot } as React.CSSProperties}
-              >
-                <button
-                  type="button"
-                  onClick={() => addSkill(row.slug)}
-                  onPointerEnter={(e) => e.pointerType === "mouse" && setPreviewSlug(row.slug)}
-                  onPointerLeave={() => setPreviewSlug(null)}
-                  onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
-                  onBlur={() => setPreviewSlug(null)}
-                  className={`pointer-events-auto flex h-11 items-center gap-2 rounded-control border px-3 text-sm whitespace-nowrap transition-colors duration-(--duration-quick) w-full md:w-[13.75rem] ${
-                    top
-                      ? "border-ink bg-ink text-surface hover:bg-ink-2"
-                      : "border-edge bg-surface hover:border-ink hover:bg-raised"
-                  }`}
-                >
-                  <span className="min-w-0 flex-1 truncate text-left font-bold">+ {row.name}</span>
-                  {top && (
-                    <span className="shrink-0 text-xs font-semibold opacity-80">Learn next</span>
-                  )}
-                  <span className="w-9 shrink-0 text-right">
-                    <Metric
-                      id="stack.moved"
-                      params={{ ...params, skill: row.slug }}
-                      value={row.moved}
-                    />
-                    <span className="sr-only"> ads would cross the line</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          <p className="hero hero-short pointer-events-none text-ink-2">
+            <Metric
+              id="stack.short"
+              params={params}
+              value={shown.short}
+              className="narrow text-display font-bold"
+            />
+            <span className="text-sm font-semibold sm:text-lg">ads short of the line</span>
+          </p>
+          <p className="hero hero-over pointer-events-none text-over">
+            <Metric
+              id="stack.over"
+              params={params}
+              value={shown.over}
+              className="narrow text-display font-bold"
+            />
+            <span className="text-sm font-semibold sm:text-lg">
+              <span className="max-sm:sr-only">ads </span>over the line
+            </span>
+          </p>
 
-        {layout &&
-          rest.map(
-            ({ key, value, text }) =>
-              value > 0 && (
+          <div className="field-how pointer-events-none text-right">
+            <h2 className="text-sm font-bold">One skill short</h2>
+            <p className="text-xs text-ink-2">Choose one and its ads cross the line.</p>
+          </div>
+
+          <ul aria-label="Skills that move ads over the line">
+            {Array.from({ length: 5 }, (_, slot) => {
+              const row = shown.rows[slot];
+              if (!row) return null;
+              const top = slot === 0;
+              const above = row.moved - row.drawn;
+              return (
+                <li
+                  key={slot}
+                  className="field-row"
+                  style={
+                    {
+                      "--slot": slot,
+                      "--bar": Math.ceil(row.drawn / THICK),
+                    } as React.CSSProperties
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => addSkill(row.slug)}
+                    onPointerEnter={(e) => e.pointerType === "mouse" && setPreviewSlug(row.slug)}
+                    onPointerLeave={() => setPreviewSlug(null)}
+                    onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
+                    onBlur={() => setPreviewSlug(null)}
+                    className={`field-pill pointer-events-auto flex h-11 max-w-full items-center gap-2 rounded-control border px-2.5 text-sm whitespace-nowrap transition-colors duration-(--duration-quick) sm:px-3.5 ${
+                      top
+                        ? "border-ink bg-ink text-surface hover:bg-ink-2"
+                        : "border-edge bg-surface hover:border-ink hover:bg-raised"
+                    }`}
+                  >
+                    <span className="min-w-0 truncate font-bold">+ {row.name}</span>
+                    {top && (
+                      <span className="shrink-0 text-xs font-semibold opacity-80">
+                        <span className="max-sm:hidden">Learn next</span>
+                        <span className="sm:hidden">Next</span>
+                      </span>
+                    )}
+                    <span className="shrink-0 font-semibold">
+                      <Metric
+                        id="stack.moved"
+                        params={{ ...params, skill: row.slug }}
+                        value={row.moved}
+                      />
+                      <span className="sr-only"> ads would cross the line</span>
+                    </span>
+                    {above > 0 && (
+                      // the row's dots are fewer than its number: say where the others are
+                      <span data-number-source="/api/field" className="shrink-0 text-xs opacity-80">
+                        {formatCount(above)} above
+                        <span className="sr-only"> are drawn in rows above</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {rest.map(({ key, value, text }) => {
+            const top = groupTop(key);
+            return (
+              value > 0 &&
+              top !== undefined && (
                 <p
                   key={key}
-                  className="pointer-events-none absolute top-0 left-0 text-xs text-ink-2 md:w-52 md:text-sm"
-                  style={{ transform: `translateY(${groupTop(key)}px)` }}
+                  className="field-caption text-sm text-ink-2"
+                  style={{ transform: `translateY(${top}px)` }}
                 >
-                  <span
-                    data-number-source="/api/field"
-                    className="inline-block w-9 text-right font-bold text-ink md:block md:w-full md:text-left md:text-base"
-                  >
+                  <span data-number-source="/api/field" className="font-bold text-ink">
                     {formatCount(value)}
                   </span>{" "}
                   {text}
                 </p>
-              ),
+              )
+            );
+          })}
+
+          {layout && (
+            <div className="over-column" style={{ transform: `translateY(${pileBottom + 12}px)` }}>
+              {best.length > 0 && (
+                // faded while dots fly over it
+                <div
+                  className={`transition-opacity duration-(--duration-quick) max-sm:hidden ${moving ? "opacity-10" : ""}`}
+                >
+                  <h2 className="text-sm font-bold">Best matches</h2>
+                  <ul className="divide-y divide-hairline">
+                    {best.map((ad, n) => (
+                      // by place, not by ad: a new list must not push rows around
+                      <li key={n}>
+                        <AdLink ad={ad} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {shown.over > 0 ? (
+                <Button variant="quiet" onClick={() => setList("over")} className="-ml-3.5">
+                  <span className="max-sm:hidden">List all of them</span>
+                  <span className="sm:hidden">List them</span>
+                </Button>
+              ) : (
+                <p className="text-sm text-ink-2">No ad is over the line yet.</p>
+              )}
+            </div>
           )}
 
-        {layout && (
-          <div className="over-column" style={{ transform: `translateY(${pileBottom + 12}px)` }}>
-            {best.length > 0 && (
-              <div className="max-md:hidden">
-                <h2 className="text-sm font-bold">Best matches</h2>
-                <ul className="divide-y divide-hairline">
-                  {best.map((ad, n) => (
-                    // by place, not by ad: a new list must not push rows around
-                    <li key={n}>
-                      <AdLink ad={ad} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {shown.over > 0 ? (
-              <Button variant="quiet" onClick={() => setList("over")} className="-ml-3.5">
-                <span className="max-md:hidden">List all of them</span>
-                <span className="md:hidden">List them</span>
-              </Button>
-            ) : (
-              <p className="text-sm text-ink-2">No ad is over the line yet.</p>
-            )}
+          <div className="field-quiet pointer-events-none absolute inset-x-0 border-t border-hairline pt-2">
+            <p className="max-w-xl text-sm text-ink-2">
+              <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> ads
+              name fewer than two technologies, so they get no score.
+            </p>
           </div>
-        )}
 
-        <div className="field-quiet pointer-events-none absolute inset-x-0 border-t border-hairline pt-2">
-          <p className="max-w-xl text-sm text-ink-2">
-            <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" /> ads
-            name fewer than two technologies, so they get no score.
-          </p>
+          {failed && (
+            <div role="alert" className="absolute inset-x-0 top-1/2 w-[70%] pr-4">
+              {failed}
+            </div>
+          )}
         </div>
-
-        {failed && (
-          <div role="alert" className="absolute inset-x-0 top-1/2 w-[70%] pr-4">
-            {failed}
-          </div>
-        )}
       </div>
 
-      <div className="flex flex-col items-start gap-3 pt-6">
-        <ShareButton skills={skills} className="md:hidden" />
+      <div className="pt-2">
         <details className="w-full">
           <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold underline underline-offset-4">
             Read the field as a table

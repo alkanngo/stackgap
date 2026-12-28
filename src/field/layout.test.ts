@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { GEOMETRY, layoutField, LINE_AT } from "./layout";
+import { fieldHeight, layoutField, LINE_AT, THICK, type Mode } from "./layout";
 import { restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -47,17 +47,23 @@ function payload(ads: number): FieldPayload {
 
 const data = payload(3800);
 const stacks = [[], ["a"], ["a", "b", "c"], ["a", "b", "c", "d", "e", "f", "g", "h"]];
-const screens = [
-  { name: "320", width: 288, dpr: 2, narrow: true },
-  { name: "390", width: 358, dpr: 3, narrow: true },
-  { name: "1440", width: 1216, dpr: 1, narrow: false },
+const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
+  { name: "320", width: 288, dpr: 2, mode: "phone" },
+  { name: "390", width: 358, dpr: 3, mode: "phone" },
+  { name: "900", width: 828, dpr: 1, mode: "tablet" },
+  { name: "1440", width: 1216, dpr: 1, mode: "wide" },
 ];
 
-describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
-  const layouts = stacks.map((stack) => {
-    const model = fieldModel(data, stack);
-    return { model, layout: layoutField(model, width, dpr, narrow) };
-  });
+const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number]) => {
+  const model = fieldModel(data, stack);
+  const { unscored } = restGroups(model);
+  const height = fieldHeight(mode, width, model.n - unscored.length, unscored.length);
+  return { model, layout: layoutField(model, { width, height, dpr, mode }) };
+};
+
+describe.each(screens)("layout at $name", (screen) => {
+  const { width, dpr } = screen;
+  const layouts = stacks.map((stack) => place(stack, screen));
 
   it("gives every ad one dot inside the field, none on top of another", () => {
     for (const { model, layout } of layouts) {
@@ -77,12 +83,11 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
   });
 
   it("puts ads over the line right of it, scored short ones left, unscored below", () => {
-    const main = GEOMETRY[narrow ? "narrow" : "wide"].main;
     for (const { model, layout } of layouts) {
       for (let i = 0; i < model.n; i++) {
-        if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(main);
+        if (model.zone[i] === ZONE.unscored) expect(layout.y[i]).toBeGreaterThan(layout.main);
         else {
-          expect(layout.y[i]).toBeLessThan(main);
+          expect(layout.y[i]).toBeLessThan(layout.main);
           expect(layout.x[i]! > width * LINE_AT).toBe(model.zone[i] === ZONE.over);
         }
       }
@@ -92,10 +97,31 @@ describe.each(screens)("layout at $name", ({ width, dpr, narrow }) => {
   it("keeps the dot size while most ads are short, and only shrinks it to fit", () => {
     const [none, one, three, all] = layouts.map((l) => l.layout.pitch);
     expect(one).toBe(none);
-    // most ads over the line: the narrow column there has to hold them all
     expect(three).toBeLessThanOrEqual(none!);
     expect(all).toBeLessThanOrEqual(none!);
   });
+
+  it("keeps those over the line in place and lines the newcomers up beside them", () => {
+    const { model, layout } = layouts[1]!;
+    const more = fieldModel(data, ["a", "b"]);
+    const next = layoutField(
+      more,
+      { width, height: layout.height, dpr, mode: screen.mode },
+      layout,
+    );
+    expect(next.overOrder.slice(0, model.over.length)).toEqual(
+      layout.overOrder.filter((i) => more.zone[i] === ZONE.over),
+    );
+    expect([...next.overOrder].sort()).toEqual([...more.over].sort());
+  });
+});
+
+it("builds the block over the line as tall as a bar, growing outwards", () => {
+  const { model, layout } = place(["a", "b", "c"], screens[3]!);
+  const first = layout.overOrder.slice(0, THICK).map((i) => [layout.x[i], layout.y[i]]);
+  expect(model.over.length).toBeGreaterThan(THICK);
+  expect(new Set(first.map(([x]) => x)).size).toBe(1);
+  expect(layout.x[layout.overOrder[THICK]!]).toBeGreaterThan(first[0]![0]!);
 });
 
 describe("the groups", () => {
