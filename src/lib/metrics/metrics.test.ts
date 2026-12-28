@@ -217,7 +217,10 @@ test("an employer's copies of one text count once in today's share", async () =>
     expect(await share()).toBeCloseTo((withReact + 3) / (open + 3), 12);
     await sql`update ads set text_hash = 'same' where external_id = any(${copies})`;
     expect(await share()).toBeCloseTo((withReact + 1) / (open + 1), 12);
-    expect((await loadTrendsPage(() => [])).live.react).toBeCloseTo((withReact + 1) / (open + 1), 12);
+    expect((await loadTrendsPage(() => [])).live.react).toBeCloseTo(
+      (withReact + 1) / (open + 1),
+      12,
+    );
   } finally {
     await sql`delete from ads where external_id = any(${copies})`;
   }
