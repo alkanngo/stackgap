@@ -1,0 +1,77 @@
+# Stackgap: specification
+
+Public English web app. It reads live job ads, measures which technologies they ask for, and shows how your match changes if you learn one more.
+
+## 1. Rules that never bend
+- Real data only. No invented ads, counts or sample numbers in the product. Test-only sentences are allowed in unit tests.
+- Never store or log contact details. Ad text is processed in memory and discarded: the database keeps metadata, extracted skills and one scrubbed evidence snippet per skill.
+- Every number in the UI comes from a named query in `src/lib/metrics/registry.ts`, is rendered through `<Metric id>` (which sets `data-metric`), and is listed on /methods with its SQL.
+- Tests are never skipped, weakened or retried into green (`retries: 0`). Goals are never lowered.
+- No hosting, no paid services, no secrets in the repo. npm only.
+
+## 2. Match
+Weights: required 2, unknown 1.5, preferred 1. `match = weight(my skills in ad) / weight(all skills in ad)`.
+Fewer than 2 skills in an ad = no score (still a dot, in its own zone). Over the line = match >= 70 %.
+Use integer half-weights (4/3/2) and compare `10*have >= 7*total`; no float comparison.
+Next best skill = the unowned skill that moves the most ads over the line. Ties: larger total match gain, then slug A-Z. If the best moves 0 ads, say so and show the largest gain, labelled as such.
+One implementation in `src/lib/match/` is used by client, API and reports; the SQL used for sorting is tested to agree with it.
+
+## 3. Stack and layout
+Next.js App Router, TypeScript strict, Tailwind 4, PostgreSQL 16 + Drizzle, GraphQL Yoga + Pothos + DataLoader + codegen, TanStack Query (all server state, nothing else), Redux Toolkit (simulator only), Vitest, Playwright 1.63.0 (pinned: matches the browsers installed here).
+```
+src/contract/      shared types + zod: single source of truth, change only via orchestrator
+src/db/            schema.ts, client.ts, migrations/
+src/lib/skills/    taxonomy.ts        src/lib/extract/   text -> skills
+src/lib/match/     scoring            src/lib/metrics/   number registry
+src/ingest/        platsbanken.ts greenhouse.ts ashby.ts boards.ts run.ts scrub.ts
+src/history/       download, filter, aggregate    data/trends/  committed monthly aggregates
+src/graphql/       schema, loaders, limits        src/server/   queries used by GraphQL and pages
+src/simulator/     Redux slice, undo/redo         src/field/    canvas renderer
+src/components/    design system    src/app/   pages    e2e/  Playwright    scripts/  CLI entry points
+```
+Env: `DATABASE_URL` (required), `IP_HASH_SALT`, `NEXT_PUBLIC_SITE_URL`. See `.env.example`.
+
+## 4. Database
+- `skills(slug pk, name, category)`
+- `ads(id pk 'source:external', source platsbanken|greenhouse|ashby, external_id, board, title, company, city, region, country, workplace onsite|hybrid|remote|unknown, language, url, published_at, first_seen_at, last_seen_at, closed_at, content_hash, extractor_version)`; live = `closed_at is null`
+- `ad_skills(ad_id, skill_slug, requirement required|preferred|unknown, snippet, pk both)`
+- `ingest_runs(id, source, board, started_at, finished_at, status, api_total, fetched, inserted, updated, closed, error)`
+- `saved_ads(visitor_id uuid, ad_id, created_at, pk both)`
+- `reports(id nanoid, created_at, payload jsonb)`; payload is versioned and never recomputed
+- `trend_months(month, skill_slug, ads)` and `trend_totals(month, total_ads, status ok|gap|partial)`
+- `rate_buckets(key, window_start, count)`; key = salted hash of IP
+
+## 5. Data sources
+- **Platsbanken** `jobsearch.api.jobtechdev.se/search?occupation-field=apaJ_2ja_LuF`, limit 100, offset max 2000. Split by published-before/after until each window is under 2000. The filter also returns ads whose own field label is not Data/IT (about 5 %): keep them, so our count equals the API total, and disclose it. Skill fields are empty; extract from text.
+- **Greenhouse** `boards-api.greenhouse.io/v1/boards/{x}/jobs?content=true` and **Ashby** `api.ashbyhq.com/posting-api/job-board/{x}`: 25+ boards. Keep tech roles that are remote and open to Europe, or located in Spain or Dubai. Ashby: use `workplaceType`, never `isRemote`.
+- Close ads missing from a *complete* fetch of that source/board. A failed or suspiciously small fetch (< 50 % of previous) closes nothing. Rerun = 0 inserted when nothing changed upstream.
+- **History** `data.arbetsformedlingen.se/annonser/historiska/`: 2016..2025 yearly, 2026-Q1..Q3. One zip at a time, stream, same field, dedupe by id, month = publication month, delete the zip after. Only `data/trends/` is committed. Same extractor as live ads.
+- `scrub.ts` removes emails, phone numbers and named-contact sentences before anything reaches the database.
+
+## 6. GraphQL (`/api/graphql`, public)
+Queries: `stats`, `skills`, `jobs(filter{q,sources,workplace,skills,country,minMatch,over}, sort MATCH|NEWEST, mySkills, first<=50, after)` (cursor connection), `job(id)`, `savedJobs`, `trends(skills, from, to)`, `report(id)`.
+Mutations: `saveJob(id)`, `unsaveJob(id)`, `createReport(skills)`; the server computes the report.
+Limits: depth 8, cost limit, 60 requests/min per IP for outside callers with 429 + `Retry-After`; introspection works. Snippets load through DataLoader (no N+1: tested by counting queries).
+Visitor cookie `sg_visitor`: random uuid, httpOnly, SameSite=Lax, `Secure` when the request is https; created on first save only.
+`GET /api/field`: compact columnar payload of every live ad for the Field, ETag + CDN cache. `GET /trends.csv`.
+
+## 7. Pages
+- **/** The Field. Every live ad is a dot; toggling a skill moves dots across the match line. Skill picker with search, counts, next best skill with preview, undo/redo (buttons, Ctrl/Cmd+Z, Shift), hover/tap/arrow keys on dots with ad detail, reset, share as report. Text alternative: live summary + table with the same facts. Starts with a clearly labelled example stack; the choice persists locally.
+- **/jobs** Filters in the URL, infinite list with a real button fallback, match against my skills, detail with evidence snippets by requirement, link to the original, save with optimistic update and rollback, saved view.
+- **/trends** Monthly share of Swedish IT ads per skill, 2016-01 to 2026-09, multi-skill compare, gaps drawn as gaps, table alternative, CSV.
+- **/r/[id]** Frozen report: skills, numbers, field snapshot, next best skill, data date; says plainly that it is frozen. OG metadata.
+- **/data** API docs, runnable example, limits. **/methods** definitions, SQL per number, precision/recall (AI-labelled), known faults.
+- Loading, empty, error and 404 states everywhere.
+
+## 8. Design
+One idea: **the line**. A single vertical rule marks 70 % and runs through the whole product at one consistent place; things are either short of it or over it. One accent colour, used only for "over the line". Everything else is quiet: flat neutral surface, one sans family self-hosted, tabular figures, strict grid, real typographic hierarchy.
+Never: retro or terminal looks, paper texture, grain, gradients as decoration, flicker, generic card grids, stat-tile rows, eyebrow labels, emoji.
+Motion explains crossing the line, 300-700 ms, interruptible; with reduced motion the dots move instantly and nothing else animates.
+390 px and 1440 px are both first class. Touch targets 44 px. Contrast AA. Focus always visible. Colour is never the only signal.
+
+## 9. Quality gates
+Clean browser flows; 10+ Playwright flows in Chromium and WebKit, 0 skipped, 0 flaky; CI green on main; Platsbanken count within 2 % of API total; 0 duplicates on rerun; 0 emails/phones in any text column; axe 0 serious/critical; Lighthouse mobile perf >= 85, a11y >= 95 on every page; design >= 8/10 from 3 fresh reviewers; precision/recall on 60 blind-labelled ads.
+Commands: `npm run check` (lint, types, unit), `npm run e2e`, `npm run db:rebuild`, `npm run verify:data`, `npm run verify:numbers`, `npm run verify:lighthouse`.
+
+## 10. Working method
+Executors work in separate git worktrees under `/home/user/wt/`, each with its own database `stackgap_<name>` and port. Nobody edits another folder or `src/contract/`; ask the orchestrator. Logs go to `evidence/` (gitignored). Status lives in PROGRESS.md.
