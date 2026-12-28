@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { JobsView } from "@/components/jobs/jobs-view";
+import { parseParams, toSearch } from "@/components/jobs/params";
+import { listCountries, loadList, loadSaved } from "@/components/jobs/server";
+import { siteUrl } from "@/components/jobs/site";
+import { listSkills } from "@/server/skills";
+
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+const description =
+  "Live tech job ads, each drawn against the 70 % line with your skills. Filter, save and open the original ad.";
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const params = parseParams(await searchParams);
+  const saved = params.view === "saved";
+  const title = saved ? "Saved jobs" : "Jobs";
+  return {
+    metadataBase: siteUrl(),
+    title,
+    description,
+    // Filtered views are the same page to a search engine; the saved list is personal.
+    alternates: { canonical: "/jobs" },
+    robots: saved ? { index: false } : undefined,
+    openGraph: { title, description, url: "/jobs", siteName: "Stackgap", type: "website" },
+  };
+}
+
+export default async function JobsPage({ searchParams }: Props) {
+  const params = parseParams(await searchParams);
+  const all = { ...params, view: "all" as const };
+  const [list, saved, skills, countries] = await Promise.all([
+    loadList(all),
+    loadSaved(),
+    listSkills(),
+    listCountries(),
+  ]);
+  return (
+    <Suspense>
+      <JobsView
+        initial={{ search: toSearch(all), ...list }}
+        saved={saved}
+        skills={skills
+          .filter((s) => s.ads > 0)
+          .map(({ slug, name, category }) => ({ slug, name, category }))
+          .sort((a, b) => a.name.localeCompare(b.name, "en"))}
+        countries={countries}
+      />
+    </Suspense>
+  );
+}

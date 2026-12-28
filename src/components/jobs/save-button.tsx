@@ -1,0 +1,37 @@
+"use client";
+
+import { buttonClass } from "@/components/button";
+import type { JobRow } from "./model";
+import { useToggleSave } from "./use-saved";
+
+/** A toggle: the label and the mark both say the state. */
+export function SaveButton({ job, initial }: { job: JobRow; initial: JobRow[] }) {
+  const { saved, pending, toggle, failure } = useToggleSave(job, initial);
+  return (
+    <div className="needs-js flex flex-col items-start">
+      <button
+        type="button"
+        aria-pressed={saved}
+        aria-label={`${saved ? "Saved" : "Save"}: ${job.title}, ${job.company}`}
+        aria-busy={pending}
+        onClick={toggle}
+        className={`${buttonClass(saved ? "solid" : "outline")} gap-1.5 px-2.5! sm:px-3.5!`}
+      >
+        <svg aria-hidden="true" viewBox="0 0 12 14" className="h-3.5 w-3">
+          <path
+            d="M1.5 1h9v12L6 9.8 1.5 13z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            fill={saved ? "currentColor" : "none"}
+          />
+        </svg>
+        {saved ? "Saved" : "Save"}
+      </button>
+      {failure && (
+        <p role="alert" className="mt-1 max-w-64 text-sm font-medium text-ink">
+          {failure}
+        </p>
+      )}
+    </div>
+  );
+}

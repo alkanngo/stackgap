@@ -1,0 +1,235 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { buttonClass } from "@/components/button";
+import type { Skill, Source, Workplace } from "@/contract";
+import { countryName, SOURCE_NAMES, WORKPLACE_NAMES } from "./model";
+import {
+  activeFilters,
+  jobsHref,
+  MIN_MATCH_STEPS,
+  NO_FILTERS,
+  parseParams,
+  type JobsParams,
+} from "./params";
+
+const FIELD = "min-h-11 w-full min-w-0 rounded-control border border-edge bg-raised px-2.5 text-base";
+
+function Select({
+  label,
+  name,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  onChange: (name: string, value: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+      {label}
+      <select
+        name={name}
+        value={value}
+        onChange={(e) => onChange(name, e.target.value)}
+        className={`${FIELD} font-normal`}
+      >
+        {children}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * A plain GET form to /jobs. With JavaScript a choice applies at once and only
+ * the address changes (`apply`); without it, the button submits.
+ */
+export function FilterForm({
+  params,
+  skills,
+  countries,
+  apply,
+}: {
+  params: JobsParams;
+  skills: readonly Skill[];
+  countries: readonly string[];
+  apply: (next: JobsParams) => void;
+}) {
+  // The text being typed, reset when the address changes (back button, clear).
+  const [text, setText] = useState({ of: params.q, value: params.q });
+  if (text.of !== params.q) setText({ of: params.q, value: params.q });
+
+  const set = (name: string, value: string) => {
+    const raw = new URLSearchParams(jobsHref({ ...params, q: text.value }).split("?")[1]);
+    if (name === "asks" && value) raw.append(name, value);
+    else if (value) raw.set(name, value);
+    else raw.delete(name);
+    apply(parseParams(raw));
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    apply({ ...params, q: text.value.trim() });
+  };
+
+  const names = new Map(skills.map((s) => [s.slug, s.name]));
+  const sorted = [...countries].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  const on = activeFilters(params);
+  const narrowed = [
+    params.source,
+    params.workplace,
+    params.country,
+    params.min,
+    ...params.asks,
+  ].filter(Boolean).length;
+
+  return (
+    <form action="/jobs" method="get" role="search" onSubmit={submit} aria-label="Filter jobs">
+      {/* A real checkbox, so the filters open on a narrow screen without script. */}
+      <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
+      <div className="split border-t border-hairline pt-4 peer-focus-visible:[&_[for=more-filters]]:outline-2">
+        <div className="short-side flex gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Title or company</span>
+            <input
+              type="search"
+              name="q"
+              value={text.value}
+              maxLength={100}
+              placeholder="Title or company"
+              onChange={(e) => setText({ of: params.q, value: e.target.value })}
+              className={`${FIELD} min-h-12 px-3 placeholder:text-ink-3`}
+            />
+          </label>
+          <button type="submit" className={`${buttonClass("solid")} min-h-12 px-3!`}>
+            Search
+          </button>
+        </div>
+        <div className="over-side flex items-center">
+          <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-over">
+            <input
+              type="checkbox"
+              name="over"
+              value="1"
+              checked={params.over}
+              onChange={(e) => set("over", e.target.checked ? "1" : "")}
+              className="size-5 shrink-0 accent-(--over)"
+            />
+            <span>
+              Over<span className="max-sm:sr-only"> the line</span> only
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div className="split pt-2 md:hidden">
+        <div className="short-side">
+          <label
+            htmlFor="more-filters"
+            className={`${buttonClass("outline")} w-full cursor-pointer`}
+          >
+            Filters and sorting
+            {narrowed > 0 && (
+              <span data-number-source="count of chosen filters">({narrowed} on)</span>
+            )}
+          </label>
+        </div>
+      </div>
+
+      <div className="split pt-3 max-md:hidden max-md:peer-checked:grid">
+        <div className="short-side grid grid-cols-1 content-start gap-2.5 min-[30rem]:grid-cols-2 md:grid-cols-4">
+          <Select label="Source" name="source" value={params.source ?? ""} onChange={set}>
+            <option value="">Any source</option>
+            {(Object.keys(SOURCE_NAMES) as Source[]).map((s) => (
+              <option key={s} value={s}>
+                {SOURCE_NAMES[s]}
+              </option>
+            ))}
+          </Select>
+          <Select label="Workplace" name="workplace" value={params.workplace ?? ""} onChange={set}>
+            <option value="">Any workplace</option>
+            {(Object.keys(WORKPLACE_NAMES) as Workplace[]).map((w) => (
+              <option key={w} value={w}>
+                {w === "unknown" ? "Not stated" : WORKPLACE_NAMES[w]}
+              </option>
+            ))}
+          </Select>
+          <Select label="Country" name="country" value={params.country ?? ""} onChange={set}>
+            <option value="">Any country</option>
+            {sorted.map((c) => (
+              <option key={c} value={c}>
+                {countryName(c)}
+              </option>
+            ))}
+          </Select>
+          <Select label="Asks for" name="asks" value="" onChange={set}>
+            <option value="">{params.asks.length ? "Add a skill" : "Any skill"}</option>
+            {skills
+              .filter((s) => !params.asks.includes(s.slug))
+              .map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.name}
+                </option>
+              ))}
+          </Select>
+        </div>
+        <div className="over-side flex flex-col gap-2.5 md:flex-row">
+          <Select label="Sort" name="sort" value={params.sort} onChange={set}>
+            <option value="match">Best match</option>
+            <option value="newest">Newest</option>
+          </Select>
+          <Select label="At least" name="min" value={String(params.min ?? "")} onChange={set}>
+            <option value="">Any match</option>
+            {[...new Set([...MIN_MATCH_STEPS, ...(params.min ? [params.min] : [])])]
+              .sort((a, b) => a - b)
+              .map((m) => (
+                <option key={m} value={m}>{`${m}%`}</option>
+              ))}
+          </Select>
+        </div>
+      </div>
+      {params.asks.map((slug) => (
+        <input key={slug} type="hidden" name="asks" value={slug} />
+      ))}
+
+      {on > 0 && (
+        <div className="split pt-3">
+          <ul aria-label="Chosen filters" className="short-side flex flex-wrap items-center gap-1.5">
+            {params.asks.map((slug) => (
+              <li key={slug}>
+                <Link
+                  href={jobsHref({ ...params, asks: params.asks.filter((a) => a !== slug) })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    apply({ ...params, asks: params.asks.filter((a) => a !== slug) });
+                  }}
+                  aria-label={`Stop asking for ${names.get(slug) ?? slug}`}
+                  className={`${buttonClass("outline")} font-medium`}
+                >
+                  Asks for {names.get(slug) ?? slug}
+                  <span aria-hidden="true">×</span>
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link
+                href={jobsHref({ ...NO_FILTERS, sort: params.sort })}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setText({ of: "", value: "" });
+                  apply({ ...NO_FILTERS, sort: params.sort });
+                }}
+                className="flex min-h-11 items-center px-1 text-sm font-semibold underline underline-offset-4"
+              >
+                Clear all filters
+              </Link>
+            </li>
+          </ul>
+        </div>
+      )}
+    </form>
+  );
+}

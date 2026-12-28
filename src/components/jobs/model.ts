@@ -1,0 +1,109 @@
+/** One job as the pages use it, from the server queries or from GraphQL. */
+import type { Requirement, Source, Workplace } from "@/contract";
+import { useFragment as unmask, type FragmentType } from "@/graphql/generated/fragment-masking";
+import { JobCardFields } from "@/graphql/operations";
+import { scoreAd } from "@/lib/match";
+
+export type JobRowSkill = { slug: string; name: string; requirement: Requirement };
+
+export type JobRow = {
+  id: string;
+  source: Source;
+  title: string;
+  company: string;
+  city: string | null;
+  country: string | null;
+  workplace: Workplace;
+  url: string;
+  publishedAt: string | null;
+  closedAt: string | null;
+  skills: JobRowSkill[];
+};
+
+export type JobsPage = {
+  jobs: JobRow[];
+  total: number;
+  endCursor: string | null;
+  hasNextPage: boolean;
+};
+
+export type Counts = { all: number; over: number; short: number };
+
+/** GraphQL enum names are the upper case of the database values. */
+export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {
+  const job = unmask(JobCardFields, node);
+  return {
+    id: job.id,
+    source: job.source.toLowerCase() as Source,
+    title: job.title,
+    company: job.company,
+    city: job.city ?? null,
+    country: job.country ?? null,
+    workplace: job.workplace.toLowerCase() as Workplace,
+    url: job.url,
+    publishedAt: job.publishedAt ?? null,
+    closedAt: job.closedAt ?? null,
+    skills: job.skills.map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      requirement: s.requirement.toLowerCase() as Requirement,
+    })),
+  };
+}
+
+/** The match of one ad in whole percent, rounded down like the `job.match` query. */
+export function matchOf(skills: readonly JobRowSkill[], mine: ReadonlySet<string>) {
+  const result = scoreAd(skills, mine);
+  return {
+    ...result,
+    percent: result.scored ? Math.floor((100 * result.have) / result.total) : null,
+  };
+}
+
+export const SOURCE_NAMES: Record<Source, string> = {
+  platsbanken: "Platsbanken",
+  greenhouse: "Greenhouse",
+  ashby: "Ashby",
+};
+
+export const WORKPLACE_NAMES: Record<Workplace, string> = {
+  onsite: "On site",
+  hybrid: "Hybrid",
+  remote: "Remote",
+  unknown: "Workplace not stated",
+};
+
+export const REQUIREMENT_HEADINGS: Record<Requirement, string> = {
+  required: "Required",
+  unknown: "Named, not marked required or preferred",
+  preferred: "Preferred",
+};
+
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+
+export function countryName(code: string): string {
+  try {
+    return regions.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** "Stockholm, Sweden · Hybrid"; unknown parts are left out. */
+export function placeOf(job: Pick<JobRow, "city" | "country" | "workplace">): string {
+  const where = [job.city, job.country ? countryName(job.country) : null].filter(Boolean);
+  return [where.join(", "), job.workplace === "unknown" ? "" : WORKPLACE_NAMES[job.workplace]]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+const dates = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export const formatDate = (iso: string) => dates.format(new Date(iso));
+
+export const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;
