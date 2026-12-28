@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { Comparison, Mover, TrendsData } from "@/app/trends/data";
 import { formatDate } from "@/components/jobs/model";
 import { Metric } from "@/components/metric";
@@ -17,6 +18,9 @@ import {
   scaleTop,
 } from "./model";
 import styles from "./trends.module.css";
+
+/** The width of the arrowhead, as in the stylesheet. */
+const HEAD = "0.625rem";
 
 type Props = {
   comparison: Comparison | null;
@@ -46,6 +50,17 @@ export function Compare({
   onAdd,
   onRemove,
 }: Props) {
+  // Adding and removing swap a row's controls: focus goes to the one that took over, once it
+  // is there.
+  const swapped = useRef<{ slug: string; inChart: boolean } | null>(null);
+  useEffect(() => {
+    const want = swapped.current;
+    if (!want || slots.has(want.slug) !== want.inChart) return;
+    swapped.current = null;
+    document
+      .querySelector<HTMLElement>(`[data-mover="${want.slug}"] button`)
+      ?.focus({ preventScroll: true });
+  });
   if (!comparison) {
     return (
       <header className="pt-8 pb-6 md:pt-12">
@@ -86,44 +101,53 @@ export function Compare({
         data-lead={isLead || undefined}
         className={`${styles.row} ${isLead ? styles.leadRow : ""}`}
       >
-        {/* One button for in and out, so that nothing moves and focus stays where it was. */}
-        <span className={`${styles.name} flex flex-wrap items-center gap-x-3`}>
+        {slot === undefined ? (
           <button
             type="button"
-            disabled={slot === undefined && full}
-            onClick={() => (slot === undefined ? onAdd(m.slug) : onRemove(m.slug))}
-            aria-label={slot === undefined ? `Add ${name} to the chart` : undefined}
-            className="group flex min-h-11 items-center gap-2 text-left font-semibold"
+            disabled={full}
+            onClick={() => {
+              swapped.current = { slug: m.slug, inChart: true };
+              onAdd(m.slug);
+            }}
+            aria-label={`Add ${name} to the chart`}
+            className={`${styles.name} group flex min-h-11 items-center gap-2 text-left font-semibold`}
           >
-            {slot === undefined ? (
-              <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
-                +
-              </span>
-            ) : (
-              <Mark slot={slot} />
-            )}
-            <span>
-              <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>{" "}
-              {slot !== undefined && (
-                <span className="block text-xs font-normal whitespace-nowrap text-ink-2">
-                  In chart · <span className="underline underline-offset-2">Undo</span>
-                </span>
-              )}
+            <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
+              +
             </span>
+            <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>
           </button>
-          {slot !== undefined && (
+        ) : (
+          <span className={`${styles.name} flex min-h-11 items-center gap-2 font-semibold`}>
+            <Mark slot={slot} />
+            <span className="min-w-0">{name}</span>
             <a
               href="#timeline"
-              className="inline-flex min-h-11 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2"
+              className="inline-flex min-h-11 shrink-0 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2"
             >
-              See in chart
+              In chart
             </a>
-          )}
-        </span>
+            <button
+              type="button"
+              onClick={() => {
+                swapped.current = { slug: m.slug, inChart: false };
+                onRemove(m.slug);
+              }}
+              aria-label={`Remove ${name} from the chart`}
+              className={styles.remove}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </span>
+        )}
         <span aria-hidden="true" className={styles.track}>
+          {/* The bar stops at the arrowhead's base, so that only its tip marks the value. */}
           <span
             className={up ? styles.rose : styles.fell}
-            style={{ left: at(Math.min(m.before, m.today)), width: at(Math.abs(m.change)) }}
+            style={{
+              left: up ? at(m.before) : `calc(${at(m.today)} + ${HEAD})`,
+              width: `max(0px, calc(${at(Math.abs(m.change))} - ${HEAD}))`,
+            }}
           />
           <span className={styles.middle} style={{ left: at(m.middle) }} />
           <span className={styles.start} style={{ left: at(m.before) }} />

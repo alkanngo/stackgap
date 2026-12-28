@@ -7,16 +7,22 @@ const fitsWidth = (page: Page) =>
 test("an example query runs against the live API and can be edited", async ({ page }) => {
   await page.goto("/data");
   const reply = page.getByRole("region", { name: "Reply" });
+  // The default example's reply is there before anything is run, and agrees with the page.
+  const live = await page.locator('header [data-metric="ads.live"]').getAttribute("data-value");
+  await expect(reply).toContainText(`"liveAds": ${live}`);
   await page.getByRole("button", { name: "Run query" }).click();
   await expect(page.getByRole("status").filter({ hasText: "HTTP 200" })).toBeVisible();
   await expect(reply).toContainText('"liveAds"');
 
   await page.getByLabel("Query (editable)").fill("{ noSuchField }");
+  await expect(page.getByText("Reply to the previous query")).toBeVisible();
   await page.getByRole("button", { name: "Run query" }).click();
   await expect(reply).toContainText("Cannot query field");
 
   await page.getByRole("button", { name: "Reset" }).click();
-  await expect(reply).toBeHidden();
+  // The reply stays, and says it answers another text than the one now in the box.
+  await expect(reply).toContainText("Cannot query field");
+  await expect(page.getByText("Reply to the previous query")).toBeVisible();
   await expect(page.getByLabel("Query (editable)")).toHaveValue(/stats/);
 
   await page.getByRole("radio", { name: "Best matches" }).check({ force: true });

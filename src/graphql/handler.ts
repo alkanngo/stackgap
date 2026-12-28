@@ -84,3 +84,16 @@ export async function handleGraphQL(incoming: Request): Promise<Response> {
   headers.append("Set-Cookie", state.setCookie);
   return new Response(response.body, { status: response.status, headers });
 }
+
+/**
+ * Runs a query for the server's own page rendering: the same schema, limits and reply as over
+ * HTTP, without a request from anyone, so nothing is counted against a rate limit.
+ */
+export async function replyTo(query: string): Promise<Response> {
+  const request = new Request("http://localhost/api/graphql", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ query }),
+  });
+  return yoga.handleRequest(request, { state: { setCookie: null } });
+}

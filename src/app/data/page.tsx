@@ -8,12 +8,15 @@ import {
   Ledger,
   type Contents,
 } from "@/components/docs/layout";
+import { EXAMPLES } from "@/components/docs/examples";
 import { QueryRunner } from "@/components/docs/query-runner";
+import { formatBody } from "@/components/docs/run-query";
 import { SchemaOverview } from "@/components/docs/schema-overview";
 import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay } from "@/components/docs/values";
 import { buttonClass } from "@/components/button";
 import { Metric, formatCount } from "@/components/metric";
+import { replyTo } from "@/graphql/handler";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
 import { requestSiteUrl } from "@/lib/site-url";
@@ -104,7 +107,11 @@ function Source({
 
 export default async function DataPage() {
   await connection();
-  const [liveValue, last] = await Promise.all([runMetric("ads.live"), runMetric("ingest.last")]);
+  const [liveValue, last, example] = await Promise.all([
+    runMetric("ads.live"),
+    runMetric("ingest.last"),
+    replyTo(EXAMPLES[0]!.query).then(async (r) => formatBody(await r.text())),
+  ]);
   const live = Number(liveValue);
   const endpoint = new URL("/api/graphql", await requestSiteUrl()).href;
 
@@ -129,7 +136,7 @@ export default async function DataPage() {
         title="Try a query"
         wide={
           <>
-            <QueryRunner />
+            <QueryRunner first={{ body: example, at: new Date().toISOString() }} />
             <noscript>
               <p>
                 Running a query here needs JavaScript. The endpoint below works from any HTTP
