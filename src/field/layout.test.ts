@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { fieldHeight, layoutField, LINE_AT, THICK, type Mode } from "./layout";
+import { layoutField, LINE_AT, THICK, type Mode } from "./layout";
 import { restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -56,9 +56,7 @@ const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
 
 const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number]) => {
   const model = fieldModel(data, stack);
-  const { unscored } = restGroups(model);
-  const height = fieldHeight(mode, width, model.n - unscored.length, unscored.length);
-  return { model, layout: layoutField(model, { width, height, dpr, mode }) };
+  return { model, layout: layoutField(model, { width, dpr, mode }) };
 };
 
 describe.each(screens)("layout at $name", (screen) => {
@@ -101,27 +99,38 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(all).toBeLessThanOrEqual(none!);
   });
 
-  it("keeps those over the line in place and lines the newcomers up beside them", () => {
-    const { model, layout } = layouts[1]!;
-    const more = fieldModel(data, ["a", "b"]);
-    const next = layoutField(
-      more,
-      { width, height: layout.height, dpr, mode: screen.mode },
-      layout,
-    );
-    expect(next.overOrder.slice(0, model.over.length)).toEqual(
-      layout.overOrder.filter((i) => more.zone[i] === ZONE.over),
-    );
-    expect([...next.overOrder].sort()).toEqual([...more.over].sort());
+  it("ends where the masses end", () => {
+    for (const { model, layout } of layouts) {
+      const lowest = Math.max(
+        ...model.zone
+          .keys()
+          .filter((i) => model.zone[i] !== ZONE.unscored)
+          .map((i) => layout.y[i]!),
+      );
+      expect(layout.main - lowest).toBeLessThan(24);
+    }
+  });
+
+  it("pushes those over the line outwards in their dot row, newcomers at the line", () => {
+    const { layout } = layouts[2]!;
+    const more = fieldModel(data, ["a", "b", "c", "d"]);
+    const next = layoutField(more, { width, dpr, mode: screen.mode }, layout);
+    expect(next.overRows.flat().sort()).toEqual([...more.over].sort());
+    layout.overRows.forEach((row, r) => {
+      const stay = row.filter((i) => more.zone[i] === ZONE.over);
+      expect(next.overRows[r]!.slice(next.overRows[r]!.length - stay.length)).toEqual(stay);
+    });
+    const lengths = next.overRows.map((row) => row.length);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2);
   });
 });
 
 it("builds the block over the line as tall as a bar, growing outwards", () => {
   const { model, layout } = place(["a", "b", "c"], screens[3]!);
-  const first = layout.overOrder.slice(0, THICK).map((i) => [layout.x[i], layout.y[i]]);
+  const first = layout.overRows.map((row) => [layout.x[row[0]!], layout.y[row[0]!]]);
   expect(model.over.length).toBeGreaterThan(THICK);
   expect(new Set(first.map(([x]) => x)).size).toBe(1);
-  expect(layout.x[layout.overOrder[THICK]!]).toBeGreaterThan(first[0]![0]!);
+  expect(layout.x[layout.overRows[0]![1]!]).toBeGreaterThan(first[0]![0]!);
 });
 
 describe("the groups", () => {

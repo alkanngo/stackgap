@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
-import { formatCount, Metric } from "@/components/metric";
+import { Metric } from "@/components/metric";
+import { formatCount, formatPercent } from "@/lib/format";
 import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
@@ -173,7 +174,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <p className={over ? "font-semibold text-over" : "text-ink-3"}>
           {line.percent === null
             ? "No score"
-            : `${line.percent} % match, ${over ? "over" : "short of"} the line`}
+            : `${formatPercent(line.percent)} match, ${over ? "over" : "short of"} the line`}
         </p>
       </>
     );
@@ -216,6 +217,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     ...(layout && {
       "--px": `${layout.pitch / layout.dpr}px`,
       "--foot": `${layout.main}px`,
+      height: layout.height,
     }),
   } as React.CSSProperties;
 
@@ -226,7 +228,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <div ref={stack} className="words">
           <h1 className="wide text-xl font-extrabold">How far your skills reach</h1>
           <p className="mt-2 text-sm text-ink-2 min-[1180px]:text-base">
-            An ad is over the line when you have at least 70 % of what it asks for.{" "}
+            An ad is over the line when you have at least {formatPercent(70)} of what it asks for.{" "}
             <Metric id="ads.live" value={shown.live} /> live ads, read{" "}
             <time dateTime={shown.generatedAt}>
               {dateFormat.format(new Date(shown.generatedAt))}
@@ -364,20 +366,31 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     onPointerLeave={() => setPreviewSlug(null)}
                     onFocus={(e) => e.target.matches(":focus-visible") && setPreviewSlug(row.slug)}
                     onBlur={() => setPreviewSlug(null)}
-                    className={`field-pill pointer-events-auto flex h-11 max-w-full items-center gap-2 rounded-control border px-2.5 text-sm whitespace-nowrap transition-colors duration-(--duration-quick) sm:px-3.5 ${
+                    className={`field-pill pointer-events-auto flex h-11 w-full leading-tight items-center gap-2 rounded-control border px-2.5 text-sm whitespace-nowrap transition-colors duration-(--duration-quick) sm:px-3.5 ${
                       top
                         ? "border-ink bg-ink text-surface hover:bg-ink-2"
                         : "border-edge bg-surface hover:border-ink hover:bg-raised"
                     }`}
                   >
-                    <span className="min-w-0 truncate font-bold">+ {row.name}</span>
+                    <span className="min-w-0 flex-1 text-left font-bold whitespace-normal">
+                      + {row.name}
+                    </span>
                     {top && (
                       <span className="shrink-0 text-xs font-semibold opacity-80">
                         <span className="max-sm:hidden">Learn next</span>
                         <span className="sm:hidden">Next</span>
                       </span>
                     )}
-                    <span className="shrink-0 font-semibold">
+                    {above > 0 && (
+                      // the row's dots are fewer than its number: say where the others are
+                      <span
+                        data-number-source="/api/field"
+                        className="ml-auto shrink-0 text-xs opacity-80"
+                      >
+                        {formatCount(above)} <span className="max-sm:hidden">drawn </span>above
+                      </span>
+                    )}
+                    <span className="w-8 shrink-0 text-right font-semibold">
                       <Metric
                         id="stack.moved"
                         params={{ ...params, skill: row.slug }}
@@ -385,13 +398,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                       />
                       <span className="sr-only"> ads would cross the line</span>
                     </span>
-                    {above > 0 && (
-                      // the row's dots are fewer than its number: say where the others are
-                      <span data-number-source="/api/field" className="shrink-0 text-xs opacity-80">
-                        {formatCount(above)} above
-                        <span className="sr-only"> are drawn in rows above</span>
-                      </span>
-                    )}
                   </button>
                 </li>
               );
@@ -478,7 +484,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       <p aria-live="polite" className="sr-only">
         {selectedLine
           ? `${selectedLine.title}, ${selectedLine.company}. ${
-              selectedLine.percent === null ? "No score" : `${selectedLine.percent} % match`
+              selectedLine.percent === null
+                ? "No score"
+                : `${formatPercent(selectedLine.percent)} match`
             }.`
           : ""}
       </p>

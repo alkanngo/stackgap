@@ -7,7 +7,7 @@
  * over the line, a solid block as tall as a bar that grows outwards, column by
  * column. Ads without a score wait below.
  */
-import { MAX_ROWS, restGroups, type FieldModel } from "./model";
+import { restGroups, type FieldModel } from "./model";
 
 /** Where the rule sits, as a share of the width. */
 export const LINE_AT = 0.7;
@@ -16,9 +16,8 @@ export const LINE_AT = 0.7;
 export const THICK = 5;
 
 /**
- * The three compositions, by viewport. The numbers are repeated in `.field` in
- * globals.css, which sets the field's height from them before anything is drawn:
- * the pitch is `cols` dots across the short side.
+ * The three compositions, by viewport: the pitch is `cols` dots across the short
+ * side. `.field` in globals.css repeats these to place words before any dot.
  */
 export const MODES = {
   phone: { cols: 34, maxPitch: 9 },
@@ -34,13 +33,15 @@ export const TABLET_FROM = 640;
 /** Fixed places, in CSS pixels. `row` is null where a row's height follows the pitch. */
 const PLACES = {
   /** Words and controls sit beside the bars: captions are inline. */
-  wide: { rows: 164, row: 62, barTop: 0, restGap: 14, quietHead: 40 },
+  wide: { rows: 216, row: 62, barTop: 0, restGap: 14, restTop: 460, quietHead: 40 },
   /** Captions above each bar. */
-  stacked: { rows: 140, row: null, barTop: 48, restGap: 10, quietHead: 64 },
+  stacked: { rows: 148, row: null, barTop: 48, restGap: 10, restTop: 190, quietHead: 64 },
 } as const;
 
 /** The width `.words` takes at the left of a wide field. */
 const WORDS = 336;
+/** Freed height up to this is not worth moving the page for. */
+const SETTLE = 32;
 const LABEL = 26;
 const BLOCK_GAP = 12;
 
@@ -71,52 +72,48 @@ export type FieldLayout = {
   groups: Group[];
   /** Where the field's composition ends and the unscored ads begin. */
   main: number;
-  /** The ads over the line in the order of their places: hand it to the next layout. */
-  overOrder: number[];
+  /** The ads over the line, dot row by dot row, from the line outwards. */
+  overRows: number[][];
+  /** The top of the block over the line. */
+  overTop: number;
   /** The bottom of the block over the line, including `ghosts` more dots. */
   overBottom: (ghosts: number) => number;
-  /** Where the n-th dot of the block over the line goes. */
+  /** Where the n-th dot that would join the block over the line shows. */
   overSlot: (n: number) => { x: number; y: number };
 };
 
-export type Screen = { width: number; height: number; dpr: number; mode: Mode };
+export type Screen = { width: number; dpr: number; mode: Mode };
 
 /**
- * Keeps those already over in their places and gives the newcomers the next
- * ones, each in its own dot row where possible, so that they travel straight.
+ * The block over the line, dot row by dot row. Newcomers keep their dot row and
+ * their order, take the places at the line and push the others outwards, so a bar
+ * crosses as one solid thing and no dot passes through another.
  */
-function overPlaces(model: FieldModel, before: FieldLayout | null): number[] {
-  if (!before) return [...model.over];
+function arrange(model: FieldModel, before: FieldLayout | null): number[][] {
+  const rows: number[][] = Array.from({ length: THICK }, () => []);
+  if (!before) {
+    model.over.forEach((i, k) => rows[k % THICK]!.push(i));
+    return rows;
+  }
   const over = new Set(model.over);
-  const kept = before.overOrder.filter((i) => over.has(i));
-  const were = new Set(kept);
-  const fresh = model.over.filter((i) => !were.has(i)).sort((a, b) => before.x[b]! - before.x[a]!);
-  const rows = new Map<number, number[]>();
-  const rowOf = (y: number) => Math.round(((y - before.overSlot(0).y) * before.dpr) / before.pitch);
-  for (const i of fresh) {
-    const row = ((rowOf(before.y[i]!) % THICK) + THICK) % THICK;
-    const queue = rows.get(row);
-    if (queue) queue.push(i);
-    else rows.set(row, [i]);
-  }
-  const taken = new Set<number>();
-  let spare = 0;
-  const next = (row: number) => {
-    const queue = rows.get(row);
-    while (queue?.length) {
-      const i = queue.shift()!;
-      if (!taken.has(i)) return i;
-    }
-    while (taken.has(fresh[spare]!)) spare++;
-    return fresh[spare]!;
+  const kept = before.overRows.map((row) => row.filter((i) => over.has(i)));
+  const were = new Set(kept.flat());
+  const origin = before.overTop;
+  const length = kept.map((row) => row.length);
+  const add = (i: number, row: number) => {
+    rows[row]!.push(i);
+    length[row]!++;
   };
-  const order = [...kept];
-  while (order.length < model.over.length) {
-    const i = next(order.length % THICK);
-    taken.add(i);
-    order.push(i);
+  // the farthest from the line first: it ends up at the line
+  for (const i of model.over
+    .filter((i) => !were.has(i))
+    .sort((a, b) => before.x[a]! - before.x[b]!)) {
+    const step = Math.round(((before.y[i]! - origin) * before.dpr) / before.pitch - 0.5);
+    const own = ((step % THICK) + THICK) % THICK;
+    const shortest = length.indexOf(Math.min(...length));
+    add(i, length[own]! - length[shortest]! > 1 ? shortest : own);
   }
-  return order;
+  return rows.map((fresh, r) => [...fresh, ...kept[r]!]);
 }
 
 export function layoutField(
@@ -124,7 +121,7 @@ export function layoutField(
   screen: Screen,
   before: FieldLayout | null = null,
 ): FieldLayout {
-  const { width, height, dpr, mode } = screen;
+  const { width, dpr, mode } = screen;
   const g = PLACES[mode === "wide" ? "wide" : "stacked"];
   const rest = restGroups(model);
   const snap = (v: number) => Math.round(v * dpr) / dpr;
@@ -133,7 +130,8 @@ export function layoutField(
   const right = lineX - gap;
   const overLeft = lineX + gap;
   const ideal = Math.min(MODES[mode].maxPitch, right / MODES[mode].cols);
-  const overOrder = overPlaces(model, before);
+  const overRows = arrange(model, before);
+  const longest = Math.max(...overRows.map((row) => row.length));
 
   for (let pitchPx = Math.max(2, Math.floor(ideal * dpr)); pitchPx >= 2; pitchPx--) {
     const p = pitchPx / dpr;
@@ -148,30 +146,41 @@ export function layoutField(
 
     const rowHeight = g.row ?? 60 + THICK * p;
     const quietHeight = g.quietHead + Math.ceil(rest.unscored.length / quietCols) * p + 4;
-    const main = snap(height - quietHeight);
-    const restTop = g.rows + MAX_ROWS * rowHeight + g.restGap;
+    // under the rows, or under the words and controls where those are beside them
+    const restTop = snap(Math.max(g.restTop, g.rows + model.rows.length * rowHeight + g.restGap));
 
-    // the blocks stand on the foot of the composition, so no strip is left under them
     const blocks = (["one", "two", "more"] as const).map((key) => ({
       key,
       ads: rest[key],
       height: LABEL + Math.ceil(rest[key].length / cols) * p,
     }));
     const tall = blocks.reduce((sum, b) => sum + (b.ads.length ? b.height + BLOCK_GAP : 0), 0);
-    let top = snap(main - tall);
-    if (top < restTop) continue;
-
     const overTop = g.rows + g.barTop;
-    const perBand = THICK * overCols;
-    const overSlot = (k: number) => ({
-      x: overLeft + ((Math.floor(k / THICK) % overCols) + 0.5) * p,
-      y: overTop + (Math.floor(k / perBand) * THICK + (k % THICK) + 0.5) * p,
+    const band = THICK * p;
+    const overBottom = (ghosts: number) =>
+      overTop + Math.ceil((longest + Math.ceil(ghosts / THICK)) / overCols) * band;
+    // the composition ends where its masses do: nothing is kept empty
+    const needed = snap(Math.max(restTop + tall, overBottom(0) + 12));
+    // a row or two freed by a change stays as air, so what follows does not twitch
+    const slack = before ? before.main - needed : -1;
+    const main = slack >= 0 && slack <= SETTLE ? before!.main : needed;
+    const height = snap(main + quietHeight);
+    let top = restTop;
+
+    /** The place `k` steps out from the line in one dot row of the block. */
+    const place = (row: number, k: number) => ({
+      x: overLeft + ((k % overCols) + 0.5) * p,
+      y: overTop + Math.floor(k / overCols) * band + (row + 0.5) * p,
     });
-    const overBottom = (ghosts: number) => {
-      const n = model.over.length + ghosts;
-      return overTop + Math.ceil(n / perBand) * THICK * p;
+    const overSlot = (n: number) => {
+      const length = overRows.map((row) => row.length);
+      let row = 0;
+      for (let k = 0; k <= n; k++) {
+        row = length.indexOf(Math.min(...length));
+        length[row]!++;
+      }
+      return place(row, length[row]! - 1);
     };
-    if (overBottom(0) > main) continue;
 
     const x = new Float32Array(model.n);
     const y = new Float32Array(model.n);
@@ -204,11 +213,13 @@ export function layoutField(
       top += tallness + BLOCK_GAP;
     }
 
-    overOrder.forEach((i, k) => {
-      const at = overSlot(k);
-      x[i] = at.x;
-      y[i] = at.y;
-    });
+    overRows.forEach((ads, row) =>
+      ads.forEach((i, k) => {
+        const at = place(row, k);
+        x[i] = at.x;
+        y[i] = at.y;
+      }),
+    );
     groups.push({
       key: "over",
       ads: model.over,
@@ -244,22 +255,11 @@ export function layoutField(
       y,
       groups,
       main,
-      overOrder,
+      overRows,
+      overTop,
       overBottom,
       overSlot,
     };
   }
   throw new RangeError("field too small for this many ads");
-}
-
-/** The height `.field` in globals.css gives the field, for tests of the layout. */
-export function fieldHeight(mode: Mode, width: number, scored: number, unscored: number) {
-  const gap = mode === "wide" ? 10 : 6;
-  const p = Math.min(MODES[mode].maxPitch, (width * LINE_AT - gap) / MODES[mode].cols);
-  const qcols = { phone: 50, tablet: 86, wide: 121 }[mode];
-  const rows = mode === "wide" ? 488 : 140 + 5 * (60 + 5 * p) + 10;
-  const main = rows + 114 + (scored / MODES[mode].cols + 2) * p;
-  return (
-    main + PLACES[mode === "wide" ? "wide" : "stacked"].quietHead + (unscored / qcols + 1) * p + 4
-  );
 }

@@ -91,21 +91,15 @@ export function FieldCanvas({
     renderer.current = field;
     field.setColors(readColors());
     const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
-      if (width < 1 || height < 1) return;
+      const { width } = element.getBoundingClientRect();
+      if (width < 1) return;
       const next: Screen = {
         width,
-        height,
         dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
         mode: mode(),
       };
       setBox((old) =>
-        old?.width === next.width &&
-        old.height === next.height &&
-        old.dpr === next.dpr &&
-        old.mode === next.mode
-          ? old
-          : next,
+        old?.width === next.width && old.dpr === next.dpr && old.mode === next.mode ? old : next,
       );
     };
     measure();

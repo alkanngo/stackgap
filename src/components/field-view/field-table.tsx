@@ -1,4 +1,5 @@
 import { DataTable } from "@/components/data-table";
+import { formatPercent } from "@/lib/format";
 import { Metric } from "@/components/metric";
 import type { FieldSummary } from "@/field/summary";
 
@@ -39,7 +40,7 @@ export function FieldTable({ summary }: { summary: FieldSummary }) {
   ];
   const steps: Row[] = summary.steps.map((value, step) => ({
     key: `s${step}`,
-    label: `${step * 10} to ${step === 9 ? 100 : step * 10 + 9} %${step >= 7 ? ", over the line" : ""}`,
+    label: `${step * 10} to ${formatPercent(step === 9 ? 100 : step * 10 + 9)}${step >= 7 ? ", over the line" : ""}`,
     value: derived(value),
   }));
   const table = (caption: string, first: string, rows: Row[]) => (

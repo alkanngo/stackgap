@@ -169,7 +169,7 @@
     --pmax: 9px;
     --gap: 6px;
     --p: min(var(--pmax), calc((70cqw - var(--gap)) / var(--cols)));
-    --head: 140px;
+    --head: 148px;
     --row: calc(60px + 5 * var(--p));
     --rest: calc(var(--head) + 5 * var(--row) + 10px);
     --quiet-head: 64px;
@@ -204,7 +204,7 @@
   .field-how {
     position: absolute;
     right: calc(30% + var(--gap));
-    top: calc(var(--head) - 44px);
+    top: calc(var(--head) - 56px);
   }
   .field-row {
     position: absolute;
@@ -215,6 +215,9 @@
     justify-content: flex-end;
     align-items: center;
     pointer-events: none;
+  }
+  .field-pill {
+    max-width: 18rem;
   }
   .field-caption {
     position: absolute;
@@ -227,6 +230,7 @@
   }
   .field-quiet {
     top: var(--foot, var(--main));
+    transition: top 660ms cubic-bezier(0.65, 0, 0.35, 1);
   }
   .over-column {
     position: absolute;
@@ -278,19 +282,24 @@
       --qcols: 121;
       --pmax: 10px;
       --gap: 10px;
-      --head: 164px;
+      --head: 216px;
       --row: 62px;
-      --rest: 488px;
+      --rest: 540px;
       --quiet-head: 40px;
     }
     .field-how {
-      top: calc(var(--head) - 36px);
+      top: calc(var(--head) - 40px);
     }
     .field-row {
       height: calc(5 * var(--px, var(--p)));
     }
     /* beside its own dots: the bar's length and a little air from the line */
     .field-pill {
+      /* never over the words at the left */
+      max-width: min(
+        18rem,
+        calc(70cqw - var(--gap) - 22rem - var(--bar) * var(--px, var(--p)) - 10px)
+      );
       transform: translateX(calc(-1 * (var(--bar) * var(--px, var(--p)) + 10px)));
     }
     .chips {

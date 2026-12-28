@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPercent } from "@/lib/format";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -25,7 +26,7 @@ export function AdLink({ ad }: { ad: AdLine }) {
         <span className="block truncate text-xs text-ink-3">{ad.company}</span>
       </span>
       <span className="shrink-0 text-sm text-ink-2">
-        {ad.percent === null ? "No score" : `${ad.percent} %`}
+        {ad.percent === null ? "No score" : formatPercent(ad.percent)}
       </span>
     </Link>
   );

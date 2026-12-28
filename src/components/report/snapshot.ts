@@ -1,6 +1,6 @@
 /**
  * The frozen field: one dot per scored ad, stacked in ten columns by how much of
- * the ad the stack covered. The fourth column from the right starts at 70 %, so
+ * the ad the stack covered. The fourth column from the right starts at 70%, so
  * the page's rule runs between short and over.
  */
 import type { ReportPayload } from "@/contract";
