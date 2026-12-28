@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchBar, MatchFigure } from "./match-line";
-import { copiesIn, matchOf, placeOf } from "./model";
+import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { SaveButton } from "./save-button";
 
@@ -84,11 +84,23 @@ describe("match and place", () => {
 
   it("says in words which side of the line a row is on", () => {
     const { container } = render(
-      <MatchFigure id="greenhouse:1" mine={new Set(["go", "python"])} skills={job.skills} />,
+      <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "100% match, over the line, 2 of 2 skills",
+      "50% match, short of the line, 1 of 2 skills",
     );
+  });
+
+  it("gives a full match its count as the figure and no bar", () => {
+    const mine = new Set(["go", "python"]);
+    const { container } = render(
+      <>
+        <MatchFigure id="greenhouse:1" mine={mine} skills={job.skills} />
+        <MatchBar mine={mine} skills={job.skills} />
+      </>,
+    );
+    expect(container.textContent).toBe("2 of 2 skills, match over the line, skills · 100%");
+    expect(container.querySelector("[data-bar]")).toBeNull();
   });
 
   it("shows what a figure rests on: one block per skill, filled when held", () => {
@@ -131,21 +143,32 @@ describe("job page", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
     page(<JobDetail job={job} saved={[]} />);
     expect(screen.getByText("short of the line")).toBeTruthy();
-    const go = screen.getByRole("button", { name: /^(You have it|Add to my skills): Go$/ });
-    expect(go.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(go);
+    fireEvent.click(screen.getByRole("button", { name: "Add to my skills: Go" }));
     await screen.findByText("over the line");
     fireEvent.click(screen.getByRole("button", { name: "Undo skill change" }));
     await screen.findByText("short of the line");
   });
 
-  it("says on each button whether you have the skill", () => {
+  it("shows a held skill as a state with a way to remove it, on the same button", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
     page(<JobDetail job={job} saved={[]} />);
-    const held = screen.getByRole("button", { name: "You have it: Python", pressed: true });
-    expect(held.textContent).toBe("✓You have it");
-    const missing = screen.getByRole("button", { name: "Add to my skills: Go", pressed: false });
-    expect(missing.textContent).toBe("+Add to my skills");
+    const python = screen.getByRole("button", { name: "Remove Python from my skills" });
+    expect(python.textContent).toBe("Remove");
+    expect(python.parentElement!.textContent).toBe("✓You have itRemove");
+    const go = screen.getByRole("button", { name: "Add to my skills: Go" });
+    expect(go.parentElement!.textContent).toBe("+Add to my skills");
+    go.focus();
+    fireEvent.click(go);
+    expect(document.activeElement).toBe(go);
+    expect(go.getAttribute("aria-label")).toBe("Remove Go from my skills");
+  });
+
+  it("says in which language the evidence is quoted, and does not guess", () => {
+    page(<JobDetail job={job} saved={[]} />);
+    expect(screen.getByText(/^Quoted from the ad, in English\./)).toBeTruthy();
+    expect(quotedFrom("sv")).toBe("Quoted from the ad, in Swedish.");
+    expect(quotedFrom(null)).toBe("Quoted from the ad.");
+    expect(quotedFrom("not a code")).toBe("Quoted from the ad.");
   });
 
   it("names the bar's blocks under the bar, in its order, not inside it", () => {

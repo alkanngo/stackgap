@@ -129,7 +129,7 @@ for (const way of ["the back link", "the back button"] as const) {
 }
 
 test("an ad shows its skills, evidence, source and original", async ({ page }) => {
-  // A stack without Java, so that the button starts unpressed.
+  // A stack without Java, so that there is a skill to add.
   await page.goto("/jobs?sort=newest&asks=java&skills=linux");
   await ready(page);
   const link = titles(page).first().getByRole("link");
@@ -144,14 +144,14 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   );
   await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
 
-  const java = page.getByRole("button", { name: /^(You have it|Add to my skills): Java$/ });
-  await expect(java).toHaveAttribute("aria-pressed", "false");
-  await java.click();
-  await expect(java).toHaveAttribute("aria-pressed", "true");
+  const add = page.getByRole("button", { name: "Add to my skills: Java", exact: true });
+  const remove = page.getByRole("button", { name: "Remove Java from my skills", exact: true });
+  await add.click();
+  await expect(remove).toBeFocused();
+  await expect(remove.locator("..")).toContainText("You have it");
   await page.getByRole("button", { name: "Undo skill change" }).click();
-  await expect(java).toHaveAttribute("aria-pressed", "false");
+  await expect(add).toBeVisible();
 });
-
 test("an unknown ad is a 404 with a way back", async ({ page }) => {
   const response = await page.goto("/jobs/greenhouse%3Ano-such-ad");
   expect(response?.status()).toBe(404);
@@ -174,7 +174,12 @@ test("on a phone rows take the full width and nothing runs past the screen", asy
   const list = (await page.getByTestId("job-list").boundingBox())!;
   expect(text.x + text.width).toBeGreaterThan(list.x + list.width * 0.75);
   await expect(row).toContainText(/\d+ of \d+ skills/);
-  await expect(row.locator("[data-block]").first()).toBeVisible();
+  const withBar = rows(page).filter({ has: page.locator("[data-bar]") });
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  await expect(withBar.first().locator("[data-block]").first()).toBeVisible();
+  await page.goto("/jobs");
+  await ready(page);
 
   await titles(page).first().getByRole("link").click();
   await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
@@ -361,6 +366,43 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   expect(faults).toEqual([]);
   await expect(bar).toHaveText("70%");
 });
+
+test("full matches have no bar, ads that miss something do", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  const full = rows(page).filter({ has: page.locator('[data-figure] data[data-value="100"]') });
+  await expect(full.first()).toContainText(/(\d+) of \1 skills/);
+  await expect(full.first().locator("[data-bar]")).toHaveCount(0);
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  const short = rows(page).filter({ hasText: "match, short of the line" });
+  await expect(short.first().locator("[data-bar]")).toHaveCount(1);
+});
+
+for (const [query, side] of [
+  ["sort=match", "over"],
+  ["sort=newest", "short"],
+] as const) {
+  test(`at 1440 an ad ${side} of the line has its match and bar by the title`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/jobs?${query}`);
+    await ready(page);
+    const row = rows(page)
+      .filter({ hasText: `match, ${side} ` })
+      .first();
+    await row.getByRole("heading", { level: 2 }).getByRole("link").click();
+    await expect(page.locator("[data-score]")).toBeVisible();
+    const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    const score = (await page.locator("[data-score]").boundingBox())!;
+    const bar = (await page.locator("[data-bar]").boundingBox())!;
+    // The figure begins beside or directly under the title, and the bar follows it closely.
+    expect(score.y - (title.y + title.height)).toBeLessThan(60);
+    expect(bar.y - (score.y + score.height)).toBeLessThan(110);
+    const line = (await page.locator("[data-bar] [data-rule]").boundingBox())!.x;
+    expect(score.x > line).toBe(side === "over");
+    await expect(page.getByText(/^Quoted from the ad(, in \w+)?\./)).toHaveCount(1);
+  });
+}
 
 for (const scheme of ["light", "dark"] as const) {
   test(`the list stays readable while it loads again, ${scheme}`, async ({ page }) => {

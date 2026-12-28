@@ -135,6 +135,15 @@ describe("queries", () => {
     ]);
     // Cursors carry the tie-break: a page boundary inside a tie loses nothing.
     expect(await walk(variables, 3)).toEqual(whole);
+
+    // Same match and same number of skills: the newer ad first, however old the other.
+    const skills = { react: "required", typescript: "preferred" } as const;
+    const old = await insertAd({ id: "tie-old", publishedAt: "2023-10-04T00:00:00Z", skills });
+    const fresh = await insertAd({ id: "tie-new", publishedAt: "2026-12-30T00:00:00Z", skills });
+    // The fixture's ads of this group have no date: they stay last, behind even a 2023 ad.
+    const two = (await walk(variables, 3)).slice(10, 22);
+    expect(two.slice(0, 2)).toEqual([fresh, old]);
+    await getSql()`delete from ads where id in (${old}, ${fresh})`;
   });
 
   test("an ad published between two pages does not shift the next page", async () => {
