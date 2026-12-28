@@ -46,8 +46,8 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
           <JobRowItem key={job.id} job={job} mine={mine} saved={initial} />
         ))}
       </ol>
-      <div className="split">
-        <div className="short-side py-6">
+      <div className="split max-sm:bg-surface">
+        <div className="short-side py-6 max-sm:pr-0">
           <SaveNote />
         </div>
       </div>

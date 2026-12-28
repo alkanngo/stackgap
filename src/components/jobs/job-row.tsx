@@ -34,10 +34,13 @@ export function JobRowItem({
   job,
   mine,
   saved,
+  copy = false,
 }: {
   job: JobRow;
   mine: ReadonlySet<string>;
   saved: JobRow[];
+  /** An ad higher up in the list has the same employer, title and skills. */
+  copy?: boolean;
 }) {
   const headingId = `job-${job.id}`;
   return (
@@ -76,6 +79,11 @@ export function JobRowItem({
               )}
               {job.closedAt && <span className="font-semibold text-ink"> · Removed ad</span>}
             </p>
+            {copy && (
+              <p className="text-sm font-semibold">
+                Same employer, title and skills as an ad above.
+              </p>
+            )}
             <SkillLine job={job} mine={mine} />
           </div>
           <div className="over-side flex flex-wrap content-start items-start gap-2 pt-3.5 pb-2.5 max-sm:block max-sm:p-0">

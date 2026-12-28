@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchBar, MatchFigure } from "./match-line";
-import { matchOf, placeOf } from "./model";
+import { copiesIn, matchOf, placeOf } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { SaveButton } from "./save-button";
 
@@ -104,6 +104,20 @@ describe("match and place", () => {
   });
 });
 
+describe("repeated ads", () => {
+  it("marks the later ads of one employer, title and skills, and no other", () => {
+    const list = [
+      job,
+      { ...job, id: "b" },
+      { ...job, id: "c", title: "Tester" },
+      { ...job, id: "d", skills: job.skills.slice(1) },
+      { ...job, id: "e", company: "Other" },
+      { ...job, id: "f", skills: [...job.skills].reverse() },
+    ];
+    expect([...copiesIn(list)]).toEqual(["b", "f"]);
+  });
+});
+
 describe("job page", () => {
   it("says that a removed ad is gone", () => {
     page(<JobDetail job={{ ...job, closedAt: "2026-12-21T00:00:00Z" }} saved={[]} />);
@@ -117,12 +131,29 @@ describe("job page", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
     page(<JobDetail job={job} saved={[]} />);
     expect(screen.getByText("short of the line")).toBeTruthy();
-    const go = screen.getByRole("button", { name: "I have it: Go" });
+    const go = screen.getByRole("button", { name: /^(You have it|Add to my skills): Go$/ });
     expect(go.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(go);
     await screen.findByText("over the line");
     fireEvent.click(screen.getByRole("button", { name: "Undo skill change" }));
     await screen.findByText("short of the line");
+  });
+
+  it("says on each button whether you have the skill", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
+    page(<JobDetail job={job} saved={[]} />);
+    const held = screen.getByRole("button", { name: "You have it: Python", pressed: true });
+    expect(held.textContent).toBe("✓You have it");
+    const missing = screen.getByRole("button", { name: "Add to my skills: Go", pressed: false });
+    expect(missing.textContent).toBe("+Add to my skills");
+  });
+
+  it("names the bar's blocks under the bar, in its order, not inside it", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
+    const { container } = page(<JobDetail job={job} saved={[]} />);
+    expect(container.querySelector("[data-bar]")!.textContent).toBe("70%");
+    const names = [...container.querySelectorAll("[data-legend] li")].map((li) => li.textContent);
+    expect(names).toEqual(["Go", "Python"]);
   });
 
   it("links the original ad without handing it a window", () => {

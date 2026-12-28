@@ -25,7 +25,8 @@ import {
 } from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
-import { SkillBar } from "./skill-bar";
+import { inBarOrder, SkillBar } from "./skill-bar";
+import { SkillLegend } from "./skill-legend";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
   language: string | null;
@@ -75,13 +76,13 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
 
   return (
     <main>
-      <div className="split">
+      <div className="split max-sm:bg-surface">
         <div className="short-side pt-2">
           <BackLink />
         </div>
       </div>
       {job.closedAt && (
-        <div className="split border-y border-ink" role="note">
+        <div className="split border-y border-ink max-sm:bg-surface" role="note">
           <p className="short-side py-3 text-sm font-semibold">
             This ad has been removed from {source}. It was last seen there on{" "}
             <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>.
@@ -144,9 +145,16 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               </div>
               <div className="split">
                 <div className="short-side pt-1 pb-3 text-sm text-ink-3">
+                  <div data-match className="text-ink">
+                    <SkillLegend
+                      skills={inBarOrder(job.skills, mine)}
+                      held={mine}
+                      over={match.over}
+                    />
+                  </div>
                   <p data-number-source="match rule">
-                    One block per skill, filled when you have it. A required skill is twice as wide
-                    as a preferred one, an unmarked one 1.5 times.
+                    One block per skill, in the order listed, filled when you have it. A required
+                    skill is twice as wide as a preferred one, an unmarked one 1.5 times.
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">
@@ -173,7 +181,11 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           const group = job.skills.filter((s) => s.requirement === requirement);
           if (group.length === 0) return null;
           return (
-            <section key={requirement} aria-labelledby={`req-${requirement}`} className="mt-4">
+            <section
+              key={requirement}
+              aria-labelledby={`req-${requirement}`}
+              className="pt-4 max-sm:bg-surface"
+            >
               <div className="split border-b border-ink">
                 <h2 id={`req-${requirement}`} className="wide short-side py-2 text-base font-bold">
                   {REQUIREMENT_HEADINGS[requirement]}
@@ -183,8 +195,8 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 {group.map((s) => {
                   const have = mine.has(s.slug);
                   return (
-                    <li key={s.slug} className="split border-b border-hairline">
-                      <div className="short-side py-3">
+                    <li key={s.slug} className="split border-b border-hairline max-sm:block">
+                      <div className="short-side py-3 max-sm:pr-0 max-sm:pb-2">
                         <h3 className="font-semibold">{s.name}</h3>
                         <blockquote
                           lang={job.language ?? undefined}
@@ -197,16 +209,20 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                             "Adding it takes this ad over the line."}
                         </p>
                       </div>
-                      <div data-match className="over-side flex items-start py-2">
+                      <div
+                        data-match
+                        className="over-side flex items-start py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
+                      >
                         <Button
-                          className={`needs-js px-2.5! whitespace-nowrap max-[359px]:gap-1! max-[359px]:px-1! max-[359px]:text-xs sm:px-3.5! ${have ? "border-ink! bg-raised" : ""}`}
+                          className={`needs-js whitespace-nowrap ${have ? "border-ink! bg-raised" : ""}`}
                           aria-pressed={have}
-                          aria-label={`I have it: ${s.name}`}
+                          aria-label={`${have ? "You have it" : "Add to my skills"}: ${s.name}`}
                           onClick={() =>
                             dispatch(simulatorActions[have ? "remove" : "add"](s.slug))
                           }
                         >
-                          <span aria-hidden="true">{have ? "✓" : "+"}</span>I have it
+                          <span aria-hidden="true">{have ? "✓" : "+"}</span>
+                          {have ? "You have it" : "Add to my skills"}
                         </Button>
                       </div>
                     </li>
@@ -217,7 +233,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           );
         })}
         {job.skills.length > 0 && (
-          <div className="split needs-js">
+          <div className="split needs-js max-sm:bg-surface">
             <div className="short-side flex flex-wrap items-center gap-3 py-3 text-sm text-ink-3">
               <p>Quoted lines are from the ad, with contact details removed.</p>
               {canUndo && (
@@ -228,7 +244,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         )}
       </article>
 
-      <section aria-labelledby="about-heading" className="mt-8">
+      <section aria-labelledby="about-heading" className="pt-8 max-sm:bg-surface">
         <div className="split border-b border-ink">
           <h2 id="about-heading" className="wide short-side py-2 text-base font-bold">
             About this ad

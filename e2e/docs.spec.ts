@@ -57,6 +57,17 @@ test("methods explains the rule with a real ad and shows each query", async ({ p
   const example = page.getByTestId("worked-example");
   await expect(example).toContainText("short of the line");
   await expect(example).toContainText("over the line");
+  // The blocks carry no text for the line to strike through; their names are listed below.
+  await expect(example.locator("figure [data-legend]")).toHaveCount(2);
+  const struck = await example.locator("figure").evaluateAll((figures) =>
+    figures.flatMap((figure) => {
+      const rule = figure.querySelector("div[aria-hidden] > .absolute")!.getBoundingClientRect();
+      return [...figure.querySelectorAll("[data-legend] li")]
+        .filter((li) => li.getBoundingClientRect().right > rule.x)
+        .map((li) => li.textContent);
+    }),
+  );
+  expect(struck).toEqual([]);
   const [before, after] = await example
     .locator('[data-metric="job.match"]')
     .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-value"))));
