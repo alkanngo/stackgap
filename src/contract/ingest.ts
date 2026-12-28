@@ -68,6 +68,8 @@ export type ExtractedSkill = z.infer<typeof extractedSkillSchema>;
 export interface ExtractorInput {
   title: string;
   text: string;
+  /** Employer name: its own products count only inside a requirement section. */
+  company?: string | null;
 }
 /** Pure and deterministic; at most one entry per slug, and only taxonomy slugs. */
 export type Extractor = (input: ExtractorInput) => ExtractedSkill[];
