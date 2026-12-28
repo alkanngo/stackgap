@@ -15,7 +15,7 @@ import { RULES, type Mention } from "./rules";
 import { headingOf, requirementOf, type Section } from "./sections";
 
 /** Bump whenever the same input can give a different result. */
-export const EXTRACTOR_VERSION = 1;
+export const EXTRACTOR_VERSION = 2;
 
 export interface ExtractInput extends ExtractorInput {
   language?: string | null;
@@ -286,6 +286,12 @@ export function snippetOf(sentence: string, at: number, length: number): string 
 const OTHER_COMPANIES =
   /(?<![\p{L}])(?:customers?,? (?:including|such as|like)|(?:companies|brands|organi[sz]ations|teams) (?:like|such as)|trusted by|backed by|(?:leading )?investors|bland (?:våra )?kunder|kunder som)(?![\p{L}])/iu;
 
+function inUrl(text: string, start: number, end: number): boolean {
+  let from = start;
+  while (from > 0 && !/\s/.test(text[from - 1]!)) from--;
+  return /^\(?(?:https?:\/\/|www\.)/i.test(text.slice(from, end));
+}
+
 const RANK: Record<Requirement, number> = { required: 2, preferred: 1, unknown: 0 };
 
 export function extract(input: ExtractInput): ExtractedSkill[] {
@@ -311,6 +317,8 @@ export function extract(input: ExtractInput): ExtractedSkill[] {
     if (sentence.contact) continue;
     const section: Section = inTitle ? "other" : sentence.section;
     const requirement = requirementOf(raw, hit.start - sentence.start, section);
+    // A file extension or path segment in a link is not a skill.
+    if (inUrl(text, hit.start, hit.end)) continue;
     // Customer and investor lists name companies, not the stack.
     if (OTHER_COMPANIES.test(raw)) continue;
     const employer =

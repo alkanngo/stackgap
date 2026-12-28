@@ -1,0 +1,86 @@
+/** Checks on what is actually stored. Reports where a problem is, never the matched value. */
+import type postgres from "postgres";
+import { findContacts } from "./scrub";
+
+/**
+ * Deliberately blunter than the scrubber and written apart from it, so that a gap in one shows up
+ * in the other: any address, any spelled-out "(at)", any Swedish or +prefixed number.
+ */
+const BLUNT: readonly RegExp[] = [
+  /[\p{L}\p{N}._%+-]@[\p{L}\p{N}-]+\.\p{L}{2,}/u,
+  /[\p{L}\p{N}]\s?[([{]\s?(?:at|snabel-?a)\s?[)\]}]\s?[\p{L}\p{N}]/iu,
+  /(?<![\p{L}\p{N}_/=.-])(?:\+\s?\d{1,3}|0(?:7\d|8|[1-9]\d{1,2}))(?:[ .()–-]{0,3}\d){6,11}(?![\p{L}\p{N}_-])/u,
+];
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+export function hasContact(value: string): boolean {
+  const text = value.replace(UUID, " ");
+  return findContacts(text).length > 0 || BLUNT.some((re) => re.test(text));
+}
+
+/** Every string inside a JSON value, keys included. */
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, inner]) => [key, ...strings(inner)]);
+}
+
+export interface Scan {
+  columns: number;
+  values: number;
+  /** `table.column` to the number of values holding contact details. */
+  violations: Record<string, number>;
+}
+
+/** Reads every text and JSON column of every table in the public schema. */
+export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
+  const columns = await sql<{ table: string; column: string }[]>`
+    select c.table_name as table, c.column_name as column
+    from information_schema.columns c
+    join information_schema.tables t using (table_schema, table_name)
+    where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+      and c.data_type in ('text', 'character varying', 'character', 'json', 'jsonb', 'ARRAY')
+    order by 1, 2`;
+  const scan: Scan = { columns: columns.length, values: 0, violations: {} };
+  for (const { table, column } of columns) {
+    const query = sql<{ value: unknown }[]>`
+      select ${sql(column)} as value from ${sql(table)} where ${sql(column)} is not null`;
+    await query.cursor(1000, (rows) => {
+      for (const { value } of rows) {
+        scan.values++;
+        if (strings(value).some(hasContact)) {
+          const key = `${table}.${column}`;
+          scan.violations[key] = (scan.violations[key] ?? 0) + 1;
+        }
+      }
+    });
+  }
+  return scan;
+}
+
+export async function duplicates(sql: postgres.Sql) {
+  const [row] = await sql<{ external: number; id: number }[]>`
+    select
+      (select count(*)::int from (
+        select 1 from ads group by source, external_id having count(*) > 1) d) as external,
+      (select count(*)::int from (select 1 from ads group by id having count(*) > 1) d) as id`;
+  return row!;
+}
+
+export async function liveBySource(sql: postgres.Sql) {
+  return sql<{ source: string; live: number; closed: number; boards: number }[]>`
+    select source::text,
+      (count(*) filter (where closed_at is null))::int as live,
+      (count(*) filter (where closed_at is not null))::int as closed,
+      (count(distinct board) filter (where closed_at is null))::int as boards
+    from ads group by 1 order by 1`;
+}
+
+/** Boards whose most recent run failed. */
+export async function failedBoards(sql: postgres.Sql) {
+  return sql<{ source: string; board: string }[]>`
+    select source::text, board from (
+      select distinct on (source, board) source, board, status from ingest_runs
+      order by source, board, started_at desc, id desc) latest
+    where status = 'failed'`;
+}

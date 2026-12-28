@@ -1,0 +1,323 @@
+/* eslint-disable */
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type JobFilter = {
+  /** ISO 3166-1 alpha-2. */
+  country?: string | null | undefined;
+  /** Whole percent, 0 to 100. Unscored ads never pass. */
+  minMatch?: number | null | undefined;
+  /** True: only over the line. False: only scored ads short of it. */
+  over?: boolean | null | undefined;
+  q?: string | null | undefined;
+  /** Skill slugs; an ad must ask for all of them. */
+  skills?: Array<string> | null | undefined;
+  sources?: Array<Source> | null | undefined;
+  workplace?: Array<Workplace> | null | undefined;
+};
+
+export type JobSort =
+  | 'MATCH'
+  | 'NEWEST';
+
+export type Requirement =
+  | 'PREFERRED'
+  | 'REQUIRED'
+  | 'UNKNOWN';
+
+export type SkillCategory =
+  | 'AI_ML'
+  | 'BACKEND'
+  | 'CLOUD'
+  | 'DATA'
+  | 'DATABASES'
+  | 'DEVOPS'
+  | 'FRONTEND'
+  | 'LANGUAGES'
+  | 'MOBILE'
+  | 'SECURITY'
+  | 'TESTING'
+  | 'TOOLS';
+
+export type Source =
+  | 'ASHBY'
+  | 'GREENHOUSE'
+  | 'PLATSBANKEN';
+
+export type TrendStatus =
+  | 'GAP'
+  | 'OK'
+  | 'PARTIAL';
+
+export type Workplace =
+  | 'HYBRID'
+  | 'ONSITE'
+  | 'REMOTE'
+  | 'UNKNOWN';
+
+export type StatsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type StatsQuery = { stats: { liveAds: number, scorableAds: number, companies: number, dataDate: string | null, bySource: Array<{ source: Source, ads: number }> } };
+
+export type SkillsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type SkillsQuery = { skills: Array<{ slug: string, name: string, category: SkillCategory, ads: number }> };
+
+export type JobsQueryVariables = Exact<{
+  filter?: JobFilter | null | undefined;
+  sort: JobSort;
+  mySkills?: Array<string> | string | null | undefined;
+  first: number;
+  after?: string | null | undefined;
+}>;
+
+
+export type JobsQuery = { jobs: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { ' $fragmentRefs'?: { 'JobCardFragment': JobCardFragment } } }> } };
+
+export type JobCardFragment = { id: string, source: Source, title: string, company: string, city: string | null, country: string | null, workplace: Workplace, url: string, publishedAt: string | null, closedAt: string | null, saved: boolean, skills: Array<{ slug: string, name: string, requirement: Requirement }> } & { ' $fragmentName'?: 'JobCardFragment' };
+
+export type JobQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type JobQuery = { job: (
+    { region: string | null, language: string | null, firstSeenAt: string, lastSeenAt: string, skills: Array<{ slug: string, category: SkillCategory, snippet: string }> }
+    & { ' $fragmentRefs'?: { 'JobCardFragment': JobCardFragment } }
+  ) | null };
+
+export type SavedJobsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type SavedJobsQuery = { savedJobs: Array<{ ' $fragmentRefs'?: { 'JobCardFragment': JobCardFragment } }> };
+
+export type TrendsQueryVariables = Exact<{
+  skills: Array<string> | string;
+  from?: string | null | undefined;
+  to?: string | null | undefined;
+}>;
+
+
+export type TrendsQuery = { trends: Array<{ slug: string, name: string, points: Array<{ month: string, status: TrendStatus, ads: number | null, totalAds: number | null, share: number | null }> }> };
+
+export type SaveJobMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type SaveJobMutation = { saveJob: { id: string, saved: boolean } };
+
+export type UnsaveJobMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type UnsaveJobMutation = { unsaveJob: { id: string, saved: boolean } };
+
+export type CreateReportMutationVariables = Exact<{
+  skills: Array<string> | string;
+}>;
+
+
+export type CreateReportMutation = { createReport: { id: string } };
+
+export class TypedDocumentString<TResult, TVariables>
+  extends String
+  implements DocumentTypeDecoration<TResult, TVariables>
+{
+  __apiType?: NonNullable<DocumentTypeDecoration<TResult, TVariables>['__apiType']>;
+  private value: string;
+  public __meta__?: Record<string, any> | undefined;
+
+  constructor(value: string, __meta__?: Record<string, any> | undefined) {
+    super(value);
+    this.value = value;
+    this.__meta__ = __meta__;
+  }
+
+  override toString(): string & DocumentTypeDecoration<TResult, TVariables> {
+    return this.value;
+  }
+}
+export const JobCardFragmentDoc = new TypedDocumentString(`
+    fragment JobCard on Job {
+  id
+  source
+  title
+  company
+  city
+  country
+  workplace
+  url
+  publishedAt
+  closedAt
+  saved
+  skills {
+    slug
+    name
+    requirement
+  }
+}
+    `, {"fragmentName":"JobCard"}) as unknown as TypedDocumentString<JobCardFragment, unknown>;
+export const StatsDocument = new TypedDocumentString(`
+    query Stats {
+  stats {
+    liveAds
+    scorableAds
+    companies
+    dataDate
+    bySource {
+      source
+      ads
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<StatsQuery, StatsQueryVariables>;
+export const SkillsDocument = new TypedDocumentString(`
+    query Skills {
+  skills {
+    slug
+    name
+    category
+    ads
+  }
+}
+    `) as unknown as TypedDocumentString<SkillsQuery, SkillsQueryVariables>;
+export const JobsDocument = new TypedDocumentString(`
+    query Jobs($filter: JobFilter, $sort: JobSort!, $mySkills: [String!], $first: Int!, $after: String) {
+  jobs(
+    filter: $filter
+    sort: $sort
+    mySkills: $mySkills
+    first: $first
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        ...JobCard
+      }
+    }
+  }
+}
+    fragment JobCard on Job {
+  id
+  source
+  title
+  company
+  city
+  country
+  workplace
+  url
+  publishedAt
+  closedAt
+  saved
+  skills {
+    slug
+    name
+    requirement
+  }
+}`) as unknown as TypedDocumentString<JobsQuery, JobsQueryVariables>;
+export const JobDocument = new TypedDocumentString(`
+    query Job($id: ID!) {
+  job(id: $id) {
+    ...JobCard
+    region
+    language
+    firstSeenAt
+    lastSeenAt
+    skills {
+      slug
+      category
+      snippet
+    }
+  }
+}
+    fragment JobCard on Job {
+  id
+  source
+  title
+  company
+  city
+  country
+  workplace
+  url
+  publishedAt
+  closedAt
+  saved
+  skills {
+    slug
+    name
+    requirement
+  }
+}`) as unknown as TypedDocumentString<JobQuery, JobQueryVariables>;
+export const SavedJobsDocument = new TypedDocumentString(`
+    query SavedJobs {
+  savedJobs {
+    ...JobCard
+  }
+}
+    fragment JobCard on Job {
+  id
+  source
+  title
+  company
+  city
+  country
+  workplace
+  url
+  publishedAt
+  closedAt
+  saved
+  skills {
+    slug
+    name
+    requirement
+  }
+}`) as unknown as TypedDocumentString<SavedJobsQuery, SavedJobsQueryVariables>;
+export const TrendsDocument = new TypedDocumentString(`
+    query Trends($skills: [String!]!, $from: String, $to: String) {
+  trends(skills: $skills, from: $from, to: $to) {
+    slug
+    name
+    points {
+      month
+      status
+      ads
+      totalAds
+      share
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<TrendsQuery, TrendsQueryVariables>;
+export const SaveJobDocument = new TypedDocumentString(`
+    mutation SaveJob($id: ID!) {
+  saveJob(id: $id) {
+    id
+    saved
+  }
+}
+    `) as unknown as TypedDocumentString<SaveJobMutation, SaveJobMutationVariables>;
+export const UnsaveJobDocument = new TypedDocumentString(`
+    mutation UnsaveJob($id: ID!) {
+  unsaveJob(id: $id) {
+    id
+    saved
+  }
+}
+    `) as unknown as TypedDocumentString<UnsaveJobMutation, UnsaveJobMutationVariables>;
+export const CreateReportDocument = new TypedDocumentString(`
+    mutation CreateReport($skills: [String!]!) {
+  createReport(skills: $skills) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<CreateReportMutation, CreateReportMutationVariables>;

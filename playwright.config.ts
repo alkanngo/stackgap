@@ -21,7 +21,8 @@ export default defineConfig({
   // Runs the production build: `npm run build` first.
   webServer: {
     command: "npm start",
-    env: { PORT: String(port) },
+    // e2e/fixtures.ts gives each test its own x-forwarded-for, so rate limits do not add up.
+    env: { PORT: String(port), TRUST_PROXY: "1" },
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60_000,

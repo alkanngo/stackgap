@@ -70,6 +70,8 @@ describe("extractor", () => {
     "Contact Julia or Ruby at the front desk.",
     "We spark joy and bootstrap a new office.",
     "Visit example.net for more.",
+    "Read https://example.org/jobs/index.html today.",
+    "Family health support through Maven.",
     "You need a category C/CE licence.",
     "Customers, including Salesforce, rely on us.",
     "We are backed by leading investors such as Vercel.",
