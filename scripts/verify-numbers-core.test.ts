@@ -48,4 +48,11 @@ describe("mismatch", () => {
     expect(mismatch(null, 1, "1")).toBe("no data-value");
     expect(mismatch("1", null, "1")).toBe("the query returns no value");
   });
+
+  test("compares a shown percentage with a whole percent or a fraction", () => {
+    expect(mismatch("74", 74, "74 %")).toBeNull();
+    expect(mismatch("0.1234", 0.1234, "12.3%")).toBeNull();
+    expect(mismatch("74", 74, "80 %")).toMatch("shows");
+    expect(mismatch("0.1234", 0.1234, "13.3 %")).toMatch("shows");
+  });
 });

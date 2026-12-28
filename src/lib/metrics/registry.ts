@@ -1,9 +1,13 @@
 /**
  * Every number shown in the UI has an entry here; /methods lists them with their SQL. Each query
- * returns one row with one column, `value`. Numbers that do not come from the database name the
- * committed file they are read from instead.
+ * returns at most one row with one column, `value`. Numbers that do not come from the database
+ * name the committed file they are read from instead.
+ *
+ * The match SQL is written from SPEC section 2 on its own, not shared with src/lib/match or the
+ * job list, so that it is an independent check of both. A test holds them together.
  */
-import { MIN_SKILLS_FOR_SCORE, type MetricDefinition } from "@/contract";
+import { MIN_SKILLS_FOR_SCORE, type MetricDefinition } from "../../contract";
+import { PARAMETERISED } from "./parameterised";
 
 export type SqlMetric = MetricDefinition & { kind: "sql" };
 export type FileMetric = MetricDefinition & { kind: "file"; file: string; key: string };
@@ -47,6 +51,15 @@ export const METRICS: readonly Metric[] = [
 from ads a
 where a.closed_at is null
   and (select count(*) from ad_skills k where k.ad_id = a.id) >= ${MIN_SKILLS_FOR_SCORE}`,
+  ),
+  fromSql(
+    "ads.unscored",
+    "Ads without a score",
+    `Live ads that name fewer than ${MIN_SKILLS_FOR_SCORE} tracked skills.`,
+    `select count(*)::int as value
+from ads a
+where a.closed_at is null
+  and (select count(*) from ad_skills k where k.ad_id = a.id) < ${MIN_SKILLS_FOR_SCORE}`,
   ),
   fromSql(
     "companies.live",
@@ -100,4 +113,5 @@ where status in ('ok', 'partial')`,
     "recall",
     "Share of the labelled sample's skills that the extractor found.",
   ),
+  ...PARAMETERISED,
 ];

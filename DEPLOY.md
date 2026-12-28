@@ -6,7 +6,7 @@ Nothing is deployed. These are the steps for the owner, who also chooses the hos
 
 - A host for a Next.js app on Node 22.22 or newer: any Node server or container host, or Vercel.
 - Managed PostgreSQL 16 with the `pg_trgm` extension available. Use a direct or session mode
-  connection string: the app uses prepared statements, which some transaction mode poolers reject.
+  connection string, or set `DB_PREPARE=false` for the app behind a transaction mode pooler.
 - Outbound HTTPS from wherever the ingest runs to `jobsearch.api.jobtechdev.se`,
   `boards-api.greenhouse.io` and `api.ashbyhq.com`.
 

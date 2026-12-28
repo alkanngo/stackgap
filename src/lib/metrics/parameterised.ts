@@ -1,0 +1,297 @@
+/**
+ * Metrics that depend on something: a skill, a stack, a filter, an ad, a month or a report.
+ * `$1`, `$2`, ... are the keys of `params`, in order (see ./bind.ts). Scripts import this file
+ * without the `@/` alias, hence the relative path.
+ */
+import { z } from "zod";
+import { monthSchema, skillSlugSchema, sourceSchema, workplaceSchema } from "../../contract";
+import type { SqlMetric } from "./registry";
+
+const skill = skillSlugSchema;
+/** A stack: the skills someone says they have. May be empty. */
+const stack = z.array(skillSlugSchema).max(500);
+const id = z.string().min(1).max(200);
+/** An optional filter list; an empty one is no filter. */
+const filterList = <T extends z.ZodType>(item: T) =>
+  z
+    .array(item)
+    .max(500)
+    .nullish()
+    .transform((v) => (v?.length ? v : null));
+
+function metric(
+  metricId: string,
+  label: string,
+  description: string,
+  params: z.ZodObject,
+  sql: string,
+): SqlMetric {
+  return { kind: "sql", id: metricId, label, description, params, sql };
+}
+
+/** SPEC section 2 in half-weights: required 4, unknown 3, preferred 2. */
+const WEIGHT = "case k.requirement when 'required' then 4 when 'unknown' then 3 else 2 end";
+
+/** Every live ad with a score (2 skills or more): what it asks (`total`) and what `$1` has. */
+const SCORED = `with scored as (
+  select a.id,
+    sum(${WEIGHT}) as total,
+    coalesce(sum(${WEIGHT}) filter (where k.skill_slug = any($1::text::text[])), 0) as have
+  from ads a
+  join ad_skills k on k.ad_id = a.id
+  where a.closed_at is null
+  group by a.id
+  having count(*) >= 2
+)`;
+
+/** A whole percent, rounded down: 70 or more exactly when the ad is over the line. */
+const PERCENT = "(100 * have / total)";
+
+const REPORT = (path: string) =>
+  `select (payload #>> ${path})::int as value from reports where id = $1::text`;
+
+export const PARAMETERISED: readonly SqlMetric[] = [
+  metric(
+    "skill.ads",
+    "Ads asking for a skill",
+    "Live ads that ask for the skill.",
+    z.object({ skill }),
+    `select count(*)::int as value
+from ad_skills k
+join ads a on a.id = k.ad_id
+where a.closed_at is null and k.skill_slug = $1::text`,
+  ),
+  metric(
+    "stack.over",
+    "Ads over the line",
+    "Scored live ads where the stack covers at least 70 % of the weight.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select count(*)::int as value from scored where 10 * have >= 7 * total`,
+  ),
+  metric(
+    "stack.short",
+    "Ads short of the line",
+    "Scored live ads where the stack covers less than 70 % of the weight.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select count(*)::int as value from scored where 10 * have < 7 * total`,
+  ),
+  metric(
+    "stack.moved",
+    "Ads one more skill moves over the line",
+    "Scored live ads that are short of the line with the stack and over it with the skill added.",
+    z.object({ skills: stack, skill }),
+    `${SCORED},
+added as (
+  select k.ad_id, ${WEIGHT} as weight
+  from ad_skills k
+  where k.skill_slug = $2::text and not k.skill_slug = any($1::text::text[])
+)
+select count(*)::int as value
+from scored s
+join added x on x.ad_id = s.id
+where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
+  ),
+  metric(
+    "stack.match.median",
+    "Median match",
+    "Median over scored live ads of the match in whole percent (rounded down), rounded down.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select floor(percentile_cont(0.5) within group (order by ${PERCENT}))::int as value
+from scored`,
+  ),
+  metric(
+    "stack.match.average",
+    "Average match",
+    "Mean over scored live ads of the match in whole percent (rounded down), rounded down.",
+    z.object({ skills: stack }),
+    `${SCORED}
+select floor(sum(${PERCENT}) / count(*))::int as value from scored having count(*) > 0`,
+  ),
+  metric(
+    "job.match",
+    "Match of one ad",
+    "Share of the ad's skill weight that the stack covers, in whole percent, rounded down. " +
+      "No value when the ad has fewer than 2 skills.",
+    z.object({ id, skills: stack }),
+    `select (100 * coalesce(sum(${WEIGHT}) filter (where k.skill_slug = any($2::text::text[])), 0)
+  / sum(${WEIGHT}))::int as value
+from ad_skills k
+where k.ad_id = $1::text
+having count(*) >= 2`,
+  ),
+  metric(
+    "job.skills",
+    "Skills in one ad",
+    "Tracked skills the ad names.",
+    z.object({ id }),
+    "select count(*)::int as value from ad_skills where ad_id = $1::text",
+  ),
+  metric(
+    "jobs.count",
+    "Jobs matching the filters",
+    "Live ads that pass every filter. minMatch and over apply to scored ads only.",
+    z.object({
+      q: z
+        .string()
+        .max(100)
+        .nullish()
+        .transform((v) => v?.trim() || null),
+      sources: filterList(sourceSchema),
+      workplace: filterList(workplaceSchema),
+      skills: filterList(skillSlugSchema),
+      country: z
+        .string()
+        .regex(/^[A-Za-z]{2}$/)
+        .nullish(),
+      minMatch: z.number().int().min(0).max(100).nullish(),
+      over: z.boolean().nullish(),
+      mySkills: stack.nullish().transform((v) => v ?? []),
+    }),
+    `with filtered as (
+  select a.id,
+    count(k.skill_slug) as n,
+    coalesce(sum(${WEIGHT}), 0) as total,
+    coalesce(sum(${WEIGHT}) filter (where k.skill_slug = any($8::text::text[])), 0) as have
+  from ads a
+  left join ad_skills k on k.ad_id = a.id
+  where a.closed_at is null
+    and ($1::text is null
+      or strpos(lower(a.title), lower($1::text)) > 0
+      or strpos(lower(a.company), lower($1::text)) > 0)
+    and ($2::text is null or a.source::text = any($2::text::text[]))
+    and ($3::text is null or a.workplace::text = any($3::text::text[]))
+    and ($4::text is null or not exists (
+      select 1 from unnest($4::text::text[]) as wanted(slug)
+      where not exists (
+        select 1 from ad_skills w where w.ad_id = a.id and w.skill_slug = wanted.slug)))
+    and ($5::text is null or upper(a.country) = upper($5::text))
+  group by a.id
+)
+select count(*)::int as value
+from filtered
+where ($6::int is null or (n >= 2 and 100 * have >= $6::int * total))
+  and ($7::boolean is null or (n >= 2 and (10 * have >= 7 * total) = $7::boolean))`,
+  ),
+  metric(
+    "trend.month.ads",
+    "Ads asking for a skill in a month",
+    "Historical ads of the month that ask for the skill. No value for a gap.",
+    z.object({ skill, month: monthSchema }),
+    `select coalesce(m.ads, 0)::int as value
+from trend_totals t
+left join trend_months m on m.month = t.month and m.skill_slug = $1::text
+where t.month = $2::text and t.status <> 'gap'`,
+  ),
+  metric(
+    "trend.month.total",
+    "Historical ads in a month",
+    "All historical ads published in the month. No value for a gap.",
+    z.object({ month: monthSchema }),
+    "select total_ads as value from trend_totals where month = $1::text and status <> 'gap'",
+  ),
+  metric(
+    "trend.month.share",
+    "Share of a month's ads",
+    "Ads asking for the skill divided by all ads of the month, 0 to 1. No value for a gap.",
+    z.object({ skill, month: monthSchema }),
+    `select coalesce(m.ads, 0)::float8 / t.total_ads as value
+from trend_totals t
+left join trend_months m on m.month = t.month and m.skill_slug = $1::text
+where t.month = $2::text and t.status <> 'gap' and t.total_ads > 0`,
+  ),
+  ...(["first", "last"] as const).map((end) =>
+    metric(
+      `trend.period.${end}`,
+      `Share in the ${end} month of a period`,
+      `Share in the ${end} month between from and to (inclusive) that is not a gap, 0 to 1.`,
+      z.object({ skill, from: monthSchema, to: monthSchema }),
+      `select coalesce(m.ads, 0)::float8 / t.total_ads as value
+from trend_totals t
+left join trend_months m on m.month = t.month and m.skill_slug = $1::text
+where t.month between $2::text and $3::text and t.status <> 'gap' and t.total_ads > 0
+order by t.month ${end === "first" ? "asc" : "desc"}
+limit 1`,
+    ),
+  ),
+  metric(
+    "boards.live.source",
+    "Job boards of a provider",
+    "Boards of the provider with at least one live ad.",
+    z.object({ source: sourceSchema }),
+    `select count(distinct board)::int as value
+from ads
+where closed_at is null and source::text = $1::text`,
+  ),
+  metric(
+    "ads.live.country",
+    "Live ads in a country",
+    "Live ads with this ISO 3166-1 alpha-2 country.",
+    z.object({ country: z.string().regex(/^[A-Za-z]{2}$/) }),
+    `select count(*)::int as value
+from ads
+where closed_at is null and upper(country) = upper($1::text)`,
+  ),
+  metric(
+    "ads.live.workplace",
+    "Live ads by workplace",
+    "Live ads that are onsite, hybrid, remote or unknown.",
+    z.object({ workplace: workplaceSchema }),
+    "select count(*)::int as value from ads where closed_at is null and workplace::text = $1::text",
+  ),
+  metric(
+    "ingest.last.source",
+    "Last ingest of a source",
+    "When the newest successful or partly successful ingest of the source finished.",
+    z.object({ source: sourceSchema }),
+    `select to_char(max(finished_at) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as value
+from ingest_runs
+where status in ('ok', 'partial') and source::text = $1::text`,
+  ),
+  metric(
+    "report.count",
+    "A report's ad counts",
+    "Scored, unscored, over or short, as frozen in the report.",
+    z.object({ id, count: z.enum(["scored", "unscored", "over", "short"]) }),
+    REPORT("array['counts', $2::text]"),
+  ),
+  metric(
+    "report.live",
+    "Live ads in a report",
+    "Live ads when the report was made.",
+    z.object({ id }),
+    REPORT("'{totals,liveAds}'"),
+  ),
+  metric(
+    "report.source",
+    "Ads of a source in a report",
+    "Live ads from the source when the report was made.",
+    z.object({ id, source: sourceSchema }),
+    REPORT("array['totals', 'bySource', $2::text]"),
+  ),
+  metric(
+    "report.skill.ads",
+    "Ads asking for a skill in a report",
+    "Live ads asking for one of the report's skills when it was made.",
+    z.object({ id, skill }),
+    `select (entry ->> 'ads')::int as value
+from reports, jsonb_array_elements(payload -> 'skills') as entry
+where reports.id = $1::text and entry ->> 'slug' = $2::text`,
+  ),
+  metric(
+    "report.histogram",
+    "A bar of a report's histogram",
+    "Scored ads in one 10 % band of match, bucket 0 to 9, as frozen in the report.",
+    z.object({ id, bucket: z.number().int().min(0).max(9) }),
+    REPORT("array['histogram', $2::text]"),
+  ),
+  metric(
+    "report.moved",
+    "Ads moved by a report's next best skill",
+    "Ads the next best skill would have moved over the line, as frozen in the report.",
+    z.object({ id }),
+    REPORT("'{nextBest,adsMoved}'"),
+  ),
+];

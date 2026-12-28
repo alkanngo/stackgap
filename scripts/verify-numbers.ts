@@ -1,13 +1,14 @@
 /**
  * Loads every page of a running production build and checks each rendered number:
- * - `[data-metric]` elements must equal their query in src/lib/metrics/registry.ts, run here
- *   through this script's own connection;
+ * - `[data-metric]` elements must equal their query in src/lib/metrics/registry.ts, with the
+ *   parameters in `data-metric-params` (JSON), run here through this script's own connection;
  * - other digits in <main> must sit in an element that names its source, or match the
  *   allow-list in verify-numbers-core.ts.
  */
 import { readFile } from "node:fs/promises";
 import { chromium, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { bindParams, type MetricParams } from "../src/lib/metrics/bind";
 import { METRICS, type Metric } from "../src/lib/metrics/registry";
 import { EXEMPT_SELECTOR, mismatch, strayNumbers, type QueryValue } from "./verify-numbers-core";
 import { BASE_URL, pagePaths } from "./verify-pages";
@@ -16,12 +17,13 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 
-async function query(metric: Metric): Promise<QueryValue> {
+async function query(metric: Metric, params: MetricParams): Promise<QueryValue> {
+  const values = bindParams(metric, params);
   if (metric.kind === "file") {
     const file = await readFile(metric.file, "utf8").catch(() => null);
     return file === null ? null : (JSON.parse(file) as Record<string, number>)[metric.key];
   }
-  const [row] = await sql.unsafe<{ value: QueryValue }[]>(metric.sql);
+  const [row] = await sql.unsafe<{ value: QueryValue }[]>(metric.sql, values);
   return row?.value;
 }
 
@@ -29,6 +31,7 @@ function collect(page: Page) {
   return page.evaluate((exempt) => {
     const metrics = [...document.querySelectorAll("[data-metric]")].map((el) => ({
       id: el.getAttribute("data-metric") ?? "",
+      params: el.getAttribute("data-metric-params"),
       value: el.getAttribute("data-value"),
       text: el.textContent ?? "",
     }));
@@ -68,9 +71,19 @@ try {
         failures.push(`${name}: unknown metric "${found.id}"`);
         continue;
       }
-      if (!cache.has(metric.id)) cache.set(metric.id, await query(metric));
-      const why = mismatch(found.value, cache.get(metric.id), found.text);
-      if (why) failures.push(`${name}: ${found.id}: ${why}`);
+      const key = `${metric.id} ${found.params ?? ""}`;
+      if (!cache.has(key)) {
+        try {
+          const params = JSON.parse(found.params ?? "{}") as MetricParams;
+          cache.set(key, await query(metric, params));
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          failures.push(`${name}: ${key}: ${reason}`);
+          continue;
+        }
+      }
+      const why = mismatch(found.value, cache.get(key), found.text);
+      if (why) failures.push(`${name}: ${key}: ${why}`);
       else checked += 1;
     }
     let stray = 0;

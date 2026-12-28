@@ -71,5 +71,15 @@ export function mismatch(rendered: string | null, expected: QueryValue, text: st
       return `shows "${shown}" but data-value is ${rendered}`;
     }
   }
+  // A percentage on screen is the value itself, or the value as a fraction of one.
+  const percent = /^(\d+(?:\.(\d+))?)\s?%$/.exec(shown);
+  if (percent) {
+    const [, number, decimals = ""] = percent;
+    const step = 10 ** -decimals.length;
+    const near = (value: number) => Math.abs(Number(number) - value) < step;
+    if (!near(Number(rendered)) && !near(100 * Number(rendered))) {
+      return `shows "${shown}" but data-value is ${rendered}`;
+    }
+  }
   return null;
 }

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getSql } from "@/db/client";
+import { bindParams, type MetricParams } from "./bind";
 import { METRICS, QUALITY_FILE, type Metric } from "./registry";
 
 /** Null when there is nothing to show (no ingest yet, no evaluation file): never a made-up value. */
@@ -24,13 +25,15 @@ async function fromFile(key: string): Promise<MetricValue> {
   return typeof value === "number" || typeof value === "string" ? value : null;
 }
 
-export async function runMetric(id: string): Promise<MetricValue> {
+export async function runMetric(id: string, params?: MetricParams): Promise<MetricValue> {
   const metric = getMetric(id);
+  const values = bindParams(metric, params);
   if (metric.kind === "file") return fromFile(metric.key);
-  const [row] = await getSql().unsafe<{ value: MetricValue }[]>(metric.sql);
+  const [row] = await getSql().unsafe<{ value: MetricValue }[]>(metric.sql, values);
   return row?.value ?? null;
 }
 
+/** Several metrics without parameters at once. */
 export async function runMetrics<const Id extends string>(
   ids: readonly Id[],
 ): Promise<Record<Id, MetricValue>> {
