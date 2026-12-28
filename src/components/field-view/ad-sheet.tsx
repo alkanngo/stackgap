@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Button } from "@/components/button";
 import { MatchBar } from "@/components/match-bar";
-import { SOURCES, type FieldPayload } from "@/contract";
+import type { FieldPayload } from "@/contract";
+import { SOURCE_ORDER } from "./sources";
 import type { FieldModel } from "@/field/model";
 
 export const SOURCE_NAMES = {
@@ -57,7 +58,7 @@ export function AdSheet({
                 {payload.titles[ad]}
               </h2>
               <p className="text-sm text-ink-2">
-                {payload.companies[ad]} · {SOURCE_NAMES[SOURCES[payload.sources[ad]!]!]}
+                {payload.companies[ad]} · {SOURCE_NAMES[SOURCE_ORDER[payload.sources[ad]!]!]}
               </p>
             </div>
             <Button variant="quiet" onClick={onClose}>

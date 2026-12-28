@@ -1,4 +1,5 @@
-import { LINE_DENOMINATOR, LINE_NUMERATOR, MIN_SKILLS_FOR_SCORE } from "@/contract";
+// not from the contract itself, whose validator would then reach the browser
+import { isOver, isScored } from "@/lib/match/score";
 
 /**
  * How far one ad's match reaches, measured against the line. The bar is a split
@@ -16,8 +17,8 @@ export function MatchBar({
   skillCount: number;
   className?: string;
 }) {
-  const scored = skillCount >= MIN_SKILLS_FOR_SCORE;
-  const over = scored && LINE_DENOMINATOR * have >= LINE_NUMERATOR * total;
+  const scored = isScored(skillCount);
+  const over = scored && isOver(have, total);
   const percent = scored ? Math.floor((100 * have) / total) : 0;
   const text = !scored
     ? "No score: fewer than 2 skills"
