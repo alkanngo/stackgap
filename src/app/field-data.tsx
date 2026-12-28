@@ -3,13 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/button";
 import { FieldExplorer } from "@/components/field-view/field-explorer";
-import { fieldPayloadSchema } from "@/contract";
+import type { FieldPayload } from "@/contract";
 import type { FieldSummary, SkillName } from "@/field/summary";
 
 async function fetchField({ signal }: { signal: AbortSignal }) {
   const response = await fetch("/api/field", { signal });
   if (!response.ok) throw new Error(`/api/field answered ${response.status}`);
-  return fieldPayloadSchema.parse(await response.json());
+  // our own endpoint, built from the same type: validating thousands of ads again would only
+  // hold up the first paint of the dots
+  return (await response.json()) as FieldPayload;
 }
 
 /** The Field with its data: the server's summary first, the dots when they arrive. */

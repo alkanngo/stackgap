@@ -191,6 +191,7 @@ export function FieldCanvas({
           } else if (e.key === "Escape") {
             setHover(-1);
             onSelect(-1);
+            onOpen(-1);
           }
         }}
       >

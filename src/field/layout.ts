@@ -25,6 +25,8 @@ export type GroupKey = "over" | "one" | "two" | "more" | "unscored" | `row${numb
 export type Group = {
   key: GroupKey;
   ads: number[];
+  /** For a row: the far end of its bar. */
+  barLeft?: number;
   /** The area a finger can hit. */
   left: number;
   top: number;
@@ -101,6 +103,7 @@ export function layoutField(
       groups.push({
         key: `row${r}`,
         ads: row.ads,
+        barLeft: right - Math.ceil(row.ads.length / thick) * p,
         left: 0,
         top,
         right: lineX,

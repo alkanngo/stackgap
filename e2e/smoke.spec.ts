@@ -4,7 +4,9 @@ test("home page renders with security headers", async ({ page }) => {
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
-  await expect(page.getByRole("heading", { level: 1, name: "Stackgap" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "How far your skills reach" }),
+  ).toBeVisible();
 });
 
 test("health endpoint reaches the database", async ({ request }) => {

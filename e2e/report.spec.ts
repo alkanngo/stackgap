@@ -1,0 +1,49 @@
+import { expect, test } from "./fixtures";
+
+test("share as report: a frozen page with a copyable link that leads back", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("application")).toBeVisible();
+  const over = await page.locator('main p [data-metric="stack.over"]').first().textContent();
+  const skills = await page
+    .getByRole("list", { name: "Skills counted as yours" })
+    .getByRole("button")
+    .count();
+
+  await page.getByRole("button", { name: "Share as report" }).click();
+  await expect(page).toHaveURL(/\/r\/[\w-]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Stack report" })).toBeVisible();
+  await expect(page.getByText(/^Frozen on \d/)).toBeVisible();
+  await expect(page.locator('main p [data-metric="report.count"]').nth(1)).toHaveText(over!);
+  await expect(page.locator('[data-metric="report.skill.ads"]')).toHaveCount(skills);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /opengraph-image/,
+  );
+
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(
+    page.getByText("Link copied.").or(page.getByText("Copy the address below.")),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Try these skills now" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('main p [data-metric="stack.over"]').first()).toHaveText(over!);
+});
+
+test("the report image is a PNG", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("application")).toBeVisible();
+  await page.getByRole("button", { name: "Share as report" }).click();
+  await expect(page).toHaveURL(/\/r\/[\w-]+$/);
+  const image = await request.get(`${new URL(page.url()).pathname}/opengraph-image`);
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/png");
+});
+
+test("an unknown report is a 404", async ({ page }) => {
+  const response = await page.goto("/r/does-not-exist");
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { name: "There is no report at this address" }),
+  ).toBeVisible();
+});

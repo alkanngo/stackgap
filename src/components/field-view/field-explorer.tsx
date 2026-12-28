@@ -349,6 +349,24 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </p>
         </div>
 
+        {/* a leader from each name to its bar */}
+        {layout &&
+          !layout.narrow &&
+          layout.groups.map(
+            (group) =>
+              group.barLeft !== undefined && (
+                <div
+                  key={group.key}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-[14.25rem] border-t border-hairline"
+                  style={{
+                    width: Math.max(0, group.barLeft - 228 - 8),
+                    transform: `translateY(${group.top + 26}px)`,
+                  }}
+                />
+              ),
+          )}
+
         <ul aria-label="Skills that move ads over the line">
           {Array.from({ length: 5 }, (_, slot) => {
             const row = shown.rows[slot];
@@ -402,7 +420,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 >
                   <span
                     data-number-source="/api/field"
-                    className="inline-block w-10 font-bold text-ink md:block md:w-full md:text-base"
+                    className="inline-block w-9 text-right font-bold text-ink md:block md:w-full md:text-left md:text-base"
                   >
                     {formatCount(value)}
                   </span>{" "}
