@@ -268,7 +268,9 @@ describe("limits", () => {
     for (let i = 0; i < 600; i++) await consume("page", request);
     expect((await consume("page", request)).allowed).toBe(false);
     clock.mockRestore();
-  });
+    // Over 660 database round trips, one at a time: under 1 s alone, past the 5 s
+    // default on a heavily loaded machine.
+  }, 60_000);
 
   test("only a hash of the address is stored, and old windows are deleted", async () => {
     const sql = getSql();

@@ -32,6 +32,8 @@ describe("Evaluation", () => {
     rerender(<Evaluation quality={{ summary, results: null }} />);
     expect(screen.getByText(/come from a fresh sample/)).toBeTruthy();
     expect(screen.queryByText(/has not been scored yet/)).toBeNull();
+    const note = screen.getByRole("link", { name: "note on the labels" });
+    expect(note.getAttribute("href")).toMatch(/evaluation\/labels\/README\.md$/);
   });
 
   it("marks precision and recall with their metrics", () => {
