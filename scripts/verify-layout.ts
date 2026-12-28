@@ -4,7 +4,7 @@
  * LAYOUT_WIDTHS=390,1440 narrows the run.
  */
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
-import { findFaults, KINDS, type Fault } from "./verify-layout-check";
+import { findFaults, KINDS, prepare, scrollThrough, type Fault } from "./verify-layout-check";
 import { selfTest } from "./verify-layout-selftest";
 import { BASE_URL, openPage, pagePaths, type PagePath } from "./verify-pages";
 
@@ -25,21 +25,6 @@ async function settle(page: Page) {
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== "running"),
   );
-}
-
-/** Down the page a screen at a time, so that what renders only when seen is there. */
-async function scrollThrough(page: Page) {
-  // a bound: the job list loads more for as long as it is scrolled
-  for (let step = 1; step <= 12; step++) {
-    const end = await page.evaluate((n) => {
-      scrollTo({ top: n * innerHeight * 0.8, behavior: "instant" });
-      return scrollY + innerHeight >= document.documentElement.scrollHeight;
-    }, step);
-    await page.waitForTimeout(60);
-    if (end) break;
-  }
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
-  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
 }
 
 interface State {
@@ -121,6 +106,7 @@ try {
     await saveAds(context);
     for (const state of all) {
       const page = await context.newPage();
+      await prepare(page);
       await page.addInitScript(
         ([key, stack]) => {
           if (stack) localStorage.setItem(key!, stack);
