@@ -1,0 +1,63 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
+import { Chip } from "@/components/chip";
+
+/** The rows of chips shown before one button says how many more there are. */
+const ROWS = 2;
+
+/** The skills counted as the visitor's, each one a button that takes it away. */
+export function SkillChips({
+  skills,
+  nameOf,
+  onRemove,
+}: {
+  skills: readonly string[];
+  nameOf: (slug: string) => string;
+  onRemove: (slug: string, at: number) => void;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const [all, setAll] = useState(false);
+  const names = skills.map(nameOf).join();
+
+  // two rows are kept for the chips, so that taking a skill never moves what is under them
+  useLayoutEffect(() => {
+    const ul = list.current!;
+    const fit = () => {
+      const chips = [...ul.querySelectorAll<HTMLElement>("li[data-chip]")];
+      const more = ul.querySelector<HTMLElement>("li[data-more]")!;
+      const show = (n: number) => {
+        chips.forEach((chip, i) => (chip.hidden = i >= n));
+        more.hidden = n === chips.length;
+        more.querySelector("data, span")!.textContent = `${chips.length - n}`;
+      };
+      show(chips.length);
+      if (all) return;
+      const tops = () =>
+        new Set([...chips, more].filter((li) => !li.hidden).map((li) => li.offsetTop)).size;
+      let n = chips.length;
+      while (n > 1 && tops() > ROWS) show(--n);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(ul);
+    return () => observer.disconnect();
+  }, [names, all]);
+
+  return (
+    <ul ref={list} aria-label="Skills counted as yours" className="chips">
+      {skills.map((slug, at) => (
+        <li key={slug} data-chip>
+          <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>
+            {nameOf(slug)}
+          </Chip>
+        </li>
+      ))}
+      <li data-more hidden>
+        <button type="button" onClick={() => setAll(true)} className="chips-more">
+          +<span data-number-source="stack" /> more
+        </button>
+      </li>
+    </ul>
+  );
+}

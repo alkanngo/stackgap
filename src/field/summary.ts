@@ -1,6 +1,8 @@
 /** The field in words and numbers: what the server renders before the dots arrive. */
+import type { Source } from "../contract/core";
 import type { FieldPayload } from "../contract/field";
 import { createFieldIndex, isOver, nextBestSkill, scoreAll } from "../lib/match";
+import { SOURCE_ORDER } from "./sources";
 import { buildModel, percent, restGroups, stepCounts, ZONE, type FieldModel } from "./model";
 
 export type AdLine = {
@@ -17,25 +19,19 @@ export type AdLine = {
 
 export type SkillName = { slug: string; name: string };
 
-export type SummaryRow = {
-  slug: string;
-  name: string;
-  moved: number;
-  /** How many of them this row draws; the rest are drawn in rows above. */
-  drawn: number;
-  /** The name of the single row above that draws the rest, if there is just one. */
-  also: string | null;
-};
+export type SummaryRow = { slug: string; name: string; moved: number };
 
 export type FieldSummary = {
   generatedAt: string;
   owned: string[];
   live: number;
+  /** Live ads from each source. */
+  sources: Record<Source, number>;
   over: number;
   short: number;
   unscored: number;
   rows: SummaryRow[];
-  /** Short ads no row draws, by how many skills they lack. */
+  /** Short ads by how many skills they lack. */
   rest: { one: number; two: number; more: number };
   steps: number[];
   /** The best matches over the line. */
@@ -105,6 +101,9 @@ export function summarize(payload: FieldPayload, model: FieldModel): FieldSummar
     generatedAt: payload.generatedAt,
     owned: model.owned,
     live: model.n,
+    sources: Object.fromEntries(
+      SOURCE_ORDER.map((source, at) => [source, payload.sources.filter((s) => s === at).length]),
+    ) as Record<Source, number>,
     over: model.over.length,
     short: model.n - model.over.length - rest.unscored.length,
     unscored: rest.unscored.length,
@@ -112,8 +111,6 @@ export function summarize(payload: FieldPayload, model: FieldModel): FieldSummar
       slug: payload.skills[row.skill]!.slug,
       name: payload.skills[row.skill]!.name,
       moved: row.moved,
-      drawn: row.ads.length,
-      also: row.also < 0 ? null : payload.skills[model.rows[row.also]!.skill]!.name,
     })),
     rest: { one: rest.one.length, two: rest.two.length, more: rest.more.length },
     steps: stepCounts(model),

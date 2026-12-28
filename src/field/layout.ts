@@ -1,105 +1,33 @@
 /**
- * Where every dot goes. The page lays out in normal flow, with an empty box for each group of
- * dots; the boxes are measured and filled here. So no dot can land on words, whatever their length
- * or font. A box's shape (columns, rows, grid step) follows from the number of its ads and the
- * viewport, so that it has its room before a dot is drawn.
- *
- * Everything meets at the line. Left of it: one bar per skill that moves ads, then the rest by how
- * many skills they lack, those further off drawn denser. Right of it: the ads over the line.
+ * Where every dot goes. The page lays out in normal flow, with an empty box for the mass, one for
+ * the pile and one for the ads without a score; the boxes are measured and filled here, with the
+ * same geometry as the picture of a report (@/lib/dot-grid). So no dot can land on words.
  */
+import { columnCell, mass, pile, rowCell } from "../lib/dot-grid";
 import { restGroups, type FieldModel } from "./model";
-
-/** Dot rows in one band of the dots of a frozen report. */
-export const THICK = 5;
-
-/** The compositions of a frozen report: where its line stands and the dots across the short side. */
-export const MODES = {
-  phone: { line: 0.58, cols: 48, maxPitch: 9 },
-  tablet: { line: 0.7, cols: 60, maxPitch: 9 },
-  wide: { line: 0.7, cols: 84, maxPitch: 10 },
-} as const;
-
-export type Mode = keyof typeof MODES;
 
 export const WIDE_FROM = 1180;
 export const TABLET_FROM = 640;
 
-/**
- * Grid step in CSS pixels and columns of each kind of box. Where a box is narrower than its
- * columns at that step, the step shrinks with it. One skill away and over the line share a step,
- * so that their counts compare by eye; only the further-off dots are smaller.
- *
- * A mass (`one` and everything further off) fills the width of its column: its columns here only
- * give the box its height, and the step and columns drawn follow from the width.
- */
-export const SHAPES = {
-  phone: {
-    bar: { pitch: 8, cols: 20, rows: 2 },
-    over: { pitch: 8, cols: 10 },
-    one: { pitch: 8, cols: 30 },
-    far: { pitch: 4, cols: 89 },
-    quiet: { pitch: 4, cols: 89 },
-  },
-  tablet: {
-    bar: { pitch: 10, cols: 14, rows: 2 },
-    over: { pitch: 10, cols: 18 },
-    one: { pitch: 10, cols: 46 },
-    far: { pitch: 4, cols: 172 },
-    quiet: { pitch: 4, cols: 172 },
-  },
-  wide: {
-    bar: { pitch: 12, cols: 24, rows: 2 },
-    over: { pitch: 12, cols: 24 },
-    one: { pitch: 12, cols: 44 },
-    far: { pitch: 4, cols: 66 },
-    quiet: { pitch: 4, cols: 66 },
-  },
+export type Mode = "phone" | "tablet" | "wide";
+
+/** The box of the mass, short of the line: how wide for its height, and the grid it starts from. */
+export const MASS_SHAPES = {
+  phone: { aspect: 1.35, gap: 4, minRows: 40 },
+  wide: { aspect: 2.2, gap: 3, minRows: 24 },
 } as const;
 
-export type GroupKey = "over" | "one" | "two" | "more" | "unscored" | `row${number}`;
+export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
 
-export type Shape = { cols: number; rows: number; pitch: number };
+/** The share of a grid step a dot fills. */
+const DOT = 0.74;
 
-export function boxShape(key: GroupKey, n: number, mode: Mode): Shape {
-  const shapes = SHAPES[mode];
-  if (key.startsWith("row")) {
-    // a bar: a run of dots that ends at the line, so that its length shows its size; filled column
-    // by column, and taller only once it is as long as it may be
-    const rows = Math.max(shapes.bar.rows, Math.ceil(n / shapes.bar.cols));
-    return { cols: Math.ceil(n / rows), rows, pitch: shapes.bar.pitch };
-  }
-  const { cols, pitch } =
-    shapes[key === "over" ? "over" : key === "one" ? "one" : key === "unscored" ? "quiet" : "far"];
-  return { cols, rows: Math.ceil(n / cols), pitch };
-}
+export type GroupKey = "over" | "one" | "two" | "more" | "unscored";
 
-export const isMass = (key: GroupKey) => key !== "over" && !key.startsWith("row");
+export type BoxKey = "mass" | "over" | "unscored";
 
 /** A measured box, in CSS pixels from the top left of the field. */
-export type Box = {
-  key: GroupKey;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  /** A mass under a label that reads from the left: it starts at that edge too. */
-  start?: boolean;
-};
-
-const dotSize = (step: number, p: number) => Math.max(2, Math.round(step * (p < 6 ? 0.72 : 0.82)));
-
-/**
- * The grid of a mass, in device pixels: the largest whole step, at most `most`,
- * at which the ads fit the box when every row is as wide as the box allows. The last dot of a row
- * needs no gap after it, so what is left over is less than a step.
- */
-export function fill(n: number, width: number, height: number, most: number, dpr: number) {
-  const across = (step: number) =>
-    Math.max(1, Math.floor((width + step - dotSize(step, step / dpr)) / step));
-  let step = Math.round(most);
-  while (step > 1 && Math.ceil(n / across(step)) * step > height) step -= 1;
-  return { step, cols: across(step) };
-}
+export type Box = { key: BoxKey; left: number; top: number; width: number; height: number };
 
 export type Frame = { width: number; height: number; lineX: number; dpr: number; mode: Mode };
 
@@ -118,16 +46,16 @@ export type FieldLayout = Frame & {
   x: Float32Array;
   y: Float32Array;
   size: Uint8Array;
-  /** 1 for the ads more than one change from the line, drawn quieter. */
+  /** How far from the line: 0 one skill short (or over, or without a score), 1 two, 2 more. */
   far: Uint8Array;
-  /** 1 where no words lie between the dot and the line: only such a dot may fly over it. */
-  flies: Uint8Array;
+  /** The grid step of the mass, in CSS pixels. */
+  step: number;
   groups: Group[];
-  /** The ads over the line in the order they are drawn. */
+  /** The ads over the line in the order they are piled. */
   pile: number[];
 };
 
-/** A finger may miss a box by this much. */
+/** A finger may miss a group by this much. */
 const REACH = 6;
 
 export function layoutField(
@@ -136,77 +64,94 @@ export function layoutField(
   boxes: readonly Box[],
   before: FieldLayout | null = null,
 ): FieldLayout {
-  const { dpr, mode } = frame;
+  const { dpr } = frame;
+  const shape = massShape(frame.mode);
   const rest = restGroups(model);
-  // those already over keep their order and close up; newcomers join at the end
+  // those already over keep their places; newcomers come on top
   const over = new Set(model.over);
   const kept = before?.pile.filter((i) => over.has(i)) ?? [];
   const were = new Set(kept);
-  const pile = [...kept, ...model.over.filter((i) => !were.has(i))];
+  const heap = [...kept, ...model.over.filter((i) => !were.has(i))];
 
-  const x = new Float32Array(model.n);
-  const y = new Float32Array(model.n);
+  const x = new Float32Array(model.n).fill(NaN);
+  const y = new Float32Array(model.n).fill(NaN);
   const size = new Uint8Array(model.n);
   const far = new Uint8Array(model.n);
-  const flies = new Uint8Array(model.n);
   const groups: Group[] = [];
+  const dotOf = (step: number) => Math.max(2, Math.round(step * DOT * dpr));
 
-  for (const box of boxes) {
-    const { key } = box;
-    const row = key.startsWith("row");
-    const ads = row
-      ? (model.rows[Number(key.slice(3))]?.ads ?? [])
-      : key === "over"
-        ? pile
-        : rest[key as "one" | "two" | "more" | "unscored"];
-    if (!ads.length) continue;
-    const shape = boxShape(key, ads.length, mode);
-    const { rows } = shape;
-    const mass = isMass(key);
-    const { step, cols } = mass
-      ? fill(
-          ads.length,
-          Math.floor(box.width * dpr + 0.01),
-          Math.ceil(box.height * dpr),
-          // one skill away keeps the step of the pile; further off may grow a little
-          shape.pitch * dpr * (key === "one" ? 1 : 1.2),
-          dpr,
-        )
-      : {
-          step: Math.max(1, Math.floor((box.width * dpr) / shape.cols + 0.01)),
-          cols: shape.cols,
-        };
-    // the grid step and its start fall on whole device pixels, or the gaps would be uneven
-    const p = step / dpr;
-    // bars end at the line; a mass keeps to the edge of its label
-    const fromRight = mass ? !box.start : key !== "over";
-    const dot = dotSize(step, p);
-    // a mass's dots themselves reach its edge; elsewhere each stands in the middle of its cell
-    const inset = (mass ? dot : step) / 2 / dpr;
-    const snap = !mass ? Math.round : fromRight ? Math.floor : Math.ceil;
-    const edge = snap((fromRight ? box.left + box.width : box.left) * dpr) / dpr;
-    const top = Math.round(box.top * dpr) / dpr;
-    ads.forEach((i, k) => {
-      // a place left empty by a dot on its way (see holdModel)
-      if (i < 0) return;
-      const across = row ? Math.floor(k / rows) : k % cols;
-      const down = row ? k % rows : Math.floor(k / cols);
-      x[i] = fromRight ? edge - inset - across * p : edge + inset + across * p;
-      y[i] = top + (down + 0.5) * p;
-      size[i] = dot;
-      far[i] = key === "two" || key === "more" ? 1 : 0;
-      flies[i] = row || key === "one" || key === "over" ? 1 : 0;
-    });
+  const short = [rest.more, rest.two, rest.one];
+  const grid = mass(
+    short.map((ads) => ads.length),
+    shape.aspect,
+    shape.gap,
+    shape.minRows,
+  );
+  // one step for every dot that is not over the line
+  const massBox = boxes.find((box) => box.key === "mass");
+  const step = massBox ? Math.min(massBox.width / grid.width, massBox.height / grid.rows) : 0;
+
+  const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) =>
     groups.push({
       key,
-      ads: key === "over" ? model.over : model.held ? ads.filter((i) => i >= 0) : ads,
-      left: box.left - REACH,
-      top: box.top - REACH,
-      right: box.left + box.width + REACH,
-      bottom: box.top + box.height + REACH,
+      ads,
+      left: left - REACH,
+      top: top - REACH,
+      right: left + w + REACH,
+      bottom: top + h + REACH,
+    });
+
+  if (massBox && step > 0) {
+    // the grid stands against the line
+    const origin = massBox.left + massBox.width - grid.width * step;
+    const dot = dotOf(step);
+    grid.blocks.forEach((block, at) => {
+      const ads = short[at]!;
+      if (block.right === undefined) return;
+      ads.forEach((i, k) => {
+        const [column, row] = columnCell(block.right!, grid.rows, k);
+        x[i] = origin + column * step;
+        y[i] = massBox.top + row * step;
+        size[i] = dot;
+        far[i] = 2 - at;
+      });
+      group(
+        (["more", "two", "one"] as const)[at]!,
+        ads,
+        origin + (block.right - block.cols) * step,
+        massBox.top,
+        block.cols * step,
+        massBox.height,
+      );
     });
   }
-  // an ad without a box is nowhere: no pointer and no arrow key finds it
-  for (let i = 0; i < model.n; i++) if (!size[i]) x[i] = y[i] = NaN;
-  return { ...frame, x, y, size, far, flies, groups, pile };
+
+  for (const box of boxes) {
+    if (box.key === "over" && heap.length && step > 0) {
+      // twice the dot of the mass, the one difference in size, while the pile has room for it
+      const dots = pile(heap.length, box.width / step, box.height / step, 2);
+      const cell = dots.cell * step;
+      const bottom = box.top + box.height;
+      heap.forEach((i, k) => {
+        const [column, row] = rowCell(k, dots.width);
+        x[i] = box.left + column * cell;
+        y[i] = bottom - row * cell;
+        size[i] = dotOf(cell);
+      });
+      group("over", model.over, box.left, box.top, box.width, box.height);
+    } else if (box.key === "unscored" && rest.unscored.length && step > 0) {
+      let own = step;
+      const across = () => Math.max(1, Math.floor(box.width / own));
+      while (own > 1 && Math.ceil(rest.unscored.length / across()) * own > box.height) own -= 0.25;
+      const cols = across();
+      rest.unscored.forEach((i, k) => {
+        const [column, row] = rowCell(k, cols);
+        x[i] = box.left + column * own;
+        y[i] = box.top + row * own;
+        size[i] = dotOf(own);
+      });
+      group("unscored", rest.unscored, box.left, box.top, box.width, box.height);
+    }
+  }
+  return { ...frame, x, y, size, far, step, groups, pile: heap };
 }

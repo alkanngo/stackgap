@@ -1,5 +1,5 @@
 import type { FieldPayload } from "../contract/field";
-import { isOver, type FieldIndex, type FieldScores } from "../lib/match";
+import { isOver, weightsShort, type FieldIndex, type FieldScores } from "../lib/match";
 
 export const ZONE = { short: 0, over: 1, unscored: 2 } as const;
 
@@ -12,11 +12,7 @@ export type Row = {
   skill: number;
   /** Ads this skill alone would move over the line (the metric stack.moved). */
   moved: number;
-  /** The ads drawn in this row: those of `moved` that no row above has drawn. */
-  ads: number[];
-  /** The one row above that drew the others, or -1 when several did (or none). */
-  also: number;
-  /** All of `moved`, best first by the order of the ads. */
+  /** Those ads, best first by the order of the ads. */
   all: number[];
 };
 
@@ -34,25 +30,7 @@ export type FieldModel = Scores & {
   over: number[];
   /** For the ads over the line: how many of their skills are owned. */
   matched: Uint8Array;
-  /** Set while a change is on its way: the groups as they stood, see `holdModel`. */
-  held?: { rest: ReturnType<typeof restGroups> };
-  /** Set when drawing it is a change of places only: no dot crosses, nothing is counted. */
-  calm?: boolean;
 };
-
-/**
- * The model after a change, drawn in the places of the one before it, so that the rows stay as they
- * were read while dots leave them. A dot that has left keeps its place empty (-1): nothing moves up.
- */
-export function holdModel(from: FieldModel, to: FieldModel): FieldModel {
-  const keep = (ads: number[]) => ads.map((i) => (i >= 0 && to.zone[i] === ZONE.over ? -1 : i));
-  const { one, two, more, unscored } = restGroups(from);
-  return {
-    ...to,
-    rows: from.rows.map((row) => ({ ...row, ads: keep(row.ads) })),
-    held: { rest: { one: keep(one), two: keep(two), more: keep(more), unscored } },
-  };
-}
 
 /** What the layout and the page need, from the shared scores. */
 export function buildModel(
@@ -87,12 +65,11 @@ export function buildModel(
         missing.push({ skill, weight: payload.halfWeights[k]! });
       }
     }
-    missing.sort((a, b) => b.weight - a.weight);
-    let reached = have;
-    let added = 0;
-    while (!isOver(reached, total) && added < missing.length) {
-      reached += missing[added++]!.weight;
-    }
+    const added = weightsShort(
+      have,
+      total,
+      missing.map((m) => m.weight),
+    );
     need[i] = Math.min(added, 255);
     if (added !== 1) continue;
     for (const m of missing) {
@@ -122,23 +99,9 @@ export function buildModel(
       y.length - x.length ||
       (slug(a) < slug(b) ? -1 : 1),
   );
-  const drawn = new Uint8Array(n);
-  /** The row that drew each ad, counted from 1. */
-  const rows: Row[] = [];
-  for (const [skill, ads] of ranked) {
-    if (rows.length === MAX_ROWS) break;
-    const free = ads.filter((i) => !drawn[i]);
-    if (free.length === 0) continue;
-    const above = new Set(ads.filter((i) => drawn[i]).map((i) => drawn[i]! - 1));
-    for (const i of free) drawn[i] = rows.length + 1;
-    rows.push({
-      skill,
-      moved: ads.length,
-      ads: free,
-      all: ads,
-      also: above.size === 1 ? [...above][0]! : -1,
-    });
-  }
+  const rows: Row[] = ranked
+    .slice(0, MAX_ROWS)
+    .map(([skill, ads]) => ({ skill, moved: ads.length, all: ads }));
 
   return {
     have: scores.have,
@@ -159,23 +122,15 @@ export function percent(model: FieldModel, ad: number): number {
   return Math.floor((100 * model.have[ad]!) / model.total[ad]!);
 }
 
-/** The groups under the rows: ads short of the line that no row draws. */
-export function restGroups(model: FieldModel): {
-  one: number[];
-  two: number[];
-  more: number[];
-  unscored: number[];
-} {
-  if (model.held) return model.held.rest;
-  const drawn = new Uint8Array(model.n);
-  for (const row of model.rows) for (const i of row.ads) drawn[i] = 1;
+/** The ads not over the line, by how many skills they lack, and those without a score. */
+export function restGroups(model: FieldModel) {
   const one: number[] = [];
   const two: number[] = [];
   const more: number[] = [];
   const unscored: number[] = [];
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] === ZONE.unscored) unscored.push(i);
-    else if (model.zone[i] === ZONE.short && !drawn[i]) {
+    else if (model.zone[i] === ZONE.short) {
       (model.need[i]! <= 1 ? one : model.need[i] === 2 ? two : more).push(i);
     }
   }
