@@ -174,8 +174,9 @@
     --line-x: calc(var(--at) * 100%);
     --side: calc(var(--line-x) - var(--gap));
     --p: min(var(--pmax), calc((var(--at) * 100cqw - var(--gap)) / var(--cols)));
-    --head: 148px;
-    --row: calc(60px + 5 * var(--p));
+    --head: 156px;
+    --row: 78px;
+    --barw: 90px;
     --rest: calc(var(--head) + 5 * var(--row) + 10px);
     --quiet-head: 64px;
     --main: calc(var(--rest) + 114px + (var(--scored) / var(--cols) + 2) * var(--p));
@@ -212,7 +213,7 @@
   .field-how {
     position: absolute;
     right: calc(100% - var(--side));
-    top: calc(var(--head) - 56px);
+    top: calc(var(--head) - 68px);
   }
   .field-row {
     position: absolute;
@@ -276,6 +277,8 @@
       --at: 0.7;
       --cols: 60;
       --qcols: 86;
+      --head: 148px;
+      --row: calc(60px + 5 * var(--p));
     }
   }
   /*
@@ -409,6 +412,24 @@
     /* nothing to scroll past: all six starters show */
     .chips[data-starters] {
       height: auto;
+    }
+  }
+  /* on a phone a row's words stand beside its dots, and the first screen is short */
+  @media (max-width: 639px) {
+    .words {
+      padding-top: 0.5rem;
+    }
+    .chips {
+      margin-top: 0.25rem;
+    }
+    /* a little air between the boxes */
+    .field-row {
+      top: calc(var(--head) + 4px);
+      height: calc(var(--row) - 8px);
+    }
+    .field-pill {
+      width: calc(100% - var(--barw) - 8px);
+      height: 100%;
     }
   }
   .split {

@@ -23,14 +23,23 @@ const gain = async (page: Page) =>
 const watchFirstRow = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<{ opacity: number; totals: string[]; ms: number }>((done) => {
+      new Promise<{ opacity: number; kept: number; totals: string[]; ms: number }>((done) => {
         const field = document.querySelector('[role="application"]') as HTMLElement;
         const total = document.querySelector('main p [data-metric="stack.over"]')!;
         const totals = new Set<string>();
         let opacity = 1;
+        let kept = 0;
+        // only a new match may fade in: those that were there stay as they are
+        const there = new Set(
+          [...document.querySelectorAll('[aria-label="Best matches"] li')].map(
+            (li) => (li as HTMLElement).dataset.key,
+          ),
+        );
         const started = performance.now();
         const frame = () => {
           for (const item of document.querySelectorAll('[aria-label="Best matches"] li')) {
+            if (!there.has((item as HTMLElement).dataset.key)) continue;
+            kept++;
             let seen = 1;
             for (let e: Element | null = item; e; e = e.parentElement) {
               seen *= Number(getComputedStyle(e).opacity);
@@ -40,7 +49,7 @@ const watchFirstRow = (page: Page) =>
           totals.add(total.textContent!);
           const ms = performance.now() - started;
           if (ms > 1200 && field.dataset.flight === "landed") {
-            done({ opacity, totals: [...totals], ms });
+            done({ opacity, kept, totals: [...totals], ms });
           } else requestAnimationFrame(frame);
         };
         document.querySelector<HTMLButtonElement>(".field-pill")!.click();
@@ -57,6 +66,7 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   await expect(delta(page)).toHaveCount(0);
 
   const seen = await watchFirstRow(page);
+  expect(seen.kept).toBeGreaterThan(0);
   expect(seen.opacity).toBe(1);
   // counted up with the landing dots, not switched in one step
   expect(seen.totals.length).toBeGreaterThan(2);
@@ -153,6 +163,82 @@ test.describe("on a phone", () => {
     await expect(best).toBeInViewport({ ratio: 1 });
     for (const slot of [1, 2]) {
       await expect(page.locator(`li[data-slot="${slot}"].best-row`)).toBeInViewport({ ratio: 1 });
+    }
+  });
+});
+
+/*
+ * The worst case for the first screen of a phone, as fixed input: hand-made ads with titles far too
+ * long for two lines, and a stack whose seven chips take three rows. None of it is shown to anyone.
+ */
+const SKILLS = [
+  ["python", "Python"],
+  ["linux", "Linux"],
+  ["kubernetes", "Kubernetes"],
+  ["test-automation", "Test automation"],
+  ["machine-learning", "Machine learning"],
+  ["observability", "Observability"],
+  ["ci-cd", "CI/CD"],
+] as const;
+const LONG = "Senior Software Engineer for Distributed Embedded Platforms and Developer Tooling";
+
+function longPayload() {
+  // 30 ads are over the line as it is (Linux), 70 more once Python is added
+  const ads = Array.from({ length: 100 }, (_, i) => (i < 30 ? [1] : [1, 0]));
+  return {
+    v: 1,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    skills: SKILLS.map(([slug, name]) => ({ slug, name, category: "languages" })),
+    ids: ads.map((_, i) => `greenhouse:${i}`),
+    titles: ads.map((_, i) => `${LONG} ${i}`),
+    companies: ads.map(() => "A Company With A Rather Long Registered Name AB"),
+    sources: ads.map(() => 1),
+    workplaces: ads.map(() => 0),
+    offsets: ads.reduce((offsets, ad) => [...offsets, offsets.at(-1)! + ad.length], [0]),
+    skillIndexes: ads.flat(),
+    halfWeights: ads.flat().map(() => 4),
+  };
+}
+
+test.describe("on a phone, at its worst", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("three chip rows and two-line titles still leave three matches on the first screen", async ({
+    page,
+  }) => {
+    await page.route("**/api/field*", (route) => route.fulfill({ json: longPayload() }));
+    await page.addInitScript(
+      (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
+      SKILLS.slice(1).map(([slug]) => slug),
+    );
+    await open(page);
+    // a finger where the row is: nothing may scroll to make room, unlike a locator's tap
+    const row = (await rows(page)
+      .filter({ hasText: /Learn Python/ })
+      .boundingBox())!;
+    expect(row.y + row.height).toBeLessThan(844);
+    await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
+    await expect(dots(page)).toHaveAttribute("data-flight", "landed");
+    await expect(delta(page)).toHaveText("+70");
+
+    const tops = await chips(page)
+      .getByRole("button")
+      .evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
+    expect(tops).toHaveLength(7);
+    expect(new Set(tops).size).toBe(3);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const slot of [0, 1, 2]) {
+      const item = page.locator(`li.best-row[data-slot="${slot}"]`);
+      await expect(item).toBeInViewport({ ratio: 1 });
+      // the title is cut at its second line, inside a row of fixed height
+      const title = item.getByText(LONG);
+      const lines = await title.evaluate(
+        (e) => e.clientHeight / Number.parseFloat(getComputedStyle(e).lineHeight),
+      );
+      expect(Math.round(lines)).toBe(2);
+      expect(
+        await item.evaluate((e) => e.firstElementChild!.scrollHeight - e.clientHeight),
+      ).toBeLessThanOrEqual(0);
     }
   });
 });

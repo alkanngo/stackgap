@@ -17,7 +17,7 @@ export function AdLink({ ad, fresh = false }: { ad: AdLine; fresh?: boolean }) {
       href={jobPath(ad.id)}
       prefetch={false}
       data-number-source="ad"
-      className="group flex min-h-12 items-baseline gap-2 py-1.5"
+      className="group flex min-h-12 items-baseline gap-2 py-1 sm:py-1.5"
     >
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-xs leading-tight font-semibold group-hover:underline sm:line-clamp-1 sm:text-sm">

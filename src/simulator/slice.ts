@@ -6,14 +6,32 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 export const HISTORY_LIMIT = 100;
 
-/** Shown to a first-time visitor, labelled as an example until they change it. */
+/**
+ * Shown to a first-time visitor, labelled as an example until they change it: a developer who
+ * ships Python and Java services on Linux, with a pipeline and tests, in an agile team.
+ *
+ * Chosen on the data of extractor 6 among stacks of six that hang together: 31 ads were over the
+ * line and the best next skill added 26. Stacks built around embedded C reach about 60, but would
+ * make the first screen about embedded work. The count of ads over the line:
+ *
+ *   with mine(slug) as (values ('python'), ('linux'), ('java'), ('ci-cd'), ('agile'),
+ *     ('test-automation')),
+ *   scored as (
+ *     select sum(case s.requirement when 'required' then 4 when 'preferred' then 2 else 3 end)
+ *         as total,
+ *       sum(case s.requirement when 'required' then 4 when 'preferred' then 2 else 3 end)
+ *         filter (where s.skill_slug in (select slug from mine)) as have
+ *     from ads a join ad_skills s on s.ad_id = a.id
+ *     where a.closed_at is null group by a.id having count(*) >= 2)
+ *   select count(*) from scored where 10 * coalesce(have, 0) >= 7 * total;
+ */
 export const EXAMPLE_SKILLS: readonly string[] = [
   "python",
   "linux",
-  "cpp",
-  "git",
-  "docker",
+  "java",
   "ci-cd",
+  "agile",
+  "test-automation",
 ];
 
 /** One point in history. */
