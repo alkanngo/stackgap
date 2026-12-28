@@ -98,10 +98,18 @@ export function FilterForm({
   ].filter(Boolean).length;
 
   return (
-    <form action="/jobs" method="get" role="search" onSubmit={submit} aria-label="Filter jobs">
+    <form
+      action="/jobs"
+      method="get"
+      role="search"
+      onSubmit={submit}
+      aria-label="Filter jobs"
+      // On a phone the line stays with the two counts: it would only cut through the controls.
+      className="max-sm:bg-surface"
+    >
       {/* A real checkbox, so the filters open on a narrow screen without script. */}
       <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
-      <div className="split border-t border-hairline pt-2 peer-focus-visible:[&_[for=more-filters]]:outline-2">
+      <div className="split border-t border-hairline pt-2 max-sm:block peer-focus-visible:[&_[for=more-filters]]:outline-2">
         <div className="short-side flex flex-wrap content-start gap-2">
           <label className="min-w-32 flex-1">
             <span className="sr-only">Title or company</span>
@@ -119,7 +127,7 @@ export function FilterForm({
             Search
           </button>
         </div>
-        <div className="over-side flex items-center">
+        <div className="over-side flex items-center max-sm:pl-0">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-over">
             <input
               type="checkbox"

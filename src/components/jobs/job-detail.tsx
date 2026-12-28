@@ -13,6 +13,7 @@ import {
   useUndoRedoShortcuts,
 } from "@/simulator";
 import { BackLink } from "./back-link";
+import { Basis } from "./basis";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import {
@@ -26,7 +27,7 @@ import {
 } from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
-import { inBarOrder, SkillBar } from "./skill-bar";
+import { allNamed, inBarOrder, SkillBar } from "./skill-bar";
 import { SkillLegend } from "./skill-legend";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
@@ -35,6 +36,9 @@ export type JobDetailData = Omit<JobRow, "skills"> & {
   lastSeenAt: string;
   skills: (JobRow["skills"][number] & { snippet: string })[];
 };
+
+/** The bar's width at the narrowest `lg` screen. */
+const NARROWEST_WIDE_BAR = 940;
 
 const ORDER: readonly Requirement[] = ["required", "unknown", "preferred"];
 const WEIGHT = { required: 4, unknown: 3, preferred: 2 } as const;
@@ -119,6 +123,11 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
             {!match.over && score}
+            {match.percent !== null && (
+              <div className="mt-2">
+                <Basis />
+              </div>
+            )}
           </header>
           <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-0 max-sm:pb-4 max-sm:pl-0">
             {match.over && score}
@@ -144,7 +153,14 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           </h2>
           {match.percent !== null ? (
             <>
-              <div data-match className="pt-8 pb-2">
+              {/* On a phone the line is the bar's own: it ends below it. */}
+              <div
+                data-match
+                // Room for the numbers, which a wide screen does not need when every name fits.
+                className={`pt-8 pb-11 max-sm:bg-surface ${
+                  allNamed(job.skills, mine, match.total, NARROWEST_WIDE_BAR) ? "lg:pb-3" : ""
+                }`}
+              >
                 <SkillBar
                   skills={job.skills}
                   mine={mine}
@@ -153,13 +169,14 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                   over={match.over}
                 />
               </div>
-              <div className="split">
-                <div className="short-side pt-1 pb-3 text-sm text-ink-3">
+              <div className="split max-sm:block max-sm:bg-surface">
+                <div className="short-side pt-1 pb-3 text-sm text-ink-3 max-sm:pr-0">
                   <div data-match className="text-ink">
                     <SkillLegend
                       skills={inBarOrder(job.skills, mine)}
                       held={mine}
                       over={match.over}
+                      numbered
                     />
                   </div>
                   <p data-number-source="match rule">

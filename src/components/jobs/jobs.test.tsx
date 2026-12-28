@@ -9,7 +9,8 @@ import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { SaveButton } from "./save-button";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
 
 afterEach(() => {
   cleanup();
@@ -91,7 +92,7 @@ describe("match and place", () => {
     );
   });
 
-  it("gives a full match its count as the figure and no bar", () => {
+  it("gives a full match the same figure as any row, and no bar", () => {
     const mine = new Set(["go", "python"]);
     const { container } = render(
       <>
@@ -99,7 +100,10 @@ describe("match and place", () => {
         <MatchBar mine={mine} skills={job.skills} />
       </>,
     );
-    expect(container.textContent).toBe("2 of 2 skills, match over the line, skills · 100%");
+    expect(container.querySelector("p")?.textContent).toBe(
+      "100% match, over the line, 2 of 2 skills",
+    );
+    expect(container.querySelector("p > :first-child")?.tagName).toBe("DATA");
     expect(container.querySelector("[data-bar]")).toBeNull();
   });
 
@@ -171,12 +175,22 @@ describe("job page", () => {
     expect(quotedFrom("not a code")).toBe("Quoted from the ad.");
   });
 
-  it("names the bar's blocks under the bar, in its order, not inside it", () => {
+  it("labels every block with its name and number, and numbers the legend the same", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
     const { container } = page(<JobDetail job={job} saved={[]} />);
-    expect(container.querySelector("[data-bar]")!.textContent).toBe("70%");
-    const names = [...container.querySelectorAll("[data-legend] li")].map((li) => li.textContent);
-    expect(names).toEqual(["Go", "Python"]);
+    const all = (selector: string) =>
+      [...container.querySelectorAll(selector)].map((e) => e.textContent);
+    expect(all("[data-bar] [data-block-name]")).toEqual(["Go", "Python"]);
+    expect(all("[data-bar] [data-block-number]")).toEqual(["1", "2"]);
+    expect(all("[data-legend] li")).toEqual(["1Go", "2Python"]);
+  });
+
+  it("says whose skills these are, and offers the visitor to start with their own", () => {
+    page(<JobDetail job={job} saved={[]} />);
+    expect(screen.getByText(/^Matched against an example stack:/).textContent).toContain("Python");
+    fireEvent.click(screen.getByRole("button", { name: "Start with mine" }));
+    expect(push).toHaveBeenCalledWith("/");
+    expect(screen.getByText(/^Matched against your skills:/).textContent).toContain("none yet");
   });
 
   it("links the original ad without handing it a window", () => {

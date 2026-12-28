@@ -19,8 +19,9 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
   if (fresh.length) setShown([...fresh, ...shown]);
 
   if (shown.length === 0) {
+    // Nothing to hold against the line, so the page draws none (see OwnStackGuard).
     return (
-      <>
+      <div data-empty>
         <EmptyState
           title="Nothing saved yet"
           action={
@@ -36,7 +37,7 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
             <SaveNote />
           </div>
         </div>
-      </>
+      </div>
     );
   }
   return (

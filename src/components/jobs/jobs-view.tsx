@@ -12,13 +12,8 @@ import type { Skill } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
 import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
 import { JobsQuery } from "@/graphql/operations";
-import {
-  EXAMPLE_SKILLS,
-  selectHydrated,
-  selectSkills,
-  useAppSelector,
-  useUndoRedoShortcuts,
-} from "@/simulator";
+import { selectHydrated, selectSkills, useAppSelector, useUndoRedoShortcuts } from "@/simulator";
+import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { Metric } from "@/components/metric";
@@ -59,8 +54,6 @@ function toGraphQLFilter(p: JobsParams): JobFilter {
 
 const listKey = (p: JobsParams) => toSearch({ ...p, view: "all" });
 const sorted = (skills: readonly string[]) => [...skills].sort();
-const EXAMPLE = sorted(EXAMPLE_SKILLS);
-const isExampleStack = (mine: readonly string[]) => mine.join() === EXAMPLE.join();
 
 /** The address changes without a new page from the server; the list asks the API itself. */
 function apply(next: JobsParams) {
@@ -92,7 +85,11 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
       ) : (
         <>
           <FilterForm params={params} skills={skills} countries={countries} apply={apply} />
-          <Basis mine={mine} skills={skills} />
+          <div className="split py-1.5 max-sm:block max-sm:bg-surface">
+            <div className="short-side max-sm:pr-0">
+              <Basis />
+            </div>
+          </div>
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
       )}
@@ -268,32 +265,6 @@ function Header({
   );
 }
 
-/** Whose skills the matches are for. */
-function Basis({ mine, skills }: { mine: string[]; skills: Skill[] }) {
-  const stack = useAppSelector(selectSkills);
-  const example = isExampleStack(mine);
-  const names = new Map(skills.map((s) => [s.slug, s.name]));
-  return (
-    <div className="split py-1.5">
-      <p data-match className="short-side text-sm text-ink-2" data-number-source="skill names">
-        {example ? "Matched against an example stack: " : "Matched against your skills: "}
-        <span className="font-semibold text-ink">
-          {stack.length ? stack.map((s) => names.get(s) ?? s).join(", ") : "none yet"}
-        </span>
-        .
-      </p>
-      <p className="over-side">
-        <Link
-          href="/"
-          className="-my-2.5 flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-        >
-          Change<span className="max-sm:sr-only">&nbsp;skills</span>
-        </Link>
-      </p>
-    </div>
-  );
-}
-
 function List({
   params,
   initial,
@@ -383,9 +354,12 @@ function List({
   }
   if (jobs.length === 0 && !isPlaceholderData) {
     return (
-      <EmptyState title="No live ad matches these filters">
-        Try fewer filters, or a shorter search.
-      </EmptyState>
+      // Nothing to hold against the line, so the page draws none (see OwnStackGuard).
+      <div data-empty>
+        <EmptyState title="No live ad matches these filters">
+          Try fewer filters, or a shorter search.
+        </EmptyState>
+      </div>
     );
   }
   return (

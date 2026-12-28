@@ -11,6 +11,7 @@ import { STORAGE_KEY, selectHydrated, useAppSelector } from "@/simulator";
 const SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(STORAGE_KEY)})||/[?&]skills=/.test(location.search))document.currentScript.parentElement.setAttribute("data-own-stack","")}catch(e){}`;
 const CSS =
   "[data-own-stack] [data-match]{visibility:hidden}" +
+  "#main:has([data-empty])::before{display:none}" +
   "@media (scripting:none){.needs-js{display:none!important}}";
 
 export function OwnStackGuard({ children }: { children: React.ReactNode }) {
