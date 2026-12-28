@@ -24,7 +24,7 @@ test("draws complete and incomplete months apart and says why", async ({ page })
   await expect(page.locator('[data-span="ok"]').first()).toBeAttached();
   await expect(page.locator('[data-span="partial"]').first()).toBeAttached();
   await expect(page.locator('[data-line] path[data-status="partial"]').first()).toBeAttached();
-  await expect(page.getByTestId("chart-key")).toContainText("lost text in the archive");
+  await expect(page.getByTestId("chart-key")).toContainText("lost ad text in the archive");
   const note = page.getByTestId("source-note");
   await expect(note).toContainText("lost whole sentences");
   await expect(note.getByRole("link")).toHaveAttribute("href", "/methods");
@@ -36,11 +36,16 @@ test("opens with the fastest grower, on the chart from the start", async ({ page
   const lead = page.getByTestId("lead");
   const heading = await lead.getByRole("heading", { level: 1 }).textContent();
   const name = heading!.replace(/ grew fastest.*$/, "");
-  await expect(lead.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
+  await expect(lead.locator('[data-metric="trend.period.share"]')).toHaveCount(1);
+  await expect(lead.locator('[data-metric="trend.live.share"]')).toHaveCount(1);
+  await expect(lead).toContainText("of ads, 2016 to 2019");
+  await expect(lead).toContainText("of ads open today");
+  await expect(lead).not.toContainText("2022");
   await expect(lead.locator('[data-metric="trend.growth.top"]')).toBeVisible();
-  await expect(lead).toContainText("Fastest means");
+  await expect(lead).toContainText("ads open at the last read");
   await expect(page.getByRole("button", { name: `Remove ${name}` })).toBeVisible();
-  await expect(page.getByTestId("month-status")).toContainText("Latest complete month: Dec 2022");
+  await expect(page.getByTestId("month-role")).toHaveText("Latest complete month of the history");
+  await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // The counts of months are a footnote of the chart, not the headline.
   await expect(page.getByTestId("month-counts")).toContainText("months are complete");
 });
@@ -59,6 +64,24 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
   await expect(page.locator('svg[data-line="java"]')).toHaveCSS("opacity", "1");
   await expect(page.locator('svg[data-line="java"]')).toHaveCSS("animation-name", "none");
   expect(await path("java").getAttribute("d")).toBe(before);
+});
+
+test("draws incomplete months as a calm line, and compares what moved with today", async ({
+  page,
+}) => {
+  await page.goto("/trends");
+  const calm = page.locator('svg[data-line="java"] path[data-status="partial"]');
+  await expect(calm).toHaveCount(2);
+  // One point per year of the run and one at each end, not one per month.
+  for (const d of await calm.evaluateAll((paths) => paths.map((p) => p.getAttribute("d")!))) {
+    expect(d.split("L").length).toBeLessThanOrEqual(6);
+  }
+  await expect(calm.first()).toHaveCSS("opacity", "1");
+  const row = page.locator("[data-mover]").first();
+  await expect(row.locator('[data-metric="trend.period.share"]')).toHaveCount(2);
+  await expect(row.locator('[data-metric="trend.live.share"]')).toHaveCount(1);
+  await expect(row.locator('[data-metric="trend.live.change"]')).toHaveCount(1);
+  await expect(page.locator("#movers")).not.toContainText("months from a busy");
 });
 
 test("draws the line at the zero of rose and fell, and nowhere else", async ({ page }) => {
@@ -192,11 +215,10 @@ test("fits a phone, with targets a finger can hit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  // No column beside the introduction, and no empty column for today beside the chart: the
-  // table under it has those figures.
+  // No column beside the introduction; today's shares end the chart.
   const intro = (await page.getByTestId("lead").boundingBox())!;
   expect(intro.width).toBeGreaterThan(340);
-  await expect(page.locator("[data-live]")).toBeHidden();
+  await expect(page.locator("[data-live]")).toBeVisible();
   const small = await page.locator("main").evaluate((main) =>
     [...main.querySelectorAll("button, select, summary, input, a")]
       .filter((el) => el.checkVisibility())

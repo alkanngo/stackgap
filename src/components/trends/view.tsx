@@ -138,6 +138,7 @@ export function TrendsView({
         lead={data.lead}
         comparison={comparison}
         name={data.lead ? (names.get(data.lead.slug) ?? data.lead.slug) : ""}
+        readOn={data.readOn}
       />
 
       <section aria-label="Choose what to compare" className="pb-3">
@@ -210,9 +211,9 @@ export function TrendsView({
           <section aria-label="Chart" className="min-w-0 md:pr-4">
             {broken.length > 0 && (
               <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
-                <span aria-hidden="true" className={styles.keyComplete} /> Complete months compare.{" "}
-                <span aria-hidden="true" className={styles.keyPartial} /> Faint months lost text in
-                the archive: real shares are higher.
+                <span aria-hidden="true" className={styles.keyComplete} /> Complete months.{" "}
+                <span aria-hidden="true" className={styles.keyPartial} /> Months that lost ad text
+                in the archive, as yearly averages: minimums.
               </p>
             )}
             <TrendChart
@@ -222,6 +223,7 @@ export function TrendsView({
               cursor={cursor}
               onCursor={setPicked}
               still={still}
+              picked={cursor === picked}
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
@@ -277,7 +279,7 @@ export function TrendsView({
           <div className="mt-4 min-w-0 pb-2 md:pr-6">
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
-                <h2 className="font-semibold">Why some months are faint</h2>
+                <h2 className="font-semibold">Why some months are dashed</h2>
                 <p className="mt-1 text-sm text-ink-2">
                   The public archive they come from has lost whole sentences from many ad texts (
                   {broken

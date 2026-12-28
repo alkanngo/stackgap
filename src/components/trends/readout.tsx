@@ -29,8 +29,14 @@ export function Readout({
   const latestComplete = months.findLast((m) => m.status === "ok")?.month;
   return (
     <section aria-labelledby="readout-title" className="text-sm">
+      {/* A month of the history, said before its name, so that it is not taken for today. */}
+      <p data-testid="month-role" className="text-xs text-ink-2">
+        {automatic && month.month === latestComplete
+          ? "Latest complete month of the history"
+          : "A month of the history"}
+      </p>
       <div className="flex items-center justify-between gap-2">
-        <h2 id="readout-title" className="wide text-lg font-bold whitespace-nowrap">
+        <h2 id="readout-title" className="text-base font-bold whitespace-nowrap">
           {monthName(month.month)}
         </h2>
         <div className="flex">
@@ -57,11 +63,7 @@ export function Readout({
       <div className="min-h-18 md:min-h-20" data-testid="month-status">
         {month.status === "ok" ? (
           <div className="border-t-4 border-ink pt-1.5">
-            <p className="font-semibold">
-              {automatic && month.month === latestComplete
-                ? `Latest complete month: ${monthName(month.month)}`
-                : "Complete texts"}
-            </p>
+            <p className="font-semibold">Complete texts</p>
             <p className="mt-0.5 text-xs text-ink-2">
               {automatic
                 ? "Point at the chart, or use its arrow keys, to read another month."

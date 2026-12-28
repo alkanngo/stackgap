@@ -5,6 +5,8 @@ import {
   comparablePeriods,
   defaultSkills,
   leadingRiser,
+  periodName,
+  yearlyMeans,
   defaultCursor,
   parseSelection,
   periodRange,
@@ -122,7 +124,7 @@ describe("selection", () => {
 });
 
 describe("the finding the page opens with", () => {
-  const m = (slug: string, before: number, after: number) => ({ slug, before, after });
+  const m = (slug: string, before: number, today: number) => ({ slug, before, today });
 
   it("is the largest multiple among skills common enough in both periods", () => {
     const movers = [
@@ -138,6 +140,31 @@ describe("the finding the page opens with", () => {
   it("goes first on the chart, once", () => {
     expect(defaultSkills("rust")).toEqual(["rust", "kubernetes", "python", "java"]);
     expect(defaultSkills("python")).toEqual(["python", "kubernetes", "java", "javascript"]);
+  });
+});
+
+describe("the line through incomplete months", () => {
+  const months = ["2020-11", "2020-12", "2021-01", "2021-02", "2021-03"].map((month) => ({
+    month,
+    status: "partial" as const,
+    reason: null,
+    total: 100,
+  }));
+  const series = { slug: "go", name: "Go", ads: [10, 30, 3, 6, 9] };
+
+  it("is one pooled share per year, flat to both ends of the run", () => {
+    const [run] = segments(series, months, 0, 4);
+    expect(yearlyMeans(run!, series, months)).toEqual([
+      { index: 0, share: 0.2 },
+      { index: 0.5, share: 0.2 },
+      { index: 3, share: 0.06 },
+      { index: 4, share: 0.06 },
+    ]);
+  });
+
+  it("names whole years as years", () => {
+    expect(periodName({ from: "2016-01", to: "2019-12" })).toBe("2016 to 2019");
+    expect(periodName({ from: "2022-08", to: "2022-12" })).toBe("Aug 2022 to Dec 2022");
   });
 });
 

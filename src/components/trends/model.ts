@@ -14,14 +14,14 @@ export function defaultSkills(lead: string | null): string[] {
 export const LEAD_MIN_BEFORE = 0.01;
 export const LEAD_MIN_AFTER = 0.05;
 
-/** The skill whose share grew by the largest factor between the two complete periods. */
-export function leadingRiser<T extends { slug: string; before: number; after: number }>(
+/** The skill whose share grew by the largest factor from the first complete period to today. */
+export function leadingRiser<T extends { slug: string; before: number; today: number }>(
   movers: readonly T[],
 ): T | null {
   const eligible = movers.filter(
-    (m) => m.before >= LEAD_MIN_BEFORE && m.after >= LEAD_MIN_AFTER && m.after > m.before,
+    (m) => m.before >= LEAD_MIN_BEFORE && m.today >= LEAD_MIN_AFTER && m.today > m.before,
   );
-  eligible.sort((a, b) => b.after / b.before - a.after / a.before || a.slug.localeCompare(b.slug));
+  eligible.sort((a, b) => b.today / b.before - a.today / a.before || a.slug.localeCompare(b.slug));
   return eligible[0] ?? null;
 }
 
@@ -100,6 +100,42 @@ export function segments(
     }
   }
   return out;
+}
+
+/**
+ * The line drawn through a run of incomplete months: one pooled share per calendar year of the
+ * run, flat to the run's ends. Single months swing too much to follow, and are minimums anyway.
+ */
+export function yearlyMeans(
+  segment: Segment,
+  series: Series,
+  months: readonly Month[],
+): Segment["points"] {
+  const years = new Map<string, { index: number; ads: number; total: number; n: number }>();
+  for (const { index } of segment.points) {
+    const key = months[index]!.month.slice(0, 4);
+    const year = years.get(key) ?? { index: 0, ads: 0, total: 0, n: 0 };
+    year.index += index;
+    year.ads += series.ads[index]!;
+    year.total += months[index]!.total!;
+    year.n += 1;
+    years.set(key, year);
+  }
+  const means = [...years.values()].map((y) => ({ index: y.index / y.n, share: y.ads / y.total }));
+  const first = segment.points[0]!.index;
+  const last = segment.points.at(-1)!.index;
+  return [
+    { index: first, share: means[0]!.share },
+    ...means,
+    { index: last, share: means.at(-1)!.share },
+  ];
+}
+
+/** Whole calendar years read as years, anything else by its months. */
+export function periodName({ from, to }: { from: string; to: string }): string {
+  return from.endsWith("-01") && to.endsWith("-12")
+    ? `${from.slice(0, 4)} to ${to.slice(0, 4)}`
+    : `${monthName(from)} to ${monthName(to)}`;
 }
 
 /**

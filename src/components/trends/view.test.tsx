@@ -26,6 +26,7 @@ const data: TrendsData = {
   comparison: null,
   movers: [],
   lead: null,
+  readOn: "2020-04-02",
   defaults: ["go"],
   historical: [],
 };
@@ -48,7 +49,8 @@ describe("a month without data", () => {
     // Five months, so their centres are at 10, 30, 50, 70 and 90: nothing is drawn at 50.
     expect(paths.map((p) => p.getAttribute("d")!.match(/[ML][\d.]+/g))).toEqual([
       ["M10", "L30"],
-      ["M70", "L90"],
+      // The incomplete months are one yearly mean, flat to the ends of their run.
+      ["M70", "L80", "L90"],
     ]);
   });
 
@@ -79,7 +81,7 @@ describe("the head of the page and the month shown", () => {
       before: { from: "2020-01", to: "2020-01", months: 1 },
       after: { from: "2020-02", to: "2020-02", months: 1 },
     },
-    lead: { slug: "go", before: 0.1, after: 0.12, change: 0.02, multiple: 1.2 },
+    lead: { slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02, multiple: 1.2 },
   };
 
   it("leads with the finding, each figure traceable to its query", () => {
@@ -94,12 +96,13 @@ describe("the head of the page and the month shown", () => {
     expect(screen.getByTestId("month-counts").closest("header")).toBeNull();
   });
 
-  it("says why it shows the month it shows, until another is picked", () => {
-    view(complete);
-    const status = () => screen.getByTestId("month-status").textContent;
-    expect(status()).toContain("Latest complete month: Feb 2020");
+  it("presents the month as one of the history, and marks none on the plot until picked", () => {
+    const { container } = view(complete);
+    const role = () => screen.getByTestId("month-role").textContent;
+    expect(role()).toBe("Latest complete month of the history");
+    expect(container.querySelector("[data-cursor]")).toBeNull();
     fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
-    expect(status()).toContain("Complete texts");
-    expect(status()).not.toContain("Latest complete month");
+    expect(role()).toBe("A month of the history");
+    expect(container.querySelector("[data-cursor]")).not.toBeNull();
   });
 });
