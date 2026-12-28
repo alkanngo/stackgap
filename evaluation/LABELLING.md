@@ -6,10 +6,11 @@ someone else found. Your judgement from the ad text is the whole point.
 
 ## Input
 
-`evidence/eval/texts.json` is a list of ads with `id`, `title`, `company`, `language` and `text`
-(Swedish or English; contact details have been removed). Label every ad, from the title and the
-text together. Do not open the ad's link and do not use knowledge about the company beyond what
-the ad says.
+The folder `evidence/eval/` (you may be given another path to it) holds one JSON file per ad,
+`01.json` to `60.json`, with `id`, `source`, `title`, `company` and `text` (Swedish or English;
+contact details and contact persons have been removed), and `index.json` listing them. Label
+every ad, from the title and the text together. Open nothing else under `evidence/`. Do not look
+the ad up and do not use knowledge about the company beyond what the ad says.
 
 ## What counts as asked for
 

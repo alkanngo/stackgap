@@ -6,6 +6,9 @@
   "engines": {
     "node": ">=22.22.2"
   },
+  "overrides": {
+    "playwright-core": "1.63.0"
+  },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.3.0",
     "@pothos/core": "^4.18.2",
@@ -77,6 +80,9 @@
     "history": "tsx --env-file-if-exists=.env scripts/history.ts",
     "verify:data": "tsx --env-file-if-exists=.env scripts/verify-data.ts",
     "verify:numbers": "tsx --env-file-if-exists=.env scripts/verify-numbers.ts",
-    "verify:lighthouse": "tsx --env-file-if-exists=.env scripts/verify-lighthouse.ts"
+    "verify:lighthouse": "tsx --env-file-if-exists=.env scripts/verify-lighthouse.ts",
+    "verify:axe": "tsx --env-file-if-exists=.env scripts/verify-axe.ts",
+    "eval:sample": "tsx --env-file-if-exists=.env evaluation/sample.ts",
+    "eval:score": "tsx evaluation/score.ts"
   }
 }
