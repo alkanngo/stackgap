@@ -129,14 +129,14 @@ export function Evaluation({ quality }: { quality: Quality }) {
         <strong>The labels are AI-made. No person has checked them.</strong>
       </p>
       <p>
-        An earlier sample was a development round: the extractor was tuned on it. Its ads and labels
-        are kept in{" "}
+        Two earlier samples were development rounds: the extractor was tuned on them. Their ads and
+        labels are kept in{" "}
         <a href={DEVELOPMENT_URL} rel="noopener" className="underline underline-offset-4">
           evaluation/development/
         </a>
         .{" "}
         {summary?.precision == null
-          ? "The second round, a fresh sample that contains none of those ads, has not been scored yet, so no figure is given here."
+          ? "The published round, a fresh sample that contains none of those ads, has not been scored yet, so no figure is given here."
           : "The figures here come from a fresh sample that contains none of those ads."}
       </p>
     </DocSection>

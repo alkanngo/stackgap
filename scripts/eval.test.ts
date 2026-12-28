@@ -16,7 +16,8 @@ import {
   requirementScores,
   wilson,
 } from "../evaluation/metrics";
-import { stratifiedSample } from "../evaluation/sampling";
+import { developmentAds } from "../evaluation/sample-file";
+import { stratifiedSample, unseen } from "../evaluation/sampling";
 import { scrubForLabelling } from "../evaluation/scrub-text";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 
@@ -114,7 +115,7 @@ describe("scores", () => {
     });
     expect(summary).toMatchObject({ precision: 0.5, recall: 1 / 3, n: 3, labelledBy: "AI" });
     expect(summary.date).toBe("2000-01-02");
-    expect(summary.caveats.join(" ")).toMatch(/same AI model.*overstates.*development round/s);
+    expect(summary.caveats.join(" ")).toMatch(/same AI model.*overstates.*development rounds/s);
     expect(summary.recallInterval).not.toBeNull();
   });
 
@@ -146,6 +147,38 @@ describe("scores", () => {
       items: 9,
     });
   });
+});
+
+test("the published sample leaves out what a development round has seen", () => {
+  const ad = (id: string, title: string, textHash: string | null) => ({
+    id,
+    company: "Testbolag",
+    title,
+    textHash,
+  });
+  const used = [ad("u:1", "Developer", "h1")];
+  const candidates = [
+    ad("u:1", "Other", "h2"),
+    ad("n:1", "developer ", "h3"),
+    ad("n:2", "Tester", "h1"),
+    ad("n:3", "Analyst", "h4"),
+    ad("n:4", "Architect", "h4"),
+    ad("n:5", "Designer", null),
+    ad("n:6", "Writer", null),
+  ];
+  expect(unseen(candidates, used).map((a) => a.id)).toEqual(["n:3", "n:5", "n:6"]);
+});
+
+test("both development rounds are excluded and their labels are keyed by ad id", () => {
+  const ids = developmentAds().map((a) => a.id);
+  expect(new Set(ids).size).toBe(120);
+  for (const round of ["round-1", "round-2"]) {
+    for (const name of ["a", "b"]) {
+      const path = `evaluation/development/${round}/labels/${name}.json`;
+      const file = labelFileSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+      expect(Object.keys(file.ads).filter((id) => !ids.includes(id))).toEqual([]);
+    }
+  }
 });
 
 test("labellers see no contact details or contact persons", () => {

@@ -7,7 +7,7 @@ match changes if you learn one more. An ad is "over the line" when your skills c
 of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
 which 1.5. An ad with fewer than two tracked technologies gets no score.
 
-Skills are read from the ad text by rules (extractor version 4) against a list of 462 technologies,
+Skills are read from the ad text by rules (extractor version 5) against a list of 462 technologies,
 tools and certifications.
 
 Every number in the interface comes from a named query, listed with its SQL on `/methods`.
@@ -112,9 +112,9 @@ descriptions for long stretches, so those months undercount skills (see known fa
 
 Precision and recall are measured against labels made by AI, not by people. Two instances of the
 same model label a sample of real ads separately, so their agreement overstates how reliable the
-labels are, and a third pass settles their disagreements. A first sample was a development round
-that the extractor was tuned on ([evaluation/development/](evaluation/development/)). The published
-figures come from a fresh sample without its ads; until that is scored, none are given. The method
+labels are, and a third pass settles their disagreements. Two earlier samples were development rounds that the extractor was tuned on
+([evaluation/development/](evaluation/development/)). The published
+figures come from a fresh sample without their ads; until that is scored, none are given. The method
 is in [evaluation/LABELLING.md](evaluation/LABELLING.md), the current figures on `/methods`.
 
 ## Limits

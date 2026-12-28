@@ -1,0 +1,1824 @@
+{
+  "labeller": "a",
+  "ads": {
+    "ashby:2fff9f88-2f08-4f8e-a905-de2a09156338": [
+      {
+        "slug": "cad",
+        "requirement": "required"
+      },
+      {
+        "slug": "solidworks",
+        "requirement": "preferred"
+      }
+    ],
+    "ashby:3889002e-536e-4046-a330-70e942b0cc96": [
+      {
+        "slug": "postgresql",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "sre",
+        "requirement": "required"
+      },
+      {
+        "slug": "supabase",
+        "requirement": "unknown"
+      }
+    ],
+    "ashby:5822f2c8-a00c-4499-b595-85e8796db3cd": [
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "required"
+      },
+      {
+        "slug": "react",
+        "requirement": "required"
+      },
+      {
+        "slug": "go",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "salesforce",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "sso",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "clickhouse",
+        "requirement": "unknown"
+      }
+    ],
+    "ashby:607074df-cc9f-4f48-94e7-6f19e983ee19": [
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ruby",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kafka",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "elk-stack",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "cursor",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "copilot",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "unknown"
+      }
+    ],
+    "ashby:6e0ac570-85a9-4ff4-b986-f8cf44168e31": [
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "aws",
+        "requirement": "preferred"
+      }
+    ],
+    "ashby:73ddf93b-fe0c-455d-ba27-cdde0d3fb94f": [
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      },
+      {
+        "slug": "bigquery",
+        "requirement": "required"
+      },
+      {
+        "slug": "dbt",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "data-modeling",
+        "requirement": "required"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "required"
+      },
+      {
+        "slug": "pulumi",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws-lambda",
+        "requirement": "required"
+      },
+      {
+        "slug": "bash",
+        "requirement": "required"
+      },
+      {
+        "slug": "finops",
+        "requirement": "required"
+      },
+      {
+        "slug": "data-warehousing",
+        "requirement": "required"
+      },
+      {
+        "slug": "infrastructure-as-code",
+        "requirement": "unknown"
+      }
+    ],
+    "ashby:7e211b55-5069-45b2-8072-c6555a5b53cd": [
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "required"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "required"
+      },
+      {
+        "slug": "firewalls",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "pci-dss",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "penetration-testing",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "sast",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "llm",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "preferred"
+      }
+    ],
+    "ashby:92208273-951b-4388-935b-037624fe1725": [
+      {
+        "slug": "oauth",
+        "requirement": "required"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "docker",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "required"
+      },
+      {
+        "slug": "observability",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "llm",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "rag",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "preferred"
+      }
+    ],
+    "ashby:c8604e76-c715-4709-b46e-26639c35649e": [
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      },
+      {
+        "slug": "snowflake",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "java",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "scala",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "dbt",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "rbac",
+        "requirement": "unknown"
+      }
+    ],
+    "ashby:f5253681-a0c5-4551-8b28-bbf8deae8baa": [
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "snowflake",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "dbt",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "spark",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "git",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "preferred"
+      }
+    ],
+    "greenhouse:4701683006": [
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "devsecops",
+        "requirement": "required"
+      }
+    ],
+    "greenhouse:4717512": [
+      {
+        "slug": "c",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "cryptography",
+        "requirement": "required"
+      },
+      {
+        "slug": "bash",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ansible",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "cis-controls",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ubuntu",
+        "requirement": "unknown"
+      }
+    ],
+    "greenhouse:4733720006": [
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "serverless",
+        "requirement": "required"
+      },
+      {
+        "slug": "docker",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      }
+    ],
+    "greenhouse:4917349101": [
+      {
+        "slug": "penetration-testing",
+        "requirement": "required"
+      },
+      {
+        "slug": "edr",
+        "requirement": "required"
+      },
+      {
+        "slug": "dns",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "windows",
+        "requirement": "required"
+      },
+      {
+        "slug": "firewalls",
+        "requirement": "required"
+      },
+      {
+        "slug": "network-security",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "powershell",
+        "requirement": "required"
+      },
+      {
+        "slug": "bash",
+        "requirement": "required"
+      },
+      {
+        "slug": "oscp",
+        "requirement": "required"
+      },
+      {
+        "slug": "active-directory",
+        "requirement": "required"
+      },
+      {
+        "slug": "mitre-attack",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "crowdstrike",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "microsoft-defender",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      }
+    ],
+    "greenhouse:5047895101": [
+      {
+        "slug": "llm",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "observability",
+        "requirement": "unknown"
+      }
+    ],
+    "greenhouse:5048585101": [
+      {
+        "slug": "ci-cd",
+        "requirement": "required"
+      },
+      {
+        "slug": "github-actions",
+        "requirement": "required"
+      },
+      {
+        "slug": "jenkins",
+        "requirement": "required"
+      },
+      {
+        "slug": "sast",
+        "requirement": "required"
+      },
+      {
+        "slug": "llm",
+        "requirement": "required"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "required"
+      },
+      {
+        "slug": "sbom",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "required"
+      },
+      {
+        "slug": "owasp",
+        "requirement": "required"
+      },
+      {
+        "slug": "nist",
+        "requirement": "required"
+      },
+      {
+        "slug": "mcp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "penetration-testing",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "infrastructure-as-code",
+        "requirement": "unknown"
+      }
+    ],
+    "greenhouse:7119087": [
+      {
+        "slug": "kotlin",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "android",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "firebase",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "firestore",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "rest-api",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "postman",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "github",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "agile",
+        "requirement": "preferred"
+      }
+    ],
+    "greenhouse:8196387003": [
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "amazon-s3",
+        "requirement": "required"
+      },
+      {
+        "slug": "hadoop",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "cpp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "iceberg",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "aws",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "azure",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "preferred"
+      }
+    ],
+    "greenhouse:8476465": [
+      {
+        "slug": "elasticsearch",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "github",
+        "requirement": "unknown"
+      }
+    ],
+    "greenhouse:8982684002": [
+      {
+        "slug": "go",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "helm",
+        "requirement": "required"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "required"
+      },
+      {
+        "slug": "ansible",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "gitlab",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31245297": [],
+    "platsbanken:31403970": [
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "windows",
+        "requirement": "required"
+      },
+      {
+        "slug": "macos",
+        "requirement": "required"
+      },
+      {
+        "slug": "android",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ios",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "vpn",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31534172": [
+      {
+        "slug": "react",
+        "requirement": "required"
+      },
+      {
+        "slug": "nextjs",
+        "requirement": "required"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "required"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "c-sharp",
+        "requirement": "required"
+      },
+      {
+        "slug": "dotnet",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "php",
+        "requirement": "required"
+      },
+      {
+        "slug": "react-native",
+        "requirement": "required"
+      },
+      {
+        "slug": "flutter",
+        "requirement": "required"
+      },
+      {
+        "slug": "ios",
+        "requirement": "required"
+      },
+      {
+        "slug": "android",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "required"
+      },
+      {
+        "slug": "docker",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "nosql",
+        "requirement": "required"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "required"
+      },
+      {
+        "slug": "test-automation",
+        "requirement": "required"
+      },
+      {
+        "slug": "scrum",
+        "requirement": "required"
+      }
+    ],
+    "platsbanken:31559555": [
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "rhel",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ubuntu",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "debian",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "bash",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ansible",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "openshift",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "docker",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "git",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "vmware",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "virtualisation",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "prometheus",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "grafana",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "elk-stack",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "dns",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "tcp-ip",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "firewalls",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "iam",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "infrastructure-as-code",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31609107": [
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "react",
+        "requirement": "required"
+      },
+      {
+        "slug": "angular",
+        "requirement": "required"
+      },
+      {
+        "slug": "vue",
+        "requirement": "required"
+      },
+      {
+        "slug": "claude",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31637257": [
+      {
+        "slug": "servicenow",
+        "requirement": "required"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31662191": [
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react-native",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31712670": [
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "required"
+      },
+      {
+        "slug": "infrastructure-as-code",
+        "requirement": "required"
+      },
+      {
+        "slug": "agile",
+        "requirement": "required"
+      },
+      {
+        "slug": "ansible",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "vmware",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "virtualisation",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "active-directory",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "iam",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31716473": [
+      {
+        "slug": "windows",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "sql-server",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "microsoft-365",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "linux",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31722263": [
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "docker",
+        "requirement": "required"
+      },
+      {
+        "slug": "windows",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "iam",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "html",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "css",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "react",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "test-automation",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31758725": [
+      {
+        "slug": "fortinet",
+        "requirement": "required"
+      },
+      {
+        "slug": "juniper",
+        "requirement": "required"
+      },
+      {
+        "slug": "cisco",
+        "requirement": "required"
+      },
+      {
+        "slug": "firewalls",
+        "requirement": "required"
+      },
+      {
+        "slug": "wifi",
+        "requirement": "required"
+      },
+      {
+        "slug": "penetration-testing",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31778261": [
+      {
+        "slug": "dotnet",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "c-sharp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "java",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "aws",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "azure",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "spring",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "rest-api",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "sql",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "nosql",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "git",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "docker",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31789483": [
+      {
+        "slug": "hil",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "test-automation",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31794779": [],
+    "platsbanken:31815602": [
+      {
+        "slug": "windows",
+        "requirement": "required"
+      },
+      {
+        "slug": "microsoft-fabric",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "power-bi",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "microsoft-365",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "azure",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31824510": [
+      {
+        "slug": "c-sharp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "computer-vision",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31827869": [
+      {
+        "slug": "microsoft-365",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "entra-id",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "active-directory",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "intune",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "wordpress",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "powershell",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "sql",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "erp",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31833441": [
+      {
+        "slug": "microsoft-365",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "entra-id",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "windows",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "mfa",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31835856": [
+      {
+        "slug": "c-sharp",
+        "requirement": "required"
+      },
+      {
+        "slug": "dotnet",
+        "requirement": "required"
+      },
+      {
+        "slug": "aspnet",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "windows-server",
+        "requirement": "required"
+      },
+      {
+        "slug": "test-automation",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "azure-devops",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "github-actions",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "iis",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "powershell",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "docker",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "agile",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "erp",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31838932": [
+      {
+        "slug": "machine-learning",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "hpc",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "gdpr",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31838945": [
+      {
+        "slug": "azure",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "aws",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31839826": [
+      {
+        "slug": "test-automation",
+        "requirement": "required"
+      },
+      {
+        "slug": "agile",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "erp",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "java",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "playwright",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "sql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "groovy",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "bash",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31842160": [
+      {
+        "slug": "test-automation",
+        "requirement": "required"
+      },
+      {
+        "slug": "observability",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "webassembly",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31845234": [
+      {
+        "slug": "windows-server",
+        "requirement": "required"
+      },
+      {
+        "slug": "azure",
+        "requirement": "required"
+      },
+      {
+        "slug": "aws",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "infrastructure-as-code",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31845744": [
+      {
+        "slug": "iec-62443",
+        "requirement": "required"
+      },
+      {
+        "slug": "sbom",
+        "requirement": "required"
+      },
+      {
+        "slug": "sast",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31846392": [],
+    "platsbanken:31847149": [],
+    "platsbanken:31849586": [
+      {
+        "slug": "figma",
+        "requirement": "required"
+      }
+    ],
+    "platsbanken:31857005": [
+      {
+        "slug": "agile",
+        "requirement": "required"
+      }
+    ],
+    "platsbanken:31857007": [
+      {
+        "slug": "agile",
+        "requirement": "required"
+      }
+    ],
+    "platsbanken:31861585": [
+      {
+        "slug": "dotnet",
+        "requirement": "required"
+      },
+      {
+        "slug": "c-sharp",
+        "requirement": "required"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "agile",
+        "requirement": "required"
+      },
+      {
+        "slug": "gis",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "angular",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "test-automation",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rabbitmq",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31861941": [
+      {
+        "slug": "react",
+        "requirement": "required"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "required"
+      },
+      {
+        "slug": "nextjs",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "llm",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ai-agents",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31865954": [
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "required"
+      },
+      {
+        "slug": "git",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "github",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "hpc",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31880654": [
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "required"
+      },
+      {
+        "slug": "agile",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "ubuntu",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "scrum",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31883240": [],
+    "platsbanken:31889387": [
+      {
+        "slug": "windows",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "macos",
+        "requirement": "preferred"
+      }
+    ],
+    "platsbanken:31891303": [
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "sql",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "required"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "required"
+      },
+      {
+        "slug": "html",
+        "requirement": "required"
+      },
+      {
+        "slug": "css",
+        "requirement": "required"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "virtualisation",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "git",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "bash",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "spark",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31892207": [
+      {
+        "slug": "nis2",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "wifi",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31896382": [
+      {
+        "slug": "autosar",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "c",
+        "requirement": "required"
+      },
+      {
+        "slug": "canoe",
+        "requirement": "required"
+      },
+      {
+        "slug": "embedded-systems",
+        "requirement": "required"
+      },
+      {
+        "slug": "linux",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "can-bus",
+        "requirement": "unknown"
+      }
+    ],
+    "platsbanken:31899593": [
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "spring",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "docker",
+        "requirement": "required"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "required"
+      },
+      {
+        "slug": "helm",
+        "requirement": "required"
+      },
+      {
+        "slug": "ci-cd",
+        "requirement": "required"
+      },
+      {
+        "slug": "jenkins",
+        "requirement": "required"
+      },
+      {
+        "slug": "artifactory",
+        "requirement": "required"
+      },
+      {
+        "slug": "sonarqube",
+        "requirement": "required"
+      },
+      {
+        "slug": "copilot",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "generative-ai",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "bash",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "linux",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "rest-api",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "mongodb",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "scrum",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "agile",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "plm",
+        "requirement": "unknown"
+      }
+    ]
+  }
+}
