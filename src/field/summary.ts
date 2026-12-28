@@ -58,13 +58,29 @@ export function adLine(payload: FieldPayload, model: FieldModel, ad: number): Ad
   };
 }
 
+const indexes = new WeakMap<FieldPayload, ReturnType<typeof createFieldIndex>>();
+/** The last model of each payload: the fetch makes it ahead of the render that asks for it. */
+const made = new WeakMap<FieldPayload, { key: string; model: FieldModel }>();
+
+export function fieldIndex(payload: FieldPayload) {
+  let index = indexes.get(payload);
+  if (!index) indexes.set(payload, (index = createFieldIndex(payload)));
+  return index;
+}
+
 /** Scores the payload against a stack. The same steps run on the server and in the browser. */
 export function fieldModel(payload: FieldPayload, skills: Iterable<string>): FieldModel {
   const owned = new Set(skills);
-  const index = createFieldIndex(payload);
+  const key = [...owned].sort().join();
+  const kept = made.get(payload);
+  if (kept?.key === key) return kept.model;
+  const index = fieldIndex(payload);
   const scores = scoreAll(index, owned);
   const best = nextBestSkill(index, owned, scores);
-  return buildModel(payload, index, scores, owned, best?.basis === "line" ? best.slug : null);
+  const basis = best?.basis === "line" ? best.slug : null;
+  const model = buildModel(payload, index, scores, owned, basis);
+  made.set(payload, { key, model });
+  return model;
 }
 
 export const BEST_SHOWN = 14;

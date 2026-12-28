@@ -1,10 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useStore } from "react-redux";
 import { Button } from "@/components/button";
 import { FieldExplorer } from "@/components/field-view/field-explorer";
 import type { FieldPayload } from "@/contract";
-import type { FieldSummary, SkillName } from "@/field/summary";
+import { fieldModel, type FieldSummary, type SkillName } from "@/field/summary";
+import { selectSkillSet, type RootState } from "@/simulator";
 
 async function fetchField({ signal }: { signal: AbortSignal }) {
   const response = await fetch("/api/field", { signal });
@@ -16,7 +19,18 @@ async function fetchField({ signal }: { signal: AbortSignal }) {
 
 /** The Field with its data: the server's summary first, the dots when they arrive. */
 export function FieldData({ initial, names }: { initial: FieldSummary; names: SkillName[] }) {
-  const field = useQuery({ queryKey: ["field"], queryFn: fetchField });
+  const store = useStore<RootState>();
+  const load = useCallback(
+    async (context: { signal: AbortSignal }) => {
+      const payload = await fetchField(context);
+      // scoring every ad gets a task of its own, ahead of the render that shows the result
+      await new Promise((done) => setTimeout(done));
+      fieldModel(payload, selectSkillSet(store.getState()));
+      return payload;
+    },
+    [store],
+  );
+  const field = useQuery({ queryKey: ["field"], queryFn: load });
   return (
     <FieldExplorer
       payload={field.data}

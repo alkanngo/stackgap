@@ -132,15 +132,18 @@ export function layoutField(
         : rest[key as "one" | "two" | "more" | "unscored"];
     if (!ads.length) continue;
     const { cols, rows } = boxShape(key, ads.length, mode);
-    const p = box.width / cols;
+    // the grid step and its start fall on whole device pixels, or the gaps would be uneven
+    const p = Math.max(1, Math.floor((box.width * dpr) / cols + 0.01)) / dpr;
+    const fromRight = key !== "over" && key !== "unscored";
+    const edge = Math.round((fromRight ? box.left + box.width : box.left) * dpr) / dpr;
+    const top = Math.round(box.top * dpr) / dpr;
     const dot = Math.max(2, Math.round(p * dpr * (p < 6 ? 0.72 : 0.82)));
     // the short side fills from the line leftwards, the rest from the left
-    const fromRight = key !== "over" && key !== "unscored";
     ads.forEach((i, k) => {
       const across = row ? Math.floor(k / rows) : k % cols;
       const down = row ? k % rows : Math.floor(k / cols);
-      x[i] = fromRight ? box.left + box.width - (across + 0.5) * p : box.left + (across + 0.5) * p;
-      y[i] = box.top + (down + 0.5) * p;
+      x[i] = fromRight ? edge - (across + 0.5) * p : edge + (across + 0.5) * p;
+      y[i] = top + (down + 0.5) * p;
       size[i] = dot;
       far[i] = key === "two" || key === "more" ? 1 : 0;
       flies[i] = row || key === "one" || key === "over" ? 1 : 0;

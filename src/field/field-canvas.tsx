@@ -60,7 +60,7 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
 }
 
 /** Air kept under the field, so that a change of skills seldom moves what follows it. */
-const SLACK = 64;
+const SLACK = 16;
 
 function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
