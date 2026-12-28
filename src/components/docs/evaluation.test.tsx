@@ -23,6 +23,17 @@ describe("Evaluation", () => {
     expect(screen.getByText(/The labels are AI-made/)).toBeTruthy();
   });
 
+  it("tells an unscored second round from a scored one", () => {
+    const { rerender } = render(<Evaluation quality={{ summary: null, results: null }} />);
+    expect(screen.getByText(/has not been scored yet/)).toBeTruthy();
+    expect(screen.getByText(/agreement overstates/)).toBeTruthy();
+    const link = screen.getByRole("link", { name: "evaluation/development/" });
+    expect(link.getAttribute("href")).toMatch(/evaluation\/development$/);
+    rerender(<Evaluation quality={{ summary, results: null }} />);
+    expect(screen.getByText(/come from a fresh sample/)).toBeTruthy();
+    expect(screen.queryByText(/has not been scored yet/)).toBeNull();
+  });
+
   it("marks precision and recall with their metrics", () => {
     const { container } = render(<Evaluation quality={{ summary, results: null }} />);
     const metric = (id: string) => container.querySelector(`[data-metric="${id}"]`);

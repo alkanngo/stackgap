@@ -5,12 +5,15 @@ import { findContacts } from "./scrub";
 
 /**
  * Deliberately blunter than the scrubber and written apart from it, so that a gap in one shows up
- * in the other: any address, any spelled-out "(at)", any Swedish or +prefixed number.
+ * in the other: any address, any spelled-out "(at)", any Swedish or +prefixed number, and a
+ * two-word name after "contact:" (also on the next line) or after a contact role and a colon.
  */
 const BLUNT: readonly RegExp[] = [
   /[\p{L}\p{N}._%+-]@[\p{L}\p{N}-]+\.\p{L}{2,}/u,
   /[\p{L}\p{N}]\s?[([{]\s?(?:at|snabel-?a)\s?[)\]}]\s?[\p{L}\p{N}]/iu,
   /(?<![\p{L}\p{N}_/=.-])(?:\+\s?\d{1,3}|0(?:7\d|8|[1-9]\d{1,2}))(?:[ .()–-]{0,3}\d){6,11}(?![\p{L}\p{N}_-])/u,
+  /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact(?: [Pp]erson)?|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Kk]onsultchef|[Bb]usiness [Mm]anager|[Hh]iring [Mm]anager)\s*:\s*(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+[ -]\p{Lu}\p{Ll}+/u,
+  /(?<![\p{L}])(?:[Kk]ontakta|[Rr]each out to|[Gg]et in touch with|[Pp]rata med)\s+(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u,
 ];
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 

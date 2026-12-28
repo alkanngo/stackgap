@@ -433,7 +433,8 @@ over   = scored && 10 * have >= 7 * total`}</Code>
               </Link>{" "}
               come from Arbetsförmedlingen&apos;s archive of published ads, Data/IT only, read with
               the same extractor and stored as monthly totals. An ad repeated within a month counts
-              once: same employer, same skills and at least 90 % of its five-word runs, ignoring
+              once: same employer, same skills and at least{" "}
+              <Fixed source="src/history/reposts.ts">90%</Fixed> of its five-word runs, ignoring
               case, digits and punctuation. Months that cannot be trusted are drawn as gaps or
               marked partial. The archive has removed sentences from the descriptions for long
               stretches (see{" "}

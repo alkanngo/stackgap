@@ -5,7 +5,9 @@ import {
   redactContacts,
   scrubTitle,
   removeSignOffs,
+  removeListedNames,
 } from "./scrub";
+import { hasContact } from "./verify";
 
 // Made-up addresses and numbers; no real person or ad.
 describe("scrub", () => {
@@ -54,6 +56,27 @@ describe("scrub", () => {
     expect(isContactSentence("Questions about Apache Kafka come up daily.")).toBe(false);
   });
 
+  test.each([
+    ["Vid frågor, vänligen kontakta:\nTesta Testsson,", "Vid frågor, vänligen kontakta:"],
+    ["## Kontaktpersoner\nTesta Testsson, chef\n\nProv Provsson", "## Kontaktpersoner\n"],
+    ["Contact:\n- Test Example | Recruiter\nApply today.", "Contact:\nApply today."],
+    ["## Business Manager: Testa Testsson", "## Business Manager: "],
+    ["Rekryterande chef: Testa Testsson, avdelning syd", "Rekryterande chef: , avdelning syd"],
+  ])("removes a listed contact from %j", (input, expected) => {
+    expect(removeListedNames(input)).toBe(expected);
+    expect(redactContacts(input)).not.toMatch(/Testsson|Provsson|Test Example/);
+  });
+
+  test.each([
+    "Questions you will work on:\nMachine Learning",
+    "Contact:\nMicrosoft Azure",
+    "Tech Lead: React Native",
+    "Business Manager: Data Platform",
+    "You are the main contact:\nfor our platform.",
+  ])("keeps %j", (input) => {
+    expect(removeListedNames(input)).toBe(input);
+  });
+
   test("titles lose contact tails but keep the role", () => {
     expect(scrubTitle("Java developer - contact Test Testsson")).toBe("Java developer");
     expect(scrubTitle("Java developer, ring 070-000 00 00")).toBe("Java developer");
@@ -87,4 +110,17 @@ describe("sign-offs", () => {
     const text = "Regards to safety are part of the job.\nJava\nSpring Boot";
     expect(removeSignOffs(text)).toBe(text);
   });
+});
+
+test("the database scan sees listed contacts too", () => {
+  for (const value of [
+    "Business Manager: Testa Testsson",
+    "Contact:\nTesta Testsson",
+    "Kontakta Testa Testsson",
+    "test (at) example.se",
+  ]) {
+    expect(hasContact(value)).toBe(true);
+  }
+  expect(hasContact("Contact: Microsoft Azure support")).toBe(false);
+  expect(hasContact("Contact Center Agent")).toBe(false);
 });
