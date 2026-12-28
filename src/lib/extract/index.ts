@@ -95,7 +95,7 @@ interface Hit {
 }
 
 function gapFits(expected: string, actual: string): boolean {
-  if (expected === ".") return actual === ".";
+  if (expected === "." || expected === "&") return actual === expected;
   if (expected === "/") return /^ ?\/ ?$/.test(actual);
   // Space and hyphen are interchangeable; line breaks never join words.
   return /^[ \t\u00a0\u2010-\u2013-]{1,3}$/.test(actual);

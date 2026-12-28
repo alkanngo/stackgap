@@ -17,6 +17,15 @@ export interface Mention {
 }
 
 const set = (words: string) => new Set(words.split(" "));
+const MICROSOFT = set(
+  "windows windows-server microsoft-365 microsoft-office excel intune sccm active-directory entra-id sharepoint onedrive group-policy azure",
+);
+const OFFICE = set("microsoft-office excel microsoft-365 microsoft-teams sharepoint");
+const BUSES = set("can-bus lin-bus uart spi i2c modbus mqtt canoe capl autosar");
+const DEVICE = set("embedded-systems rtos fpga yocto autosar canoe capl uart spi i2c plc");
+const AI_TOOLS = set("claude copilot cursor chatgpt mcp");
+/** Part of a shouted heading ("WHAT YOU CAN EXPECT"), not an acronym. */
+const shouted = (m: Mention) => /\p{Lu}{2,}[ ]$/u.test(m.before) && /^[ ]\p{Lu}{2,}/u.test(m.after);
 const LANGUAGES = set(
   "javascript typescript python java c-sharp cpp c go rust kotlin swift ruby php scala r matlab julia sql bash " +
     "perl objective-c haskell erlang elixir clojure fsharp lua dart",
@@ -170,4 +179,67 @@ export const RULES: Readonly<Record<string, Readonly<Record<string, (m: Mention)
   rag: { rag: (m) => !/^\s+(?:status|rating)/i.test(m.after) },
   dbt: { dbt: (m) => !/\bkbt\b|terapi|therapy/i.test(m.before + m.after) },
   "machine-learning": { ml: (m) => !/\d\s*$/.test(m.before) },
+  "microsoft-teams": { teams: (m) => m.inList(MICROSOFT) || m.inList(OFFICE) },
+  "microsoft-exchange": {
+    exchange: (m) => !/(?:trust|stock|crypto|data) $/i.test(m.before) && m.inList(MICROSOFT),
+  },
+  "microsoft-office": {
+    word: (m) => m.inList(OFFICE),
+    outlook: (m) => m.inList(MICROSOFT) || m.inList(OFFICE),
+  },
+  excel: {
+    excel: (m) =>
+      !/^\s+(?:at|in|as|when|with)\b/i.test(m.after) &&
+      !/\b(?:to|you|we|will|can|who)\s+$/i.test(m.before),
+  },
+  "apache-http-server": {
+    apache: (m) => !/^\s+\p{Lu}/u.test(m.after) && m.inList(set("nginx iis linux")),
+  },
+  "windows-autopilot": { autopilot: (m) => m.inAd(set("intune windows microsoft-365 sccm")) },
+  gdpr: {
+    // Nearly every ad says how the applicant's data is handled.
+    gdpr: (m) =>
+      !/personal (?:data|information)|personuppgift|privacy|your data|dina uppgifter|in accordance with|i enlighet med|compl(?:y|ies|iance) with applicable|recruitment|rekryter|application|ansökan|dataskyddsförordningen|godkänner|samtyck|consent/i.test(
+        m.before + m.after,
+      ),
+  },
+  "dora-regulation": { dora: (m) => !/^\s+metrics/i.test(m.after) },
+  "can-bus": {
+    can: (m) =>
+      !shouted(m) &&
+      (m.inList(BUSES) ||
+        /^\s*[,/]\s*(?:LIN|FlexRay|Ethernet)\b/.test(m.after) ||
+        /(?:LIN|FlexRay|Ethernet)\s*[,/]\s*$/.test(m.before) ||
+        /^[\s-]*(?:bus|protocols?|communication|kommunikation|interfaces?|gränssnitt|networks?|signals?|-)/i.test(
+          m.after,
+        ) ||
+        (m.inAd(set("autosar canoe capl lin-bus")) && !/^\s+\p{Ll}/u.test(m.after))),
+  },
+  "lin-bus": {
+    lin: (m) => !shouted(m) && (m.inList(BUSES) || m.inAd(set("can-bus autosar canoe"))),
+  },
+  pam: { pam: (m) => m.inAd(set("iam active-directory entra-id")) },
+  mes: { mes: (m) => !shouted(m) },
+  doors: { doors: (m) => !shouted(m) && !/(?:open(?:s|ing)?|our) $/i.test(m.before) },
+  cad: {
+    cad: (m) =>
+      !/Developer \($/.test(m.before) &&
+      !/[\d$][\s)]*$|\bUSD\b/.test(m.before) &&
+      !/^\s*[\d$]/.test(m.after),
+  },
+  // Also master data management.
+  mdm: {
+    mdm: (m) =>
+      !/master|produktdata|product data/i.test(m.before + m.after) &&
+      m.inAd(set("intune jamf microsoft-365 windows ios android active-directory entra-id sccm")),
+  },
+  arm: { arm: (m) => m.inAd(DEVICE) && !/^\s+templates?/i.test(m.after) },
+  spi: { spi: (m) => m.inList(BUSES) || m.inAd(DEVICE) },
+  claude: { claude: (m) => m.inList(AI_TOOLS) || m.inAd(set("llm copilot cursor chatgpt mcp")) },
+  cursor: { cursor: (m) => m.inList(AI_TOOLS) || m.inAd(set("claude copilot")) },
+  "embedded-systems": {
+    embedded: (m) =>
+      !/^\s+(?:in|within|into|with|as|throughout|across|our|the|a|an)\b/i.test(m.after) &&
+      !/\b(?:be|are|is|being|have|has|we['’]ve|you(?:['’]re)?|fully|deeply)\s+$/i.test(m.before),
+  },
 };

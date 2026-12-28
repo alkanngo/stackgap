@@ -32,7 +32,7 @@ describe("extractor", () => {
     ["Vi söker en Javautvecklare med vana av Linuxmiljö.", "java linux"],
     ["Du arbetar i .NET-miljö och ASP.NET Core.", "aspnet dotnet"],
     ["Experience with Azure DevOps and Azure.", "azure azure-devops"],
-    ["SQL, MySQL, NoSQL and SQL Server.", "mysql sql sql-server"],
+    ["SQL, MySQL, NoSQL and SQL Server.", "mysql nosql sql sql-server"],
     ["Git, GitHub and GitLab CI/CD.", "ci-cd git github gitlab-ci"],
     ["Services written in Go.", "go"],
     ["Backend in Python, Go and Rust.", "go python rust"],
@@ -47,7 +47,7 @@ describe("extractor", () => {
     ["Node, Express and MongoDB with JavaScript.", "express javascript mongodb nodejs"],
     ["Flutter apps written in Dart.", "dart flutter"],
     ["Oracle, PostgreSQL and SQL.", "oracle-database postgresql sql"],
-    ["Konsult inom SAP och S/4HANA.", "sap"],
+    ["Konsult inom SAP och S/4HANA.", "sap sap-s4hana"],
     ["Ansible, Chef and Puppet.", "ansible chef puppet"],
     ["Ruby on Rails.", "rails"],
   ])("finds %s", (text, expected) => {
@@ -207,6 +207,56 @@ describe("extractor", () => {
       expect.arrayContaining(["aws-lambda", "cryptography"]),
     );
     expect(slugs("Build things.", "Engineer, Docker Desktop", "Docker")).toEqual(["docker"]);
+  });
+
+  test.each([
+    ["Vi använder Windows, Microsoft 365 och Intune.", "intune microsoft-365 windows"],
+    ["Stöd i Microsoft Teams och Exchange Online.", "microsoft-exchange microsoft-teams"],
+    ["Vana av Windows, Exchange och Intune.", "intune microsoft-exchange windows"],
+    ["Excel, Word, PowerPoint och Outlook.", "excel microsoft-office"],
+    ["Experience with CAN bus and LIN.", "can-bus lin-bus"],
+    ["Protocols: CAN, LIN, FlexRay.", "can-bus lin-bus"],
+    ["Embedded development with FPGA and VHDL.", "embedded-systems fpga vhdl"],
+    ["We use Claude, Cursor and Copilot.", "claude copilot cursor"],
+    ["MITRE ATT&CK knowledge", "mitre-attack"],
+    ["Devices are managed with Intune and MDM.", "intune mdm"],
+  ])("finds the newer skills: %s", (text, expected) => {
+    expect(slugs(text).sort()).toEqual(expected.split(" ").sort());
+  });
+
+  test.each([
+    "Join our Teams across the Nordics.",
+    "The Zero Trust Exchange keeps people safe.",
+    "You will excel in a fast team.",
+    "A word from our founder about the office.",
+    "Windows of opportunity open every day... keep an outlook on the future.",
+    "WHAT YOU CAN EXPECT FROM US",
+    "You can apply today.",
+    "Salary: CAD 120,000 to CAD 140,000.",
+    "We process your personal data in accordance with GDPR.",
+    "Claude Testsson leads the group.",
+    "You will be embedded in the product team.",
+    "Our cursor blinks while the autopilot sleeps.",
+    "Master data lives in our MDM and ERP systems.",
+    "We've embedded our values into everything.",
+  ])("ordinary words are not the newer skills: %s", (text) => {
+    const found = slugs(text);
+    for (const slug of [
+      "microsoft-teams",
+      "microsoft-exchange",
+      "excel",
+      "microsoft-office",
+      "can-bus",
+      "cad",
+      "gdpr",
+      "claude",
+      "embedded-systems",
+      "cursor",
+      "windows-autopilot",
+      "mdm",
+    ]) {
+      expect(found).not.toContain(slug);
+    }
   });
 
   test("a company name is not a skill", () => {
