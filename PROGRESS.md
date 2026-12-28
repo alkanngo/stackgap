@@ -8,6 +8,7 @@ Rounds used: 0.
 - After the container restarts: start Postgres, `npm ci`, `npm run db:rebuild`.
 - Pushes: work branch `claude/epic-gauss-yx83xz`, fast-forwarded to `main` when green.
 
-## Log
-- 13:30 Sources checked: Platsbanken total 3121, history files 2016..2026-Q3 present, 50+ boards answer.
-- 13:35 SPEC.md written.
+## Log (UTC, times from `date -u`)
+- 12-28 13:13 Sources checked: Platsbanken total 3121, history files 2016..2026-Q3 present, 50+ boards answer. SPEC.md written.
+- 12-28 13:26 Phase 0 done: d9fff53 on branch and main, CI green (vitest 11/11, e2e 6/6 in Chromium + WebKit).
+- 12-28 13:28 Phase 1 started: executors ingest, history, api, simulator, design in /home/user/wt/<name>, branches wt/<name>. Briefs in evidence/briefs/.
