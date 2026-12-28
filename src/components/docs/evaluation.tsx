@@ -5,6 +5,8 @@ import type { Quality } from "./quality";
 import { Metric } from "@/components/metric";
 import { Fixed, formatDay } from "./values";
 
+const DEVELOPMENT_URL = "https://github.com/alkanngo/stackgap/tree/main/evaluation/development";
+
 const percent = (share: number) => formatPercent((100 * share).toFixed(1));
 
 function Range({ range }: { range: { low: number; high: number } | null }) {
@@ -95,7 +97,8 @@ export function Evaluation({ quality }: { quality: Quality }) {
               )
             }
           >
-            F1 on which skills each ad asks for, before they were settled.
+            F1 on which skills each ad asks for, before they were settled. Both labellers are
+            instances of the same model, so their agreement overstates how reliable the labels are.
           </Entry>
           <Entry
             term="Ads in the sample"
@@ -121,9 +124,20 @@ export function Evaluation({ quality }: { quality: Quality }) {
       }
     >
       <p>
-        A sample of real ads is read by two AI agents, separately and without seeing what the
-        extractor found. A third pass settles where they disagree. The extractor is then scored
-        against that reference. <strong>The labels are AI-made. No person has checked them.</strong>
+        A sample of real ads is labelled by two AI agents, separately and without seeing what the
+        extractor found, and a third pass settles their disagreements.{" "}
+        <strong>The labels are AI-made. No person has checked them.</strong>
+      </p>
+      <p>
+        Two earlier samples were development rounds: the extractor was tuned on them. Their ads and
+        labels are kept in{" "}
+        <a href={DEVELOPMENT_URL} rel="noopener" className="underline underline-offset-4">
+          evaluation/development/
+        </a>
+        .{" "}
+        {summary?.precision == null
+          ? "The published round, a fresh sample that contains none of those ads, has not been scored yet, so no figure is given here."
+          : "The figures here come from a fresh sample that contains none of those ads."}
       </p>
     </DocSection>
   );

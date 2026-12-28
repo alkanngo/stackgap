@@ -1,6 +1,7 @@
 /** Scores for skill presence, requirement class and agreement between the two labellers. */
 import { REQUIREMENTS, type Requirement } from "../src/contract";
 import type { Labels } from "./labels";
+import { PROVENANCE } from "./provenance";
 
 /** Wilson score interval, 95 %. Null when there were no trials. */
 export function wilson(successes: number, trials: number, z = 1.959964) {
@@ -175,6 +176,6 @@ export function qualitySummary(results: {
     recallInterval: micro.recallInterval,
     extractorVersion: results.extractorVersion,
     date: results.generatedAt.slice(0, 10),
-    labelledBy: "AI",
+    ...PROVENANCE,
   };
 }

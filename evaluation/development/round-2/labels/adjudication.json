@@ -1,0 +1,11 @@
+{
+  "ads": {
+    "platsbanken:31861585": { "scrum": null },
+    "platsbanken:31845234": { "windows": "unknown" },
+    "platsbanken:31899593": { "bash": null },
+    "greenhouse:4717512": { "bash": null, "cis-controls": null },
+    "greenhouse:4917349101": { "active-directory": "unknown" },
+    "greenhouse:8196387003": { "iceberg": "preferred" },
+    "ashby:5822f2c8-a00c-4499-b595-85e8796db3cd": { "clickhouse": null }
+  }
+}

@@ -259,6 +259,18 @@ describe("extractor", () => {
     }
   });
 
+  test("Java APIs, certificates and TensorRT are not the AI skills", () => {
+    expect(slugs("Java with JAX-RS and JAX-WS.")).not.toContain("jax");
+    expect(slugs("Training in JAX and PyTorch.")).toContain("jax");
+    expect(slugs("MCP/MCSA certification preferred.")).not.toContain("mcp");
+    expect(slugs("MCP or CCNA qualifications.")).not.toContain("mcp");
+    expect(slugs("You build MCP servers.")).toContain("mcp");
+    expect(slugs("Our LLM agents call tools through MCP.")).toContain("mcp");
+    expect(slugs("Experience with Model Context Protocol.")).toContain("mcp");
+    expect(slugs("CUDA and TensorRT.")).not.toContain("vllm");
+    expect(slugs("We serve models with vLLM.")).toContain("vllm");
+  });
+
   test("a company name is not a skill", () => {
     expect(slugs("At Scala, we sell displays.", "Engineer", "Scala AB")).toEqual([]);
     expect(slugs("Join Grafana Labs today.", "Engineer", "Grafana Labs")).toEqual([]);
@@ -297,5 +309,92 @@ describe("extractor", () => {
     const input = { title: "Test", text: "Java. Java. Java." };
     expect(extract(input)).toEqual(extract(input));
     expect(extract(input)).toHaveLength(1);
+  });
+});
+
+describe("what governs a list", () => {
+  // Invented ads.
+  const classes = (text: string) =>
+    Object.fromEntries(
+      extract({ title: "Engineer", text }).map((skill) => [skill.slug, skill.requirement]),
+    );
+
+  test.each([
+    [
+      "a lead-in sentence, up to the next heading",
+      "## Krav\nVi ser gärna att du har erfarenhet inom följande:\n- Kafka\n- Terraform\n## Krav\n- Java",
+      { kafka: "preferred", terraform: "preferred", java: "required" },
+    ],
+    [
+      "a lead-in, up to the next lead-in",
+      "It's a plus if you have:\n- Kafka\nYou need:\n- Java",
+      { kafka: "preferred", java: "required" },
+    ],
+    [
+      "a lead-in, up to the end of its list",
+      "Det är meriterande om du har:\n- Kafka\nDitt arbete sker i Python.",
+      { kafka: "preferred", python: "unknown" },
+    ],
+    [
+      "a wish list",
+      "Requirements\nThis is our wish list, so to speak:\n- Kafka",
+      { kafka: "preferred" },
+    ],
+    ["a heading with 'you have'", "## Great if you have\n- Kafka", { kafka: "preferred" }],
+    ["a heading of extras", "## Extra points for\n- Kafka", { kafka: "preferred" }],
+    [
+      "a bracket in a heading",
+      "## What sets you apart (Preferred)\n- Kafka",
+      { kafka: "preferred" },
+    ],
+    [
+      "a long heading",
+      "## Strong skills: you bring hands-on work in:\n- Kafka",
+      { kafka: "required" },
+    ],
+    ["a required lead-in", "Du ska ha det här, det krävs:\n- Kafka", { kafka: "required" }],
+    [
+      "a collapsed list with a lead-in inside",
+      "## The skills you bring:\n- Good knowledge of Java.- Docker in production.- Good English. It's a plus if you have:\n- Kafka at work.- Terraform modules.",
+      { java: "required", docker: "required", kafka: "preferred", terraform: "preferred" },
+    ],
+    [
+      "a trailing wish",
+      "Requirements\nExperience with Kafka, Terraform, and Redis is a plus.",
+      { kafka: "preferred", terraform: "preferred", redis: "preferred" },
+    ],
+    [
+      "a wish in running text",
+      "Du har erfarenhet av Java. Kafka, Redis är meriterande.",
+      { java: "required", kafka: "preferred", redis: "preferred" },
+    ],
+    ["ideally", "Requirements\nStrong cloud skills, ideally AWS.", { aws: "preferred" }],
+    [
+      "a semicolon",
+      "Requirements\nKnowledge of Kafka; Redis experience is a plus.",
+      { kafka: "required", redis: "preferred" },
+    ],
+  ])("%s", (_, text, expected) => {
+    expect(classes(text)).toEqual(expected);
+  });
+
+  test.each([
+    "Teamet består av:\n- Teamledare\n- Scrum master",
+    "We work alongside iOS and Android engineers.",
+    "Customers rely on us for data warehouse projects.",
+    "Hands-on shell scripting.",
+  ])("no skill in %j", (text) => {
+    expect(classes(text)).toEqual({});
+  });
+
+  test.each([
+    ["Our stack: Go and Ruby.", ["go", "ruby"]],
+    ["Strong Go skills and Go-based tools.", ["go"]],
+    ["Experience with C development.", ["c"]],
+    ["Kunskaper i Windows och Mac.", ["macos", "windows"]],
+    ["WAF rules, static analysis and HDFS.", ["firewalls", "hadoop", "sast"]],
+    ["Trådlösa nätverk och Microsoft SQL.", ["sql-server", "wifi"]],
+  ])("finds %j", (text, expected) => {
+    expect(Object.keys(classes(text)).sort()).toEqual(expected);
   });
 });

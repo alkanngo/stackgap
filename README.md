@@ -7,6 +7,9 @@ match changes if you learn one more. An ad is "over the line" when your skills c
 of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
 which 1.5. An ad with fewer than two tracked technologies gets no score.
 
+Skills are read from the ad text by rules (extractor version 5) against a list of 462 technologies,
+tools and certifications.
+
 Every number in the interface comes from a named query, listed with its SQL on `/methods`.
 
 ## Pages
@@ -54,7 +57,8 @@ history, reads the live ads from their sources and checks the result. It is safe
 | `npm run verify:data` | Check counts, duplicates and contact details in the database |
 | `npm run verify:numbers` | Check each number on each page against its query (running app) |
 | `npm run verify:lighthouse` | Lighthouse on each page (running app) |
-| `npx tsx scripts/verify-axe.ts` | Accessibility check on each page (running app) |
+| `npm run verify:axe` | Accessibility check on each page (running app) |
+| `npm run eval:sample`, `npm run eval:score` | Draw ads for labelling; score the extractor against the labels |
 
 For the browsers used by the tests: `npx playwright install --with-deps chromium webkit`.
 Deploying is described in [DEPLOY.md](DEPLOY.md).
@@ -96,6 +100,22 @@ Reuse terms, as read on 28 December 2026: Arbetsförmedlingen says its open data
 for anyone to use, but the pages read name no licence. The Greenhouse and Ashby documentation
 states no licence or reuse terms for third parties, and the ads belong to the employers. `/data`
 says more. Check the terms yourself before reusing anything.
+
+## History
+
+The trends are monthly totals from the archive, read with the same extractor. Within a month a
+repost counts once: same employer, same skills and at least 90% of its five-word runs. Months that
+cannot be trusted are drawn as gaps or marked partial. The archive has removed sentences from the
+descriptions for long stretches, so those months undercount skills (see known faults).
+
+## Accuracy
+
+Precision and recall are measured against labels made by AI, not by people. Two instances of the
+same model label a sample of real ads separately, so their agreement overstates how reliable the
+labels are, and a third pass settles their disagreements. Two earlier samples were development rounds that the extractor was tuned on
+([evaluation/development/](evaluation/development/)). The published
+figures come from a fresh sample without their ads; until that is scored, none are given. The method
+is in [evaluation/LABELLING.md](evaluation/LABELLING.md), the current figures on `/methods`.
 
 ## Limits
 

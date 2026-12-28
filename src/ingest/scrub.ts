@@ -89,8 +89,49 @@ const SIGN_OFF =
 const NAME_LINE =
   /^[ \t]*(?:\/{0,2}[ \t]*)?\p{Lu}[\p{L}'’.-]*(?:[ \t]+(?:(?:von|van|de|af|del)[ \t]+)?\p{Lu}[\p{L}'’.-]*){0,3}(?:[ \t]*[,|/–-].{0,80})?[ \t]*$/u;
 
-/** Drops the names signed under a closing greeting; the greeting and the rest stay. */
+/** A line or heading that announces who to contact; the names follow on their own lines. */
+const CONTACT_LEAD =
+  /(?:(?<![\p{L}])(?:kontakta|kontaktperson(?:er)?|kontaktuppgifter|kontakt|contacts?|contact person)[ \t]*:|^[ \t]*##[ \t]*(?:kontakt|kontaktperson(?:er)?|contacts?)[ \t]*:?)[ \t]*$/iu;
+/** Two to four capitalised words and an optional role: enough to be a person, not a heading word. */
+const PERSON_LINE =
+  /^[ \t]*(?:[-•*][ \t]*)?(\p{Lu}[\p{Ll}é'’.-]+(?:[ \t]+(?:(?:von|van|de|af|del)[ \t]+)?\p{Lu}[\p{Ll}é'’.-]+){1,3})(?:[ \t]*[,|/–-].{0,80})?[ \t]*$/u;
+/** "Business Manager: First Last": the name after a role that is someone to get in touch with. */
+const ROLE_THEN_NAME =
+  /((?<![\p{L}])(?:[Bb]usiness [Mm]anager|[Hh]iring [Mm]anager|[Rr]ecruiting [Mm]anager|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Kk]onsultchef|[Ee]nhetschef|[Gg]ruppchef|[Aa]vdelningschef|[Kk]ontaktperson|[Cc]ontact [Pp]erson)[ \t]*:[ \t]*)(\p{Lu}[\p{Ll}é'’-]+(?:[ \t]+\p{Lu}[\p{Ll}é'’-]+){1,3})(?=[ \t]*(?:$|[,.;|/(–-]))/gmu;
+
+const isName = (words: string) => !words.split(/[ \t]+/).some((word) => NOT_A_NAME.has(word));
+
+/** Removes contact persons that no sentence names: listed under a lead-in, or after their role. */
+export function removeListedNames(text: string): string {
+  let names = 0;
+  const lines = text.split("\n").filter((line) => {
+    if (CONTACT_LEAD.test(line)) {
+      names = 3;
+      return true;
+    }
+    if (names === 0 || !line.trim()) return true;
+    const person = PERSON_LINE.exec(line);
+    if (person && isName(person[1]!)) {
+      names--;
+      return false;
+    }
+    names = 0;
+    return true;
+  });
+  return lines
+    .join("\n")
+    .replace(ROLE_THEN_NAME, (match, role: string, name: string) => (isName(name) ? role : match));
+}
+
+/**
+ * Drops the names signed under a closing greeting, and the listed contact names; the greeting and
+ * the rest stay.
+ */
 export function removeSignOffs(text: string): string {
+  return removeListedNames(removeSigned(text));
+}
+
+function removeSigned(text: string): string {
   if (!SIGN_OFF.test(text)) return text;
   const out: string[] = [];
   let names = 0;
