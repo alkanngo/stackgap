@@ -4,8 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
-import { Button, buttonClass } from "@/components/button";
-import { formatCount } from "@/components/metric";
+import { Button } from "@/components/button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import type { Skill } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
@@ -22,7 +21,14 @@ import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { ParamMetric } from "./metric";
 import { fromGraphQL, type Counts, type JobRow, type JobsPage } from "./model";
-import { dependsOnSkills, jobsHref, parseParams, toFilter, toSearch, type JobsParams } from "./params";
+import {
+  dependsOnSkills,
+  jobsHref,
+  parseParams,
+  toFilter,
+  toSearch,
+  type JobsParams,
+} from "./params";
 import { JobCountsQuery } from "./queries";
 import { SaveNote } from "./save-note";
 import { SavedList } from "./saved-list";
@@ -135,7 +141,8 @@ function Header({
   hydrated: boolean;
 }) {
   const counts = useCounts(params, initial, mine);
-  const data = counts.data;
+  // Numbers for another stack are not shown, not even dimmed.
+  const data = counts.data?.mine.join() === mine.join() ? counts.data : undefined;
   const countParams = (over?: boolean) => {
     const filter = toFilter(data!.params);
     return { ...filter, over: over ?? filter.over, mySkills: data!.mine };
@@ -202,7 +209,12 @@ function Header({
       {params.view === "all" && (
         <p data-match className="over-side flex flex-col items-start text-over">
           {data ? (
-            <ParamMetric id="jobs.count" params={countParams(true)} value={data.over} className={big} />
+            <ParamMetric
+              id="jobs.count"
+              params={countParams(true)}
+              value={data.over}
+              className={big}
+            />
           ) : (
             <span aria-hidden="true" className={big}>
               –
@@ -214,9 +226,13 @@ function Header({
         </p>
       )}
       <p role="status" className="sr-only">
-        {hydrated && data && params.view === "all"
-          ? `${formatCount(data.all)} ads match the filters, ${formatCount(data.over)} over the line.`
-          : ""}
+        {hydrated && data && params.view === "all" && (
+          <>
+            <ParamMetric id="jobs.count" params={countParams()} value={data.all} /> ads match the
+            filters, <ParamMetric id="jobs.count" params={countParams(true)} value={data.over} />{" "}
+            over the line.
+          </>
+        )}
       </p>
     </div>
   );
@@ -332,21 +348,7 @@ function List({
   }
   if (jobs.length === 0 && !isPlaceholderData) {
     return (
-      <EmptyState
-        title="No live ad matches these filters"
-        action={
-          <Link
-            href="/jobs"
-            onClick={(e) => {
-              e.preventDefault();
-              apply(parseParams({}));
-            }}
-            className={buttonClass()}
-          >
-            Clear all filters
-          </Link>
-        }
-      >
+      <EmptyState title="No live ad matches these filters">
         Try fewer filters, or a shorter search.
       </EmptyState>
     );

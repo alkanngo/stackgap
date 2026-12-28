@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, buttonClass } from "@/components/button";
+import { Button } from "@/components/button";
 import { type Requirement } from "@/contract";
 import { isOver } from "@/lib/match";
 import {
@@ -106,9 +106,12 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 href={link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${buttonClass("quiet")} -ml-2.5 justify-start px-2.5! text-left underline underline-offset-4 sm:-ml-3.5 sm:px-3.5!`}
+                className="flex min-h-11 items-center gap-1 text-sm font-semibold"
               >
-                Original ad<span className="sr-only"> on {source}, opens in a new tab</span>
+                <span className="underline underline-offset-4">
+                  Original<span className="max-sm:sr-only"> ad</span>
+                </span>
+                <span className="sr-only"> on {source}, opens in a new tab</span>
                 <span aria-hidden="true">↗</span>
               </a>
             )}
@@ -192,16 +195,14 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                       </div>
                       <div data-match className="over-side flex items-start py-2">
                         <Button
-                          variant={have ? "quiet" : "outline"}
-                          className="needs-js px-2.5! sm:px-3.5!"
+                          className={`needs-js px-2.5! sm:px-3.5! ${have ? "border-ink! bg-raised" : ""}`}
                           aria-pressed={have}
-                          aria-label={`${s.name} is in your skills`}
+                          aria-label={`I have it: ${s.name}`}
                           onClick={() =>
                             dispatch(simulatorActions[have ? "remove" : "add"](s.slug))
                           }
                         >
-                          <span aria-hidden="true">{have ? "✓" : "+"}</span>
-                          {have ? "You have it" : "I have it"}
+                          <span aria-hidden="true">{have ? "✓" : "+"}</span>I have it
                         </Button>
                       </div>
                     </li>

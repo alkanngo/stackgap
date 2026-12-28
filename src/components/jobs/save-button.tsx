@@ -12,7 +12,7 @@ export function SaveButton({ job, initial }: { job: JobRow; initial: JobRow[] })
       <button
         type="button"
         aria-pressed={saved}
-        aria-label={`${saved ? "Saved" : "Save"}: ${job.title}, ${job.company}`}
+        aria-label={`Save: ${job.title}, ${job.company}`}
         aria-busy={pending}
         onClick={toggle}
         className={`${buttonClass(saved ? "solid" : "outline")} gap-1.5 px-2.5! sm:px-3.5!`}

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { JobsView } from "@/components/jobs/jobs-view";
 import { parseParams, toSearch } from "@/components/jobs/params";
 import { listCountries, loadList, loadSaved } from "@/components/jobs/server";
@@ -35,17 +34,16 @@ export default async function JobsPage({ searchParams }: Props) {
     listSkills(),
     listCountries(),
   ]);
+  // No Suspense boundary: the whole page must hydrate before the saved stack is read.
   return (
-    <Suspense>
-      <JobsView
-        initial={{ search: toSearch(all), ...list }}
-        saved={saved}
-        skills={skills
-          .filter((s) => s.ads > 0)
-          .map(({ slug, name, category }) => ({ slug, name, category }))
-          .sort((a, b) => a.name.localeCompare(b.name, "en"))}
-        countries={countries}
-      />
-    </Suspense>
+    <JobsView
+      initial={{ search: toSearch(all), ...list }}
+      saved={saved}
+      skills={skills
+        .filter((s) => s.ads > 0)
+        .map(({ slug, name, category }) => ({ slug, name, category }))
+        .sort((a, b) => a.name.localeCompare(b.name, "en"))}
+      countries={countries}
+    />
   );
 }

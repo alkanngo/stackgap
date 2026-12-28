@@ -52,7 +52,8 @@ export function useToggleSave(job: JobRow, initial: JobRow[]) {
     onError: (_error, save) => put(!save),
     onSettled: () => {
       if (client.isMutating({ mutationKey: SAVE_KEY }) === 1) {
-        return client.invalidateQueries({ queryKey: SAVED_KEY });
+        // Not awaited: the answer to this save must not wait for the list.
+        void client.invalidateQueries({ queryKey: SAVED_KEY });
       }
     },
   });

@@ -44,10 +44,11 @@ export function JobRowItem({
   const match = matchOf(job.skills, mine);
   const headingId = `job-${job.id}`;
   return (
-    <li className="border-b border-hairline pb-3 [content-visibility:auto] [contain-intrinsic-size:auto_9rem]">
+    <li className="border-b border-hairline [content-visibility:auto] [contain-intrinsic-size:auto_9rem]">
       <article aria-labelledby={headingId}>
         <div className="split">
-          <div className="short-side pt-4 pb-2.5">
+          {/* The whole block opens the ad: the title's link is stretched over it. */}
+          <div className="short-side group relative pt-3.5 pb-2.5">
             <h2 className="text-base leading-snug font-bold sm:text-lg">
               <Link
                 id={headingId}
@@ -55,27 +56,28 @@ export function JobRowItem({
                 prefetch={false}
                 onClick={openedFromList}
                 data-number-source="ad title"
-                className="block min-h-11 py-0.5 break-words decoration-2 underline-offset-4 hover:underline"
+                className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
               >
                 {job.title}
               </Link>
             </h2>
-            <p className="-mt-2 text-sm text-ink-2" data-number-source="ad">
+            <p className="mt-0.5 text-sm text-ink-2" data-number-source="ad">
               <span className="font-medium">{job.company}</span>
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
+            <p className="text-sm text-ink-3">
+              {SOURCE_NAMES[job.source]}
+              {job.publishedAt && (
+                <>
+                  {" · "}
+                  <time dateTime={job.publishedAt}>{formatDate(job.publishedAt)}</time>
+                </>
+              )}
+              {job.closedAt && <span className="font-semibold text-ink"> · Removed ad</span>}
+            </p>
             <SkillLine job={job} mine={mine} />
           </div>
-          <div className="over-side flex flex-col items-start justify-between gap-2 pt-4 pb-2.5">
-            <p className="text-xs text-ink-3 sm:text-sm">
-              {job.publishedAt && (
-                <time dateTime={job.publishedAt} className="block">
-                  {formatDate(job.publishedAt)}
-                </time>
-              )}
-              <span className="block">{SOURCE_NAMES[job.source]}</span>
-              {job.closedAt && <span className="block font-semibold text-ink">Removed ad</span>}
-            </p>
+          <div className="over-side flex flex-col items-start pt-3.5 pb-2.5">
             <SaveButton job={job} initial={saved} />
           </div>
         </div>

@@ -11,10 +11,12 @@ import {
   MIN_MATCH_STEPS,
   NO_FILTERS,
   parseParams,
+  toSearch,
   type JobsParams,
 } from "./params";
 
-const FIELD = "min-h-11 w-full min-w-0 rounded-control border border-edge bg-raised px-2.5 text-base";
+const FIELD =
+  "min-h-11 w-full min-w-0 rounded-control border border-edge bg-raised px-2.5 text-base";
 
 function Select({
   label,
@@ -49,16 +51,24 @@ function Select({
  * the address changes (`apply`); without it, the button submits.
  */
 export function FilterForm({
-  params,
+  params: address,
   skills,
   countries,
-  apply,
+  apply: navigate,
 }: {
   params: JobsParams;
   skills: readonly Skill[];
   countries: readonly string[];
   apply: (next: JobsParams) => void;
 }) {
+  // A choice shows at once; the address follows in a transition.
+  const [chosen, setChosen] = useState({ of: toSearch(address), value: address });
+  if (chosen.of !== toSearch(address)) setChosen({ of: toSearch(address), value: address });
+  const params = chosen.of === toSearch(address) ? chosen.value : address;
+  const apply = (next: JobsParams) => {
+    setChosen({ of: toSearch(address), value: next });
+    navigate(next);
+  };
   // The text being typed, reset when the address changes (back button, clear).
   const [text, setText] = useState({ of: params.q, value: params.q });
   if (text.of !== params.q) setText({ of: params.q, value: params.q });
@@ -178,11 +188,11 @@ export function FilterForm({
         </div>
         <div className="over-side flex flex-col gap-2.5 md:flex-row">
           <Select label="Sort" name="sort" value={params.sort} onChange={set}>
-            <option value="match">Best match</option>
+            <option value="match">Match</option>
             <option value="newest">Newest</option>
           </Select>
-          <Select label="At least" name="min" value={String(params.min ?? "")} onChange={set}>
-            <option value="">Any match</option>
+          <Select label="Match at least" name="min" value={String(params.min ?? "")} onChange={set}>
+            <option value="">Any</option>
             {[...new Set([...MIN_MATCH_STEPS, ...(params.min ? [params.min] : [])])]
               .sort((a, b) => a - b)
               .map((m) => (
@@ -197,7 +207,10 @@ export function FilterForm({
 
       {on > 0 && (
         <div className="split pt-3">
-          <ul aria-label="Chosen filters" className="short-side flex flex-wrap items-center gap-1.5">
+          <ul
+            aria-label="Chosen filters"
+            className="short-side flex flex-wrap items-center gap-1.5"
+          >
             {params.asks.map((slug) => (
               <li key={slug}>
                 <Link
