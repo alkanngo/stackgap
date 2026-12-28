@@ -255,6 +255,12 @@
     max-width: 100%;
     aspect-ratio: var(--c) / var(--r);
   }
+  /* a mass is as wide as its column, and keeps the height its number of ads needs */
+  .dots-mass {
+    width: 100%;
+    height: calc(var(--r) * var(--p));
+    aspect-ratio: auto;
+  }
   .on-field > .dots,
   .mass-far > .dots {
     margin-left: auto;

@@ -30,6 +30,12 @@ const mode = (): Mode =>
       ? "tablet"
       : "phone";
 
+/** Whether the words above a box read from the left. */
+const isStart = (box: Element) => {
+  const label = box.previousElementSibling;
+  return !!label && getComputedStyle(label).textAlign !== "right";
+};
+
 /**
  * The boxes the page has laid out for the dots, and where its line stands: the right edge of the
  * element marked `data-line`. All from the top left of `stage`.
@@ -45,6 +51,7 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
       top: top - at.top,
       width,
       height,
+      start: isStart(element),
     };
   });
   return {

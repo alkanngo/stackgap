@@ -10,7 +10,7 @@ import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
-import { boxShape, type GroupKey, type Mode } from "@/field/layout";
+import { boxShape, isMass, type GroupKey, type Mode } from "@/field/layout";
 import { restGroups, ZONE, zoneCounts, type FieldModel } from "@/field/model";
 import {
   adLine,
@@ -84,7 +84,14 @@ function Dots({ group, n }: { group: GroupKey; n: number }) {
       ];
     }),
   );
-  return <div aria-hidden="true" data-dots={group} className="dots" style={style} />;
+  return (
+    <div
+      aria-hidden="true"
+      data-dots={group}
+      className={isMass(group) ? "dots dots-mass" : "dots"}
+      style={style}
+    />
+  );
 }
 
 /** The Field page body. Needs the providers above it. */
