@@ -103,6 +103,7 @@ describe("selection", () => {
         skills: ["go", "rust"],
         from: null,
         to: null,
+        all: false,
         minimums: false,
       },
     );
@@ -113,12 +114,12 @@ describe("selection", () => {
   });
 
   it("writes the shortest URL that means the same", () => {
-    expect(toSearch({ skills: defaults, from: null, to: null, minimums: false }, defaults)).toBe(
-      "",
-    );
-    expect(toSearch({ skills: [], from: "2020-01", to: null, minimums: true }, defaults)).toBe(
-      "?skills=&from=2020-01&min=1",
-    );
+    expect(
+      toSearch({ skills: defaults, from: null, to: null, all: false, minimums: false }, defaults),
+    ).toBe("");
+    expect(
+      toSearch({ skills: [], from: "2020-01", to: null, all: true, minimums: true }, defaults),
+    ).toBe("?skills=&from=2020-01&min=1");
   });
 
   it("keeps each skill's mark when another leaves", () => {

@@ -68,6 +68,7 @@ describe("a month without data", () => {
   });
 
   it("is explained with its reason, in the list and in the readout", () => {
+    address = "skills=go&all=1";
     view();
     expect(screen.getByTestId("gap-list").textContent).toBe(
       "No line for Mar 2020: no Data/IT ads in the source.",
@@ -88,20 +89,38 @@ describe("a month without data", () => {
 });
 
 describe("incomplete months", () => {
-  it("are left out of the chart by default, and named", () => {
+  it("are left out of the chart by default, and named, with the way to all months", () => {
+    const replace = vi.spyOn(window.history, "replaceState");
     const { container } = view();
     expect(
       [...container.querySelectorAll('[data-line="go"] path')].map((p) =>
         p.getAttribute("data-status"),
       ),
     ).toEqual(["ok"]);
-    // What is missing has its band, which says so; the whole period stays on the axis.
+    // A column for what is complete, no band, and a sentence for what is left out.
+    expect(container.querySelectorAll("[data-column]")).toHaveLength(1);
+    expect(container.querySelector("[data-band]")).toBeNull();
+    expect(screen.getByTestId("not-shown").textContent).toBe(
+      "Ad text was lost in Apr 2020 to May 2020, so those months are left out. Show all months",
+    );
+    expect(screen.queryByRole("switch")).toBeNull();
+    // From and To name the months drawn, and the keys stay among them.
+    expect([...container.querySelectorAll("select")].map((e) => e.value)).toEqual([
+      "2020-01",
+      "2020-03",
+    ]);
+    expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("2");
+    fireEvent.click(screen.getByRole("button", { name: "Show all months" }));
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?all=1");
+    replace.mockRestore();
+  });
+
+  it("have their bands at all months, which say so", () => {
+    address = "skills=go&all=1";
+    const { container } = view();
     expect(container.querySelectorAll('[data-band="partial"]')).toHaveLength(1);
-    const label = container.querySelector("[data-band-label]")!.textContent;
-    expect(label).toContain("Lost ad textApr 2020–May 2020");
-    expect(screen.getByTestId("not-shown").textContent).toBe("Lost ad text: Apr 2020 to May 2020.");
-    expect([...container.querySelectorAll("select")][1]!.value).toBe(
-      data.months[data.months.length - 1]!.month,
+    expect(container.querySelector("[data-band-label]")!.textContent).toContain(
+      "Lost ad textApr 2020–May 2020",
     );
     expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
       "false",
@@ -110,6 +129,7 @@ describe("incomplete months", () => {
 
   it("are drawn as minimums when the switch is on, which the address keeps", () => {
     const replace = vi.spyOn(window.history, "replaceState");
+    address = "skills=go&all=1";
     view();
     fireEvent.click(screen.getByRole("switch", { name: "Show minimums" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?min=1");
@@ -139,6 +159,7 @@ describe("the head of the page and the month shown", () => {
   };
 
   it("heads the page with the multiple and its rule, the proof right under it", () => {
+    address = "skills=go&all=1";
     view(moving);
     const lead = screen.getByTestId("lead");
     expect(lead.querySelector("h1")!.textContent).toBe("Go grew 1.2-fold in Swedish IT job ads");

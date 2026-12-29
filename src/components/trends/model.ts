@@ -228,6 +228,8 @@ export type Selection = {
   skills: string[];
   from: string | null;
   to: string | null;
+  /** Every month on one axis; else, with no period chosen, only the complete ones are drawn. */
+  all: boolean;
   /** Whether the incomplete months are drawn, as minimums. */
   minimums: boolean;
 };
@@ -252,19 +254,22 @@ export function parseSelection(
     skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
     from: month(first(params.from)),
     to: month(first(params.to)),
+    all: first(params.all) === "1" || first(params.min) === "1",
     minimums: first(params.min) === "1",
   };
 }
 
 export function toSearch(
-  { skills, from, to, minimums }: Selection,
+  { skills, from, to, all, minimums }: Selection,
   defaults: readonly string[],
 ): string {
   const parts: string[] = [];
   if (skills.join() !== defaults.join()) parts.push(`skills=${skills.join(",")}`);
   if (from) parts.push(`from=${from}`);
   if (to) parts.push(`to=${to}`);
+  // A period or the minimums already say that the axis is the whole one.
   if (minimums) parts.push("min=1");
+  else if (all && !from && !to) parts.push("all=1");
   return parts.length ? `?${parts.join("&")}` : "";
 }
 
