@@ -1,63 +1,72 @@
 /**
- * The time axis of the chart. Months are equally wide, except where lost periods are cut out:
- * each of those is then a break of one fixed width, and the other months share the rest.
+ * The time axis of the chart. In panels, each run of drawable months has its own axis, and a lost
+ * period between two of them is plain space; otherwise it is one axis of equal months.
  */
 import type { Span } from "./model";
 
-/** The width of an axis break, in pixels. */
-export const BREAK = 32;
+/** The space between two panels, in pixels. */
+export const GAP = 28;
+/** A panel is never narrower than one of this many months, so that a short one can be read. */
+const NARROWEST = 12;
 
-const length = (s: Span) => s.to - s.from + 1;
+const length = (s: { from: number; to: number }) => s.to - s.from + 1;
 
-export function timeScale(runs: readonly Span[], compress: boolean) {
+export function timeScale(runs: readonly Span[], apart: boolean) {
   const from = runs[0]!.from;
   const to = runs[runs.length - 1]!.to;
-  const n = to - from + 1;
-  const lost = compress ? runs.filter((s) => s.status === "partial") : [];
-  // A period with nothing complete in it has nothing to give the width to.
-  const breaks = lost.reduce((sum, s) => sum + length(s), 0) < n ? lost : [];
-  const drawn = n - breaks.reduce((sum, s) => sum + length(s), 0);
-  const fixed = breaks.length * BREAK;
+  // Panels need something complete to show.
+  const panels = apart && runs.some((s) => s.status !== "partial");
+  const lost = panels ? runs.filter((s) => s.status === "partial") : [];
 
-  /** Where the boundary `month` months after the start stands, as a CSS length. */
-  const at = (month: number): string => {
-    if (!breaks.length) return `${(month / n) * 100}%`;
-    let hidden = 0;
-    let passed = 0;
-    for (const s of breaks) {
-      const into = Math.min(length(s), Math.max(0, month - (s.from - from)));
-      hidden += into;
-      passed += into / length(s);
-    }
-    return `calc((100% - ${fixed}px) * ${(month - hidden) / drawn} + ${passed * BREAK}px)`;
-  };
-
-  /** The month under a point `x` pixels into a plot `width` pixels wide. */
-  const monthAt = (x: number, width: number): number => {
-    let index = from + Math.floor((x / width) * n);
-    if (breaks.length) {
-      let left = 0;
-      for (const s of runs) {
-        const w = breaks.includes(s) ? BREAK : ((width - fixed) * length(s)) / drawn;
-        index = s.from + Math.min(length(s) - 1, Math.floor(((x - left) / w) * length(s)));
-        if (x < left + w) break;
-        left += w;
-      }
-    }
-    return Math.min(to, Math.max(from, index));
-  };
-
-  /** The runs of months that are drawn to scale: the whole period when nothing is cut out. */
+  /** The runs of months that are drawn: the whole period when there are no panels. */
   const stretches: { from: number; to: number }[] = [];
-  if (!breaks.length) stretches.push({ from, to });
+  if (!panels) stretches.push({ from, to });
   else {
     for (const s of runs) {
-      if (breaks.includes(s)) continue;
+      if (s.status === "partial") continue;
       const last = stretches[stretches.length - 1];
       if (last && last.to === s.from - 1) last.to = s.to;
       else stretches.push({ from: s.from, to: s.to });
     }
   }
 
-  return { breaks, stretches, at, monthAt };
+  const parts = [
+    ...stretches.map((s) => ({
+      ...s,
+      weight: panels ? Math.max(length(s), NARROWEST) : length(s),
+      px: 0,
+    })),
+    ...lost.map((s) => ({ from: s.from, to: s.to, weight: 0, px: GAP })),
+  ].sort((a, b) => a.from - b.from);
+  const fixed = lost.length * GAP;
+  const whole = parts.reduce((sum, p) => sum + p.weight, 0);
+
+  /** Where the boundary `month` months after the start stands, as a CSS length. */
+  const at = (month: number): string => {
+    let weight = 0;
+    let px = 0;
+    for (const p of parts) {
+      const into = Math.min(length(p), Math.max(0, month - (p.from - from))) / length(p);
+      weight += p.weight * into;
+      px += p.px * into;
+    }
+    return fixed
+      ? `calc((100% - ${fixed}px) * ${weight / whole} + ${px}px)`
+      : `${(weight / whole) * 100}%`;
+  };
+
+  /** The month under a point `x` pixels into a plot `width` pixels wide. */
+  const monthAt = (x: number, width: number): number => {
+    let left = 0;
+    let index = from;
+    for (const p of parts) {
+      const w = p.px + ((width - fixed) * p.weight) / whole;
+      index = p.from + Math.min(length(p) - 1, Math.floor(((x - left) / w) * length(p)));
+      if (x < left + w) break;
+      left += w;
+    }
+    return Math.min(to, Math.max(from, index));
+  };
+
+  return { panels, lost, stretches, at, monthAt };
 }

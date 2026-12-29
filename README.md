@@ -153,6 +153,9 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Removing contact names is a rule of thumb.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
+- Playwright's WebKit can crash its own network process under load (`page.goto: WebKit
+  encountered an internal error`): a fault of the browser's libsoup, not of the site, seen 2 times
+  in 4,044 navigations under stress. No retry hides it: the tests run with `retries: 0`.
 
 ## How it was built
 

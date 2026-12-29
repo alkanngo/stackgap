@@ -115,7 +115,9 @@ test("names the shaded periods in any font, never past a band's edge", async ({ 
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
       await page.goto(path);
-      await expect(page.getByTestId("chart-key")).toContainText("Archive lost text");
+      await expect(
+        page.getByTestId(path.includes("min") ? "chart-key" : "not-shown"),
+      ).toContainText(/lost (ad )?text/);
       const spilled = await page.locator("[data-band-label]").evaluateAll((all) =>
         all
           .filter((el) => el.checkVisibility())
@@ -147,52 +149,69 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("cuts the lost periods out of the axis until minimums are asked for", async ({ page }) => {
-  await open(page);
-  const floors = page.locator('path[data-status="partial"]');
-  const breaks = page.locator("[data-break]");
-  const toggle = page.getByRole("switch", { name: "Show minimums" });
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(floors).toHaveCount(0);
-  await expect(breaks).toHaveCount(2);
-  await expect(page.locator("[data-break-label]").first()).toContainText(
-    "Jan 2020–Jul 2022: archive lost text",
-  );
-  await expect(page.locator("[data-break-label]").nth(1)).toContainText("Jan 2023–Sep 2026");
-  await expect(slider(page)).toHaveAttribute("aria-valuemax", "128");
+test("shows the complete periods as panels of their own, with space between", async ({ page }) => {
+  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const plot = (await slider(page).boundingBox())!;
-    const cuts = await breaks.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    for (const cut of cuts) {
-      expect(cut.width).toBeGreaterThanOrEqual(28);
-      expect(cut.width).toBeLessThanOrEqual(40);
+    await page.goto("/trends");
+    const panels = page.locator("[data-panel]");
+    await expect(panels).toHaveCount(3);
+    await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
+    await expect(page.locator("[data-band]")).toHaveCount(0);
+    await expect(page.locator("[data-panel-title]")).toHaveText(["2016 to 2019", /Aug–Dec\s?2022/]);
+    const boxes = await panels.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    for (const [i, box] of boxes.slice(1).entries()) {
+      const space = box.left - boxes[i]!.right;
+      expect(space, `at ${width}`).toBeGreaterThanOrEqual(24);
+      expect(space, `at ${width}`).toBeLessThanOrEqual(32);
     }
-    // What the breaks leave is all drawn months.
+    expect(boxes[0]!.width).toBeGreaterThan(boxes[1]!.width * 2);
+    // Nothing that is drawn crosses a space: no gridline, no line of a skill.
     const drawn = await page
-      .locator('[data-line="java"] svg')
+      .locator("[data-panel] span.h-px, [data-line] path")
       .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    const used = drawn.reduce((sum, box) => sum + box.width, 0);
-    expect(Math.abs(used + cuts[0]!.width + cuts[1]!.width - plot.width)).toBeLessThan(2);
-    // No line runs into a break.
-    const strokes = await page
-      .locator("[data-line] path")
-      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    for (const stroke of strokes) {
-      for (const cut of cuts) {
-        expect(stroke.right <= cut.left + 0.5 || stroke.left >= cut.right - 0.5).toBe(true);
+    for (const [i, box] of boxes.slice(1).entries()) {
+      for (const stroke of drawn) {
+        expect(stroke.right <= boxes[i]!.right + 0.5 || stroke.left >= box.left - 0.5).toBe(true);
       }
     }
-    // The words of the two breaks stand apart, inside the plot.
-    const words = await page
-      .locator("[data-break-label]")
+    // The names stand over their own panels, inside the chart, apart from each other.
+    const titles = await page
+      .locator("[data-panel-title]")
       .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    expect(words[1]!.bottom).toBeLessThanOrEqual(words[0]!.top + 1);
-    for (const box of words) expect(box.left).toBeGreaterThanOrEqual(0);
-    const key = page.getByTestId("break-key");
-    if (width < 1024) await expect(key).toContainText("31 months lost: Jan 2020–Jul 2022");
-    else await expect(key).toBeHidden();
+    expect(titles[1]!.left).toBeGreaterThan(titles[0]!.right);
+    expect(titles[0]!.left).toBeGreaterThanOrEqual(0);
+    const key = (await page.getByTestId("chart-key").locator("..").boundingBox())!;
+    for (const [i, title] of titles.entries()) {
+      expect(title.top, `at ${width}`).toBeGreaterThanOrEqual(key.y + key.height);
+      expect(title.bottom, `at ${width}`).toBeLessThanOrEqual(boxes[i]!.top);
+    }
   }
+  const note = page.getByTestId("not-shown");
+  await expect(note).toHaveText(
+    "Not shown: Jan 2020–Jul 2022 and Jan 2023–Sep 2026, when the archive lost ad text. " +
+      "Show minimums draws them.",
+  );
+  await expect(async () => {
+    await note.getByRole("button", { name: "Show minimums" }).click({ timeout: 500 });
+    await expect(page).toHaveURL(/min=1/, { timeout: 500 });
+  }).toPass();
+  await expect(page.getByRole("switch", { name: "Show minimums" })).toBeFocused();
+  await expect(note).toHaveCount(0);
+});
+
+test("puts the month being read directly under the chart on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const bottom = async (locator: import("@playwright/test").Locator) => {
+    const box = (await locator.boundingBox())!;
+    return [box.y, box.y + box.height] as const;
+  };
+  const [, chart] = await bottom(page.getByRole("region", { name: "Chart" }));
+  const [reading, readingEnd] = await bottom(page.locator("#readout-title").locator("../.."));
+  const [controls] = await bottom(page.getByRole("group", { name: "Period" }));
+  expect(reading - chart).toBeLessThan(40);
+  expect(controls).toBeGreaterThanOrEqual(readingEnd);
 });
 
 test("shows the whole axis with step lines when minimums are on", async ({ page }) => {
@@ -201,7 +220,7 @@ test("shows the whole axis with step lines when minimums are on", async ({ page 
   await toggle.click();
   await expect(page).toHaveURL(/\/trends\?min=1$/);
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(6);
-  await expect(page.locator("[data-break]")).toHaveCount(0);
+  await expect(page.locator("[data-panel]")).toHaveCount(0);
   await expect(page.locator("[data-band-label]").first()).toContainText("at least");
   const plot = (await slider(page).boundingBox())!;
   const drawn = (await page.locator('[data-line="java"] svg').boundingBox())!;
@@ -218,11 +237,14 @@ test("reads every month, lost ones too, and says so in words", async ({ page }) 
   await expect(heading).toHaveText("Jan 2020");
   await expect(slider(page)).toHaveAttribute("aria-valuetext", /the archive lost ad text/);
   await expect(page.getByTestId("month-status")).toContainText("Lost text");
-  await expect(page.locator("[data-cursor]")).toHaveCount(1);
-  // The pointer, in the middle of the first break: a month of that period.
-  const cut = (await page.locator("[data-break]").first().boundingBox())!;
+  // It has no place on the panels: no mark, the readout says it.
+  await expect(page.locator("[data-cursor]")).toHaveCount(0);
+  // The pointer, in the space between the first two panels: a month of that period.
+  const [one, two] = await page
+    .locator("[data-panel]")
+    .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
   const plot = (await slider(page).boundingBox())!;
-  await page.mouse.click(cut.x + cut.width / 2, plot.y + plot.height / 2);
+  await page.mouse.click((one!.right + two!.left) / 2, plot.y + plot.height / 2);
   await expect(heading).toHaveText(/^[A-Z][a-z]{2} 2021$/);
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-07");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "86");

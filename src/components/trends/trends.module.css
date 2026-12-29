@@ -23,14 +23,64 @@
   }
 }
 
+/*
+ * On a phone: chart, the month being read, the controls, the figures. Wider: the chart and its
+ * controls in one column, the reading and the figures beside them.
+ */
 .board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
+.side {
+  display: contents;
+}
+
+.plotted {
+  order: 1;
+}
+
+.reading {
+  order: 2;
+}
+
+.controls {
+  order: 3;
+}
+
+.figures {
+  order: 4;
+}
+
+.details {
+  order: 5;
+}
+
 @media (min-width: 48rem) {
   .board {
     grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "plotted side"
+      "controls side"
+      "details side";
+  }
+
+  .plotted {
+    grid-area: plotted;
+  }
+
+  .side {
+    display: block;
+    grid-area: side;
+  }
+
+  .controls {
+    grid-area: controls;
+  }
+
+  .details {
+    grid-area: details;
   }
 }
 
@@ -44,10 +94,9 @@
   font-size: 0.6875rem;
 }
 
-/* Two rows of words over the breaks. */
-.chart[data-compressed] {
-  --top: 3rem;
-  --bottom: 2.25rem;
+/* Names over the panels, on two lines where a panel is narrow. */
+.chart[data-panels] {
+  --bottom: 1.75rem;
 }
 
 @media (min-width: 48rem) {
@@ -68,7 +117,7 @@
 
 .plot {
   left: var(--y);
-  right: calc(var(--labels) + 1.5rem);
+  right: calc(var(--labels) + var(--after, 1.5rem));
 }
 
 .gutter {
@@ -89,22 +138,6 @@
   width: 0.5625rem;
   height: 100%;
   overflow: visible;
-}
-
-/* A break of the time axis: hatched and edged, through the grid and past the axis. */
-.break,
-.keyBreak {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--surface) 0 4px,
-    color-mix(in srgb, var(--ink) 16%, var(--surface)) 4px 5px
-  );
-  border-inline: 1.5px solid var(--ink-3);
-}
-
-.break {
-  position: absolute;
-  bottom: -0.375rem;
 }
 
 .svg {
@@ -160,8 +193,7 @@
     var(--ink);
 }
 
-.keyBand,
-.keyBreak {
+.keyBand {
   display: inline-block;
   width: 0.875rem;
   height: 0.875rem;

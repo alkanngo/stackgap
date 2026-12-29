@@ -10,13 +10,14 @@ import {
   percent,
   segments,
   shareAt,
+  shortPeriodName,
   spans,
   spread,
   yearlyFloors,
   type Month,
   type Series,
 } from "./model";
-import { BREAK, timeScale } from "./scale";
+import { timeScale } from "./scale";
 import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
@@ -39,6 +40,16 @@ function steps(
       return `${start}H${x(i === floors.length - 1 ? f.last : f.last + 0.5)}`;
     })
     .join("");
+}
+
+function Gridlines({ scale }: { scale: ReturnType<typeof axis> }) {
+  return scale.ticks.map((t) => (
+    <span
+      key={t}
+      className={`absolute inset-x-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
+      style={{ top: `${(1 - t / scale.max) * 100}%` }}
+    />
+  ));
 }
 
 /**
@@ -76,9 +87,13 @@ export function TrendChart({
   ]);
   const scale = axis(Math.max(0, ...all));
   const runs = spans(months, from, to);
-  // Without minimums there is nothing to draw in a lost period: the axis is broken there.
-  const { breaks, stretches, at, monthAt } = timeScale(runs, !minimums);
-  const cutOut = (index: number) => breaks.some((b) => index >= b.from && index <= b.to);
+  // Without minimums there is nothing to draw in a lost period: the complete ones stand apart.
+  const { panels, lost, stretches, at, monthAt } = timeScale(runs, !minimums);
+  const notDrawn = (index: number) => lost.some((s) => index >= s.from && index <= s.to);
+  /** The width between two boundaries, counted in months from the start. */
+  const between = (a: number, b: number) => (panels ? `calc(${at(b)} - ${at(a)})` : "100%");
+  // A lost period at the end is itself the space before today's panel.
+  const endsLost = panels && notDrawn(to);
   /** The middle of a month, on the axis of the whole plot. */
   const middle = (index: number) => at(index - from + 0.5);
   const y = (share: number) => (1 - share / scale.max) * 100;
@@ -114,33 +129,28 @@ export function TrendChart({
         ? "the archive lost ad text, shares are minimums"
         : "no data";
 
-  /** The labels of the time axis: Januaries, or one for a stretch too short to have its own. */
+  /** The labels of the time axis: Januaries, and the first and last month of a short panel. */
   const years = stretches.flatMap((stretch) => {
     const length = stretch.to - stretch.from + 1;
-    if (breaks.length && length < 12) {
-      return [{ index: stretch.from, length, short: true }];
-    }
-    return Array.from({ length }, (_, i) => stretch.from + i)
-      .filter((i) =>
-        n > 30 ? months[i]!.month.endsWith("-01") : (i - from) % Math.ceil(n / 4) === 0,
-      )
-      .map((index) => ({ index, length, short: false }));
+    if (panels && length < 12) return [];
+    return Array.from({ length }, (_, i) => stretch.from + i).filter((i) =>
+      n > 30 ? months[i]!.month.endsWith("-01") : (i - from) % Math.ceil(n / 4) === 0,
+    );
   });
-  const named = (b: { from: number; to: number }) =>
-    b.from === b.to
-      ? monthName(months[b.from]!.month)
-      : `${monthName(months[b.from]!.month)}–${monthName(months[b.to]!.month)}`;
-  const lostMonths = (b: { from: number; to: number }) =>
-    `${b.to - b.from + 1} ${b.to === b.from ? "month" : "months"} lost`;
+  const short = panels ? stretches.filter((s) => s.to - s.from + 1 < 12) : [];
 
   return (
     <div className="@container">
-      <div className={styles.chart} data-compressed={breaks.length > 0 || undefined}>
+      <div
+        className={styles.chart}
+        data-panels={panels || undefined}
+        style={{ "--after": endsLost ? "0px" : "1.5rem" } as React.CSSProperties}
+      >
         {/* The periods the archive damaged, shaded up to the top of the chart and named there, out
           of the lines' way. A gap is shaded without a word: the list below gives its reason. */}
         <div aria-hidden="true" className={styles.plot} style={{ top: 0 }}>
           {runs.map((s) =>
-            s.status === "ok" || breaks.includes(s) ? null : (
+            s.status === "ok" || lost.includes(s) ? null : (
               <div
                 key={s.from}
                 data-band={s.status}
@@ -167,9 +177,9 @@ export function TrendChart({
         </div>
 
         {/* Today's own column, apart from the months: same scale, so the heights compare. */}
-        <div aria-hidden="true" className={`${styles.gutter} ${styles.column}`} />
+        {!panels && <div aria-hidden="true" className={`${styles.gutter} ${styles.column}`} />}
 
-        {/* Grid and scale, across the plot and today's column. */}
+        {/* The scale's figures, once for all panels. */}
         <div
           aria-hidden="true"
           data-number-source="axis scale"
@@ -184,49 +194,67 @@ export function TrendChart({
               >
                 {formatPercent(Math.round(t * 100))}
               </span>
-              <span
-                className={`absolute right-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
-                style={{ left: "var(--y)" }}
-              />
+              {!panels && (
+                <span
+                  className={`absolute right-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
+                  style={{ left: "var(--y)" }}
+                />
+              )}
             </div>
           ))}
         </div>
 
-        {/* The breaks cut the grid and the axis. Their words stand above, the later break's on
-          the higher row, so that neither crosses the other. */}
-        <div className={styles.plot} style={{ top: 0 }}>
-          {breaks.map((b, i) => {
-            const row = breaks.length - 1 - i;
-            const start = at(b.from - from);
-            const end = at(b.to - from + 1);
-            // By the side of the plot the break is on, so that the words stay inside it.
-            const leftHalf = b.from - from < n / 2 && i === 0 && b.from - from < 12;
-            return (
-              <Fragment key={b.from}>
+        {/* In panels, each has its own gridlines and axis, so that nothing crosses the space
+            between them, and its name above. */}
+        {panels && (
+          <>
+            <div aria-hidden="true" className={styles.plot}>
+              {stretches.map((s) => (
                 <div
-                  data-break={months[b.from]!.month}
-                  aria-hidden="true"
-                  className={styles.break}
-                  style={{ left: start, width: BREAK, top: `${row * 1.125 + 1.125}rem` }}
-                />
-                <span
-                  data-break-label
-                  data-number-source="trend_totals.status"
-                  className="absolute leading-none whitespace-nowrap text-ink-2"
+                  key={s.from}
+                  data-panel={months[s.from]!.month}
+                  className="absolute inset-y-0"
                   style={{
-                    top: `${row * 1.125}rem`,
-                    ...(leftHalf ? { left: start } : { right: `calc(100% - ${end})` }),
+                    left: at(s.from - from),
+                    width: between(s.from - from, s.to - from + 1),
                   }}
                 >
-                  <span className="@max-[43rem]:sr-only">{named(b)}: archive lost text</span>
-                  <span aria-hidden="true" className="@min-[43rem]:hidden">
-                    {lostMonths(b)}
+                  <Gridlines scale={scale} />
+                </div>
+              ))}
+            </div>
+            <div aria-hidden="true" data-panel="today" className={styles.gutter}>
+              <Gridlines scale={scale} />
+              <span className="narrow absolute inset-x-0 top-full block pt-1.5 text-center text-ink-3">
+                open ads
+              </span>
+            </div>
+            <div aria-hidden="true" className={`${styles.plot} @container`}>
+              {stretches.map((s) => {
+                const [first, last] = [months[s.from]!.month, months[s.to]!.month];
+                const title = shortPeriodName({ from: first, to: last });
+                const year = title.slice(-4);
+                return (
+                  <span
+                    key={s.from}
+                    data-panel-title
+                    className="narrow absolute bottom-full flex -translate-x-1/2 flex-col items-center pb-2.5 leading-tight font-semibold whitespace-nowrap @min-[30rem]:flex-row @min-[30rem]:gap-[0.25em]"
+                    style={{ left: at((s.from + s.to + 1) / 2 - from) }}
+                  >
+                    {/* Two lines where a narrow panel's name would reach its neighbour's. */}
+                    {title.includes("–") ? (
+                      <>
+                        <span>{title.slice(0, -5)}</span> <span>{year}</span>
+                      </>
+                    ) : (
+                      title
+                    )}
                   </span>
-                </span>
-              </Fragment>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         <div aria-hidden="true" className={styles.plot}>
           {drawn.map(({ series, slot, segments: parts }) => (
@@ -248,9 +276,7 @@ export function TrendChart({
                     className={styles.svg}
                     style={{
                       left: at(stretch.from - from),
-                      width: breaks.length
-                        ? `calc(${at(stretch.to - from + 1)} - ${at(stretch.from - from)})`
-                        : "100%",
+                      width: between(stretch.from - from, stretch.to - from + 1),
                     }}
                   >
                     {parts
@@ -281,7 +307,8 @@ export function TrendChart({
               })}
             </div>
           ))}
-          {marked && (
+          {/* A month between the panels has no place on them: the readout says it. */}
+          {marked && !notDrawn(cursor) && (
             <>
               <div
                 data-cursor
@@ -289,8 +316,7 @@ export function TrendChart({
                 style={{ left: middle(cursor) }}
               />
               {lines.map(({ series, slot }) => {
-                // A cut-out month has no place for its values: the readout says them.
-                const share = cutOut(cursor) ? null : shareAt(series, months, cursor);
+                const share = shareAt(series, months, cursor);
                 return share === null ? null : (
                   <span
                     key={series.slug}
@@ -311,7 +337,7 @@ export function TrendChart({
             className="narrow absolute inset-x-0 block text-center font-semibold whitespace-nowrap"
             style={{ bottom: "calc(100% + 0.625rem)" }}
           >
-            Open today
+            Today
           </span>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.leaders}>
             {lines.map(({ series, slot, live }, i) => (
@@ -361,27 +387,12 @@ export function TrendChart({
           className={`${styles.plot} @container`}
           style={{ top: "auto", bottom: 0, height: "var(--bottom)" }}
         >
-          {years.map(({ index, length, short }, k) => {
+          {years.map((index, k) => {
             const month = months[index]!.month;
-            if (short) {
-              return (
-                <span
-                  key={index}
-                  className="absolute top-1.5 -translate-x-1/2 text-center leading-tight whitespace-nowrap text-ink-3"
-                  style={{ left: at(index - from + length / 2) }}
-                >
-                  <span className="hidden @min-[30rem]:block">
-                    {monthName(month).slice(0, 3)}–
-                    {monthName(months[index + length - 1]!.month).slice(0, 3)}
-                  </span>
-                  {month.slice(0, 4)}
-                </span>
-              );
-            }
             const label = n > 30 ? month.slice(0, 4) : monthName(month);
             // By the width of the plot: every year, every second one, or every fourth.
             const room =
-              n <= 60 || k % 4 === 0 || (breaks.length > 0 && k % 2 === 0)
+              n <= 60 || k % 4 === 0 || (panels && k % 2 === 0)
                 ? ""
                 : k % 2
                   ? "hidden @min-[23rem]:block"
@@ -396,6 +407,16 @@ export function TrendChart({
               </span>
             );
           })}
+          {short.map((s) => (
+            <span
+              key={s.from}
+              className="absolute top-1.5 hidden justify-between text-ink-3 @min-[30rem]:flex"
+              style={{ left: at(s.from - from), width: between(s.from - from, s.to - from + 1) }}
+            >
+              <span>{monthName(months[s.from]!.month).slice(0, 3)}</span>
+              {s.to > s.from && <span>{monthName(months[s.to]!.month).slice(0, 3)}</span>}
+            </span>
+          ))}
         </div>
 
         <div className={styles.plot}>
@@ -437,19 +458,6 @@ export function TrendChart({
           />
         </div>
       </div>
-      {breaks.length > 0 && (
-        <ul
-          data-testid="break-key"
-          data-number-source="trend_totals.status"
-          className="pt-1 text-xs text-ink-2 @min-[43rem]:hidden"
-        >
-          {breaks.map((b) => (
-            <li key={b.from}>
-              {lostMonths(b)}: {named(b)}, the archive lost ad text
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
