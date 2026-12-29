@@ -87,11 +87,13 @@ describe("incomplete months", () => {
         p.getAttribute("data-status"),
       ),
     ).toEqual(["ok"]);
-    expect(container.querySelector("[data-break]")!.getAttribute("data-break")).toBe("2020-04");
-    expect(container.querySelector("[data-break-label]")!.textContent).toContain(
-      "Apr 2020–May 2020: archive lost text",
+    // Panels for what is complete, and a sentence for what is not there.
+    expect(
+      [...container.querySelectorAll("[data-panel]")].map((p) => p.getAttribute("data-panel")),
+    ).toEqual(["2020-01", "today"]);
+    expect(screen.getByTestId("not-shown").textContent).toBe(
+      "Not shown: Apr 2020–May 2020, when the archive lost ad text. Show minimums draws them.",
     );
-    expect(screen.getByTestId("break-key").textContent).toContain("2 months lost");
     expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
       "false",
     );
@@ -107,7 +109,8 @@ describe("incomplete months", () => {
     address = "skills=go&min=1";
     const { container } = view();
     expect(container.querySelector('[data-line="go"] path[data-status="partial"]')).not.toBeNull();
-    expect(container.querySelector("[data-break]")).toBeNull();
+    expect(container.querySelector("[data-panel]")).toBeNull();
+    expect(screen.queryByTestId("not-shown")).toBeNull();
     expect(container.querySelector("[data-band-label]")!.textContent).toContain("at least");
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });

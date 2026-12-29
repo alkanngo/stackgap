@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
@@ -65,6 +65,7 @@ export function TrendsView({
   const searchParams = useSearchParams();
   const selection = parseSelection(Object.fromEntries(searchParams), names, data.defaults);
   const [picked, setPicked] = useState<number | null>(null);
+  const minimumsSwitch = useRef<HTMLButtonElement>(null);
   // Lines that were there from the start; any other draws itself in when it arrives.
   const [still, setStill] = useState(() => new Set(selection.skills));
   // The list of the combobox is only filled once someone goes to it.
@@ -138,7 +139,12 @@ export function TrendsView({
   ];
   const broken = spans(months).filter((s) => s.status === "partial");
   const gaps = spans(months).filter((s) => s.status === "gap");
-  const damaged = spans(months, from, to).some((s) => s.status === "partial");
+  const shown = spans(months, from, to);
+  const damaged = shown.some((s) => s.status === "partial");
+  // Panels leave the lost periods out; with nothing complete in the period they are shaded.
+  const left = shown.some((s) => s.status !== "partial")
+    ? shown.filter((s) => s.status === "partial")
+    : [];
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
@@ -242,7 +248,7 @@ export function TrendsView({
         </EmptyState>
       ) : (
         <div className={styles.board}>
-          <section aria-label="Chart" className="min-w-0 md:pr-4">
+          <section aria-label="Chart" className={`${styles.plotted} min-w-0 md:pr-4`}>
             {damaged && (
               <div className="flex flex-wrap items-center justify-between gap-x-4 pb-2">
                 <p data-testid="chart-key" className="text-sm text-ink-2">
@@ -253,16 +259,19 @@ export function TrendsView({
                       <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
                       per year
                     </>
-                  )}{" "}
-                  <span className="whitespace-nowrap">
-                    <span
-                      aria-hidden="true"
-                      className={`${selection.minimums ? styles.keyBand : styles.keyBreak} ml-3`}
-                    />{" "}
-                    Archive lost text
-                  </span>
+                  )}
+                  {(selection.minimums || left.length === 0) && (
+                    <>
+                      {" "}
+                      <span className="whitespace-nowrap">
+                        <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive
+                        lost text
+                      </span>
+                    </>
+                  )}
                 </p>
                 <button
+                  ref={minimumsSwitch}
                   type="button"
                   role="switch"
                   aria-checked={selection.minimums}
@@ -284,6 +293,60 @@ export function TrendsView({
               picked={cursor === picked}
               minimums={selection.minimums}
             />
+            {!selection.minimums && left.length > 0 && (
+              <p data-testid="not-shown" className="pt-1 text-sm text-ink-2">
+                Not shown:{" "}
+                {left
+                  .map((s) =>
+                    s.to > s.from
+                      ? `${monthName(months[s.from]!.month)}–${monthName(months[s.to]!.month)}`
+                      : monthName(months[s.from]!.month),
+                  )
+                  .join(" and ")}
+                , when the archive lost ad text.{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    change({ ...selection, minimums: true });
+                    // This sentence leaves: focus goes to the switch that now holds the choice.
+                    minimumsSwitch.current?.focus({ preventScroll: true });
+                  }}
+                  className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                >
+                  Show minimums
+                </button>{" "}
+                draws them.
+              </p>
+            )}
+          </section>
+          <div className={`${styles.side} md:pl-5`}>
+            <div className={`${styles.reading} mt-4 md:mt-0`}>
+              {/* No month is shown until one is picked: an old month must not pass for today. */}
+              {cursor === picked ? (
+                <Readout
+                  months={months}
+                  range={[from, to]}
+                  lines={lines}
+                  cursor={cursor}
+                  onCursor={setPicked}
+                  liveAds={data.liveAds}
+                />
+              ) : (
+                <div data-testid="month-hint" className="max-w-prose text-sm text-ink-2">
+                  <p className="mb-2">
+                    Point at the chart, tap it or use its arrow keys to read one month.
+                  </p>
+                  <Button onClick={() => setPicked(cursor)}>Read a month</Button>
+                </div>
+              )}
+            </div>
+            {comparison && lines.length > 0 && (
+              <div className={`${styles.figures} mt-4`}>
+                <Periods comparison={comparison} months={months} lines={lines} />
+              </div>
+            )}
+          </div>
+          <div className={`${styles.controls} min-w-0 md:pr-4`}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
                 {presets.map((p) => (
@@ -323,33 +386,8 @@ export function TrendsView({
                 ))}
               </div>
             </div>
-          </section>
-          <div className="mt-4 md:row-span-2 md:mt-0 md:pl-5">
-            {/* No month is shown until one is picked: an old month must not pass for today. */}
-            {cursor === picked ? (
-              <Readout
-                months={months}
-                range={[from, to]}
-                lines={lines}
-                cursor={cursor}
-                onCursor={setPicked}
-                liveAds={data.liveAds}
-              />
-            ) : (
-              <div data-testid="month-hint" className="max-w-prose text-sm text-ink-2">
-                <p className="mb-2">
-                  Point at the chart, tap it or use its arrow keys to read one month.
-                </p>
-                <Button onClick={() => setPicked(cursor)}>Read a month</Button>
-              </div>
-            )}
-            {comparison && lines.length > 0 && (
-              <div className="mt-4">
-                <Periods comparison={comparison} months={months} lines={lines} />
-              </div>
-            )}
           </div>
-          <div className="mt-4 min-w-0 pb-2 md:pr-6">
+          <div className={`${styles.details} mt-4 min-w-0 pb-2 md:pr-6`}>
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
                 <p className="text-sm text-ink-2">
