@@ -65,10 +65,10 @@ function boxes(width: number, mode: Mode): Box[] {
   ];
 }
 
-const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number]) => {
-  const model = fieldModel(data, stack);
+const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number], ads = data) => {
+  const model = fieldModel(ads, stack);
   const measured = boxes(width, mode);
-  const frame = { width, height: 4000, lineX: width * 0.7, dpr, mode };
+  const frame = { width, height: 4000, lineX: width * 0.7, dpr, mode, newsHeight: 30 };
   return { model, measured, frame, layout: layoutField(model, frame, measured) };
 };
 
@@ -241,4 +241,42 @@ describe("the ads a skill brings to one short of the line", () => {
       }
     },
   );
+});
+
+describe.each(screens)("sizes and newcomers at $name", (screen) => {
+  it("keeps one size and pitch for each group in every state", () => {
+    // no more ads than the fixed height holds however they divide; the page's own are checked in e2e
+    const fewer = payload(1500);
+    const seen = new Map<string, Set<string>>();
+    // start, adds, an undo back and the empty stack
+    for (const stack of [["a"], ["a", "b"], ["a", "b", "c"], ["a", "b"], []]) {
+      const { model, layout } = place(stack, screen, fewer);
+      const rest = restGroups(model);
+      // the pile has its own test below, and on the page the e2e test
+      for (const [name, ads] of Object.entries({ one: rest.one, two: rest.two, more: rest.more })) {
+        if (ads.length === 0) continue;
+        const sizes = seen.get(name) ?? new Set<string>();
+        sizes.add(`${layout.size[ads[0]!]} ${layout.step.toFixed(3)}`);
+        seen.set(name, sizes);
+      }
+    }
+    for (const [name, sizes] of seen) expect([name, sizes.size]).toEqual([name, 1]);
+  });
+
+  it("stands the newcomers as their own block until the next change", () => {
+    const first = place(["a"], screen);
+    const added = fieldModel(data, ["a", "b"]);
+    const next = layoutField(added, first.frame, first.measured, first.layout);
+    const old = new Set(first.model.over);
+    const fresh = added.over.filter((i) => !old.has(i));
+    expect(next.news).toBe(fresh.length);
+    expect(fresh.length).toBeGreaterThan(0);
+    const lowest = Math.max(...first.model.over.map((i) => next.y[i]!), 0);
+    for (const i of fresh) expect(next.y[i]!).toBeGreaterThan(next.newsTop + 30);
+    expect(next.newsTop).toBeGreaterThan(lowest);
+    // the same model again, as on a resize, keeps the block; any other change merges it
+    expect(layoutField(added, first.frame, first.measured, next).news).toBe(fresh.length);
+    const back = layoutField(first.model, first.frame, first.measured, next);
+    expect(back.news).toBe(0);
+  });
 });

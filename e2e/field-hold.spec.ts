@@ -121,6 +121,8 @@ test.describe("on a wide screen", () => {
 
 test("the pressed button stays where it was: a second tap adds nothing", async ({ page }) => {
   await open(page);
+  // wholly in the window first: the place is read before the press, and must not scroll by it
+  await pill(page, 0).evaluate((e) => e.scrollIntoView({ block: "center" }));
   const at = (await pill(page, 0).boundingBox())!;
   await pill(page, 0).click();
   await expect(delta(page)).toBeVisible();

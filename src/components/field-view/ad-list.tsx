@@ -18,8 +18,11 @@ export function AdLink({
   best = false,
   replace = false,
   adding,
+  reaches,
 }: {
   ad: AdLine;
+  /** In a list by missing skill: the match with that skill. */
+  reaches?: number;
   fresh?: boolean;
   /**
    * Among the best matches: the row leads with the count it is ordered by, and every row is one
@@ -57,7 +60,13 @@ export function AdLink({
           </span>
         )}
       </span>
-      {best && ad.skills ? (
+      {reaches !== undefined ? (
+        <strong className="shrink-0 text-sm font-bold text-over">
+          <span aria-hidden="true">→ </span>
+          <span className="sr-only">would be </span>
+          {formatPercent(reaches)}
+        </strong>
+      ) : best && ad.skills ? (
         <span className="shrink-0 text-right leading-tight">
           <strong className="block text-sm font-bold text-ink">
             {ad.skills.matched} of {ad.skills.asked} skills
@@ -122,6 +131,55 @@ function Ads({
   );
 }
 
+/** The ads that one more skill takes over the line. */
+export type Section = {
+  key: string;
+  name: string;
+  count: React.ReactNode;
+  total: number;
+  ad: (n: number) => { line: AdLine; reaches: number };
+  onAdd: () => void;
+};
+
+const FIRST = 3;
+
+function Missing({ section }: { section: Section }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? section.total : Math.min(FIRST, section.total);
+  return (
+    <section aria-label={section.name} className="border-b border-edge pb-2">
+      <h3>
+        <button
+          type="button"
+          onClick={section.onAdd}
+          className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-control border border-ink px-3 text-left text-base font-bold hover:bg-surface"
+        >
+          <span className="min-w-0 wrap-anywhere">
+            <span className="sr-only">Add </span>
+            <span aria-hidden="true">+ </span>
+            {section.name}: {section.count}
+          </span>
+        </button>
+      </h3>
+      <ul className="divide-y divide-hairline">
+        {Array.from({ length: shown }, (_, n) => {
+          const { line, reaches } = section.ad(n);
+          return (
+            <li key={n}>
+              <AdLink ad={line} reaches={reaches} replace />
+            </li>
+          );
+        })}
+      </ul>
+      {shown < section.total && (
+        <Button variant="quiet" className="-ml-3.5" onClick={() => setAll(true)}>
+          Show all {section.total} with {section.name}
+        </Button>
+      )}
+    </section>
+  );
+}
+
 /** The ads of one group of dots. Mount it anew for another group. */
 export function AdList({
   title,
@@ -131,8 +189,11 @@ export function AdList({
   panel,
   tabs,
   grouped = false,
+  sections,
   onClose,
 }: {
+  /** In place of one list: the ads by the skill they miss. */
+  sections?: Section[];
   title: string;
   /** In the order of the best ads: each count of my skills has a heading. */
   grouped?: boolean;
@@ -176,7 +237,11 @@ export function AdList({
         </div>
       )}
       {/* a list of its own for each title, from the top */}
-      <Ads key={title} total={total} ad={ad} adding={adding} grouped={grouped} />
+      {sections ? (
+        sections.map((section) => <Missing key={section.key} section={section} />)
+      ) : (
+        <Ads key={title} total={total} ad={ad} adding={adding} grouped={grouped} />
+      )}
     </Dialog>
   );
 }

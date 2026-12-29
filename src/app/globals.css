@@ -18,6 +18,7 @@
   --over-dot: #e2480c;
   --dot-faint: #c3c9cd; /* no score: all there, and quiet */
   --dot-short: #7b848b;
+  --dot-near: #121517; /* one skill short */
   --dot-quiet: #aab1b6;
   --dot-far: #b6bdc2; /* more than one change from the line: calmer */
 }
@@ -35,9 +36,10 @@
     --over: #ff7e47;
     --over-dot: #ff6a2b;
     --dot-faint: #3d4348;
-    --dot-short: #78828a;
-    --dot-quiet: #596168;
-    --dot-far: #474e54;
+    --dot-short: #8a939b;
+    --dot-near: #c0c8ce; /* under the orange, which stays the strongest */
+    --dot-quiet: #6c747b;
+    --dot-far: #6c747b;
   }
 }
 
@@ -165,10 +167,10 @@
     position: relative;
     /* the list of skills to choose from opens over everything below it */
     z-index: 20;
-    padding-top: 0.75rem;
+    padding-top: 0.5rem;
   }
   .field-title {
-    font-size: 1.4375rem;
+    font-size: 1.1875rem;
     font-weight: 800;
     line-height: 1.15;
   }
@@ -189,6 +191,18 @@
     align-items: center;
     gap: 0.5rem;
     margin-top: 0.5rem;
+  }
+  /* on a phone the label is for a screen reader, and sharing stands with the other controls */
+  @media (max-width: 639px) {
+    .skills {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "chips chips chips"
+        "input history share"
+        "note note note";
+      gap: 0.25rem;
+      margin-top: 0.25rem;
+    }
   }
   .skills > h2 {
     grid-area: head;
@@ -257,6 +271,44 @@
     white-space: nowrap;
   }
 
+  /* a phone's one row of chips scrolls sideways, and fades where there are more */
+  @media (max-width: 639px) {
+    .chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      scroll-padding-inline: 1.5rem;
+    }
+    .chips > li {
+      flex: none;
+    }
+    .chips[data-fade~="left"] {
+      mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+    }
+    .chips[data-fade~="right"] {
+      mask-image: linear-gradient(to left, transparent, #000 1.5rem);
+    }
+    .chips[data-fade="left right"] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 1.5rem calc(100% - 1.5rem),
+        transparent
+      );
+    }
+  }
+  /* what the picture means, once, over it */
+  .field-rule {
+    margin-top: 0.375rem;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .groups-caption {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--ink-2);
+  }
   .stage {
     --gap: 8px;
     position: relative;
@@ -301,6 +353,13 @@
     white-space: nowrap;
     color: var(--ink-2);
   }
+  .group-open {
+    min-width: 2.75rem;
+    cursor: pointer;
+    text-align: right;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .group-count {
     display: block;
     font-size: var(--text-sm);
@@ -314,8 +373,14 @@
     width: 100%;
     aspect-ratio: var(--phone);
   }
-  .dots-over {
+  .over-slot {
+    display: grid;
     flex: 1 1 0;
+  }
+  .over-slot > * {
+    grid-area: 1 / 1;
+  }
+  .dots-over {
     min-height: 2.5rem;
   }
   .goal {
@@ -352,30 +417,64 @@
     font-weight: 700;
     line-height: 1.2;
   }
-  .goal-rule {
-    font-size: 0.6875rem;
-    line-height: 1.25;
-    color: var(--ink-2);
-  }
-  /* room kept for what the last change did, what the next would, and on a first visit what the
-     line means: one place, so nothing moves and no hole is left over the pile */
+  /* room kept for what the last change did and what the next would: one place, so nothing moves */
   .goal-said {
     display: grid;
     flex: none;
-    height: 3rem;
-    overflow: hidden;
+    min-height: 3rem;
     font-size: var(--text-xs);
     line-height: 1rem;
   }
   .goal-said > * {
     grid-area: 1 / 1;
   }
-  .goal-intro {
-    color: var(--ink-2);
-    font-size: var(--text-xs);
-    line-height: 1rem;
+  .goal {
+    position: relative;
   }
-
+  /* between the pile and its newcomers */
+  .goal-news {
+    position: absolute;
+    top: var(--news-top);
+    left: var(--gap);
+    right: 0;
+  }
+  .goal-news,
+  .goal-news-size {
+    padding-top: 0.25rem;
+    font-size: var(--text-xs);
+    line-height: 1.2;
+  }
+  /* what a change brought or cost, in figures that are read at once */
+  .goal-gain {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--over);
+  }
+  /* drawn by the style sheet: it is there to be measured, and is no text of the page */
+  .goal-news-size::before {
+    content: attr(data-figure);
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .goal-news-size::after {
+    content: attr(data-words);
+  }
+  .goal-news-size {
+    align-self: start;
+    /* and room for dots on either side of them */
+    margin-bottom: 2rem;
+    visibility: hidden;
+  }
+  @media (min-width: 640px) {
+    .goal-news,
+    .goal-news-size {
+      font-size: var(--text-sm);
+    }
+  }
   .next {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -434,34 +533,43 @@
     font-size: var(--text-sm);
   }
   @media (min-width: 1024px) {
-    /* one line for a result, two for the sentence of a first visit */
+    /* one line holds each result */
     .goal-said {
-      height: 2rem;
+      min-height: 2rem;
     }
   }
   .next-name::before {
     content: "+ ";
     content: "+ " / "";
   }
+  /* a phone: the heading on its own line, the steps two to a row in boxes of one size */
   @media (max-width: 639px) {
     .next {
-      column-gap: 1rem;
-      row-gap: 0;
+      padding-block: 0.25rem;
     }
-    .next-title,
-    .field-pill {
-      border-bottom: 1px solid var(--hairline);
+    .next-title {
+      grid-column: 1 / -1;
+    }
+    .next-title .field-see {
+      margin-block: -0.5rem;
+    }
+    .skills > .skills-note {
+      min-height: 1.5rem;
+    }
+    .skills-note > .skills-link {
+      margin-block: -0.625rem;
+    }
+    .field-top > .field-rule {
+      margin-top: 0.125rem;
+    }
+    .dots-unscored {
+      height: 0.625rem;
     }
     .field-pill {
       flex-direction: column;
       align-items: flex-start;
       justify-content: center;
       gap: 0;
-      padding: 0.25rem 0;
-      border-width: 0 0 1px;
-      border-color: var(--hairline);
-      border-radius: 0;
-      background: transparent;
     }
     .next-count {
       font-size: var(--text-xs);
@@ -524,6 +632,12 @@
     .stage {
       --gap: 12px;
     }
+    .field-rule {
+      font-size: var(--text-base);
+    }
+    .groups-caption {
+      font-size: var(--text-sm);
+    }
     .chips {
       height: 5.5rem;
       align-content: center;
@@ -546,11 +660,8 @@
     .goal-name {
       font-size: var(--text-lg);
     }
-    .goal-rule {
-      font-size: var(--text-xs);
-    }
     .goal-said {
-      height: 2.75rem;
+      min-height: 2.75rem;
       font-size: var(--text-sm);
       line-height: 1.375rem;
     }
@@ -791,5 +902,28 @@
   }
   dialog.ad-panel::backdrop {
     background: transparent;
+  }
+}
+
+/* outside the layers, to win over the buttons' own padding: on a phone the field to type in keeps
+   room for its own words, with Share in the same row */
+@media (max-width: 639px) {
+  .skills .skills-history > button,
+  .skills > button {
+    padding-inline: 0.375rem;
+  }
+  .skills .skills-input input {
+    padding-inline: 0.625rem;
+  }
+}
+
+/* where one row would cut the field's words short, it has a row to itself */
+@media (max-width: 379px) {
+  .skills {
+    grid-template-areas:
+      "chips chips chips"
+      "input input input"
+      "history history share"
+      "note note note";
   }
 }

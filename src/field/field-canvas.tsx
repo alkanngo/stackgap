@@ -52,7 +52,9 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
     return [box];
   });
   return {
+    // the words that will stand between the pile and its newcomers, as they are set just now
     frame: {
+      newsHeight: stage.querySelector<HTMLElement>("[data-news-size]")?.offsetHeight ?? 0,
       width: at.width,
       height: at.height,
       lineX: stage.querySelector("[data-line]")!.getBoundingClientRect().right - at.left,
@@ -67,7 +69,7 @@ function readColors(): FieldColors {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
-    near: v("--ink"),
+    near: v("--dot-near"),
     two: v("--dot-short"),
     more: v("--dot-far"),
     over: v("--over-dot"),
@@ -170,6 +172,11 @@ export function FieldCanvas({
       element.dataset.pileBottom = String(
         model.over.reduce((low, i) => Math.max(low, next.y[i]! + next.size[i]! / 2 / next.dpr), 0),
       );
+      // the label of the newcomers stands where their block begins
+      stage.style.setProperty("--news-top", `${next.newsTop}px`);
+      element.dataset.dotSizes = next.groups
+        .map((g) => `${g.key}:${next.size[g.ads[0]!]}`)
+        .join(" ");
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
         onProgress: (share) => onProgress(model, share),
@@ -208,7 +215,8 @@ export function FieldCanvas({
     const again = () => field.current && draw(false);
     const observer = new ResizeObserver(again);
     observer.observe(stage);
-    for (const block of stage.querySelectorAll("[data-flow]")) observer.observe(block);
+    // and the room for the dots follows the words over them, in whatever type they are set
+    for (const block of stage.querySelectorAll("[data-flow], [data-dots]")) observer.observe(block);
     document.fonts.addEventListener("loadingdone", again);
     const theme = window.matchMedia("(prefers-color-scheme: dark)");
     const recolor = () => field.setColors(readColors());

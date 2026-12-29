@@ -23,7 +23,9 @@ test("three groups, the nearest against the line, and the total past it", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const words = page.locator(".group-label:visible");
-  await expect(words).toHaveText([/3 or more short$/, /2 short$/, /1 skill short$/]);
+  // one row under its heading: how many skills are missing, and how many ads
+  await expect(page.locator(".groups-caption")).toHaveText("Skills missing");
+  await expect(words).toHaveText([/^3 or more/, /^2[\d,]/, /^1[\d,]/]);
   const boxes = await Promise.all((await words.all()).map((e) => e.boundingBox()));
   const line = (await page.locator("[data-line]").boundingBox())!;
   const total = (await over(page).boundingBox())!;

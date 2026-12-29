@@ -60,12 +60,18 @@ export function labelTracks({ blocks, spare, gap }: Mass): string {
 /**
  * Groups of dots standing against the right edge (the line), filled column by column from there, in
  * a box `aspect` times as wide as it is high. `scale` gives each group's pitch against the others:
- * the box is as few units high as still holds them, and every group fills its height. With `flush`
+ * the box is as few units high as still holds them (or `height`, if given), and every group fills
+ * its height. With `flush`
  * the width that is over goes between the groups, so that the mass reaches the far edge too.
  */
 export function mass(
   counts: readonly number[],
-  { aspect, gap, scale }: { aspect: number; gap: number; scale: readonly number[] },
+  {
+    aspect,
+    gap,
+    scale,
+    height: fixed,
+  }: { aspect: number; gap: number; scale: readonly number[]; height?: number },
   flush = false,
 ): Mass {
   const groups = counts.filter((n) => n > 0).length;
@@ -76,7 +82,8 @@ export function mass(
       return { n, rows, pitch: height / rows, cols: Math.ceil(n / rows) };
     });
   const used = (height: number) => shape(height).reduce((sum, b) => sum + b.cols * b.pitch, gaps);
-  let height = Math.ceil(Math.max(...scale) * 8);
+  // with a height given, every group keeps its pitch whatever it holds, unless it could not fit
+  let height = fixed ?? Math.ceil(Math.max(...scale) * 8);
   while (used(height) > aspect * height) height += 1;
   const width = aspect * height;
   const spare = width - used(height);

@@ -133,7 +133,7 @@ test.describe("by touch", () => {
 
   test("a tap on a group of dots lists its ads", async ({ page }) => {
     await open(page);
-    const label = page.locator(".group-label:visible").filter({ hasText: "2 short" });
+    const label = page.locator(".group-label:visible").filter({ hasText: /^2[\d,]/ });
     // mid-screen: the dots below the label must be on the screen too
     await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const box = (await label.boundingBox())!;

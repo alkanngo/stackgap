@@ -5,15 +5,13 @@
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
 import { labelTracks, mass, pile, rows } from "@/lib/dot-grid";
-import { SHORT_GROUPS } from "@/lib/match/short";
+import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
 export type Group = {
   key: string;
   n: number;
   label: string;
-  /** For a phone, where the three stand close. */
-  short: string;
   metric: { id: string; params: Record<string, string> };
 };
 
@@ -21,26 +19,24 @@ export type Group = {
 export function groupsOf({ id, payload, named }: Report): Group[] {
   const groups = named?.groups;
   if (groups) {
-    return SHORT_GROUPS.map(([key, label, short]) => ({
+    return SHORT_GROUPS.map(([key, label]) => ({
       key,
       n: groups[key],
       label,
-      short,
       metric: { id: "report.reach", params: { id, group: key } },
     }));
   }
   const h = payload.histogram;
   return (
     [
-      ["far", 0, 3, "0–29% match", "0–29%"],
-      ["mid", 3, 5, "30–49% match", "30–49%"],
-      ["near", 5, 7, "50–69% match", "50–69%"],
+      ["far", 0, 3, "0–29%"],
+      ["mid", 3, 5, "30–49%"],
+      ["near", 5, 7, "50–69%"],
     ] as const
-  ).map(([key, from, to, label, short]) => ({
+  ).map(([key, from, to, label]) => ({
     key,
     n: h.slice(from, to).reduce((a, b) => a + b, 0),
     label,
-    short,
     metric: { id: "report.match.band", params: { id, band: key } },
   }));
 }
@@ -51,7 +47,7 @@ export const SHAPES = [
   { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1.43, 2], heap: 3.2 },
 ] as const;
 
-export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--ink)"] as const;
+export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--dot-near)"] as const;
 
 function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: number }) {
   return (
@@ -68,6 +64,8 @@ function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: num
 
 /** The mass, with each group's number over it. */
 export function Mass({ groups }: { groups: Group[] }) {
+  // the older reports group by match, which their labels say in full
+  const bySkills = groups.some((g) => g.metric.id === "report.reach");
   return SHAPES.map(({ name, show, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
@@ -78,20 +76,21 @@ export function Mass({ groups }: { groups: Group[] }) {
     );
     return (
       <div key={name} className={show}>
+        <p className="text-xs font-bold text-ink-2">{bySkills ? SHORT_HEADING : "Match"}</p>
         <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout) }}>
           {shown.map((g, k) => (
             <li key={g.key} className="text-right leading-tight" style={{ gridColumn: 2 + 2 * k }}>
+              <span
+                className="text-xs whitespace-nowrap text-ink-2"
+                data-number-source="definition"
+              >
+                {g.label}
+              </span>
               <Metric
                 {...g.metric}
                 value={g.n}
                 className="block text-sm font-extrabold sm:text-lg"
               />
-              <span
-                className="text-xs whitespace-nowrap text-ink-2"
-                data-number-source="definition"
-              >
-                {name === "phone" ? g.short : g.label}
-              </span>
             </li>
           ))}
         </ul>
