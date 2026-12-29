@@ -32,3 +32,27 @@ export function compareBest(a: Standing, b: Standing): number {
 
 /** An ad that names this few skills is thin evidence, and lists say so. */
 export const namesFew = (skills: number) => skills === 2;
+
+/** The quiet heading of a group of ads with this many of my skills. */
+export const groupName = (matched: number) =>
+  matched === 0 ? "None of your skills" : `${matched} of your skills`;
+
+/**
+ * The headings to show above each ad of a list in the order of `compareBest`, so that the order can
+ * be seen: a group for each count of my skills, those short of the line under a heading of their
+ * own, and the ads without a score last. Read from the whole list, a page break adds none.
+ */
+export function headingsFor(ranked: readonly Standing[]): string[][] {
+  let group = "";
+  let below = false;
+  return ranked.map((s) => {
+    const at = tier(s);
+    const key = at === 0 ? "none" : `${at}:${s.matched}`;
+    if (key === group) return [];
+    group = key;
+    if (at === 0) return ["No score"];
+    const first = at === 1 && !below;
+    below ||= first;
+    return first ? ["Short of the line", groupName(s.matched)] : [groupName(s.matched)];
+  });
+}

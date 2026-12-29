@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
-import { namesFew } from "@/lib/match";
+import { groupName, namesFew } from "@/lib/match";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -70,13 +70,32 @@ export function AdLink({
   );
 }
 
-function Ads({ total, ad, adding }: { total: number; ad: (n: number) => AdLine; adding?: string }) {
+function Ads({
+  total,
+  ad,
+  adding,
+  grouped,
+}: {
+  total: number;
+  ad: (n: number) => AdLine;
+  adding?: string;
+  grouped: boolean;
+}) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
       <ul className="divide-y divide-hairline">
         {Array.from({ length: Math.min(shown, total) }, (_, n) => (
           <li key={n}>
+            {grouped && ad(n).skills?.matched !== (n ? ad(n - 1).skills?.matched : undefined) && (
+              <p
+                data-group-heading
+                data-number-source="your skills"
+                className="pt-3 text-xs font-bold text-ink-2"
+              >
+                {groupName(ad(n).skills!.matched)}
+              </p>
+            )}
             <AdLink ad={ad(n)} adding={adding} replace />
           </li>
         ))}
@@ -98,9 +117,12 @@ export function AdList({
   adding,
   panel,
   tabs,
+  grouped = false,
   onClose,
 }: {
   title: string;
+  /** In the order of the best ads: each count of my skills has a heading. */
+  grouped?: boolean;
   /** Other lists of the same kind, to change to without closing. */
   tabs?: { key: string; label: React.ReactNode; selected: boolean; onSelect: () => void }[];
   total: number;
@@ -141,7 +163,7 @@ export function AdList({
         </div>
       )}
       {/* a list of its own for each title, from the top */}
-      <Ads key={title} total={total} ad={ad} adding={adding} />
+      <Ads key={title} total={total} ad={ad} adding={adding} grouped={grouped} />
     </Dialog>
   );
 }

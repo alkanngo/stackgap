@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
-import { namesFew } from "@/lib/match";
+import { compareBest, headingsFor, namesFew } from "@/lib/match";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
@@ -159,6 +159,16 @@ function Note({ children }: { children: React.ReactNode }) {
 
 function Matches({ report: { id, payload, named } }: { report: Report }) {
   const { over } = payload.counts;
+  // Reports made before the list was ordered by skills held keep their order, and get no headings.
+  const standings = (named?.matches ?? []).map((ad) => ({
+    have: ad.percent,
+    total: 100,
+    scored: true,
+    matched: ad.held,
+  }));
+  const headings = standings.every((s, i) => i === 0 || compareBest(standings[i - 1]!, s) <= 0)
+    ? headingsFor(standings)
+    : [];
   return (
     <section aria-labelledby="matches">
       <Heading id="matches">Best matches</Heading>
@@ -169,8 +179,21 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
       ) : (
         <>
           <ol>
-            {named.matches.map((ad) => (
-              <li key={ad.id} className="flex items-start gap-4 border-b border-hairline py-3">
+            {named.matches.map((ad, i) => (
+              <li
+                key={ad.id}
+                className="flex flex-wrap items-start gap-x-4 border-b border-hairline py-3"
+              >
+                {headings[i]?.map((heading) => (
+                  <p
+                    key={heading}
+                    data-group-heading
+                    data-number-source="frozen report"
+                    className="basis-full pb-1 text-xs font-bold text-ink-2"
+                  >
+                    {heading}
+                  </p>
+                ))}
                 <div className="min-w-0 flex-1">
                   <p className="text-base leading-snug font-bold wrap-anywhere sm:text-lg">
                     <Link

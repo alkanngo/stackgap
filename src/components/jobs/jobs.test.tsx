@@ -1,6 +1,6 @@
 /** Hand-written ads: unit test input only. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
@@ -104,7 +104,7 @@ describe("match and place", () => {
       "100% match, over the line, 2 of 2 skills · names few",
     );
     expect(container.querySelector("p > :first-child")?.tagName).toBe("DATA");
-    expect(container.querySelector("[data-bar]")).toBeNull();
+    expect(container.querySelectorAll("[data-bar] [data-block=held]")).toHaveLength(2);
   });
 
   it("shows what a figure rests on: one block per skill, filled when held", () => {
@@ -153,18 +153,25 @@ describe("job page", () => {
     await screen.findByText("short of the line");
   });
 
-  it("shows a held skill as a state with a way to remove it, on the same button", () => {
+  it("lists what is missing first and held skills after it, and focus follows a change", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
     page(<JobDetail job={job} saved={[]} />);
-    const python = screen.getByRole("button", { name: "Remove Python from my skills" });
+    const names = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(names()).toEqual(["Go", "Python"]);
+    const held = screen.getByRole("region", { name: "Your skills in this ad" });
+    const python = within(held).getByRole("button", { name: "Remove Python from my skills" });
     expect(python.textContent).toBe("Remove");
-    expect(python.parentElement!.textContent).toBe("✓You have itRemove");
+    expect(held.querySelector("blockquote")!.textContent).not.toBe("");
+
     const go = screen.getByRole("button", { name: "Add to my skills: Go" });
-    expect(go.parentElement!.textContent).toBe("+Add to my skills");
     go.focus();
     fireEvent.click(go);
-    expect(document.activeElement).toBe(go);
-    expect(go.getAttribute("aria-label")).toBe("Remove Go from my skills");
+    const remove = screen.getByRole("button", { name: "Remove Go from my skills" });
+    expect(document.activeElement).toBe(remove);
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Add to my skills: Go" }),
+    );
   });
 
   it("says in which language the evidence is quoted, and does not guess", () => {
