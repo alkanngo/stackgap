@@ -4,7 +4,7 @@
  * ads pile up, a little larger.
  */
 import { Metric } from "@/components/metric";
-import { labelTracks, mass, pile } from "@/lib/dot-grid";
+import { labelTracks, mass, pile, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -42,10 +42,15 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
   }));
 }
 
-/** A phone has a tall narrow box for the mass, everything wider a broad one. */
+/** Beside the line the mass has a broad box. */
 export const SHAPES = [
-  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 7, scale: [1, 1, 1], heap: 2.9 },
-  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
+  { name: "wide", show: "max-lg:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
+] as const;
+
+/** Under the line that lies across, each group is a block of rows: so many to a row. */
+const ACROSS = [
+  { name: "phone", show: "sm:hidden", cols: 48 },
+  { name: "tablet", show: "max-sm:hidden lg:hidden", cols: 96 },
 ] as const;
 
 export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--dot-near)"] as const;
@@ -67,10 +72,12 @@ function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: num
 export function Mass({ groups }: { groups: Group[] }) {
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
-  return SHAPES.map(({ name, show, ...shape }) => {
+  const beside = SHAPES.map(({ name, show, ...shape }) => {
+    // flush: the farthest group starts on the text's left edge, as on the front page
     const layout = mass(
       groups.map((g) => g.n),
       shape,
+      true,
     );
     const shown = groups.flatMap((g, i) =>
       g.n > 0 ? [{ ...g, i, cols: layout.blocks[i]!.cols }] : [],
@@ -113,19 +120,81 @@ export function Mass({ groups }: { groups: Group[] }) {
       </div>
     );
   });
+  const under = ACROSS.map(({ name, show, cols }) => (
+    <ul key={name} className={`space-y-2.5 pt-1.5 ${show}`}>
+      {groups
+        .map((g, i) => ({ ...g, i }))
+        .filter((g) => g.n > 0)
+        .reverse()
+        .map((g) => (
+          <li key={g.key}>
+            <p className="flex items-baseline gap-1.5">
+              <Metric {...g.metric} value={g.n} className="text-sm font-extrabold" />
+              <span className="text-xs text-ink-2" data-number-source="definition">
+                {g.label}
+              </span>
+            </p>
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${cols} ${Math.ceil(g.n / cols)}`}
+              className="mt-1 block w-full"
+            >
+              <Path d={rows(g.n, cols).d} stroke={TONES[g.i]!} />
+            </svg>
+          </li>
+        ))}
+    </ul>
+  ));
+  return (
+    <>
+      {beside}
+      {under}
+    </>
+  );
 }
 
-/** The matching ads, past the line: from just under the total downwards. */
-export function Pile({ n, groups }: { n: number; groups: Group[] }) {
-  if (n === 0) return null;
-  return SHAPES.map(({ name, show, heap, ...shape }) => {
+/** The dots that the next skill would add: rings in the places they would take. */
+function Rings({ from, n, cols }: { from: number; n: number; cols: number }) {
+  return (
+    <g data-rings fill="none" stroke="var(--over-dot)" strokeWidth={0.14}>
+      {Array.from({ length: n }, (_, i) => {
+        const [cx, cy] = rowCell(from + i, cols);
+        return <circle key={i} cx={cx} cy={cy} r={0.3} />;
+      })}
+    </g>
+  );
+}
+
+/**
+ * The matching ads, past the line: from just under the total downwards, and after them the rings of
+ * the `more` that the next skill would add, as the front page shows them.
+ */
+export function Pile({ n, more, groups }: { n: number; more: number; groups: Group[] }) {
+  const all = n + more;
+  if (all === 0) return null;
+  // across the line: beside the words, never much higher than two fifths of its own width
+  const cols = Math.max(20, Math.ceil(Math.sqrt(all * 2.5)));
+  const turned = (
+    <svg
+      key="across"
+      aria-hidden="true"
+      viewBox={`0 0 ${cols} ${Math.ceil(all / cols)}`}
+      className="block w-full max-w-60 lg:hidden"
+    >
+      {n > 0 && <Path d={rows(n, cols).d} stroke="var(--over-dot)" />}
+      <Rings from={n} n={more} cols={cols} />
+    </svg>
+  );
+  const beside = SHAPES.map(({ name, show, heap, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
       shape,
+      true,
     );
     // three tenths of the width against the mass's seven
     const width = (layout.width * 3) / 7;
-    const dots = pile(n, width, layout.height, heap * layout.blocks[2]!.pitch);
+    const dots = pile(all, width, layout.height, heap * layout.blocks[2]!.pitch);
+    const across = Math.max(1, Math.floor(width / dots.cell));
     return (
       <svg
         key={name}
@@ -133,8 +202,15 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
         viewBox={`0 0 ${width / dots.cell} ${dots.height}`}
         className={`block w-full ${show}`}
       >
-        <Path d={dots.d} stroke="var(--over-dot)" />
+        {n > 0 && <Path d={rows(n, across).d} stroke="var(--over-dot)" />}
+        <Rings from={n} n={more} cols={across} />
       </svg>
     );
   });
+  return (
+    <>
+      {beside}
+      {turned}
+    </>
+  );
 }

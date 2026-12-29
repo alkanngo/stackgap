@@ -21,8 +21,9 @@ import {
   seeAds,
   steps as rows,
   pills,
+  short,
 } from "./field-helpers";
-import { blockWebFont } from "./pages";
+import { blockWebFont, wideFallback } from "./pages";
 
 const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
@@ -150,15 +151,16 @@ test("until something matches, the column past the line says what would", async 
   await page.getByRole("option", { name: /^React(?! Native)/ }).click();
   await landed(page);
   await expect(page.locator(".none-title")).toHaveText("No match yet");
-  await expect(page.locator(".none-hero")).toHaveText(/ brings? your first [\d,]+$/);
+  // the step that brings the first is named beside its rings
+  await expect(page.getByTestId("preview")).toHaveText(/^\+[1-9][\d,]* with \S/);
   await expect(page.locator(".none-near")).toHaveText(/^[\d,]+ ads? (is|are) 1 skill away$/);
   // the nought is for a screen reader: nothing big says it
   await expect(page.locator(".reach-total")).toHaveCount(0);
   const closest = page.getByRole("list", { name: "Closest ads" });
   await expect(closest.getByRole("link")).toHaveCount(3);
-  // right under the words, and each with its count
+  // right under the words and the rings they tell of, and each with its count
   const [said, list] = await Promise.all(
-    [".goal-said", ".result"].map(async (part) => (await page.locator(part).boundingBox())!),
+    [".ring-label", ".result"].map(async (part) => (await page.locator(part).boundingBox())!),
   );
   expect(list!.y - (said!.y + said!.height)).toBeLessThan(32);
   await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(3);
@@ -317,13 +319,11 @@ for (const [width, height] of [
     }
     await expect(rows(page)).toHaveCount(0);
     // from the width of the line beside the dots, on a phone before them
-    const [panel, field, line] = await Promise.all(
-      [".starter", '[data-dots="mass"]', "[data-line]"].map(
-        async (part) => (await page.locator(part).boundingBox())!,
-      ),
+    const [panel, line] = await Promise.all(
+      [".starter", "[data-line]"].map(async (part) => (await page.locator(part).boundingBox())!),
     );
     if (width >= 1024) expect(panel!.x).toBeGreaterThanOrEqual(line!.x + line!.width);
-    else expect(panel!.y + panel!.height).toBeLessThanOrEqual(field!.y);
+    else expect(panel!.y + panel!.height).toBeLessThanOrEqual(line!.y);
 
     const name = (await asked(page).first().locator("span").first().textContent())!.slice(4);
     await asked(page).first().click();
@@ -427,62 +427,29 @@ test("the numbers move with the dots: one for each that passes the line, either 
   expect(back.end.heads).toBe(there.start.heads);
 });
 
-test("newcomers land as their own block under their label, until the next change", async ({
+test("newcomers fill the rings that promised them, and are named until the next change", async ({
   page,
 }) => {
   await open(page);
   const before = await count(page);
   const added = await gain(page);
+  await expect.poll(async () => (await painted(page)).rings).toBe(added);
   await rows(page).first().click();
   await landed(page);
   await expect(done(page)).toHaveText(new RegExp(`^\\+${added} from `));
-  // the accent dots over and under the label, counted on the canvas
-  const around = () =>
-    dots(page).evaluate((field) => {
-      const canvas = field.querySelector("canvas")!;
-      const from = canvas.getBoundingClientRect();
-      const label = document.querySelector('[data-testid="done"]')!.getBoundingClientRect();
-      const box = document.querySelector('[data-dots="over"]')!.getBoundingClientRect();
-      const scale = canvas.width / from.width;
-      const blobs = (top: number, bottom: number) => {
-        const [w, h] = [Math.round(box.width * scale), Math.round((bottom - top) * scale)];
-        const { data } = canvas
-          .getContext("2d")!
-          .getImageData((box.left - from.left) * scale, (top - from.top) * scale, w, h);
-        const lit = new Uint8Array(w * h);
-        for (let k = 0; k < lit.length; k++) {
-          const [r, g, a] = [data[k * 4]!, data[k * 4 + 1]!, data[k * 4 + 3]!];
-          if (a > 128 && r > 150 && r - g > 60) lit[k] = 1;
-        }
-        let found = 0;
-        for (let k = 0; k < lit.length; k++) {
-          if (!lit[k]) continue;
-          found++;
-          const open = [k];
-          lit[k] = 0;
-          while (open.length) {
-            const at = open.pop()!;
-            for (const next of [at - 1, at + 1, at - w, at + w]) {
-              if (lit[next]) {
-                lit[next] = 0;
-                open.push(next);
-              }
-            }
-          }
-        }
-        return found;
-      };
-      return { over: blobs(box.top, label.top), under: blobs(label.bottom, box.bottom) };
-    });
-  await expect.poll(around).toEqual({ over: before, under: added });
-  // the next change merges them; a loss is words alone, where the other results stand
+  // every match one filled dot
+  await expect.poll(async () => (await painted(page)).blobs).toBe(before + added);
+  // the next change takes the name away; a loss is words alone
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await landed(page);
-  await expect(page.locator(".goal-news")).toHaveCount(0);
+  await expect(done(page)).toContainText("without");
   await expect(over(page)).toHaveAttribute("data-value", String(before));
+  await expect.poll(async () => (await painted(page)).blobs).toBe(before);
+  await expect.poll(async () => (await painted(page)).rings).toBe(added);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await landed(page);
-  await expect.poll(around).toEqual({ over: before, under: added });
+  await expect(done(page)).toContainText("from");
+  await expect.poll(async () => (await painted(page)).blobs).toBe(before + added);
 });
 
 test("a loss is said together with the total it leaves", async ({ page }) => {
@@ -547,38 +514,53 @@ for (const [width, height] of [
   });
 }
 
-test("a step pointed at shows its ads and the sum, only once the pointer has moved", async ({
-  page,
-}) => {
+test("the rings are of the step pointed at, only once the pointer has moved", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   const preview = page.getByTestId("preview");
   const before = await count(page);
-  const added = await gain(page);
-  await pill(page, 0).hover();
-  await expect(preview).toHaveText(new RegExp(`^With .+: ${before + added}$`));
-  // beside the total, never over it
+  /** What the words beside the rings have to say of the step in `slot`. */
+  const of = async (slot: number) => {
+    const name = (await pill(page, slot).locator(".next-name").textContent())!.trim();
+    return `+${await promised(page, slot)} with ${name}`;
+  };
+  const best = await of(0);
+  const second = await of(1);
+  await expect(preview).toHaveText(best);
+  await pill(page, 1).hover();
+  await expect(preview).toHaveText(second);
+  // one mark of the offer, on the step pointed at
+  await expect(pill(page, 1)).toHaveAttribute("data-ringed");
+  await expect(page.locator("[data-ringed]")).toHaveCount(1);
+  // beside the total, never over it, and the total as it was
   const [said, total] = await Promise.all([preview.boundingBox(), over(page).boundingBox()]);
-  expect(said!.y).toBeGreaterThanOrEqual(total!.y + total!.height);
+  const apart = said!.y >= total!.y + total!.height || said!.x >= total!.x + total!.width;
+  expect(apart).toBe(true);
   await expect(over(page)).toHaveAttribute("data-value", String(before));
+  await page.mouse.move(0, 0);
+  await expect(preview).toHaveText(best);
 
   // the click ends it, and the pointer resting where it clicked asks nothing
   await pill(page, 0).click();
-  await expect(preview).toBeEmpty();
+  await landed(page);
+  const next = await of(1);
+  await expect(preview).toHaveText(next);
   await page.waitForTimeout(700);
-  await expect(preview).toBeEmpty();
-  const box = (await pill(page, 1).boundingBox())!;
+  await expect(preview).toHaveText(next);
+  const box = (await pill(page, 2).boundingBox())!;
+  const third = await of(2);
   await page.mouse.move(box.x + 20, box.y + 20);
-  await expect(preview).toHaveText(/^With .+: \d+$/);
+  await expect(preview).toHaveText(third);
   await page.mouse.move(0, 0);
-  await expect(preview).toBeEmpty();
+  await expect(preview).toHaveText(next);
 
   // the keyboard asks too
   await pill(page, 0).getByRole("button").focus();
   // the pressed button has no list of its own, so the next stop is the next step
   await page.keyboard.press("Tab");
   await expect(pill(page, 1)).toBeFocused();
-  await expect(preview).toHaveText(/^With .+: \d+$/);
+  await page.keyboard.press("Tab");
+  await expect(preview).toHaveText(await of(2));
 });
 
 for (const [width, height] of [
@@ -599,7 +581,7 @@ for (const [width, height] of [
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".line-label")).toHaveText("70% match line");
-    await expect(page.getByText(/^You match an ad when you have/)).toBeVisible();
+    await expect(page.locator(".field-rule")).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -639,11 +621,14 @@ async function firstScreen(page: Page) {
   return [
     page.getByRole("heading", { level: 1 }),
     page.getByRole("list", { name: "Skills counted as yours" }),
-    ...(await page.locator(".group-label:visible").all()),
+    // each group's count and words; a turned group's dots are told apart below
+    ...(await page.locator(".group-count:visible, .group-words:visible").all()),
     over(page),
     page.locator('[data-dots="over"]'),
-    page.locator('[data-dots="mass"]'),
-    ...(await page.locator(".field-row .field-pill").all()),
+    // stacked on a narrow screen: the two nearest groups are whole, the farthest runs on below
+    ...(await short(page).all()).slice(0, wide ? undefined : 2),
+    // a narrow screen's steps are one row that scrolls sideways: the two first are whole in it
+    ...(await page.locator(".field-row .field-pill").all()).slice(0, wide ? undefined : 2),
     ...(wide
       ? [
           page.locator(".noscore p"),
@@ -693,17 +678,8 @@ function longPayload() {
 const FONTS = ["in its own font", "with the font blocked", "in a wide system font"] as const;
 
 async function useFont(page: Page, font: (typeof FONTS)[number]) {
-  if (font === FONTS[0]) return;
-  await blockWebFont(page);
-  if (font === FONTS[2]) {
-    await page.addInitScript(() =>
-      addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
-        document.head.append(style);
-      }),
-    );
-  }
+  if (font === FONTS[1]) await blockWebFont(page);
+  if (font === FONTS[2]) await wideFallback(page);
 }
 
 test.describe("on a phone, at its worst", () => {
@@ -888,7 +864,7 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
-const RULE = "You match an ad when you have 70% of what it asks for.";
+const RULE = "70% of an ad's skills is a match. Must-haves weigh most.";
 
 for (const [width, sentence] of [
   [1280, RULE],
@@ -1082,7 +1058,6 @@ for (const size of ["100%", "200%"]) {
         const from = canvas.getBoundingClientRect();
         const scale = canvas.width / from.width;
         const label = document.querySelector('[data-testid="done"]')!;
-        const box = document.querySelector('[data-dots="over"]')!.getBoundingClientRect();
         const count = (left: number, top: number, width: number, height: number) => {
           const { data } = canvas
             .getContext("2d")!
@@ -1097,18 +1072,13 @@ for (const size of ["100%", "200%"]) {
           return found;
         };
         const lines = [...label.getClientRects()];
-        const top = Math.min(...lines.map((line) => line.top));
-        const bottom = Math.max(...lines.map((line) => line.bottom));
         return {
           under: lines.reduce((n, l) => n + count(l.left, l.top, l.width, l.height), 0),
-          above: count(box.left, box.top, box.width, top - box.top),
-          below: count(box.left, bottom, box.width, box.bottom - bottom),
         };
       });
     await expect.poll(async () => (await lit()).under).toBe(0);
-    const found = await lit();
-    expect(found.above).toBeGreaterThan(0);
-    expect(found.below).toBeGreaterThan(0);
+    // and the whole pile is drawn clear of them
+    expect((await painted(page)).blobs).toBe(await count(page));
   });
 }
 
@@ -1122,10 +1092,10 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
     }) => {
       await open(page);
       const added = await gain(page);
-      const head = page.locator(".group-label:visible").last();
+      const head = page.locator(".group-label:visible").filter({ hasText: "1 skill away" });
       if (tap) {
-        const box = (await head.boundingBox())!;
-        await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
+        const box = (await page.locator('[data-dots="one"]').boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
       } else await head.getByRole("button").click();
       const dialog = page.getByRole("dialog", { name: "1 skill away" });
       // most ads first, so the first is the step the row under the field leads with
@@ -1170,10 +1140,13 @@ test("a step taken reads as done, and each offer has a bar as long as its gain",
   for (const offer of offers) {
     expect(offer.bar / longest.bar).toBeCloseTo(offer.gain / longest.gain, 1);
   }
-  // the best is marked by a word, not by a border of its own, which would read as chosen
+  // the best says so; the one heavy outline is of the offer whose rings are shown
   await expect(pill(page, 0)).toContainText("Best next");
   await expect(pills(page).filter({ hasText: "Best next" })).toHaveCount(1);
-  expect(new Set(offers.map((offer) => offer.border)).size).toBe(1);
+  await expect(pill(page, 0)).toHaveAttribute("data-ringed");
+  await expect(page.locator("[data-ringed]")).toHaveCount(1);
+  expect(new Set(offers.slice(1).map((offer) => offer.border)).size).toBe(1);
+  expect(offers[0]!.border).not.toBe(offers[1]!.border);
   await rows(page).first().click();
   await landed(page);
   const [taken] = (await measured()).filter((offer) => offer.done);
@@ -1242,12 +1215,30 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
         return {
           left: Math.min(...lines.map((r) => r.left)),
           right: Math.max(...lines.map((r) => r.right)),
+          top: Math.min(...lines.map((r) => r.top)),
+          bottom: Math.max(...lines.map((r) => r.bottom)),
         };
       }),
     );
     expect(boxes).toHaveLength(3);
-    for (let i = 1; i < boxes.length; i++) {
-      expect(boxes[i]!.left, `at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1]!.right + 2);
+    const dotted = await Promise.all(
+      (await short(page).all()).map(async (e) => (await e.boundingBox())!),
+    );
+    const others = [
+      ...boxes,
+      ...dotted.map((d) => ({ left: d.x, right: d.x + d.width, top: d.y, bottom: d.y + d.height })),
+    ];
+    for (const [i, a] of boxes.entries()) {
+      for (const [j, b] of others.entries()) {
+        if (i === j) continue;
+        const air = Math.max(
+          a.left - b.right,
+          b.left - a.right,
+          a.top - b.bottom,
+          b.top - a.bottom,
+        );
+        expect(air, `at ${width}: head ${i} and ${j}`).toBeGreaterThanOrEqual(j < 3 ? 2 : 0);
+      }
     }
   }
 });

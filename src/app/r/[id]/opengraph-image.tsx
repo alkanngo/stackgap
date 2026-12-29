@@ -26,7 +26,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { payload } = report;
   const { counts } = payload;
   const groups = groupsOf(report);
-  const { heap, ...shape } = SHAPES[1];
+  const { heap, ...shape } = SHAPES[0];
   const layout = mass(
     groups.map((g) => g.n),
     { ...shape, aspect: BOX.width / BOX.height },

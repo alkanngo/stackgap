@@ -58,8 +58,8 @@ export async function startWithMine(page: Page) {
 }
 
 /**
- * The dots of the pile as they are painted (in the light scheme): how many blobs of the accent its
- * box holds, and how many of its pixels are in that accent.
+ * The dots of the pile as they are painted (in the light scheme): how many filled dots its box
+ * holds, how many rings, and how many of its pixels are in the accent.
  */
 export const painted = (page: Page) =>
   page.evaluate(() => {
@@ -75,24 +75,36 @@ export const painted = (page: Page) =>
         Math.round(box.width * scale) + 4,
         Math.round(box.height * scale) + 4,
       );
+    // any trace of the accent, so that a thin ring stays whole
     const accent = new Uint8Array(width * height);
+    const solid = new Uint8Array(width * height);
     let area = 0;
     for (let k = 0; k < accent.length; k++) {
       const [r, g, , a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
+      if (a! < 48 || r! <= 150 || r! - g! <= 40) continue;
+      accent[k] = 1;
       if (a! < 128) continue;
-      if (r! > 150 && r! - g! > 40) {
-        accent[k] = 1;
-        area++;
-      }
+      solid[k] = 1;
+      area++;
     }
+    // a ring is a dot not yet there: nowhere is its line as thick as the core of a dot
+    const reach = Math.ceil(scale);
+    const core = (k: number) => {
+      for (let y = -reach; y <= reach; y++) {
+        for (let x = -reach; x <= reach; x++) if (!solid[k + y * width + x]) return false;
+      }
+      return true;
+    };
     let blobs = 0;
+    let rings = 0;
     for (let k = 0; k < accent.length; k++) {
       if (!accent[k]) continue;
-      blobs++;
+      let filled = false;
       const open = [k];
       accent[k] = 0;
       while (open.length) {
         const at = open.pop()!;
+        filled ||= core(at);
         for (const next of [at - 1, at + 1, at - width, at + width]) {
           if (accent[next]) {
             accent[next] = 0;
@@ -100,8 +112,10 @@ export const painted = (page: Page) =>
           }
         }
       }
+      if (filled) blobs++;
+      else rings++;
     }
-    return { blobs, area };
+    return { blobs, rings, area };
   });
 
 /**
@@ -156,4 +170,13 @@ export const standOut = (button: Locator, box: "mass" | "over") =>
         requestAnimationFrame(look);
       }),
     box,
+  );
+
+/**
+ * The boxes of the ads short of the line: one mass where the line stands upright, else one block for
+ * each group, nearest first.
+ */
+export const short = (page: Page) =>
+  page.locator(
+    ["mass", "one", "two", "more"].map((key) => `[data-dots="${key}"]:visible`).join(", "),
   );

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { flightPoint, layoutField, massShape, type Box, type Mode } from "./layout";
+import {
+  BLOCKS,
+  blockHeights,
+  flightPoint,
+  layoutField,
+  MASS_SHAPE,
+  type Box,
+  type Frame,
+  type Mode,
+} from "./layout";
 import { closers, restGroups } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -54,21 +63,51 @@ const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
   { name: "1440", width: 1216, dpr: 1, mode: "wide" },
 ];
 
-/** The boxes a page would measure: the mass with the pile beside it, the unscored under both. */
-function boxes(width: number, mode: Mode): Box[] {
+/**
+ * The boxes a page would measure. Beside the line: the mass with the pile past it. On a phone: the
+ * pile over the line, under it a block for each group, the nearest first. The unscored under all.
+ */
+function boxes(model: ReturnType<typeof fieldModel>, width: number, mode: Mode): Box[] {
+  if (mode === "phone") {
+    const blocks: Box[] = BLOCKS.map((key) => ({ key, left: 0, top: 0, width, height: 0 }));
+    const heights = blockHeights(model, frameOf(width, 1, mode), blocks);
+    let top = 140;
+    for (const block of blocks) {
+      block.top = top;
+      block.height = heights[block.key]!;
+      top += block.height + 30;
+    }
+    return [
+      { key: "over", left: width * 0.35, top: 20, width: width * 0.65, height: 96 },
+      ...blocks,
+      { key: "unscored", left: 0, top: top + 20, width, height: 56 },
+    ];
+  }
   const mass = width * 0.7 - 10;
-  const height = mass / massShape(mode).aspect;
-  return [
+  const height = mass / MASS_SHAPE.aspect;
+  const measured: Box[] = [
     { key: "mass", left: 0, top: 40, width: mass, height },
-    { key: "over", left: width * 0.7, top: height * 0.6, width: width * 0.3, height: height * 0.4 },
-    { key: "unscored", left: 0, top: height + 80, width, height: mode === "phone" ? 56 : 64 },
+    { key: "over", left: width * 0.7, top: 40, width: width * 0.3, height: 0 },
+    { key: "unscored", left: 0, top: height + 80, width, height: 64 },
   ];
+  // as high as the pile it holds
+  measured[1]!.height = blockHeights(model, frameOf(width, 1, mode), measured).over!;
+  return measured;
 }
+
+const frameOf = (width: number, dpr: number, mode: Mode): Frame => ({
+  width,
+  height: 4000,
+  lineX: mode === "phone" ? width : width * 0.7,
+  lineY: mode === "phone" ? 130 : undefined,
+  dpr,
+  mode,
+});
 
 const place = (stack: string[], { width, dpr, mode }: (typeof screens)[number], ads = data) => {
   const model = fieldModel(ads, stack);
-  const measured = boxes(width, mode);
-  const frame = { width, height: 4000, lineX: width * 0.7, dpr, mode, newsHeight: 30 };
+  const measured = boxes(model, width, mode);
+  const frame = frameOf(width, dpr, mode);
   return { model, measured, frame, layout: layoutField(model, frame, measured) };
 };
 
@@ -86,7 +125,8 @@ describe.each(screens)("layout at $name", (screen) => {
     for (const { model, measured, layout } of layouts) {
       const seen = new Set<string>();
       for (const group of layout.groups) {
-        const key = group.key === "over" || group.key === "unscored" ? group.key : "mass";
+        const own = screen.mode === "phone" || group.key === "over" || group.key === "unscored";
+        const key = own ? group.key : "mass";
         for (const i of group.ads) {
           inside(
             layout,
@@ -121,10 +161,22 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(few.layout.size[few.model.over[0]!]).toBeGreaterThan(few.layout.size[near]!);
   });
 
-  it("stands the groups from the far edge to the line, the nearest last", () => {
+  it("stands the groups by their nearness to the line, the nearest next to it", () => {
     const { model, layout, measured } = place(["a", "b"], screen);
     const rest = restGroups(model);
     const xs = (ads: number[]) => ads.map((i) => layout.x[i]!);
+    const ys = (ads: number[]) => ads.map((i) => layout.y[i]!);
+    if (screen.mode === "phone") {
+      expect(Math.max(...ys(rest.one))).toBeLessThan(Math.min(...ys(rest.two)));
+      expect(Math.max(...ys(rest.two))).toBeLessThan(Math.min(...ys(rest.more)));
+      // under the line, every block from edge to edge, on dots that can be told apart
+      expect(Math.min(...ys(rest.one))).toBeGreaterThan(layout.lineY!);
+      expect(Math.min(...xs(rest.more))).toBeLessThan(layout.step);
+      expect(screen.width - Math.max(...xs(rest.more))).toBeLessThan(layout.step);
+      expect(layout.step).toBeGreaterThanOrEqual(7);
+      expect(layout.step).toBeLessThan(8);
+      return;
+    }
     const mass = measured.find((b) => b.key === "mass")!;
     expect(Math.max(...xs(rest.more))).toBeLessThan(Math.min(...xs(rest.two)));
     expect(Math.max(...xs(rest.two))).toBeLessThan(Math.min(...xs(rest.one)));
@@ -142,7 +194,7 @@ describe.each(screens)("layout at $name", (screen) => {
       ["a", "b", "c"],
     ]) {
       const model = fieldModel(data, stack);
-      const measured = boxes(screen.width, screen.mode);
+      const measured = boxes(model, screen.width, screen.mode);
       const next = layoutField(model, layouts[2]!.frame, measured, before);
       expect(model.over.length).toBeGreaterThan(0);
       const box = measured.find((b) => b.key === "over")!;
@@ -171,7 +223,7 @@ describe.each(screens)("layout at $name", (screen) => {
     const over = Array.from({ length: n }, (_, i) => i);
     const zone = model.zone.slice();
     for (const i of over) zone[i] = 1;
-    const measured = boxes(screen.width, screen.mode);
+    const measured = boxes({ ...model, zone, over }, screen.width, screen.mode);
     const frame = place([], screen).frame;
     const layout = layoutField({ ...model, zone, over }, frame, measured);
     const box = measured.find((b) => b.key === "over")!;
@@ -275,7 +327,9 @@ describe.each(screens)("sizes and newcomers at $name", (screen) => {
     }
     expect([...seen]).toHaveLength(1);
   });
+});
 
+describe.each(screens.filter((s) => s.mode !== "phone"))("the mass at $name", (screen) => {
   it("leaves the same gap between the groups", () => {
     const { layout, measured } = place(["a", "b"], screen);
     const [more, two, one] = (["more", "two", "one"] as const).map((key) =>
@@ -318,5 +372,22 @@ describe.each(screens)("a change at $name", (screen) => {
       }
       [before, model] = [layout, next];
     }
+  });
+});
+
+describe.each(screens)("the rings at $name", (screen) => {
+  it("stand where the ads on offer then come to rest", () => {
+    const { model, measured, frame } = place(["a", "b"], screen);
+    const next = fieldModel(data, ["a", "b", "c"]);
+    const gain = next.over.length - model.over.length;
+    expect(gain).toBeGreaterThan(0);
+    const offered = layoutField(model, { ...frame, ghost: gain, reserve: gain }, measured);
+    const taken = layoutField(next, { ...frame, reserve: 0, ghost: 0 }, measured, offered);
+    const key = (x: number, y: number) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+    const fresh = next.over.filter((i) => !model.over.includes(i));
+    // at the start both piles count the same ads, so their cells are one size
+    expect(new Set(fresh.map((i) => key(taken.x[i]!, taken.y[i]!)))).toEqual(
+      new Set(offered.rings.map((at) => key(at.x, at.y))),
+    );
   });
 });

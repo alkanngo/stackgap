@@ -143,9 +143,9 @@ test.describe("by touch", () => {
     const label = page.locator(".group-label:visible").filter({ hasText: "2 skills away" });
     // mid-screen: the dots below the label must be on the screen too
     await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
-    const box = (await label.boundingBox())!;
-    // the dots of the group start under its words, which end where they do
-    await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
+    // the dots of the group are the block under its words
+    const block = (await page.locator('[data-dots="two"]').boundingBox())!;
+    await page.touchscreen.tap(block.x + block.width / 2, block.y + block.height / 2);
     const dialog = page.getByRole("dialog", { name: "2 skills away" });
     await expect(dialog.getByRole("link").first()).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).tap();

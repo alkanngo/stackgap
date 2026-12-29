@@ -50,8 +50,8 @@ const layout = (places: [number, number, number][]): FieldLayout => ({
   step: 10,
   groups: [],
   pile: [],
-  news: 0,
-  newsTop: 0,
+  rings: [],
+  ringSize: 0,
   of: {} as FieldLayout["of"],
   x: Float32Array.from(places, (p) => p[0]),
   y: Float32Array.from(places, (p) => p[1]),
@@ -126,6 +126,35 @@ describe("a change on the canvas", () => {
     }
     expect(frames).toBeGreaterThan(50);
     expect(screen.dots).toHaveLength(5);
+  });
+
+  it("fills a place left empty by fading in there and out where the dot was", () => {
+    const screen = canvas();
+    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
+    field.setColors(colors);
+    const zone = new Uint8Array(2).fill(ZONE.short);
+    const at = (x: number, slot: number) => {
+      const made = layout([
+        [x, 40, 5],
+        [100, 40, 5],
+      ]);
+      made.slot.set([slot, 0]);
+      return made;
+    };
+    field.setLayout(at(200, 3), zone, false);
+    field.setLayout(at(120, 1), zone, true);
+    const seen = new Set<number>();
+    for (now = 0; next && now <= DURATION_MS + 50; now += 50) {
+      const moving = screen.dots.filter((d) => d.x !== 100);
+      // never on the way between: at the old place and the new, which make one dot together
+      for (const d of moving) expect([120, 200]).toContain(d.x);
+      expect(moving.reduce((sum, d) => sum + d.alpha, 0)).toBeCloseTo(1);
+      moving.forEach((d) => seen.add(d.x));
+      const run: (time: number) => void = next;
+      next = null;
+      run(now);
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([120, 200]);
   });
 
   it("takes between 1.0 and 1.4 seconds for a crossing", () => {

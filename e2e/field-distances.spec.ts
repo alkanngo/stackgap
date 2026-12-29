@@ -276,12 +276,65 @@ test("a long name has room on one line on a wide screen", async ({ page }) => {
   expect(height).toBeLessThan(line * 1.5);
 });
 
+/** For each group of a turned field: how its words and its dots stand to each other. */
+const stacked = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
+    const from = canvas.getBoundingClientRect();
+    const scale = canvas.width / from.width;
+    const inked = (left: number, top: number, width: number, height: number) =>
+      canvas
+        .getContext("2d")!
+        .getImageData(
+          Math.round((left - from.left) * scale),
+          Math.round((top - from.top) * scale),
+          Math.round(width * scale),
+          Math.round(height * scale),
+        )
+        .data.some((value, i) => i % 4 === 3 && value > 128);
+    return ["one", "two", "more"].map((key) => {
+      const box = document.querySelector(`[data-dots="${key}"]`)!.getBoundingClientRect();
+      const head = box.width
+        ? [...document.querySelectorAll<HTMLElement>(".group-count")]
+            .filter((e) => e.checkVisibility())
+            .map((e) => e.getBoundingClientRect())
+            .filter((e) => e.bottom <= box.top + 1)
+            .at(-1)!
+        : null;
+      return {
+        // the words start where the dots do
+        flush: Math.abs(head!.left - box.left) <= 4,
+        start: inked(box.left, box.top, 8, 8),
+        // a full first row reaches the end of the line
+        end: inked(box.right - 8, box.top, 8, 8),
+        above: inked(box.left, box.top - 8, box.width, 5),
+      };
+    });
+  });
+
 for (const [width, height] of [
   [320, 700],
   [390, 844],
   [900, 900],
-  [1440, 900],
 ] as const) {
+  test(`each head starts where its dots do, and the dots are packed, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    for (const step of ["as it opens", "after an add"]) {
+      if (step === "after an add") {
+        await pill(page, 0).click();
+        await landed(page);
+      }
+      await expect
+        .poll(() => stacked(page), { message: step })
+        .toEqual(Array(3).fill({ flush: true, start: true, end: true, above: false }));
+    }
+  });
+}
+
+for (const [width, height] of [[1440, 900]] as const) {
   test(`each head ends where its dots do, and the dots are packed, at ${width}`, async ({
     page,
   }) => {
