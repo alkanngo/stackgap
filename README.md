@@ -153,9 +153,10 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Removing contact names is a rule of thumb.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
-- Playwright's WebKit can crash its own network process under load (`page.goto: WebKit
-  encountered an internal error`): a fault of the browser's libsoup, not of the site, seen 2 times
-  in 4,044 navigations under stress. No retry hides it: the tests run with `retries: 0`.
+- Playwright's WebKit can crash its own network process (libsoup, `page.goto: WebKit encountered
+  an internal error`) when a loaded page is navigated again, with or without blocked fonts: one
+  test showed it 9 times in 200 runs, and 0 times with a new page per load (`e2e/pages.ts`). Not a
+  fault of the site, and no retry hides it: `retries: 0`. Tests that navigate twice can still meet it.
 
 ## How it was built
 

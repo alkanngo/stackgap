@@ -19,6 +19,7 @@ import {
   steps as rows,
   pills,
 } from "./field-helpers";
+import { blockWebFont } from "./pages";
 
 const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
@@ -504,7 +505,7 @@ const FONTS = ["in its own font", "with the font blocked", "in a wide system fon
 
 async function useFont(page: Page, font: (typeof FONTS)[number]) {
   if (font === FONTS[0]) return;
-  await page.route("**/*.woff2", (route) => route.abort());
+  await blockWebFont(page);
   if (font === FONTS[2]) {
     await page.addInitScript(() =>
       addEventListener("DOMContentLoaded", () => {
@@ -870,7 +871,7 @@ for (const size of ["100%", "200%"]) {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await page.route("**/*.woff2", (route) => route.abort());
+    await blockWebFont(page);
     await open(page);
     await page.addStyleTag({ content: `html { font-size: ${size} }` });
     await pill(page, 0).click();

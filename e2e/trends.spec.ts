@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { blockWebFont, freshPage } from "./pages";
 
 const slider = (page: import("@playwright/test").Page) =>
   page.getByRole("slider", { name: "Month shown in the readout" });
@@ -78,9 +79,11 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
 });
 
 test("draws each incomplete period as one step line, joined to nothing, and names its band", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
+    page = await freshPage(page);
     await page.goto(`/trends?skills=${skills}&min=1`);
     const floors = page.locator('[data-line="java"] path[data-status="partial"]');
     await expect(floors).toHaveCount(2);
@@ -108,12 +111,14 @@ test("draws each incomplete period as one step line, joined to nothing, and name
   );
 });
 
-test("names the shaded periods in any font, never past a band's edge", async ({ page }) => {
+test("names the shaded periods in any font, never past a band's edge", async ({ page: opened }) => {
+  let page = opened;
   // The fallback font is wider: the case that once covered a caption.
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+  await blockWebFont(page.context());
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
+      page = await freshPage(page);
       await page.goto(path);
       await expect(
         page.getByTestId(path.includes("min") ? "chart-key" : "not-shown"),
@@ -135,6 +140,7 @@ test("names the shaded periods in any font, never past a band's edge", async ({ 
     }
   }
   // Where the bands are wide, they are named in place as well.
+  page = await freshPage(page);
   await page.goto("/trends?min=1");
   await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
 });
@@ -149,10 +155,14 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("shows the complete periods as panels of their own, with space between", async ({ page }) => {
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+test("shows the complete periods as panels of their own, with space between", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await blockWebFont(page.context());
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends");
     const panels = page.locator("[data-panel]");
     await expect(panels).toHaveCount(3);
@@ -250,10 +260,12 @@ test("reads every month, lost ones too, and says so in words", async ({ page }) 
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "86");
 });
 
-test("names each line at today's mark on a phone, in any font", async ({ page }) => {
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+test("names each line at today's mark on a phone, in any font", async ({ page: opened }) => {
+  let page = opened;
+  await blockWebFont(page.context());
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    page = await freshPage(page);
     await page.goto("/trends");
     for (const [slug, name] of [
       ["kubernetes", "Kubernetes"],
@@ -300,9 +312,11 @@ test("puts the headline and the first comparisons on a phone's first screen", as
   }
 });
 
-test("lays text out without overlap or cut at every width", async ({ page }) => {
+test("lays text out without overlap or cut at every width", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const clashes = await page.evaluate(() => {
@@ -342,9 +356,11 @@ test("lays text out without overlap or cut at every width", async ({ page }) => 
   }
 });
 
-test("keeps figures clear of every upright rule", async ({ page }) => {
+test("keeps figures clear of every upright rule", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await open(page);
     const crowded = await page.evaluate(() => {
       // The text itself, not the cell around it.
@@ -372,9 +388,11 @@ test("keeps figures clear of every upright rule", async ({ page }) => {
   }
 });
 
-test("fits the chart to its skills and keeps today's labels apart", async ({ page }) => {
+test("fits the chart to its skills and keeps today's labels apart", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
       all
@@ -388,6 +406,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
     }
   }
   // One skill alone: its largest figure comes close to the top of the scale.
+  page = await freshPage(page);
   await page.goto("/trends?skills=kubernetes");
   const plot = (await page.locator('[data-line="kubernetes"]').boundingBox())!;
   const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
@@ -522,10 +541,12 @@ test("puts a riser on the chart without moving, and takes it off again", async (
 });
 
 test("keeps a row in the chart as tall as the others, its bar ending at the arrowhead", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=java,python");
     const rows = page.locator("#movers li:not([data-lead])");
     const heights = await rows.evaluateAll((all) =>

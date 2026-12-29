@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { blockWebFont } from "./pages";
 
 const WIDTHS = [320, 360, 390, 480, 640, 768, 900, 1024, 1280, 1440, 1920];
 const LONG_STACK = [
@@ -98,7 +99,7 @@ for (const [name, skills] of Object.entries(STACKS)) {
   for (const font of ["its own font", "the font blocked"]) {
     test(`no words are printed over, with ${name} and ${font}`, async ({ page }) => {
       test.slow();
-      if (font === "the font blocked") await page.route("**/*.woff2", (route) => route.abort());
+      if (font === "the font blocked") await blockWebFont(page);
       if (skills) {
         await page.addInitScript(
           (s) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: s })),
