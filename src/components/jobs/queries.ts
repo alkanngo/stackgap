@@ -6,6 +6,7 @@ export const JobCountsQuery = graphql(`
     $filter: JobFilter!
     $overFilter: JobFilter!
     $shortFilter: JobFilter!
+    $fullFilter: JobFilter!
     $mySkills: [String!]!
   ) {
     all: jobs(filter: $filter, mySkills: $mySkills, first: 0) {
@@ -15,6 +16,9 @@ export const JobCountsQuery = graphql(`
       totalCount
     }
     short: jobs(filter: $shortFilter, mySkills: $mySkills, first: 0) {
+      totalCount
+    }
+    full: jobs(filter: $fullFilter, mySkills: $mySkills, first: 0) {
       totalCount
     }
   }

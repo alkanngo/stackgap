@@ -36,7 +36,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
   const filter = toFilter(p);
   const mySkills = [...EXAMPLE_SKILLS];
   const count = (over: boolean) => findJobs({ filter: { ...filter, over }, mySkills, first: 0 });
-  const [found, over, short] = await Promise.all([
+  const [found, over, short, full] = await Promise.all([
     findJobs({
       filter,
       mySkills,
@@ -45,6 +45,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
     }),
     count(true),
     count(false),
+    findJobs({ filter: { ...filter, minMatch: 100 }, mySkills, first: 0 }),
   ]);
   return {
     page: {
@@ -53,7 +54,12 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
       endCursor: found.pageInfo.endCursor,
       hasNextPage: found.pageInfo.hasNextPage,
     },
-    counts: { all: found.totalCount, over: over.totalCount, short: short.totalCount },
+    counts: {
+      all: found.totalCount,
+      over: over.totalCount,
+      short: short.totalCount,
+      full: full.totalCount,
+    },
   };
 }
 

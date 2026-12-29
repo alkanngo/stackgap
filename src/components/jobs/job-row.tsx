@@ -10,7 +10,16 @@ import { useSavedJobs } from "./use-saved";
  * The ad's skills by name: the ones you have quietly, the missing ones strong: those to learn.
  * Without skills of your own there is nothing to hold them against.
  */
-export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string> }) {
+export function SkillLine({
+  job,
+  mine,
+  every = false,
+}: {
+  job: JobRow;
+  mine: ReadonlySet<string>;
+  /** The list's head already says these are all yours: the leading words are only read out. */
+  every?: boolean;
+}) {
   const have = job.skills.filter((s) => mine.has(s.slug));
   const missing = job.skills.filter((s) => !mine.has(s.slug));
   const names = (list: JobRow["skills"]) => list.map((s) => s.name).join(", ");
@@ -29,7 +38,7 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
     <p
       data-match
       data-skill-line
-      className="line-clamp-2 text-sm lg:flex lg:flex-wrap lg:gap-x-3"
+      className="line-clamp-2 min-w-0 text-sm lg:flex lg:flex-wrap lg:gap-x-3"
       data-number-source="skill names"
     >
       {groups.map((g) => (
@@ -40,7 +49,8 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
             g.strong ? "font-semibold text-ink" : "text-ink-2"
           }`}
         >
-          <span className="font-normal text-ink-3">{g.lead} </span>
+          {/* A space that holds: the leading word is never left alone at the end of a line. */}
+          <span className={every ? "sr-only" : "font-normal text-ink-3"}>{g.lead}&nbsp;</span>
           {names(g.list)}
         </span>
       ))}
@@ -60,7 +70,8 @@ export function JobRowItem({
   mine,
   saved,
   copy = false,
-  divider,
+  above,
+  every = false,
 }: {
   /** The row's ad: the first of its openings. */
   job: JobRow;
@@ -70,8 +81,10 @@ export function JobRowItem({
   saved: JobRow[];
   /** An ad higher up in the list has the same employer, title and skills. */
   copy?: boolean;
-  /** Stands above this row, where the list crosses the 70 % line. */
-  divider?: React.ReactNode;
+  /** The head of a group, or the 70 % line, that stands above this row. */
+  above?: React.ReactNode;
+  /** You have every skill this ad names, and the group's head says so: no share, no bar. */
+  every?: boolean;
 }) {
   const headingId = `job-${job.id}`;
   const several = openings.length > 1;
@@ -88,16 +101,10 @@ export function JobRowItem({
       data-openings={openings.length}
       className="border-b border-hairline pb-2 max-sm:bg-surface md:pb-1"
     >
-      {divider}
+      {above}
       <article aria-labelledby={headingId}>
-        {/* From `md`: the words, the score and Save, at the same places in every row. */}
-        <div
-          className={`relative md:gap-x-6 ${
-            mine.size === 0
-              ? "md:grid-cols-[minmax(0,1fr)_6rem]"
-              : "md:grid-cols-[minmax(0,36rem)_minmax(16rem,1fr)_6rem] xl:grid-cols-[minmax(0,42rem)_minmax(16rem,1fr)_6rem]"
-          } md:grid`}
-        >
+        {/* From `md`: the ad on the left, its skills on the right, Save after them. */}
+        <div className="relative md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem] md:gap-x-6">
           {/* The whole block opens the ad: the title's link is stretched over it. */}
           <div className="group relative min-w-0 pt-2 pb-0.5">
             <h2 className="text-base leading-snug font-bold max-md:pr-24 max-sm:pr-12">
@@ -155,18 +162,21 @@ export function JobRowItem({
                 Same employer, title and skills as an ad above.
               </p>
             )}
-            <SkillLine job={job} mine={mine} />
           </div>
-          {mine.size > 0 && (
-            <div className="min-w-0 pt-0.5 md:pt-2">
+          <div
+            className={`min-w-0 pt-0.5 md:pt-2 ${every ? "flex flex-wrap items-baseline gap-x-3" : ""}`}
+          >
+            {mine.size > 0 && (
               <MatchFigure
                 id={job.id}
                 mine={mine}
                 skills={job.skills}
+                every={every}
                 bar={<RowBar skills={job.skills} mine={mine} />}
               />
-            </div>
-          )}
+            )}
+            <SkillLine job={job} mine={mine} every={every} />
+          </div>
           <div className="max-md:absolute max-md:top-2 max-md:right-0 max-md:z-10 md:justify-self-end md:pt-0.5">
             <SaveButton key={toSave.id} job={toSave} initial={saved} iconOnPhone />
           </div>
