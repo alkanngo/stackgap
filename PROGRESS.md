@@ -52,3 +52,4 @@ Rounds used: 3.
 - 12-29 02:57 Merged the field scaled by nearness. Cause of the flaky crossing test: the wall-clock animation skipped stages on slow machines (visitors too); now capped at 50 ms per frame; before 17/20 failed, after 240/240 passed. Executor e2e 330/330, unit 946.
 - 12-29 03:46 Merged band captions for any font (CI fault on d9a97f6) and the whole dot card (e2e 350/350). Reviewers 25-27 next.
 - 12-29 03:55 Reviewers 26, 27 on 11b43ee: 7, 7 (25 pending). Shared: dot size changes without explanation, payoff merges into the pile, rule in tiny text, order by skill count still reads as broken (decision: percent first, then count), grey void on /trends (decision: axis breaks). All three executors at work.
+- 12-29 04:28 Reviewer 25: 7. Merged axis breaks on /trends, order by match then skill count, two-column ad page. CI 370a253 red: one dot over words at 320 px without web font on / (351 passed); design has it in the running round.
