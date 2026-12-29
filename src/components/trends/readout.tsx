@@ -59,7 +59,7 @@ export function Readout({
           <div className="border-t-4 border-ink pt-1.5">
             <p className="font-semibold">Complete texts</p>
             <p className="mt-0.5 text-xs text-ink-2">
-              Can be compared with other complete months and with today’s open ads.
+              Comparable with other complete months and today.
             </p>
           </div>
         ) : (
@@ -146,11 +146,10 @@ export function Readout({
         {month.total !== null && (
           <>
             Of <Metric id="trend.month.total" params={{ month: month.month }} value={month.total} />{" "}
-            ads published that month.{" "}
+            ads that month.{" "}
           </>
         )}
-        Today: <Metric id="ads.live.platsbanken" value={liveAds} /> Platsbanken ads open at the last
-        check, with complete texts; an employer&apos;s copies of one text count once in the shares.
+        Today: <Metric id="ads.live.platsbanken" value={liveAds} /> open Platsbanken ads.
       </p>
     </section>
   );

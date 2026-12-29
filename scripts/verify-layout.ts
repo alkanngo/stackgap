@@ -4,6 +4,7 @@
  * LAYOUT_WIDTHS=390,1440 narrows the run.
  */
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { blockWebFont } from "../e2e/pages";
 import { findFaults, KINDS, prepare, scrollThrough, type Fault } from "./verify-layout-check";
 import { selfTest } from "./verify-layout-selftest";
 import { BASE_URL, openPage, pagePaths, type PagePath } from "./verify-pages";
@@ -103,7 +104,7 @@ try {
       // as for verify-pages: keeps this run out of the shared rate limit
       extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${(width % 200) + (blocked ? 40 : 1)}` },
     });
-    if (blocked) await context.route(/\.woff2(\?|$)/, (route) => route.abort());
+    if (blocked) await blockWebFont(context);
     await saveAds(context);
     for (const state of all) {
       const page = await context.newPage();

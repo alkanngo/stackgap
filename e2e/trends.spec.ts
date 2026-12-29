@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { blockWebFont, freshPage } from "./pages";
 
 const slider = (page: import("@playwright/test").Page) =>
   page.getByRole("slider", { name: "Month shown in the readout" });
@@ -36,15 +37,19 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   const heading = lead.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText(/ grew [a-z]+fold in Swedish IT job ads$/);
   await expect(heading.locator('[data-metric="trend.growth.top"]')).toBeVisible();
-  await expect(lead).toContainText("The largest multiple among skills in at least 1%");
-  await expect(lead).toContainText("gained more percentage points");
+  await expect(lead.locator("p")).toHaveText(
+    /^It is in [\d.]+% of open ads today, up from [\d.]+% in 2016 to 2019\.\*$/,
+  );
+  const rule = page.getByTestId("lead-rule");
+  await expect(rule).toContainText("The largest multiple among skills in at least 1%");
+  await expect(rule).toContainText("gained more points");
   const name = (await heading.textContent())!.replace(/ grew .*$/, "");
   const proof = page.locator("#movers [data-lead]");
   await expect(proof).toContainText(name);
   await expect(proof.locator('[data-metric="trend.period.share"]').first()).toBeVisible();
   await expect(proof.locator('[data-metric="trend.live.share"]')).toBeVisible();
   await expect(page.locator("#movers li").first()).toHaveAttribute("data-lead", "true");
-  await expect(page.locator("#movers")).toContainText("ads open at the last read");
+  await expect(page.locator("#movers")).toContainText("Today: ads open");
   // Three lines, the headline's among them, and no month beside today until one is picked.
   await expect(chips(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
@@ -52,7 +57,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // The counts of months are a footnote of the chart, not the headline.
-  await expect(page.getByTestId("month-counts")).toContainText("months are complete");
+  await expect(page.getByTestId("month-counts")).toContainText("complete months");
   await expect(async () => {
     await page.getByRole("button", { name: "Read a month" }).click({ timeout: 500 });
     await expect(page.getByTestId("month-role")).toHaveText("A month of the history", {
@@ -78,9 +83,11 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
 });
 
 test("draws each incomplete period as one step line, joined to nothing, and names its band", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
+    page = await freshPage(page);
     await page.goto(`/trends?skills=${skills}&min=1`);
     const floors = page.locator('[data-line="java"] path[data-status="partial"]');
     await expect(floors).toHaveCount(2);
@@ -108,12 +115,14 @@ test("draws each incomplete period as one step line, joined to nothing, and name
   );
 });
 
-test("names the shaded periods in any font, never past a band's edge", async ({ page }) => {
+test("names the shaded periods in any font, never past a band's edge", async ({ page: opened }) => {
+  let page = opened;
   // The fallback font is wider: the case that once covered a caption.
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+  await blockWebFont(page.context());
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
+      page = await freshPage(page);
       await page.goto(path);
       await expect(
         page.getByTestId(path.includes("min") ? "chart-key" : "not-shown"),
@@ -135,6 +144,7 @@ test("names the shaded periods in any font, never past a band's edge", async ({ 
     }
   }
   // Where the bands are wide, they are named in place as well.
+  page = await freshPage(page);
   await page.goto("/trends?min=1");
   await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
 });
@@ -149,10 +159,14 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("shows the complete periods as panels of their own, with space between", async ({ page }) => {
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+test("shows the complete periods as panels of their own, with space between", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await blockWebFont(page.context());
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends");
     const panels = page.locator("[data-panel]");
     await expect(panels).toHaveCount(3);
@@ -250,10 +264,12 @@ test("reads every month, lost ones too, and says so in words", async ({ page }) 
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "86");
 });
 
-test("names each line at today's mark on a phone, in any font", async ({ page }) => {
-  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+test("names each line at today's mark on a phone, in any font", async ({ page: opened }) => {
+  let page = opened;
+  await blockWebFont(page.context());
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    page = await freshPage(page);
     await page.goto("/trends");
     for (const [slug, name] of [
       ["kubernetes", "Kubernetes"],
@@ -300,9 +316,11 @@ test("puts the headline and the first comparisons on a phone's first screen", as
   }
 });
 
-test("lays text out without overlap or cut at every width", async ({ page }) => {
+test("lays text out without overlap or cut at every width", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const clashes = await page.evaluate(() => {
@@ -342,9 +360,11 @@ test("lays text out without overlap or cut at every width", async ({ page }) => 
   }
 });
 
-test("keeps figures clear of every upright rule", async ({ page }) => {
+test("keeps figures clear of every upright rule", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await open(page);
     const crowded = await page.evaluate(() => {
       // The text itself, not the cell around it.
@@ -372,9 +392,11 @@ test("keeps figures clear of every upright rule", async ({ page }) => {
   }
 });
 
-test("fits the chart to its skills and keeps today's labels apart", async ({ page }) => {
+test("fits the chart to its skills and keeps today's labels apart", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
       all
@@ -388,6 +410,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
     }
   }
   // One skill alone: its largest figure comes close to the top of the scale.
+  page = await freshPage(page);
   await page.goto("/trends?skills=kubernetes");
   const plot = (await page.locator('[data-line="kubernetes"]').boundingBox())!;
   const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
@@ -522,10 +545,12 @@ test("puts a riser on the chart without moving, and takes it off again", async (
 });
 
 test("keeps a row in the chart as tall as the others, its bar ending at the arrowhead", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
     await page.goto("/trends?skills=java,python");
     const rows = page.locator("#movers li:not([data-lead])");
     const heights = await rows.evaluateAll((all) =>
@@ -589,4 +614,71 @@ test("fits a phone, with targets a finger can hit", async ({ page }) => {
       .filter((el) => el.h < 44),
   );
   expect(small).toEqual([]);
+});
+
+const keep = (
+  target: import("@playwright/test").Page | import("@playwright/test").BrowserContext,
+  skills: string[],
+) =>
+  target.addInitScript(
+    (saved) => localStorage.setItem("stackgap:simulator:v1", saved),
+    JSON.stringify({ v: 1, skills }),
+  );
+
+test("starts the chart from a visitor's own skills, without moving the page", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await keep(page.context(), ["react", "docker", "python", "go"]);
+  for (const width of [390, 1440]) {
+    page = await freshPage(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      // WebKit reports no layout shifts: the places of what lies under the line are compared.
+      addEventListener("DOMContentLoaded", () => {
+        const top = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+        Object.assign(window, {
+          served: [top("#timeline"), top('[aria-label="Choose what to compare"]')],
+        });
+      });
+    });
+    await page.goto("/trends");
+    const whose = page.getByTestId("whose");
+    await expect(whose).toHaveText("Your skills. Show the default");
+    await expect(chips(page)).toHaveCount(3);
+    for (const name of ["React", "Docker", "Python"]) {
+      await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
+    }
+    await expect(page.locator('[data-mover="python"]')).toContainText("yours");
+    const [served, now] = await page.evaluate(() => [
+      (window as unknown as { served: number[] }).served,
+      ["#timeline", '[aria-label="Choose what to compare"]'].map(
+        (s) => document.querySelector(s)!.getBoundingClientRect().top + scrollY,
+      ),
+    ]);
+    expect(Math.abs(now![1]! - now![0]! - (served![1]! - served![0]!)), `at ${width}`).toBeLessThan(
+      2,
+    );
+  }
+  await page.getByRole("button", { name: "Show the default" }).click();
+  await expect(page).toHaveURL(/skills=kubernetes,java,python/);
+  for (const name of ["Kubernetes", "Java", "Python"]) {
+    await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Show yours" }).click();
+  await expect(page).toHaveURL(/\/trends$/);
+});
+
+test("lets an address that names skills win, and keeps the visitor's own as they were", async ({
+  page,
+}) => {
+  await keep(page, ["react", "docker"]);
+  await page.goto("/trends?skills=java");
+  await expect(chips(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Show yours" })).toBeVisible();
+  await expect(page).toHaveURL(/skills=java/);
+  expect(await page.evaluate(() => localStorage.getItem("stackgap:simulator:v1"))).toBe(
+    JSON.stringify({ v: 1, skills: ["react", "docker"] }),
+  );
 });

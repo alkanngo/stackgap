@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Provider } from "react-redux";
+import { createSimulatorStore, simulatorActions } from "@/simulator";
 import type { TrendsData } from "@/app/trends/data";
 import { TrendsView } from "./view";
 
@@ -35,15 +37,21 @@ const data: TrendsData = {
   historical: [],
 };
 
-const view = (input: TrendsData = data) =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TrendsView
-        data={input}
-        skills={[{ slug: "go", name: "Go", category: "languages", ads: 1 }]}
-      />
-    </QueryClientProvider>,
+/** The visitor's saved skills; null for someone who has only seen the example. */
+const view = (input: TrendsData = data, saved: string[] | null = null) => {
+  const store = createSimulatorStore();
+  store.dispatch(simulatorActions.hydrate(saved ? { skills: saved, isExample: false } : null));
+  return render(
+    <Provider store={store}>
+      <QueryClientProvider client={new QueryClient()}>
+        <TrendsView
+          data={input}
+          skills={[{ slug: "go", name: "Go", category: "languages", ads: 1 }]}
+        />
+      </QueryClientProvider>
+    </Provider>,
   );
+};
 
 describe("a month without data", () => {
   it("is a hole in the line, not a zero", () => {
@@ -135,7 +143,12 @@ describe("the head of the page and the month shown", () => {
     view(moving);
     const lead = screen.getByTestId("lead");
     expect(lead.querySelector("h1")!.textContent).toBe("Go grew 1.2-fold in Swedish IT job ads");
-    expect(lead.textContent).toContain("The largest multiple among skills in at least 1%");
+    expect(lead.querySelector("p")!.textContent).toBe(
+      "It is in 12.0% of open ads today, up from 10.0% in Jan 2020 to Jan 2020.*",
+    );
+    expect(screen.getByTestId("lead-rule").textContent).toContain(
+      "The largest multiple among skills in at least 1% of ads then",
+    );
     const row = document.querySelector("#movers [data-lead]")!;
     expect([...row.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
       "10.0%",
@@ -154,9 +167,7 @@ describe("the head of the page and the month shown", () => {
         { slug: "rust", before: 0.3, middle: 0.3, today: 0.34, change: 0.04 },
       ],
     });
-    expect(screen.getByTestId("lead").textContent).toContain(
-      "rust gained more percentage points: +4.0.",
-    );
+    expect(screen.getByTestId("lead-rule").textContent).toContain("rust gained more points: +4.0.");
   });
 
   it("shows no month until one is picked, and then as one of the history", () => {
@@ -179,5 +190,43 @@ describe("the head of the page and the month shown", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove Go from the chart" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
     replace.mockRestore();
+  });
+});
+
+describe("a visitor with skills of their own", () => {
+  const moving: TrendsData = {
+    ...data,
+    comparison: {
+      before: { from: "2020-01", to: "2020-01", months: 1 },
+      after: { from: "2020-02", to: "2020-02", months: 1 },
+    },
+    movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
+    defaults: [],
+  };
+
+  it("starts from them, says so, marks them, and can go back to the default", () => {
+    address = "";
+    const replace = vi.spyOn(window.history, "replaceState");
+    view(moving, ["go"]);
+    expect(screen.getByTestId("whose").textContent).toBe("Your skills. Show the default");
+    expect(screen.getByRole("button", { name: "Remove Go" })).toBeTruthy();
+    expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("yours");
+    fireEvent.click(screen.getByRole("button", { name: "Show the default" }));
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
+    replace.mockRestore();
+  });
+
+  it("is left to what the address names, with the way to their own", () => {
+    address = "skills=";
+    view(moving, ["go"]);
+    expect(screen.queryByRole("button", { name: "Remove Go" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show yours" })).toBeTruthy();
+  });
+
+  it("is nobody, for someone who has only the example", () => {
+    address = "";
+    view(moving);
+    expect(screen.getByTestId("whose").textContent).toBe("Share of each month’s ads.");
+    expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("yours");
   });
 });
