@@ -52,7 +52,7 @@ export function labelTracks({ blocks, spare, gap }: Mass): string {
       .filter((b) => b.n > 0)
       .flatMap((b, k) => [
         ...(k ? [`minmax(0.5rem,${gap}fr)`] : []),
-        `minmax(min-content,${b.cols * b.pitch}fr)`,
+        `minmax(0,${b.cols * b.pitch}fr)`,
       ]),
   ].join(" ");
 }

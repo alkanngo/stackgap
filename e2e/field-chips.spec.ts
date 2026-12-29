@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { adding } from "./field-helpers";
 
 /* Skills with long names, as a visitor's saved stack: the tallest a list of chips gets. */
 const LONG = [
@@ -90,13 +91,13 @@ for (const [width, height] of [
         );
         await page.goto("/");
         await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-        const search = page.getByRole("combobox", { name: "Add a skill" });
+        const search = await adding(page);
         await search.fill(LONG[count - 1]!);
         await search.press("Enter");
         await expect(page.locator(".chips li[data-chip] button")).toHaveCount(count);
         await expect(dots(page)).toHaveAttribute("data-flight", "landed");
         await page.keyboard.press("Escape");
-        await search.blur();
+        if (await search.isVisible()) await search.blur();
         await expect.poll(() => faults(page)).toEqual([]);
         // all of them, on as many rows as they take: nothing is folded away behind a count
         await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);

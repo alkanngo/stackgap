@@ -158,9 +158,10 @@ describe.each(screens)("layout at $name", (screen) => {
         }
       }
       expect([...next.pile].sort()).toEqual([...model.over].sort());
-      // those that stayed over keep their order
+      // those that stayed over keep their place in the order, but for those that fill one left
       const stayed = before.pile.filter((i) => next.pile.includes(i));
-      expect(next.pile.slice(0, stayed.length)).toEqual(stayed);
+      const elsewhere = stayed.filter((i) => next.pile.indexOf(i) !== before.pile.indexOf(i));
+      expect(elsewhere.length).toBeLessThanOrEqual(before.pile.length - stayed.length);
       before = next;
     }
   });
@@ -284,5 +285,38 @@ describe.each(screens)("sizes and newcomers at $name", (screen) => {
     // a group's area reaches the same way past its dots on both sides
     const reach = one!.right - (mass.left + mass.width);
     expect(one!.left - two!.right + 2 * reach).toBeCloseTo(two!.left - more!.right + 2 * reach, 3);
+  });
+});
+
+describe.each(screens)("a change at $name", (screen) => {
+  it("moves only what must: who stays in a group keeps the place, or fills one left empty", () => {
+    let before = place(["a", "b"], screen).layout;
+    let model = place(["a", "b"], screen).model;
+    // an add, another, an undo, a removal, and from nothing to a first skill
+    for (const stack of [
+      ["a", "b", "c"],
+      ["a", "b", "c", "d"],
+      ["a", "b", "c"],
+      ["b", "c"],
+      [],
+      ["a"],
+    ]) {
+      const next = fieldModel(data, stack);
+      const { frame, measured } = place(stack, screen);
+      const layout = layoutField(next, frame, measured, before);
+      const [was, is] = [restGroups(model), restGroups(next)];
+      for (const key of ["one", "two", "more"] as const) {
+        const here = new Set(is[key]);
+        const stayed = was[key].filter((i) => here.has(i));
+        const left = was[key].length - stayed.length;
+        const elsewhere = stayed.filter((i) => layout.slot[i] !== before.slot[i]);
+        expect(elsewhere.length, `${key} of ${stack.join()}`).toBeLessThanOrEqual(left);
+        // and the group stays solid: its places are the first ones, each taken once
+        expect(new Set(is[key].map((i) => layout.slot[i]))).toEqual(
+          new Set(is[key].map((_, k) => k)),
+        );
+      }
+      [before, model] = [layout, next];
+    }
   });
 });

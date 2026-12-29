@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { Metric } from "@/components/metric";
 import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { ShareButton } from "@/components/report/share-button";
-import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
+import type { SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
@@ -49,6 +49,8 @@ import { FieldTable } from "./field-table";
 import { LearnNext, type Step } from "./learn-next";
 import { SkillChips } from "./skill-chips";
 import { SkillTools } from "./skill-tools";
+import { AddSkill } from "./add-skill";
+import { Starter } from "./starter";
 import { useSheetHistory } from "./use-sheet-history";
 
 export type FieldExplorerProps = {
@@ -88,6 +90,23 @@ const SOURCE_NAMES: [Source, string][] = [
   ["greenhouse", "Greenhouse"],
   ["ashby", "Ashby"],
 ];
+
+/** How many skills are offered to start with. */
+const ASKED = 10;
+
+/** Where the panel past the line is wide enough for the way in. */
+const ROOMY = "(min-width: 1024px)";
+const onRoom = (changed: () => void) => {
+  const query = window.matchMedia(ROOMY);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+const useRoomy = () =>
+  useSyncExternalStore(
+    onRoom,
+    () => window.matchMedia(ROOMY).matches,
+    () => false,
+  );
 
 /** The empty box of a group of dots: the canvas measures it and fills it. */
 function Dots({ group }: { group: BoxKey }) {
@@ -139,10 +158,12 @@ function nearerBy(was: FieldModel, model: FieldModel) {
 }
 
 type Held = {
+  /** The row as it was when the step was taken, shown until the dots are in. */
   steps: Step[];
-  /** The keys of the steps taken from the row, which say so. */
-  done: string[];
-  /** The stack those steps lead to: any other change ends the hold. */
+  /** The step taken, which says so in its slot. */
+  taken: Step;
+  at: number;
+  /** The stack it leads to: any other change ends the hold. */
   owned: string;
 };
 
@@ -183,9 +204,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   );
 
   /**
-   * The row as it was when first pressed. Every step keeps its slot while the pointer or the
-   * keyboard stays with the row, so that nothing moves under a finger; the new ranking comes in
-   * with the next action elsewhere.
+   * The step last taken from the row keeps its slot, saying so, so that no other skill comes under
+   * the finger that pressed it; the other slots are ranked anew once the dots are in.
    */
   const [held, setHeld] = useState<Held | null>(null);
   /**
@@ -258,19 +278,27 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     setList(key);
   };
 
+  const roomy = useRoomy();
   const addSkill = (slug: string) => {
     dispatch(simulatorActions.add(slug));
   };
+  /** The box to type in, or on a phone the chip that opens it: whichever is shown. */
+  const focusAdd = () =>
+    requestAnimationFrame(() => {
+      const ways = main.current!.querySelectorAll<HTMLElement>("[data-add] :is(input, button)");
+      [...ways].find((way) => way.checkVisibility())?.focus();
+    });
   const startWithMine = () => {
     dispatch(simulatorActions.setAll([]));
-    requestAnimationFrame(() => stack.current?.querySelector("input")?.focus());
+    focusAdd();
   };
   const removeSkill = (slug: string, at: number) => {
     dispatch(simulatorActions.remove(slug));
     requestAnimationFrame(() => {
       const left = stack.current?.querySelectorAll<HTMLButtonElement>("li[data-chip] button");
       const next = left?.[Math.min(at, left.length - 1)];
-      (next ?? stack.current?.querySelector("input"))?.focus();
+      if (next) next.focus();
+      else focusAdd();
     });
   };
 
@@ -384,17 +412,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       metric: { id: "stack.pair", params: { skills: next!.owned, first, second } },
     };
   });
-  // with no skills yet, the ones asked for most; one alone moves nothing, so two pairs with them
-  const starters = [...options]
-    .sort((a, b) => b.ads - a.ads)
-    .slice(0, STEPS - Math.min(2, pairs.length))
-    .map((skill): Step => ({
-      key: skill.slug,
-      name: skill.name,
-      added: [skill.slug],
-      count: skill.ads,
-      metric: { id: "skill.ads", params: { skill: skill.slug } },
-    }));
+  // with no skills yet, the ones asked for most
+  const asked = [...options].sort((a, b) => b.ads - a.ads).slice(0, ASKED);
   // when no skill alone moves an ad over: which bring the most to one skill short
   const near = useMemo(
     () => (payload && placed && placed.owned.length > 0 ? closers(payload, placed) : null),
@@ -419,53 +438,25 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : 1))
           .slice(0, STEPS);
   const listedSteps = (
-    empty
-      ? starters
-      : pairs.length === 0
-        ? singles
-        : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
+    pairs.length === 0
+      ? singles
+      : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
   ).slice(0, STEPS);
 
-  /** A held row: every step in its slot, counted against the stack as it now is. */
-  const recount = (row: Held): Step[] => {
-    const open = row.steps.filter((step) => !row.done.includes(step.key));
-    const over = new Map(open.map((s) => [s.key, movedBy(payload!, placed!, s.added).length]));
-    const gains = [...over.values()].some((count) => count > 0);
-    const counted = row.steps.map((step): Step => {
-      if (row.done.includes(step.key)) return step;
-      const [first, second] = step.added;
-      if (!gains && !second) {
-        return closer(first!, step.name, near?.get(skillIndex(first!))?.length ?? 0);
-      }
-      return {
-        ...step,
-        count: over.get(step.key)!,
-        metric: second
-          ? { id: "stack.pair", params: { skills: view.owned, first: first!, second } }
-          : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
-      };
-    });
-    // a step that would bring nothing does not stand while another would bring something: the
-    // best one not in the row takes its slot, so that no other slot moves
-    const offered = (step: Step) => !row.done.includes(step.key);
-    if (!counted.some((step) => offered(step) && step.count > 0)) return counted;
-    const others = listedSteps.filter(
-      (step) => step.count > 0 && !counted.some((shown) => shown.key === step.key),
-    );
-    return counted.flatMap((step) => {
-      if (!offered(step) || step.count > 0) return [step];
-      return others.splice(0, 1);
-    });
-  };
-  const steps: Step[] = !held ? listedSteps : flying ? held.steps : recount(held);
-  const done = held?.done ?? NO_KEYS;
+  // the step taken stands where it stood; around it, the ranking as it now is
+  const others = held ? listedSteps.filter((step) => step.key !== held.taken.key) : listedSteps;
+  const steps: Step[] = !held
+    ? listedSteps
+    : flying
+      ? held.steps
+      : [...others.slice(0, held.at), held.taken, ...others.slice(held.at, STEPS - 1)];
+  const done = held ? [held.taken.key] : NO_KEYS;
   const take = (step: Step) => {
-    // the most asked for are not held: what follows the first skill is another list, by what
-    // each one moves
-    if (model && !empty) {
+    if (model) {
       setHeld({
         steps,
-        done: [...done, step.key],
+        taken: step,
+        at: steps.indexOf(step),
         owned: [...model.owned, ...step.added].join(),
       });
     }
@@ -475,7 +466,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         : simulatorActions.addAll(step.added),
     );
   };
-  const release = useCallback(() => setHeld(null), []);
 
   /** The skill under the pointer or the keyboard. */
   const [pointed, setPointed] = useState<Step | null>(null);
@@ -515,9 +505,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     return fieldModel(payload, [...owned, list.slice(6)]);
   }, [payload, owned, list]);
   const listed = list ? groupAds(list) : NONE;
-  const sorted = after
+  // a group short of the line, and the ads a skill would move, read from the closest down
+  const by = after ?? (list === "one" || list === "two" || list === "more" ? model : null);
+  const sorted = by
     ? [...listed].sort(
-        (a, b) => after.have[b]! * after.total[a]! - after.have[a]! * after.total[b]!,
+        (a, b) =>
+          by.have[b]! * by.total[a]! - by.have[a]! * by.total[b]! || by.need[a]! - by.need[b]!,
       )
     : listed;
   const listLine = (n: number) => {
@@ -557,6 +550,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
   const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
+  // the heads stand over the groups as they will be, and slide there as the groups do
+  const now = SHORT_GROUPS.map(([key]) => shown.rest[key]);
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
     step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
@@ -623,6 +618,18 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   /** An add that takes ads over and loses none: they get a block of their own, and words over it. */
   const adding = change && change.delta > 0 && change.fresh.length === change.delta ? change : null;
 
+  const starter = (
+    <Starter
+      options={options}
+      owned={owned}
+      asked={asked}
+      onAdd={(slug) => {
+        addSkill(slug);
+        focusAdd();
+      }}
+    />
+  );
+
   return (
     <main ref={main} data-own-line>
       <div className="field-top">
@@ -647,33 +654,36 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           aria-labelledby="skills-heading"
           data-example={isExample || undefined}
           className="skills"
+          hidden={empty}
         >
           <h2 id="skills-heading" className="text-xs font-bold sm:text-sm">
             {isExample ? "These are example skills." : "My skills"}
           </h2>
-          <SkillChips skills={skills} nameOf={nameOf} onRemove={removeSkill} />
-          <div className="skills-input">
-            <SkillCombobox label="Add a skill" options={options} owned={owned} onAdd={addSkill} />
-          </div>
+          <SkillChips
+            skills={skills}
+            nameOf={nameOf}
+            onRemove={removeSkill}
+            last={!empty && <AddSkill options={options} owned={owned} onAdd={addSkill} />}
+          />
           {isExample && (
             <>
               <Button variant="solid" className="skills-start" onClick={startWithMine}>
-                Use mine
+                Enter my skills
               </Button>
               <button
                 type="button"
                 className="skills-keep"
                 onClick={() => dispatch(simulatorActions.keep())}
               >
-                Keep these
+                Keep this example
               </button>
             </>
           )}
         </section>
+        {empty && !roomy && starter}
         <p className="field-rule">
-          An ad matches when you have{" "}
-          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for. The
-          darker its dot, the closer it is.
+          You match an ad when you have{" "}
+          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
         </p>
       </div>
 
@@ -704,11 +714,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     key={name}
                     className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
                     style={{
-                      gridTemplateColumns: headTracks(counts, shown.live - shown.unscored, shape),
+                      gridTemplateColumns: headTracks(now, shown.live - shown.unscored, shape),
                     }}
                   >
                     {SHORT_GROUPS.map(([key, ...words], at) => ({ key, words, at }))
-                      .filter(({ at }) => counts[at]! > 0)
+                      .filter(({ at }) => now[at]! > 0)
                       .map(({ key, words, at }, k) => (
                         <li key={key} className="group-label" style={{ gridColumn: 1 + k }}>
                           {key === "one" && model && oneAway > 0 ? (
@@ -735,8 +745,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 className="dots dots-mass"
                 style={
                   {
-                    "--phone": massAspect(counts, shown.live - shown.unscored, MASS_SHAPES.phone),
-                    "--wide": massAspect(counts, shown.live - shown.unscored, MASS_SHAPES.wide),
+                    "--phone": massAspect(now, shown.live - shown.unscored, MASS_SHAPES.phone),
+                    "--wide": massAspect(now, shown.live - shown.unscored, MASS_SHAPES.wide),
                   } as React.CSSProperties
                 }
               />
@@ -758,9 +768,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               <p className={none ? "sr-only" : "goal-name"}>
                 {plural(shown.over, "ad you match", "ads you match")}
               </p>
-              {none && (
+              {empty && roomy && starter}
+              {none && !empty && (
                 <>
-                  <p className="none-title">{empty ? "Add the skills you know" : "No match yet"}</p>
+                  <p className="none-title">No match yet</p>
                   {hero && (
                     <p className="none-hero">
                       {hero.name} {hero.verb} your first{" "}
@@ -852,27 +863,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </div>
 
           <LearnNext
+            // with no skills the way in is above; here only what takes a change back
             title={
               empty
-                ? "Most asked for"
+                ? ""
                 : steps.length > 0 && steps.every((step) => step.metric.id === "stack.pair")
                   ? "Two together"
-                  : "Learn next"
+                  : steps.some((step) => step.metric.id === "closer")
+                    ? "Learn one more: ads brought to 1 skill away"
+                    : "Learn one more: ads you would gain"
             }
-            hint={
-              empty
-                ? ""
-                : steps.some((step) => step.metric.id === "closer")
-                  ? "ads brought to 1 skill away"
-                  : "ads it moves over"
-            }
-            steps={steps}
+            steps={empty ? [] : steps}
             done={done}
-            settled={landed}
-            held={held !== null}
-            onRelease={release}
             busy={flying}
             onTake={take}
+            onUndo={() => dispatch(simulatorActions.undo())}
             onSee={(skill) => openList(`skill:${skill}`)}
             onPoint={setPointed}
             tools={
