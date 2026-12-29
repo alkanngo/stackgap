@@ -12,59 +12,66 @@ export const TABLET_FROM = 640;
 export type Mode = "phone" | "tablet" | "wide";
 
 /**
- * The mass, short of the line: the box (how wide for its height), how large the dots of the three
- * groups are against each other, far to near, and how high the box is in far pitches. Nearer is
- * larger. The height is fixed, so that a group's dots have one size in every state that fits the
- * box. The groups are packed towards the line, `gap` CSS pixels apart (the style sheet's
- * --group-gap, for their heads), and none takes less than `min`, which is room for its head.
+ * The mass, short of the line: one grid for every ad, the same pitch and dot in all three groups,
+ * which stand side by side from the far edge to the line. Nearness is told by tone and place only.
+ * `aspect` is the box, `gap` the columns left between groups, `min` the columns a group takes at
+ * least, which is room for its head.
  */
 export const MASS_SHAPES = {
-  phone: { aspect: 0.95, scale: [1, 1.5, 2.2], height: 84 },
-  wide: { aspect: 2.2, scale: [1, 1.6, 2.3], height: 54 },
+  phone: { aspect: 1, gap: 3, min: 13 },
+  wide: { aspect: 2.2, gap: 4, min: 9 },
 } as const;
-
-export const GROUP_GAP = { phone: 11, tablet: 18, wide: 28 };
-export const GROUP_MIN = { phone: 48, tablet: 58, wide: 88 };
 
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
 
-/** The groups' own grids, far to near: down, then towards the far side. `width` in grid units. */
-export function massBlocks(
-  counts: readonly number[],
-  { scale, height }: { scale: readonly number[]; height: number },
-) {
-  return counts.map((n, k) => {
-    const rows = Math.max(1, Math.floor(height / scale[k]!));
-    const pitch = height / rows;
-    return { n, rows, pitch, width: Math.ceil(n / rows) * pitch };
-  });
-}
-
 /**
- * What may hold the step down, one limit for each choice of the groups that take `min` and no
- * less: the units that grow with the step, and how many take `min`. The farthest never does: its
- * head has all that is left. The least of the limits is the largest step that fits.
+ * The mass in grid units, for groups of `counts` ads, far to near: as few rows as hold `total`,
+ * which is every ad with a score, so that the pitch is one in every state. `used` is each group's
+ * columns of dots and `spans` the columns it takes: the same gap, `between`, lies before each but
+ * the first, and a group of a few ads takes more only where its head needs the room.
  */
-export function stepLimits(blocks: readonly { n: number; width: number }[]) {
-  const [far, ...rest] = blocks.filter((block) => block.n > 0);
-  let limits = [{ units: far?.width ?? 0, held: 0 }];
-  for (const { width } of rest) {
-    limits = limits.flatMap(({ units, held }) => [
-      { units: units + width, held },
-      { units, held: held + 1 },
-    ]);
+export function massGrid(
+  counts: readonly number[],
+  total: number,
+  { aspect, gap, min }: { aspect: number; gap: number; min: number },
+) {
+  let rows = 1;
+  let cols = Math.floor(aspect);
+  // room for each group's part column, the two gaps, and the head of the nearest group, which
+  // may hold only a few ads
+  while (cols < Math.ceil(total / rows) + 3 + gap + min) {
+    rows++;
+    cols = Math.floor(rows * aspect);
   }
-  return limits;
+  const used = counts.map((n) => Math.ceil(n / rows));
+  const gaps = Math.max(0, used.filter((width) => width > 0).length - 1);
+  const room = (taken: readonly number[]) =>
+    gaps ? (cols - taken.reduce((sum, width) => sum + width, 0)) / gaps : 0;
+  const even = room(used);
+  const first = used.findIndex((width) => width > 0);
+  // a nearer group of a few ads takes more than its dots only as far as the others can spare:
+  // the grid, and so the pitch, stays the same whatever the groups hold
+  const short = used.map((width, k) =>
+    width && k !== first ? Math.max(0, min - even - width) : 0,
+  );
+  const wanted = short.reduce((sum, width) => sum + width, 0);
+  const spare = Math.max(0, cols - used.reduce((sum, width) => sum + width, 0) - gap * gaps);
+  const share = wanted > spare ? spare / wanted : 1;
+  const spans = used.map((width, k) => width + short[k]! * share);
+  return { rows, cols, used, spans, between: room(spans) };
 }
 
-/** The step of the pile, in CSS pixels, while its box holds it. */
-const PILE_STEP = { phone: 11, tablet: 16, wide: 22 };
-const NEARER = 1.25;
+/** A match is the same dot, a little larger, so that a few of them are not lost. */
+const PILE = { phone: 1.6, tablet: 1.6, wide: 1.75 };
+/** The air after each ten of a wider pile, in cells. */
+const TEN_APART = 0.6;
+/** A pile is so many to a row, or so many tens of them when it is large: a block to be counted. */
+const TEN = 10;
 /** Air between their label and the newcomers under it. */
 const NEWS_AIR = 6;
 
 /** The share of a grid step a dot fills. */
-const DOT = 0.74;
+const DOT = 0.78;
 
 export type GroupKey = "over" | "one" | "two" | "more" | "unscored";
 
@@ -124,9 +131,10 @@ export type FieldLayout = Frame & {
 const CLEARANCE = 12;
 
 /**
- * Where a dot on its way is, `share` of the way from one place to the other. A straight line,
- * unless that would cross the line of the page among the words beside it, over the pile or under
- * it: then the dot goes by way of the line, where the words end, and settles from there.
+ * Where a dot on its way is, `share` of the way from one place to the other. One that crosses the
+ * line of the page goes level to it from its place in the mass and drops from there into its slot,
+ * or the other way about; where words stand beside the line over the pile or under it, it meets
+ * the line where they end. Any other goes straight.
  */
 export function flightPoint(
   from: { x: number; y: number },
@@ -140,10 +148,9 @@ export function flightPoint(
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
   });
-  const crosses = (from.x - lineX) * (to.x - lineX) < 0;
-  const at = crosses ? along(from, to, (lineX - from.x) / (to.x - from.x)).y : clear;
-  if (at >= clear && at <= floor) return along(from, to, share);
-  const via = { x: lineX, y: Math.min(floor, Math.max(clear, at)) };
+  if ((from.x - lineX) * (to.x - lineX) >= 0) return along(from, to, share);
+  const mass = from.x < lineX ? from : to;
+  const via = { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) };
   const first = Math.hypot(via.x - from.x, via.y - from.y);
   const second = Math.hypot(to.x - via.x, to.y - via.y);
   const gone = share * (first + second);
@@ -168,7 +175,9 @@ export function layoutField(
   const same = before?.of === model;
   const kept = before?.pile.filter((i) => over.has(i)) ?? [];
   const were = new Set(kept);
+  // newcomers take their slots as they stood in the mass, row by row from the top
   const fresh = model.over.filter((i) => !were.has(i));
+  if (before) fresh.sort((a, b) => before.y[a]! - before.y[b]! || before.x[b]! - before.x[a]!);
   const heap = same ? before.pile : [...kept, ...fresh];
   const news = same ? before.news : before && kept.length === before.pile.length ? fresh.length : 0;
   let newsTop = 0;
@@ -181,24 +190,13 @@ export function layoutField(
   const dotOf = (step: number) => Math.max(2, Math.round(step * DOT * dpr));
 
   const short = [rest.more, rest.two, rest.one];
-  const blocks = massBlocks(
+  const massBox = boxes.find((box) => box.key === "mass");
+  const grid = massGrid(
     short.map((ads) => ads.length),
+    model.n - rest.unscored.length,
     shape,
   );
-  const massBox = boxes.find((box) => box.key === "mass");
-  const apart = GROUP_GAP[frame.mode];
-  const filled = blocks.filter((block) => block.n > 0);
-  // CSS pixels to one unit: the box's height gives it, unless the groups would not fit side by
-  // side, and then every size gives way by the same factor
-  const room = massBox ? massBox.width - apart * Math.max(0, filled.length - 1) : 0;
-  const step = massBox
-    ? Math.min(
-        massBox.height / shape.height,
-        ...stepLimits(blocks).map(
-          ({ units, held }) => (room - held * GROUP_MIN[frame.mode]) / (units || 1),
-        ),
-      )
-    : 0;
+  const step = massBox ? Math.min(massBox.width / grid.cols, massBox.height / grid.rows) : 0;
 
   const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) =>
     groups.push({
@@ -211,25 +209,23 @@ export function layoutField(
     });
 
   if (massBox && step > 0) {
+    const filled = grid.spans.filter((span) => span > 0).length;
+    const taken = grid.spans.reduce((sum, span) => sum + span, 0);
+    // what is left of the box goes between the groups: the far one starts at its edge
+    const between = filled > 1 ? (massBox.width - taken * step) / (filled - 1) : 0;
     // the first stands against the line
     let edge = massBox.left + massBox.width;
     for (const at of [2, 1, 0]) {
-      const block = blocks[at]!;
       const ads = short[at]!;
-      if (!block.n) continue;
-      // the farthest dots are tiny and many: on a fine screen they stand whole device pixels
-      // apart, or their rows beat against the screen's and the tone ripples
-      const fine = at === 0 && dpr >= 2 && block.pitch * step * dpr >= 2;
-      const pitch = fine ? Math.floor(block.pitch * step * dpr) / dpr : block.pitch * step;
-      const dot = dotOf(pitch);
+      if (!ads.length) continue;
       ads.forEach((i, k) => {
-        const [column, row] = columnCell(edge, { rows: block.rows, pitch }, k);
+        const [column, row] = columnCell(edge, { rows: grid.rows, pitch: step }, k);
         x[i] = column;
         y[i] = massBox.top + row;
-        size[i] = dot;
+        size[i] = dotOf(step);
         far[i] = 2 - at;
       });
-      const width = block.width * step;
+      const width = grid.used[at]! * step;
       group(
         (["more", "two", "one"] as const)[at]!,
         ads,
@@ -238,7 +234,7 @@ export function layoutField(
         width,
         massBox.height,
       );
-      edge -= Math.max(width, GROUP_MIN[frame.mode]) + apart;
+      edge -= grid.spans[at]! * step + between;
     }
     groups.reverse();
   }
@@ -247,11 +243,16 @@ export function layoutField(
     if (box.key === "over" && heap.length && step > 0) {
       // one step for every number of matches, so that they too keep their size; closer only when
       // the box cannot hold them
-      const most = Math.max(PILE_STEP[frame.mode], NEARER * blocks[2]!.pitch * step);
+      const most = PILE[frame.mode] * step;
       const gap = news ? (frame.newsHeight ?? 0) + NEWS_AIR : 0;
       const old = heap.length - news;
       let cell = most;
-      const cols = () => Math.max(1, Math.floor(box.width / cell));
+      // ten to a row, twice or three times ten where the box has the width for it
+      const tens = () =>
+        Math.max(1, Math.floor((box.width / cell + TEN_APART) / (TEN + TEN_APART)));
+      const widest = () =>
+        TEN * Math.min(tens(), Math.max(2, Math.ceil(Math.sqrt(heap.length) / TEN)));
+      const cols = () => Math.max(1, Math.min(widest(), Math.floor(box.width / cell)));
       const rowsOf = (n: number) => Math.ceil(n / cols());
       while (cell > most / 100 && (rowsOf(old) + rowsOf(news)) * cell + gap > box.height) {
         cell -= most / 100;
@@ -260,7 +261,7 @@ export function layoutField(
       heap.forEach((i, k) => {
         const apart = k >= old;
         const [column, row] = rowCell(apart ? k - old : k, cols());
-        x[i] = box.left + column * cell;
+        x[i] = box.left + (column + Math.floor((column - 0.5) / TEN) * TEN_APART) * cell;
         y[i] = (apart ? newsTop + gap : box.top) + row * cell;
         size[i] = dotOf(cell);
       });

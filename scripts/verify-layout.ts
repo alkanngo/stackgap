@@ -5,7 +5,7 @@
  */
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { blockWebFont } from "../e2e/pages";
-import { misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "../e2e/stacks";
+import { crowdedButtons, misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "../e2e/stacks";
 import { findFaults, KINDS, prepare, scrollThrough, type Fault } from "./verify-layout-check";
 import { selfTest } from "./verify-layout-selftest";
 import { BASE_URL, openPage, pagePaths, type PagePath } from "./verify-pages";
@@ -175,6 +175,7 @@ try {
       const faults = [
         ...(await findFaults(page)).map((f) => `${f.kind}: ${f.detail}`),
         ...(await misshapenButtons(page)).map((button) => `button: ${button}`),
+        ...(await crowdedButtons(page)),
       ];
       await page.close();
       total += faults.length;

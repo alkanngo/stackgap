@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
@@ -92,6 +93,8 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   await startWithMine(page);
   await pills(page).first().click();
   await landed(page);
+  // the row is ranked anew, and takes a press once it has stood there a moment
+  await page.waitForTimeout(600);
   await rows(page)
     .filter({ hasText: /\d more ads?/ })
     .first()
@@ -124,6 +127,8 @@ test("the first skill turns the most asked for into what moves ads, on a phone w
   await expect(rows(page).first()).toContainText(/\d/);
   await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
 
+  // the row is ranked anew, and takes a press once it has stood there a moment
+  await page.waitForTimeout(600);
   await rows(page).first().click();
   await landed(page);
   await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
@@ -188,6 +193,44 @@ test.describe("by touch", () => {
   });
 });
 
+test("every number changes with the dots: the total, the link to all and the matches by name", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  // every state of the three, as often as the page changes
+  await page.evaluate(() => {
+    const seen: { total: string; all: string; names: string }[] = [];
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    const text = (selector: string) => document.querySelector(selector)?.textContent ?? "";
+    new MutationObserver(() =>
+      seen.push({
+        total: text(".reach-total [data-metric]"),
+        all: text(".result-actions [data-number-source=stack]"),
+        names: text(".result .best-list"),
+      }),
+    ).observe(document.querySelector("main")!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  const before = await page.locator(".result .best-list").textContent();
+  await rows(page).first().click();
+  await landed(page);
+  await expect(done(page)).toBeVisible();
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: { total: string; all: string; names: string }[] }).seen,
+  );
+  const total = seen.at(-1)!.total;
+  expect(seen.length).toBeGreaterThan(2);
+  for (const state of seen) {
+    expect(state.all).toBe(state.total);
+    // the new matches are named when the last dot is in, not before
+    if (state.total !== total) expect(state.names).toBe(before);
+  }
+});
+
 test("a flight can be interrupted", async ({ page }) => {
   await open(page);
   const before = await count(page);
@@ -216,6 +259,10 @@ test("the sentence says what a dot is, how many there are, from where and when",
   page,
 }) => {
   await open(page);
+  await expect(page.locator(".field-lede")).toHaveText(
+    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. See which you match, and which skill to learn next\.$/,
+    { useInnerText: true },
+  );
   const lede = page.locator(".field-source");
   await expect(lede).toHaveText(
     /^Each dot is one real job ad: [\d,]+ live on \d+ \w+ \d{4}, from Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\)\.$/,
@@ -334,9 +381,9 @@ test("the numbers move with the dots: one for each that passes the line, either 
 
   const there = await watch(page, ".field-pill");
   expect(there.start.total).toBe(before);
-  // lit in the mass while the total still stands, before the first has crossed
-  expect(there.samples.filter((f) => f.lit > 0 && f.crossed === 0).length).toBeGreaterThan(1);
+  // no dot takes the accent before it passes the line
   for (const at of there.samples) {
+    expect(at.lit).toBe(0);
     expect(at.total).toBe(before + at.crossed);
     expect(at.heads).toBe(there.start.heads - at.crossed);
   }
@@ -523,7 +570,7 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".line-label")).toHaveText("70% line");
+    await expect(page.locator(".line-label")).toHaveText("70% match line");
     await expect(page.getByText(/^An ad matches when you have/)).toBeVisible();
   });
 }
@@ -704,12 +751,19 @@ test.describe("the first five seconds", () => {
       page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
     ).toBeVisible();
     await expect(note(page)).toHaveText("This is an example.", { useInnerText: true });
-    await page.getByRole("button", { name: "Start with mine" }).click();
+    await page.getByRole("button", { name: "Use mine" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
     await expect(page.locator(".none-title")).toHaveText("Add the skills you know");
   });
 });
+
+/** The ads a list stands for: one row may hold several openings of one title at one company. */
+const adsListed = async (rows: Locator) =>
+  (await rows.allTextContents()).reduce(
+    (sum, text) => sum + Number(/(\d+) openings/.exec(text)?.[1] ?? 1),
+    0,
+  );
 
 test("a row adds its skill, and one link lists the ads each would move", async ({ page }) => {
   await open(page);
@@ -720,7 +774,7 @@ test("a row adds its skill, and one link lists the ads each would move", async (
   await expect(dialog.getByRole("link").first()).toBeVisible();
   const more = dialog.getByRole("button", { name: "Show more" });
   while (await more.count()) await more.click();
-  await expect(dialog.getByRole("link")).toHaveCount(promised);
+  await expect.poll(() => adsListed(dialog.getByRole("link"))).toBe(promised);
   // the other steps' lists are a tab away, each as long as its step promises
   const tabs = dialog.getByRole("group", { name: "Skill" }).getByRole("button");
   await expect(tabs.first()).toHaveAttribute("aria-pressed", "true");
@@ -728,7 +782,7 @@ test("a row adds its skill, and one link lists the ads each would move", async (
   await expect(tabs.nth(1)).toHaveAttribute("aria-pressed", "true");
   const next = Number(await tabs.nth(1).locator("[data-value]").getAttribute("data-value"));
   while (await more.count()) await more.click();
-  await expect(dialog.getByRole("link")).toHaveCount(next);
+  await expect.poll(() => adsListed(dialog.getByRole("link"))).toBe(next);
   await page.keyboard.press("Escape");
   await expect(chips(page)).toHaveCount(chipsBefore);
 });
@@ -801,15 +855,12 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
+const RULE =
+  "An ad matches when you have 70% of what it asks for. The darker its dot, the closer it is.";
+
 for (const [width, sentence] of [
-  [
-    1280,
-    "An ad matches when you have 70% of what it asks for, required skills counting most. The closer an ad is, the larger its dot.",
-  ],
-  [
-    390,
-    "An ad matches when you have 70% of what it asks for. The closer it is, the larger its dot.",
-  ],
+  [1280, RULE],
+  [390, RULE],
 ] as const) {
   test(`one sentence over the field says what a match and a dot's size mean, at ${width}`, async ({
     page,
@@ -1053,7 +1104,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
       for (const row of await first.getByRole("link").all())
         await expect(row).toContainText(/→ would be \d+%/);
       await first.getByRole("button", { name: /^Show all/ }).click();
-      await expect(first.getByRole("link")).toHaveCount(added);
+      await expect.poll(() => adsListed(first.getByRole("link"))).toBe(added);
       const chipsBefore = await chips(page).count();
       await first.getByRole("heading").getByRole("button").click();
       await expect(dialog).toHaveCount(0);
@@ -1100,11 +1151,68 @@ test("the example is named as one, and starting with yours is the button that st
   page,
 }) => {
   await open(page);
-  await expect(page.getByRole("heading", { name: "Example skills" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "These are example skills." })).toBeVisible();
   const paint = (name: string) =>
     page.getByRole("button", { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await paint("Start with mine")).not.toBe("rgba(0, 0, 0, 0)");
-  expect(await paint("Keep these skills")).toBe("rgba(0, 0, 0, 0)");
-  await page.getByRole("button", { name: "Keep these skills" }).click();
+  expect(await paint("Use mine")).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await paint("Keep these")).toBe("rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Keep these" }).click();
   await expect(page.getByRole("heading", { name: "My skills" })).toBeVisible();
+});
+
+/** The accent's pixels as they are seen, so that nothing may lie over them: in a shot of the pile. */
+const accentSeen = async (page: Page) => {
+  const shot = await page.locator('[data-dots="over"]').screenshot();
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    let lit = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i]! > 150 && data[i]! - data[i + 1]! > 90) lit++;
+    }
+    return lit / (image.width * image.height);
+  }, shot.toString("base64"));
+};
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`the matches are seen in the accent past the line at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    // not a few stray pixels: the pile is dots, a good share of the rows it takes
+    await expect.poll(() => accentSeen(page)).toBeGreaterThan(0.02);
+  });
+}
+
+test("the words over the groups keep clear of each other on a phone", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    const boxes = await page.locator(".group-label:visible").evaluateAll((labels) =>
+      labels.map((label) => {
+        // the words' own boxes, not those of the blocks that hold them
+        const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+        const lines: DOMRect[] = [];
+        while (texts.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(texts.currentNode);
+          lines.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+        }
+        return {
+          left: Math.min(...lines.map((r) => r.left)),
+          right: Math.max(...lines.map((r) => r.right)),
+        };
+      }),
+    );
+    expect(boxes).toHaveLength(3);
+    for (let i = 1; i < boxes.length; i++) {
+      expect(boxes[i]!.left, `at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1]!.right + 2);
+    }
+  }
 });

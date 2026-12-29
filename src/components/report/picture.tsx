@@ -1,6 +1,7 @@
 /**
  * The frozen field, drawn on the server: every scored ad as one dot. Short of the line three
- * groups stand against it, the nearer the larger; over the line the matching ads pile up, largest.
+ * groups stand against it, one dot size for all, the nearer the darker; over the line the matching
+ * ads pile up, a little larger.
  */
 import { Metric } from "@/components/metric";
 import { labelTracks, mass, pile } from "@/lib/dot-grid";
@@ -43,8 +44,8 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
 
 /** A phone has a tall narrow box for the mass, everything wider a broad one. */
 export const SHAPES = [
-  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 3, scale: [1, 1.5, 2.3], heap: 3.3 },
-  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1.43, 2], heap: 3.2 },
+  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 3, scale: [1, 1, 1], heap: 1.7 },
+  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
 ] as const;
 
 export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--dot-near)"] as const;
@@ -120,8 +121,7 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
     );
     // three tenths of the width against the mass's seven
     const width = (layout.width * 3) / 7;
-    const largest = heap * Math.sqrt(80 / Math.max(80, n));
-    const dots = pile(n, width, layout.height, Math.max(largest, 1.15 * layout.blocks[2]!.pitch));
+    const dots = pile(n, width, layout.height, heap * layout.blocks[2]!.pitch);
     return (
       <svg
         key={name}

@@ -115,6 +115,8 @@ export function LearnNext({
         data-slot={at}
         className="field-row"
         // a longer name gets a wider slot; the name alone, so that no slot moves after an add
+        data-first={at === 0 || undefined}
+        data-long={step.name.length > 18 || undefined}
         style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
       >
         <button
@@ -178,7 +180,7 @@ export function LearnNext({
               aria-hidden="true"
               className="next-bar"
               // one length for the largest gain in every box, however wide, so that bars compare
-              style={{ width: `${(4.5 * gain(step)) / most}rem` }}
+              style={{ width: `${(6 * gain(step)) / most}rem` }}
             />
           )}
         </button>

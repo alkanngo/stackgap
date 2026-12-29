@@ -10,7 +10,7 @@ import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
-import { MASS_SHAPES, massBlocks, stepLimits, type BoxKey, type GroupKey } from "@/field/layout";
+import { MASS_SHAPES, massGrid, type BoxKey, type GroupKey } from "@/field/layout";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import { carriers, closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
@@ -18,6 +18,7 @@ import {
   bestAds,
   closestSteps,
   closestAds,
+  openings,
   type Closest,
   FEW,
   BEST_SHOWN,
@@ -94,22 +95,31 @@ function Dots({ group }: { group: BoxKey }) {
 }
 
 /**
- * The columns of the heads, each ending where its dots do: the layout's own sum, in the style
- * sheet's terms, so that they stand right before the dots are drawn. The farthest takes its words'
- * width only, which leaves what is over to the caption beside it.
+ * The columns of the heads, each ending where its dots do: the layout's own grid, in fractions, so
+ * that they stand right before the dots are drawn. Words wider than a group's columns run on into
+ * the gap before it.
  */
-function headTracks(counts: readonly number[], shape: (typeof MASS_SHAPES)["phone" | "wide"]) {
-  const filled = massBlocks(counts, shape).filter((block) => block.n > 0);
-  const room = `100cqw - ${filled.length - 1} * var(--group-gap)`;
-  const limits = stepLimits(filled).map(
-    ({ units, held }) => `(${room} - ${held} * var(--group-min)) / ${units || 1}`,
-  );
-  const step = `min(${100 / (shape.aspect * shape.height)}cqw, ${limits.join(", ")})`;
-  return filled
-    .map((block, k) =>
-      k ? `max(var(--group-min), ${block.width} * ${step})` : "minmax(min-content, max-content)",
-    )
-    .join(" var(--group-gap) ");
+function headTracks(
+  counts: readonly number[],
+  total: number,
+  shape: (typeof MASS_SHAPES)["phone" | "wide"],
+) {
+  const { spans, between } = massGrid(counts, total, shape);
+  // a head has its group's columns and the gap before them to stand over
+  return spans
+    .filter((span) => span > 0)
+    .map((span, k) => `minmax(0, ${span + (k ? between : 0)}fr)`)
+    .join(" ");
+}
+
+/** The box of the mass, as wide for its height as its grid, so that no band is left empty. */
+function massAspect(
+  counts: readonly number[],
+  total: number,
+  shape: (typeof MASS_SHAPES)["phone" | "wide"],
+) {
+  const { cols, rows } = massGrid(counts, total, shape);
+  return cols / rows;
 }
 
 /** Where the layout counts each group: nearest the line first. */
@@ -326,13 +336,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   };
 
   const best = useMemo(() => {
-    if (!payload || !model) return shown.best.map((ad) => ({ ...ad, fresh: false }));
-    const isNew = new Set(change?.fresh);
-    return bestAds(payload, model, BEST_SHOWN).map((i) => ({
-      ...adLine(payload, model, i),
+    if (!payload || !placed) return shown.best.map((ad) => ({ ...ad, fresh: false, openings: 1 }));
+    const isNew = new Set(flying ? NONE : change?.fresh);
+    return bestAds(payload, placed, BEST_SHOWN).map((i) => ({
+      ...adLine(payload, placed, i),
       fresh: isNew.has(i),
+      openings: openings(payload, placed, i),
     }));
-  }, [payload, model, change, shown]);
+  }, [payload, placed, flying, change, shown]);
   // while dots are on their way, everything written around them is as it was before the change
   const view = useMemo(
     () => (payload && placed && flying ? summarize(payload, placed) : shown),
@@ -616,10 +627,29 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     <main ref={main} data-own-line>
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>
-        <p className="field-lede">See which ads you match today, and which skill to learn next.</p>
-        <section ref={stack} aria-labelledby="skills-heading" className="skills">
+        <p className="field-lede">
+          Each dot is one of <Metric id="ads.live" value={shown.live} /> live tech job ads, mostly
+          in Sweden
+          <span className="max-sm:hidden">
+            ,{" "}
+            <time className="whitespace-nowrap" dateTime={shown.generatedAt}>
+              {dateFormat.format(new Date(shown.generatedAt))}
+            </time>
+          </span>
+          .
+          <span className="max-sm:hidden">
+            {" "}
+            See which you match, and which skill to learn next.
+          </span>
+        </p>
+        <section
+          ref={stack}
+          aria-labelledby="skills-heading"
+          data-example={isExample || undefined}
+          className="skills"
+        >
           <h2 id="skills-heading" className="text-xs font-bold sm:text-sm">
-            {isExample ? "Example skills" : "My skills"}
+            {isExample ? "These are example skills." : "My skills"}
           </h2>
           <SkillChips skills={skills} nameOf={nameOf} onRemove={removeSkill} />
           <div className="skills-input">
@@ -628,24 +658,22 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           {isExample && (
             <>
               <Button variant="solid" className="skills-start" onClick={startWithMine}>
-                Start with mine
+                Use mine
               </Button>
               <button
                 type="button"
                 className="skills-keep"
                 onClick={() => dispatch(simulatorActions.keep())}
               >
-                Keep these skills
+                Keep these
               </button>
             </>
           )}
         </section>
         <p className="field-rule">
           An ad matches when you have{" "}
-          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for
-          <span className="max-sm:hidden">, required skills counting most</span>. The closer{" "}
-          <span className="max-sm:hidden">an ad</span>
-          <span className="sm:hidden">it</span> is, the larger its dot.
+          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for. The
+          darker its dot, the closer it is.
         </p>
       </div>
 
@@ -675,12 +703,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   <ul
                     key={name}
                     className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
-                    style={{ gridTemplateColumns: headTracks(counts, shape) }}
+                    style={{
+                      gridTemplateColumns: headTracks(counts, shown.live - shown.unscored, shape),
+                    }}
                   >
                     {SHORT_GROUPS.map(([key, ...words], at) => ({ key, words, at }))
                       .filter(({ at }) => counts[at]! > 0)
                       .map(({ key, words, at }, k) => (
-                        <li key={key} className="group-label" style={{ gridColumn: 1 + 2 * k }}>
+                        <li key={key} className="group-label" style={{ gridColumn: 1 + k }}>
                           {key === "one" && model && oneAway > 0 ? (
                             // the pointer's and the keyboard's way to what a finger gets from the dots
                             <button
@@ -705,15 +735,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 className="dots dots-mass"
                 style={
                   {
-                    "--phone": MASS_SHAPES.phone.aspect,
-                    "--wide": MASS_SHAPES.wide.aspect,
+                    "--phone": massAspect(counts, shown.live - shown.unscored, MASS_SHAPES.phone),
+                    "--wide": massAspect(counts, shown.live - shown.unscored, MASS_SHAPES.wide),
                   } as React.CSSProperties
                 }
               />
             </div>
             <div data-flow data-none={none || undefined} className="goal">
               <p className="line-label">
-                <span data-number-source="definition">{formatPercent(70)}</span> line
+                <span data-number-source="definition">{formatPercent(70)}</span> match line
               </p>
               <h2 className="sr-only">Ads you match</h2>
               <p
@@ -898,6 +928,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                       <li key={ad} className="border-b border-hairline">
                         <AdLink
                           ad={adLine(payload!, model!, ad)}
+                          openings={openings(payload!, model!, ad)}
                           best
                           note={
                             <span className="result-missing">
@@ -923,7 +954,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                         data-slot={slot}
                         className="border-b border-hairline"
                       >
-                        <AdLink ad={ad} fresh={ad.fresh} best />
+                        <AdLink ad={ad} fresh={ad.fresh} openings={ad.openings} best />
                       </li>
                     ))}
                   </ul>
@@ -931,9 +962,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             <div className="result-actions">
               {view.over > 0 && (
                 <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
-                  <span>
-                    See all <span data-number-source="stack">{formatCount(view.over)}</span>
-                  </span>
+                  <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
+                    {(n) => (
+                      <span>
+                        See all{" "}
+                        <span data-number-source="stack">{formatCount(n ?? view.over)}</span>
+                      </span>
+                    )}
+                  </Live>
                 </Button>
               )}
               <ShareButton skills={skills} className="share" />
