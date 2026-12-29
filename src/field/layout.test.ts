@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { layoutField, massShape, type Box, type Mode } from "./layout";
+import { flightPoint, layoutField, massShape, type Box, type Mode } from "./layout";
 import { restGroups } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -184,5 +184,29 @@ describe("the groups", () => {
   it("list the ads over the line best first", () => {
     const shares = model.over.map((i) => model.have[i]! / model.total[i]!);
     expect(shares).toEqual([...shares].sort((a, b) => b - a));
+  });
+});
+
+describe("a flight", () => {
+  const line = 700;
+  const clear = 400;
+  const along = (from: { x: number; y: number }, to: { x: number; y: number }) =>
+    Array.from({ length: 101 }, (_, k) => flightPoint(from, to, line, clear, k / 100));
+
+  it.each([
+    ["from high in the mass to the pile", { x: 650, y: 100 }, { x: 900, y: 500 }],
+    ["from far left and high", { x: 20, y: 40 }, { x: 720, y: 420 }],
+    ["back from the pile into the mass", { x: 900, y: 500 }, { x: 650, y: 100 }],
+  ])("never crosses the words beside the line, %s", (_, from, to) => {
+    const path = along(from, to);
+    for (const at of path) if (at.x > line + 0.01) expect(at.y).toBeGreaterThanOrEqual(clear);
+    expect(path[0]).toEqual(from);
+    expect(path.at(-1)!.x).toBeCloseTo(to.x);
+    expect(path.at(-1)!.y).toBeCloseTo(to.y);
+  });
+
+  it("is straight where no words are in the way", () => {
+    const path = along({ x: 600, y: 450 }, { x: 800, y: 500 });
+    expect(path[50]).toEqual({ x: 700, y: 475 });
   });
 });

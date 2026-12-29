@@ -18,6 +18,8 @@ export interface Mass {
   rows: number;
   /** Columns left empty at the far end. */
   spare: number;
+  /** Columns between two groups. */
+  gap: number;
   /** In the order of `counts`, left to right. Empty groups are left out of the drawing. */
   blocks: Block[];
 }
@@ -36,7 +38,7 @@ export function rowCell(k: number, cols: number): [number, number] {
  * The columns of a grid for the words over a mass: each group's track ends where its dots do, and
  * a narrow group lends its words room from the others.
  */
-export function labelTracks({ blocks, spare }: Mass, gap: number): string {
+export function labelTracks({ blocks, spare, gap }: Mass): string {
   return [
     `minmax(0,${spare}fr)`,
     ...blocks
@@ -50,19 +52,24 @@ export function labelTracks({ blocks, spare }: Mass, gap: number): string {
 
 /**
  * Groups of dots standing against the right edge (the line), filled column by column from there,
- * `gap` columns apart, in a box `aspect` times as wide as it is high.
+ * `gap` columns apart, in a box `aspect` times as wide as it is high. With `flush` the columns
+ * that are over go between the groups, so that the mass reaches the far edge too.
  */
 export function mass(
   counts: readonly number[],
   aspect: number,
   gap: number,
   minRows: number,
+  flush = false,
 ): Mass {
   const gaps = gap * Math.max(0, counts.filter((n) => n > 0).length - 1);
   let rows = minRows;
   const used = () => counts.reduce((sum, n) => sum + Math.ceil(n / rows), gaps);
   while (used() > Math.round(aspect * rows)) rows += 1;
   const width = Math.round(aspect * rows);
+  const between = counts.filter((n) => n > 0).length - 1;
+  const spare = width - used();
+  const apart = flush && between > 0 ? gap + spare / between : gap;
 
   let edge = width;
   const blocks: Block[] = [];
@@ -76,9 +83,9 @@ export function mass(
       d += `M${x} ${y}v${here - 1 + 0.01}`;
     }
     blocks.unshift({ n, cols, right, d });
-    if (n > 0) edge -= cols + gap;
+    if (n > 0) edge -= cols + apart;
   }
-  return { width, rows, spare: width - used(), blocks };
+  return { width, rows, spare: flush && between > 0 ? 0 : spare, gap: apart, blocks };
 }
 
 /** `n` dots in rows from the left edge, `cols` to a row. */

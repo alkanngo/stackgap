@@ -15,7 +15,9 @@ export const chips = (page: Page) =>
   page.getByRole("list", { name: "Skills counted as yours" }).locator("li[data-chip] button");
 export const done = (page: Page) => page.getByTestId("done");
 export const delta = (page: Page) => page.getByTestId("delta");
-export const heading = (page: Page) => page.getByRole("heading", { name: /^My skills/ });
+/** The sentence that says whose the skills are. */
+export const note = (page: Page) => page.locator(".skills-note p");
+export const seeAds = (page: Page) => page.getByRole("button", { name: "See which ads" });
 export const search = (page: Page) => page.getByRole("combobox", { name: "Add a skill" });
 export const landed = (page: Page) => expect(dots(page)).toHaveAttribute("data-flight", "landed");
 

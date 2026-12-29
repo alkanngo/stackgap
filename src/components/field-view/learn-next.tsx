@@ -54,18 +54,31 @@ export function LearnNext({
   }, [order]);
   const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - moved.current.at < 600;
 
+  /** The first skill on offer that has ads of its own to show. */
+  const first = steps.flatMap((step) =>
+    step.metric.id === "stack.moved" && step.key !== done ? [step.metric.params.skill] : [],
+  )[0];
+
   return (
     <section data-flow aria-labelledby="learn-next" className="next">
       <div className="next-title">
         <h2 id="learn-next" className="text-sm font-bold">
           {title}
         </h2>
-        <p className="text-xs text-ink-2 sm:text-sm">{hint}</p>
+        <p className={`text-xs text-ink-2 sm:text-sm ${first ? "max-sm:hidden" : ""}`}>{hint}</p>
+        {first && (
+          <button
+            type="button"
+            className="field-see"
+            onClick={(e) => !busy && !tooSoon(e) && onSee(first)}
+          >
+            See which ads
+          </button>
+        )}
       </div>
       <ul aria-label="Skills that move ads over the line" className="next-list">
         {steps.map((step, at) => {
           const taken = step.key === done;
-          const skill = step.metric.id === "stack.moved" ? step.metric.params.skill : null;
           return (
             <li key={step.key} data-slot={at} className="field-row">
               <button
@@ -106,20 +119,6 @@ export function LearnNext({
                   </span>
                 </span>
               </button>
-              {skill !== null && !taken && (
-                <button
-                  type="button"
-                  className="field-see"
-                  onClick={(e) => !busy && !tooSoon(e) && onSee(skill)}
-                >
-                  See{" "}
-                  <span className="max-sm:sr-only">
-                    the{" "}
-                    <Metric id={step.metric.id} params={step.metric.params} value={step.count} />{" "}
-                    {plural(step.count, "ad", "ads")}
-                  </span>
-                </button>
-              )}
             </li>
           );
         })}

@@ -6,7 +6,6 @@ import {
   delta,
   done,
   dots,
-  heading,
   landed,
   open,
   over,
@@ -15,6 +14,8 @@ import {
   promised,
   search,
   startWithMine,
+  note,
+  seeAds,
   steps as rows,
 } from "./field-helpers";
 
@@ -443,29 +444,32 @@ test.describe("the first five seconds", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
     ).toBeVisible();
-    await expect(heading(page)).toHaveText("My skills (an example)");
+    await expect(note(page)).toHaveText("This is an example.");
     await page.getByRole("button", { name: "Start with mine" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
-    await expect(heading(page)).toHaveText("My skills (none yet)");
+    await expect(note(page)).toHaveText("Add the skills you know.");
   });
 });
 
-test("a row adds its skill, and a link of its own lists the ads it would move", async ({
-  page,
-}) => {
+test("a row adds its skill, and one link lists the ads each would move", async ({ page }) => {
   await open(page);
   const promised = await gain(page);
   const chipsBefore = await chips(page).count();
-  await page
-    .locator('.field-row[data-slot="0"]')
-    .getByRole("button", { name: /^See the / })
-    .click();
+  await seeAds(page).click();
   const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
   await expect(dialog.getByRole("link").first()).toBeVisible();
   const more = dialog.getByRole("button", { name: "Show more" });
   while (await more.count()) await more.click();
   await expect(dialog.getByRole("link")).toHaveCount(promised);
+  // the other steps' lists are a tab away, each as long as its step promises
+  const tabs = dialog.getByRole("group", { name: "Skill" }).getByRole("button");
+  await expect(tabs.first()).toHaveAttribute("aria-pressed", "true");
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-pressed", "true");
+  const next = Number(await tabs.nth(1).locator("[data-value]").getAttribute("data-value"));
+  while (await more.count()) await more.click();
+  await expect(dialog.getByRole("link")).toHaveCount(next);
   await page.keyboard.press("Escape");
   await expect(chips(page)).toHaveCount(chipsBefore);
 });
@@ -507,10 +511,7 @@ test("the list behind a row says what each match is now and what the skill makes
   page,
 }) => {
   await open(page);
-  await page
-    .locator('.field-row[data-slot="0"]')
-    .getByRole("button", { name: /^See the / })
-    .click();
+  await seeAds(page).click();
   const links = page.getByRole("dialog", { name: /moves over the line$/ }).getByRole("link");
   await expect(links.first()).toBeVisible();
   const pairs = (await links.allTextContents()).map((text) =>

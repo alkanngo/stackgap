@@ -12,6 +12,7 @@ import {
   over,
   pills,
   startWithMine,
+  seeAds,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -126,7 +127,7 @@ for (const way of ["Back", "Escape", "Close"] as const) {
   test(`${way} closes the list of ads and leaves the history clean`, async ({ page }) => {
     await page.goto("/methods");
     await open(page);
-    const see = row(page, 0).getByRole("button", { name: /^See the / });
+    const see = seeAds(page);
     const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
     // twice: a step left behind by the first time would show in the second
     for (let i = 0; i < 2; i++) {
@@ -187,9 +188,7 @@ test("Back closes the sheet of one dot", async ({ page }) => {
 
 test("an ad opened from a list is one step back from the field", async ({ page }) => {
   await open(page);
-  await row(page, 0)
-    .getByRole("button", { name: /^See the / })
-    .click();
+  await seeAds(page).click();
   await page.getByRole("dialog").getByRole("link").first().click();
   await expect(page).toHaveURL(/\/jobs\//);
   await page.goBack();

@@ -19,6 +19,10 @@ export const MASS_SHAPES = {
 
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
 
+/** The widest step of the pile, in CSS pixels, and how many matches keep it. */
+const PILE_STEP = 24;
+const PILE_FEW = 80;
+
 /** The share of a grid step a dot fills. */
 const DOT = 0.74;
 
@@ -50,10 +54,41 @@ export type FieldLayout = Frame & {
   far: Uint8Array;
   /** The grid step of the mass, in CSS pixels. */
   step: number;
+  /** Below this, right of the line, there are no words: where a flight may cross. */
+  clear: number;
   groups: Group[];
   /** The ads over the line in the order they are piled. */
   pile: number[];
 };
+
+/** Under the words by this much: a dot's radius and a little air. */
+const CLEARANCE = 12;
+
+/**
+ * Where a dot on its way is, `share` of the way from one place to the other. A straight line,
+ * unless that would cross the line of the page among the words beside it: then the dot goes to
+ * where the words end, on the near side of the line, and settles from there.
+ */
+export function flightPoint(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  lineX: number,
+  clear: number,
+  share: number,
+): { x: number; y: number } {
+  const along = (a: typeof from, b: typeof from, t: number) => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+  });
+  const crosses = (from.x - lineX) * (to.x - lineX) < 0;
+  const at = crosses ? along(from, to, (lineX - from.x) / (to.x - from.x)).y : clear;
+  if (at >= clear) return along(from, to, share);
+  const via = { x: lineX, y: clear };
+  const first = Math.hypot(via.x - from.x, via.y - from.y);
+  const second = Math.hypot(to.x - via.x, to.y - via.y);
+  const gone = share * (first + second);
+  return gone < first ? along(from, via, gone / first) : along(via, to, (gone - first) / second);
+}
 
 /** A finger may miss a group by this much. */
 const REACH = 6;
@@ -86,6 +121,7 @@ export function layoutField(
     shape.aspect,
     shape.gap,
     shape.minRows,
+    true,
   );
   // one step for every dot that is not over the line
   const massBox = boxes.find((box) => box.key === "mass");
@@ -128,8 +164,10 @@ export function layoutField(
 
   for (const box of boxes) {
     if (box.key === "over" && heap.length && step > 0) {
-      // twice the dot of the mass, the one difference in size, while the pile has room for it
-      const dots = pile(heap.length, box.width / step, box.height / step, 2);
+      // the one difference in size: large while the matches are few, so that they stand as a pile,
+      // then stepping down evenly as they grow
+      const most = PILE_STEP * Math.sqrt(PILE_FEW / Math.max(PILE_FEW, heap.length));
+      const dots = pile(heap.length, box.width / step, box.height / step, most / step);
       const cell = dots.cell * step;
       const bottom = box.top + box.height;
       heap.forEach((i, k) => {
@@ -153,5 +191,7 @@ export function layoutField(
       group("unscored", rest.unscored, box.left, box.top, box.width, box.height);
     }
   }
-  return { ...frame, x, y, size, far, step, groups, pile: heap };
+  const pileBox = boxes.find((box) => box.key === "over");
+  const clear = pileBox ? pileBox.top + CLEARANCE : 0;
+  return { ...frame, x, y, size, far, step, clear, groups, pile: heap };
 }

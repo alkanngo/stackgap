@@ -1,5 +1,5 @@
 import { buildHitIndex, neighbour, type Direction, type HitIndex } from "./hit";
-import type { FieldLayout } from "./layout";
+import { flightPoint, type FieldLayout } from "./layout";
 import { ZONE } from "./model";
 
 export type FieldColors = {
@@ -286,6 +286,19 @@ export class FieldRenderer {
     return clamp((elapsed - delay) / TRAVEL_MS);
   }
 
+  /** Where the mover `i` is, `share` of its way. */
+  private flown(i: number, share: number) {
+    const move = this.move!;
+    const layout = this.layout!;
+    return flightPoint(
+      { x: move.fromX[i]!, y: move.fromY[i]! },
+      { x: layout.x[i]!, y: layout.y[i]! },
+      layout.lineX,
+      layout.clear,
+      share,
+    );
+  }
+
   private positions(time: number) {
     const move = this.move!;
     const layout = this.layout!;
@@ -293,9 +306,9 @@ export class FieldRenderer {
     const y = layout.y.slice();
     const elapsed = time - move.startedAt;
     move.movers.forEach((i, k) => {
-      const t = ease(this.gone(elapsed, k));
-      x[i] = move.fromX[i]! + (layout.x[i]! - move.fromX[i]!) * t;
-      y[i] = move.fromY[i]! + (layout.y[i]! - move.fromY[i]!) * t;
+      const at = this.flown(i, ease(this.gone(elapsed, k)));
+      x[i] = at.x;
+      y[i] = at.y;
     });
     return { x, y };
   }
@@ -330,8 +343,7 @@ export class FieldRenderer {
       const raw = this.gone(elapsed, k);
       const share = ease(raw);
       if (raw === 1) arrived++;
-      const x = move.fromX[i]! + (layout.x[i]! - move.fromX[i]!) * share;
-      const y = move.fromY[i]! + (layout.y[i]! - move.fromY[i]!) * share;
+      const { x, y } = this.flown(i, share);
       const size = move.fromSize[i]! + (layout.size[i]! - move.fromSize[i]!) * share;
       // at once in the colour of where it is bound
       const kind = this.kind(layout, this.zone, i);

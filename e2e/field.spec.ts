@@ -5,11 +5,11 @@ import {
   count,
   dots,
   groups,
-  heading,
   open,
   over,
   promised,
   search,
+  note,
   steps as rows,
 } from "./field-helpers";
 
@@ -20,7 +20,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   page,
 }) => {
   await open(page);
-  await expect(heading(page)).toHaveText("My skills (an example)");
+  await expect(note(page)).toHaveText("This is an example.");
   const before = await count(page);
   const were = await short(page);
   const gain = await promised(page);
@@ -31,7 +31,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect.poll(() => short(page)).toBe(were - gain);
   await expect(page.getByRole("status").filter({ hasText: /from / })).toBeAttached();
   // the rest of the stack is still the example's
-  await expect(heading(page)).toHaveText(/\(an example, with .+ added\)$/);
+  await expect(note(page)).toHaveText(/an example, with .+ added\.$/);
   // focus stays on the button that was pressed, which says what it did
   await expect(page.locator(".field-row .field-pill").first()).toBeFocused();
 
@@ -64,7 +64,7 @@ test("a searched skill is added and remembered", async ({ page }) => {
   await expect(chips(page)).toHaveCount(total + 1);
   await page.reload();
   await expect(chips(page)).toHaveCount(total + 1);
-  await expect(heading(page)).toHaveText("My skills (an example, with Kubernetes added)");
+  await expect(note(page)).toHaveText("This is an example, with Kubernetes added.");
 });
 
 test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ page }) => {
