@@ -51,9 +51,8 @@ export async function loadMethodsData() {
     sources,
     names: new Map(TAXONOMY.map((s) => [s.slug, s.name])),
     example: example && {
-      ...example,
-      before: await count("job.match", { id: example.ad.id, skills: stack }),
-      after: await count("job.match", { id: example.ad.id, skills: [...stack, example.added] }),
+      ad: example,
+      percent: await count("job.match", { id: example.id, skills: stack }),
     },
     next: next && {
       ...next,
