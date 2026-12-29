@@ -15,22 +15,22 @@ export function FieldTable({ summary }: { summary: FieldSummary }) {
   const groups: Row[] = [
     {
       key: "over",
-      label: "Over the line",
+      label: "Ads you match",
       value: <Metric id="stack.over" params={{ skills }} value={summary.over} />,
     },
     {
       key: "short",
-      label: "Short of the line",
+      label: "Short of the 70% line",
       value: <Metric id="stack.short" params={{ skills }} value={summary.short} />,
     },
     ...summary.rows.map((row) => ({
       key: row.slug,
-      label: `Short, and over the line if you add ${row.name}`,
+      label: `Short, and over the 70% line if you add ${row.name}`,
       value: <Metric id="stack.moved" params={{ skills, skill: row.slug }} value={row.moved} />,
     })),
-    { key: "one", label: "One skill missing", value: derived(summary.rest.one) },
-    { key: "two", label: "Two skills missing", value: derived(summary.rest.two) },
-    { key: "more", label: "Three or more skills missing", value: derived(summary.rest.more) },
+    { key: "one", label: "One more skill needed", value: derived(summary.rest.one) },
+    { key: "two", label: "Two more skills needed", value: derived(summary.rest.two) },
+    { key: "more", label: "Three or more skills needed", value: derived(summary.rest.more) },
     {
       key: "none",
       label: "No score: fewer than 2 skills",
@@ -40,7 +40,7 @@ export function FieldTable({ summary }: { summary: FieldSummary }) {
   ];
   const steps: Row[] = summary.steps.map((value, step) => ({
     key: `s${step}`,
-    label: `${step * 10} to ${formatPercent(step === 9 ? 100 : step * 10 + 9)}${step >= 7 ? ", over the line" : ""}`,
+    label: `${step * 10} to ${formatPercent(step === 9 ? 100 : step * 10 + 9)}${step >= 7 ? ", over the 70% line" : ""}`,
     value: derived(value),
   }));
   const table = (caption: string, first: string, rows: Row[]) => (

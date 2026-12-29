@@ -30,8 +30,6 @@ const faults = (page: Page) =>
     const found: string[] = [];
     for (const chip of chips) {
       const name = chip.textContent!;
-      // a row that scrolls sideways shows each chip when it is brought to it, as focus does
-      chip.scrollIntoView({ block: "nearest", inline: "center" });
       const r = chip.getBoundingClientRect();
       const box = canvas.getBoundingClientRect();
       const scale = canvas.width / box.width;
@@ -112,13 +110,18 @@ for (const [width, height] of [
         const tight = await page.locator(".field-row").evaluateAll((all) =>
           all.flatMap((row) => {
             const box = row.getBoundingClientRect();
-            const words = [...row.querySelectorAll("button > span")].map((span) =>
+            const words = [...row.querySelectorAll("button > span:not(.next-bar)")].map((span) =>
               span.getBoundingClientRect(),
             );
             const air = Math.min(
               ...words.map((w) => w.top - box.top),
               ...words.map((w) => box.bottom - w.bottom),
             );
+            // the bar under the words is no word, and lies under all of them
+            const bar = row.querySelector(".next-bar")?.getBoundingClientRect();
+            if (bar && words.some((w) => w.bottom > bar.top + 1)) {
+              return [`${row.textContent} has words on its bar`];
+            }
             return air < 4 ? [`${row.textContent} has ${air}px`] : [];
           }),
         );

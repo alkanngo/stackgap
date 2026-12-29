@@ -9,6 +9,7 @@ import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
+import type { Tally } from "@/field/renderer";
 import { MASS_SHAPES, massBlocks, type BoxKey, type GroupKey } from "@/field/layout";
 import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
 import { carriers, closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
@@ -41,6 +42,7 @@ import {
 } from "@/simulator";
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet, dockOf, type Dock } from "./ad-sheet";
+import { createTallies, Live } from "./live";
 import { FieldTable } from "./field-table";
 import { LearnNext, type Step } from "./learn-next";
 import { SkillChips } from "./skill-chips";
@@ -99,6 +101,9 @@ function headTracks(counts: readonly number[], shape: (typeof MASS_SHAPES)["phon
     .map((block, k) => (k ? `max(var(--group-min), ${block.width} * ${step})` : "max-content"))
     .join(" var(--group-gap) ");
 }
+
+/** Where the layout counts each group: nearest the line first. */
+const FAR = { one: 0, two: 1, more: 2 };
 
 /** The ads that have just come to be one skill short, and how many are nearer at all. */
 function nearerBy(was: FieldModel, model: FieldModel) {
@@ -200,21 +205,23 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const [dock, setDock] = useState<Dock>();
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
-  /** What the total says, and what it said when the dots set out. */
-  const written = useRef(initial.over);
-  const counted = useRef(initial.over);
+  const [tallies] = useState(createTallies);
 
   const closeList = useSheetHistory(list !== null, () => setList(null));
   const closeAd = useSheetHistory(opened >= 0, () => {
     setOpened(-1);
     setSelected(-1);
   });
-  const open = (ad: number) => {
+  const open = (ad: number, at?: { x: number; y: number }) => {
     if (ad < 0) {
       if (opened >= 0) closeAd();
       return;
     }
-    setDock(window.matchMedia("(min-width: 1024px)").matches ? dockOf(main.current!) : undefined);
+    setDock(
+      at && window.matchMedia("(min-width: 1024px)").matches
+        ? dockOf(main.current!, at)
+        : undefined,
+    );
     setOpened(ad);
     // after it has rendered
     requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
@@ -247,23 +254,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     });
   };
 
-  // the total counts with the dots as they land; written straight into its text, as this happens
-  // on every frame
-  const onProgress = useCallback((to: FieldModel, share: number) => {
-    const node = main.current?.querySelector('.goal [data-metric="stack.over"]')?.firstChild;
-    if (node) {
-      if (share === 0) counted.current = written.current;
-      const goal = to.over.length;
-      // a loss does not count down: the total and what is said about it change together
-      const now =
-        goal < counted.current
-          ? goal
-          : Math.round(counted.current + (goal - counted.current) * share);
-      written.current = now;
-      node.nodeValue = formatCount(now);
-    }
-    if (share === 1) setLandedOn(to);
-  }, []);
+  // the total and the heads move with the dots, one for each that passes the line
+  const onProgress = useCallback(
+    (to: FieldModel, tally: Tally | null) => {
+      if (tally) tallies.set(to, tally);
+      else setLandedOn(to);
+    },
+    [tallies],
+  );
 
   // by how much the total moves, and which ads are new over the line
   const change = useMemo(() => {
@@ -294,7 +292,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <p className={over ? "font-semibold text-over" : "text-ink-3"}>
           {line.percent === null
             ? "No score"
-            : `${formatPercent(line.percent)} match, ${over ? "over" : "short of"} the line`}
+            : `${formatPercent(line.percent)} match, ${over ? "over" : "short of"} the 70% line`}
         </p>
       </>
     );
@@ -309,11 +307,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     return restGroups(model)[key as "one" | "two" | "more" | "unscored"];
   };
   const groupTitle = (key: ListKey) => {
-    if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the line`;
-    if (key === "over") return "Ads over the line";
-    if (key === "one") return "One skill missing";
-    if (key === "two") return "Two skills missing";
-    if (key === "more") return "Three or more skills missing";
+    if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the 70% line`;
+    if (key === "over") return "Ads you match";
+    if (key === "one") return "One more skill needed";
+    if (key === "two") return "Two more skills needed";
+    if (key === "more") return "Three or more skills needed";
     return "Ads without a score";
   };
 
@@ -526,7 +524,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       : [],
   );
   // said when the last dot is in, as the total is
-  const gained = change && !flying;
+  const landed = landedOn === model;
+  const gained = change && !flying && landed;
   /** An add that took nothing over the line. */
   const onlyNearer =
     gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
@@ -534,6 +533,28 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       : null;
   // the newly near stand out for a moment; newcomers over the line stand as their own block
   const marked = onlyNearer ? onlyNearer.oneAway : NONE;
+
+  /** A group's head: how many skills its ads need, and how many ads that is, as the dots stand. */
+  const head = (key: (typeof SHORT_GROUPS)[number][0], label: string, count: number) => (
+    <>
+      <span data-number-source="definition">{label}</span>
+      <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.heads[FAR[key]]!}>
+        {(moving) => (
+          <span className="group-count">
+            {key === "one" ? (
+              <Metric
+                id="stack.reach.one"
+                params={{ skills: view.owned }}
+                value={moving ?? oneAway}
+              />
+            ) : (
+              <span data-number-source="/api/field">{formatCount(moving ?? count)}</span>
+            )}
+          </span>
+        )}
+      </Live>
+    </>
+  );
 
   /** By how many the total moved, and with what: the figure and the words after it. */
   const moved = (by: NonNullable<typeof change>) => ({
@@ -567,8 +588,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           .
         </p>
         <section ref={stack} aria-labelledby="skills-heading" className="skills">
+          {/* on a phone the line under the chips says it, in no height of its own */}
           <h2 id="skills-heading" className="text-sm font-bold max-sm:sr-only">
-            My skills
+            {isExample ? "Example skills" : "My skills"}
           </h2>
           <SkillChips skills={skills} nameOf={nameOf} onRemove={removeSkill} />
           <div className="skills-input">
@@ -598,7 +620,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             <p>
               {isExample ? (
                 <>
-                  This is an example<span className="max-sm:sr-only">{amended}</span>.
+                  <span className="sm:hidden">Example skills</span>
+                  <span className="max-sm:hidden">This is an example{amended}</span>.
                 </>
               ) : skills.length === 0 ? (
                 "Add the skills you know."
@@ -608,9 +631,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </p>
             {isExample && (
               <>
-                <button type="button" className="skills-link" onClick={startWithMine}>
+                <Button variant="solid" className="skills-start" onClick={startWithMine}>
                   Start with mine
-                </button>
+                </Button>
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
@@ -641,7 +664,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             placed={placed}
             marked={marked}
             preview={preview ?? NONE}
-            label={`Field of live job ads. ${formatCount(model.over.length)} over the line, ${formatCount(model.n - model.over.length - initial.unscored)} short of it, ${formatCount(initial.unscored)} without a score.`}
+            label={`Field of live job ads. ${formatCount(model.over.length)} you match, ${formatCount(model.n - model.over.length - initial.unscored)} short of the 70% line, ${formatCount(initial.unscored)} without a score.`}
             selected={selected}
             onSelect={setSelected}
             onOpen={open}
@@ -673,39 +696,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                               className="group-open"
                               onClick={() => openList("one")}
                             >
-                              <span data-number-source="definition">{label}</span>
-                              <span className="group-count">
-                                {key === "one" ? (
-                                  <Metric
-                                    id="stack.reach.one"
-                                    params={{ skills: view.owned }}
-                                    value={oneAway}
-                                  />
-                                ) : (
-                                  <span data-number-source="/api/field">
-                                    {formatCount(counts[at]!)}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="sr-only">, 1 skill missing: list these ads</span>
+                              {head(key, label, counts[at]!)}
+                              <span className="sr-only">, 1 more skill needed: list these ads</span>
                             </button>
                           ) : (
-                            <>
-                              <span data-number-source="definition">{label}</span>
-                              <span className="group-count">
-                                {key === "one" ? (
-                                  <Metric
-                                    id="stack.reach.one"
-                                    params={{ skills: view.owned }}
-                                    value={oneAway}
-                                  />
-                                ) : (
-                                  <span data-number-source="/api/field">
-                                    {formatCount(counts[at]!)}
-                                  </span>
-                                )}
-                              </span>
-                            </>
+                            head(key, label, counts[at]!)
                           )}
                         </li>
                       ))}
@@ -726,14 +721,16 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </div>
             <div data-flow className="goal">
               <p className="line-label">
-                <span data-number-source="definition">{formatPercent(70)}</span> match or more
+                <span data-number-source="definition">{formatPercent(70)}</span> line
               </p>
               <h2 className="sr-only">Ads you match</h2>
               <p
                 className="reach-total"
                 style={{ "--chars": formatCount(shown.over).length } as React.CSSProperties}
               >
-                <Metric id="stack.over" params={params} value={shown.over} />
+                <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
+                  {(n) => <Metric id="stack.over" params={params} value={n ?? shown.over} />}
+                </Live>
               </p>
               <p className="goal-name">{plural(shown.over, "ad you match", "ads you match")}</p>
               <div className="goal-said">
@@ -751,7 +748,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                             {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
                           </span>{" "}
                           {onlyNearer.oneAway.length > 0
-                            ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
+                            ? `${plural(onlyNearer.oneAway.length, "ad now needs", "ads now need")} 1 more skill`
                             : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
                         </span>
                       ) : (
@@ -814,7 +811,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               empty
                 ? ""
                 : steps.some((step) => step.metric.id === "closer")
-                  ? "ads brought 1 skill away"
+                  ? "ads brought to need 1 skill"
                   : "ads it moves over"
             }
             steps={steps}
@@ -833,8 +830,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             </h2>
             <p className="text-xs text-ink-2">
               <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" />{" "}
-              more {plural(shown.unscored, "ad names", "ads name")} fewer than two skills, so{" "}
-              {plural(shown.unscored, "it has", "they have")} no score.
+              more {plural(shown.unscored, "ad names", "ads name")} fewer than two skills
+              {/* one line on a phone */}
+              <span className="max-sm:hidden">
+                , so {plural(shown.unscored, "it has", "they have")}
+              </span>
+              <span className="sm:hidden">:</span> no score.
             </p>
             <Dots group="unscored" />
           </section>
@@ -870,7 +871,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             List all
           </Button>
         ) : (
-          <p className="text-sm text-ink-2">No ad is over the line yet.</p>
+          <p className="text-sm text-ink-2">You match no ad yet.</p>
         )}
         {stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
           <div data-testid="next-steps" className="max-w-2xl pt-4">

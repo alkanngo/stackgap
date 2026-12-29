@@ -25,7 +25,7 @@ test("three groups, the nearest against the line, and the total past it", async 
   await open(page);
   const words = page.locator(".group-label:visible");
   // one row under its heading: how many skills are missing, and how many ads
-  await expect(page.locator(".groups-caption")).toHaveText("Skills missing");
+  await expect(page.locator(".groups-caption")).toHaveText("More skills needed");
   await expect(words).toHaveText([/^3 or more/, /^2[\d,]/, /^1[\d,]/]);
   const boxes = await Promise.all((await words.all()).map((e) => e.boundingBox()));
   const line = (await page.locator("[data-line]").boundingBox())!;
@@ -145,7 +145,7 @@ for (const way of ["Back", "Escape", "Close"] as const) {
     await page.goto("/methods");
     await open(page);
     const see = seeAds(page);
-    const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
+    const dialog = page.getByRole("dialog", { name: /moves over the 70% line$/ });
     // twice: a step left behind by the first time would show in the second
     for (let i = 0; i < 2; i++) {
       await see.click();
@@ -174,7 +174,7 @@ test("a list of ads never reads as closed while its step is still in history", a
     }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
   });
   const see = seeAds(page);
-  const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
+  const dialog = page.getByRole("dialog", { name: /moves over the 70% line$/ });
   for (const way of ["Escape", "Escape twice", "Close twice"]) {
     await see.click();
     await expect(dialog).toBeVisible();
@@ -229,7 +229,7 @@ test("an add that takes nothing over says what did move, and marks those ads", a
   await landed(page);
   const one = (await groups(page)).at(-1)!;
   // from no skills at all, every ad one skill away is new there
-  await expect(done(page)).toHaveText(`${one} ads are now 1 skill away`);
+  await expect(done(page)).toHaveText(`${one} ads now need 1 more skill`);
   await expect(done(page).locator('[data-number-source="difference"]')).toHaveText(String(one));
   await expect(page.locator(".goal")).not.toContainText("+0");
   await expect(page.locator(".next")).not.toContainText("+0");
@@ -244,7 +244,7 @@ test("few skills rank the next steps by what they bring closer, in words", async
   await landed(page);
   await page.mouse.move(5, 5);
   const singles = page
-    .getByRole("list", { name: "Skills that move ads over the line" })
+    .getByRole("list", { name: "Skills that move ads over the 70% line" })
     .locator(".field-pill")
     .filter({ hasNot: page.locator('[data-metric="stack.pair"]') });
   await expect(singles.first()).toContainText(/\d closer$/);

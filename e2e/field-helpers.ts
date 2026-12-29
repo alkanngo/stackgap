@@ -9,7 +9,7 @@ export const pill = (page: Page, slot: number) =>
 export const pills = (page: Page) => page.locator(".field-row .field-pill");
 export const steps = (page: Page) =>
   page
-    .getByRole("list", { name: "Skills that move ads over the line" })
+    .getByRole("list", { name: "Skills that move ads over the 70% line" })
     .getByRole("button", { name: /^Add / });
 export const chips = (page: Page) =>
   page.getByRole("list", { name: "Skills counted as yours" }).locator("li[data-chip] button");

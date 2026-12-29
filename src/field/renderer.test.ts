@@ -127,6 +127,11 @@ describe("a change on the canvas", () => {
     expect(screen.dots).toHaveLength(5);
   });
 
+  it("takes between 1.0 and 1.4 seconds for a crossing", () => {
+    expect(DURATION_MS).toBeGreaterThanOrEqual(1000);
+    expect(DURATION_MS).toBeLessThanOrEqual(1400);
+  });
+
   it("goes through every stage however long a frame takes", () => {
     const screen = canvas();
     const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
@@ -134,12 +139,19 @@ describe("a change on the canvas", () => {
     const places = Array.from({ length: 20 }, (_, k): [number, number, number] => [k * 8, 40, 5]);
     const zone = new Uint8Array(20).fill(ZONE.short);
     field.setLayout(layout(places), zone, false);
-    const shares: number[] = [];
+    const crossed: number[] = [];
     field.setLayout(
-      layout(places.map(([x]) => [x + 100, 200, 8])),
+      layout(places.map(([x]) => [x + 300, 200, 8])),
       new Uint8Array(20).fill(ZONE.over),
       true,
-      { onProgress: (share) => shares.push(share) },
+      {
+        onProgress: (tally) => {
+          // what has not crossed is still counted short of the line
+          expect(tally.total).toBe(tally.crossed);
+          expect(tally.heads[0] + tally.heads[1] + tally.heads[2]).toBe(20 - tally.crossed);
+          crossed.push(tally.crossed);
+        },
+      },
     );
     // half a second between frames, as on a machine that can hardly keep up
     const atRest: number[] = [];
@@ -154,8 +166,8 @@ describe("a change on the canvas", () => {
     // lit where they stand, before the first of them flies
     expect(atRest.slice(0, 3)).toEqual([20, 20, 20]);
     // counted a few at a time
-    expect(new Set(shares).size).toBeGreaterThan(5);
-    expect(shares).toEqual([...shares].sort((a, b) => a - b));
-    expect(shares.at(-1)).toBe(1);
+    expect(new Set(crossed).size).toBeGreaterThan(5);
+    expect(crossed).toEqual([...crossed].sort((a, b) => a - b));
+    expect(crossed.at(-1)).toBe(20);
   });
 });

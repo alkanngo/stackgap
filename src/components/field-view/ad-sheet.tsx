@@ -16,51 +16,43 @@ export const SOURCE_NAMES = {
 
 export const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 
-/** On a wide screen: the column right of the line, as it stood when a dot was chosen. */
+/** On a wide screen: the field short of the line, and the chosen dot, as they stood. */
 export type Dock = {
+  /** Where the dots of the mass are, which is where no words are. */
   left: number;
-  width: number;
-  /** Its own top, where its first words stand. */
   top: number;
-  pileTop: number;
-  /** Where the lowest dot of the pile ends. */
-  pileBottom: number;
-  /** Where the room under the pile ends. */
-  floor: number;
+  bottom: number;
+  /** The line: the card never passes it, so what an added skill brings stays in sight. */
+  line: number;
+  dot: { x: number; y: number };
 };
 
-export function dockOf(main: HTMLElement): Dock {
-  const column = main.querySelector(".goal")!.getBoundingClientRect();
-  const pileTop = main.querySelector('[data-dots="over"]')!.getBoundingClientRect().top;
-  const field = main.querySelector<HTMLElement>('[role="application"]')!;
-  const lowest = Number(field.dataset.pileBottom);
-  return {
-    left: column.left,
-    width: column.width,
-    top: column.top,
-    pileTop,
-    pileBottom: lowest ? field.getBoundingClientRect().top + lowest : pileTop,
-    floor: Math.min(column.bottom, window.innerHeight - 8),
-  };
+export function dockOf(main: HTMLElement, dot: Dock["dot"]): Dock {
+  const mass = main.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
+  const line = main.querySelector("[data-line]")!.getBoundingClientRect().right;
+  return { left: mass.left, top: mass.top, bottom: mass.bottom, line, dot };
 }
 
+/** The widest the card is, and the clear space between it and its dot. */
+const CARD = 440;
+const APART = 14;
+const EDGE = 8;
+
 /**
- * The card cuts through no words. Under the pile if it fits there whole; otherwise over everything
- * the column says above the pile, down to its first dot, so that every line is covered entirely.
+ * Left of the line, beside the dot: to whichever side has more room, over the dots and no words
+ * where the field is high enough for it.
  */
-function place(card: HTMLElement, content: HTMLElement, dock: Dock) {
+function place(card: HTMLElement, content: HTMLElement, { left, top, bottom, line, dot }: Dock) {
+  const end = line - EDGE;
+  const before = Math.min(dot.x - APART, end) - left;
+  const after = end - (dot.x + APART);
+  const width = Math.min(CARD, Math.max(before, after));
+  card.style.width = `${width}px`;
+  card.style.left = `${before >= after ? Math.min(dot.x - APART, end) - width : dot.x + APART}px`;
   const height = content.offsetHeight + 2;
-  if (dock.pileBottom + 8 + height <= dock.floor) {
-    card.style.top = `${dock.pileBottom + 8}px`;
-    card.style.height = "";
-  } else {
-    // from the top of the window once the column's own top has scrolled away
-    const top = Math.max(0, dock.top);
-    const above = dock.pileTop - top;
-    card.style.top = `${above > 120 ? top : 8}px`;
-    card.style.height = above > 120 ? `${above}px` : "";
-  }
-  card.style.maxHeight = `calc(100dvh - ${parseFloat(card.style.top) + 8}px)`;
+  const inField = Math.max(top, Math.min(dot.y - height / 3, bottom - height));
+  card.style.top = `${Math.max(EDGE, Math.min(inField, window.innerHeight - EDGE - height))}px`;
+  card.style.maxHeight = `calc(100dvh - ${parseFloat(card.style.top) + EDGE}px)`;
 }
 
 /** The ad behind one dot, held to the bottom edge so that nothing moves when it opens. */
@@ -74,7 +66,7 @@ export function AdSheet({
   dock,
   ref,
 }: {
-  /** On a wide screen: the column right of the line, where the card stands. */
+  /** On a wide screen: where the card stands. */
   dock?: Dock;
   ref?: React.Ref<HTMLElement>;
   payload: FieldPayload;
@@ -92,7 +84,9 @@ export function AdSheet({
   useLayoutEffect(() => {
     const card = content.current!.parentElement!;
     if (dock) place(card, content.current!, dock);
-    else card.style.top = card.style.height = card.style.maxHeight = "";
+    else {
+      card.style.top = card.style.left = card.style.width = card.style.maxHeight = "";
+    }
   }, [dock, ad]);
   const have = skills.filter((s) => owned.has(s.slug));
   const missing = skills.filter((s) => !owned.has(s.slug)).sort((a, b) => b.weight - a.weight);
@@ -105,7 +99,7 @@ export function AdSheet({
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label="Selected ad"
       data-number-source="ad"
-      style={dock && { left: dock.left, width: dock.width, right: "auto", bottom: "auto" }}
+      style={dock && { right: "auto", bottom: "auto" }}
       className={`fixed inset-x-0 bottom-0 z-30 overflow-y-auto bg-raised shadow-lg ${dock ? "rounded-control border border-ink" : "max-h-[70dvh] border-t border-ink"}`}
     >
       <div ref={content} className={dock ? "px-3" : "shell"}>

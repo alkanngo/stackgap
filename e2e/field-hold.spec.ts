@@ -59,19 +59,19 @@ test("with reduced motion the new steps are there at once", async ({ page }) => 
 test("an example with a skill added is still the example, until kept", async ({ page }) => {
   await open(page);
   const title = note(page);
-  await expect(title).toHaveText("This is an example.");
+  await expect(title).toHaveText("This is an example.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Keep these as mine" })).toBeVisible();
   await pill(page, 0).click();
-  await expect(title).toHaveText(/an example, with .+ added\.$/);
+  await expect(title).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
   await expect(page.getByRole("button", { name: "Start with mine" })).toBeVisible();
   const said = await title.textContent();
   await page.reload();
   await expect(title).toHaveText(said!);
   await page.getByRole("button", { name: "Keep these as mine" }).click();
-  await expect(title).toHaveText("Saved in this browser.");
+  await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Start with mine" })).toHaveCount(0);
   await page.reload();
-  await expect(title).toHaveText("Saved in this browser.");
+  await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(chips(page)).toHaveCount(7);
 });
 

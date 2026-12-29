@@ -14,7 +14,7 @@ import {
   type Mode,
 } from "./layout";
 import { restGroups, ZONE, type FieldModel } from "./model";
-import { FieldRenderer, type FieldColors } from "./renderer";
+import { FieldRenderer, type FieldColors, type Tally } from "./renderer";
 
 const KEYS: Record<string, Direction> = {
   ArrowLeft: "left",
@@ -85,8 +85,8 @@ export type FieldCanvasProps = {
   /** The ad the keyboard or a click is on, or -1. */
   selected: number;
   onSelect: (ad: number) => void;
-  /** A click or Enter on one dot: show that ad. */
-  onOpen: (ad: number) => void;
+  /** A click or Enter on one dot: show that ad. `at` is where the dot is in the window. */
+  onOpen: (ad: number, at?: { x: number; y: number }) => void;
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
   /**
@@ -98,8 +98,8 @@ export type FieldCanvasProps = {
   marked: readonly number[];
   /** The ads a skill under the pointer would move. */
   preview: readonly number[];
-  /** While they are on their way: the share of the crossing ones that have arrived. */
-  onProgress: (model: FieldModel, share: number) => void;
+  /** While dots cross the line, what they add up to; null once all are where they belong. */
+  onProgress: (model: FieldModel, tally: Tally | null) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
   covered: boolean;
   describe: (ad: number) => React.ReactNode;
@@ -166,7 +166,10 @@ export function FieldCanvas({
       const animate =
         (changed || element.dataset.flight === "flying") &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const landed = () => (element.dataset.flight = "landed");
+      const landed = () => {
+        element.dataset.flight = "landed";
+        onProgress(model, null);
+      };
       setOwnLayout(next);
       // for what stands beside the field: where the lowest dot over the line ends
       element.dataset.pileBottom = String(
@@ -179,7 +182,7 @@ export function FieldCanvas({
         .join(" ");
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
-        onProgress: (share) => onProgress(model, share),
+        onProgress: (tally) => onProgress(model, tally),
         // on the first paint the words follow in a task of their own
         onLand: before ? landed : () => (timer = window.setTimeout(landed)),
       });
@@ -246,15 +249,20 @@ export function FieldCanvas({
   }, [ringed, layout]);
   useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
-  // the pointer wins over the keyboard's dot
-  const marked = hover >= 0 ? hover : selected;
-  useEffect(() => renderer.current?.setSelected(marked), [marked, layout]);
+  // the chosen dot keeps its ring while the pointer is elsewhere, which has a mark of its own
+  useEffect(() => renderer.current?.setSelected(selected), [selected, layout]);
+  useEffect(() => renderer.current?.setHover(hover), [hover, layout]);
 
   const at = (e: React.PointerEvent | React.MouseEvent) => {
     const rect = host.current!.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const inWindow = (ad: number) => {
+    const rect = host.current!.getBoundingClientRect();
+    const drawn = renderer.current!.current!;
+    return { x: rect.left + drawn.x[ad]!, y: rect.top + drawn.y[ad]! };
+  };
   const noted = covered ? -1 : hover >= 0 ? hover : focused ? selected : -1;
   const tip = layout && noted >= 0 && layout.size[noted] ? noted : -1;
 
@@ -294,7 +302,7 @@ export function FieldCanvas({
           }
           const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
           onSelect(hit);
-          onOpen(hit);
+          onOpen(hit, hit >= 0 ? inWindow(hit) : undefined);
         }}
         onKeyDown={(e) => {
           const drawn = (i: number) => !!renderer.current?.current?.size[i];
@@ -314,7 +322,7 @@ export function FieldCanvas({
             onSelect(e.key === "Home" ? first : last);
           } else if (e.key === "Enter" && selected >= 0) {
             e.preventDefault();
-            onOpen(selected);
+            onOpen(selected, inWindow(selected));
           } else if (e.key === "Escape") {
             setHover(-1);
             onSelect(-1);

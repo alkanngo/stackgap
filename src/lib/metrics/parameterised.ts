@@ -75,7 +75,7 @@ where a.closed_at is null and k.skill_slug = $1::text`,
   ),
   metric(
     "stack.over",
-    "Ads over the line",
+    "Ads over the 70% line",
     "Scored live ads where the stack covers at least 70% of the weight.",
     z.object({ skills: stack }),
     `${SCORED}
@@ -107,7 +107,7 @@ where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
   ),
   metric(
     "stack.reach.one",
-    "Ads with one skill missing",
+    "Ads that need one more skill",
     "Scored live ads short of the line that some one further skill would take over it.",
     z.object({ skills: stack }),
     `${SCORED}
@@ -455,7 +455,7 @@ where reports.id = $1::text and entry ->> 'id' = $2::text`,
   ),
   metric(
     "report.reach",
-    "Ads by the number of skills missing, in a report",
+    "Ads by the number of further skills needed, in a report",
     "Scored ads that one, two, or three or more further skills would take over the line, taking each ad's heaviest missing skills first, as frozen in the report.",
     z.object({ id, group: z.enum(["one", "two", "more"]) }),
     REPORT("array['named', 'groups', $2::text]"),

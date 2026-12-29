@@ -119,7 +119,7 @@ export default async function MethodsPage() {
             <Entry term="Match">
               The share of an ad&apos;s skill weight that your skills cover.
             </Entry>
-            <Entry term="Over the line" value={<span className="text-over">70%</span>}>
+            <Entry term="70% line" value={<span className="text-over">70%</span>}>
               A match of 70% or more. A vertical rule marks it wherever ads are placed by match.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
