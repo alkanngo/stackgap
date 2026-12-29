@@ -40,7 +40,6 @@ import {
   useAppSelector,
   useUndoRedoShortcuts,
 } from "@/simulator";
-import { groupName } from "@/lib/match";
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet } from "./ad-sheet";
 import { FieldTable } from "./field-table";
@@ -755,9 +754,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       </div>
 
       <section aria-labelledby="best-heading" className="best">
-        <h2 id="best-heading" className="column-head">
-          Best matches
-        </h2>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h2 id="best-heading" className="column-head">
+            Best matches
+          </h2>
+          <p className="text-xs text-ink-3">most of your skills first</p>
+        </div>
         {best.length > 0 && (
           <ul aria-label="Best matches" className="best-list">
             {best.map((ad, slot) => (
@@ -765,19 +767,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 key={ad.id}
                 data-key={ad.id}
                 data-slot={slot}
-                // room above every row for a group's heading, so that a new order shifts nothing
-                className="best-row relative border-b border-hairline pt-4"
+                className="best-row border-b border-hairline"
               >
-                {ad.skills && ad.skills.matched !== best[slot - 1]?.skills?.matched && (
-                  <p
-                    data-group-heading
-                    data-number-source="your skills"
-                    className="absolute top-1 left-0 text-xs leading-none font-bold text-ink-2"
-                  >
-                    {groupName(ad.skills.matched)}
-                  </p>
-                )}
-                <AdLink ad={ad} fresh={ad.fresh} even />
+                <AdLink ad={ad} fresh={ad.fresh} best />
               </li>
             ))}
           </ul>
