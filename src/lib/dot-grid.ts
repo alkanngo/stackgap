@@ -1,32 +1,39 @@
 /**
- * Geometry of a still picture of the field: one dot per ad on one even grid, in the units of an
- * SVG view box, one unit a dot's cell. A path drawn with round caps and `stroke-dasharray="0 1"`
- * puts a dot in every cell a segment covers.
+ * Geometry of the field: one dot per ad. The groups short of the line stand against it, each on its
+ * own even grid, wider the nearer the line. The page measures a box and scales these units to it;
+ * a report draws them as SVG, where a path with round caps and `stroke-dasharray="0 pitch"` puts a
+ * dot in every cell a segment covers.
  */
 
 export interface Block {
   n: number;
-  /** Columns the block is wide. */
   cols: number;
-  /** The column it ends at, counted from the left; nothing for an empty block. */
+  rows: number;
+  /** From one dot to the next, across and down. */
+  pitch: number;
+  /** Where it ends, from the left; nothing for an empty block. */
   right?: number;
   d: string;
 }
 
 export interface Mass {
   width: number;
-  rows: number;
-  /** Columns left empty at the far end. */
+  height: number;
+  /** Width left empty at the far end. */
   spare: number;
-  /** Columns between two groups. */
+  /** Width between two groups. */
   gap: number;
   /** In the order of `counts`, left to right. Empty groups are left out of the drawing. */
   blocks: Block[];
 }
 
-/** The middle of the k-th dot of a block that ends at column `right`: down, then leftwards. */
-export function columnCell(right: number, rows: number, k: number): [number, number] {
-  return [right - Math.floor(k / rows) - 0.5, (k % rows) + 0.5];
+/** The middle of the k-th dot of a block that ends at `right`: down, then leftwards. */
+export function columnCell(
+  right: number,
+  { rows, pitch }: Pick<Block, "rows" | "pitch">,
+  k: number,
+): [number, number] {
+  return [right - (Math.floor(k / rows) + 0.5) * pitch, ((k % rows) + 0.5) * pitch];
 }
 
 /** The middle of the k-th dot of rows of `cols`: rightwards, then down. */
@@ -45,47 +52,50 @@ export function labelTracks({ blocks, spare, gap }: Mass): string {
       .filter((b) => b.n > 0)
       .flatMap((b, k) => [
         ...(k ? [`minmax(0.5rem,${gap}fr)`] : []),
-        `minmax(max-content,${b.cols}fr)`,
+        `minmax(max-content,${b.cols * b.pitch}fr)`,
       ]),
   ].join(" ");
 }
 
 /**
- * Groups of dots standing against the right edge (the line), filled column by column from there,
- * `gap` columns apart, in a box `aspect` times as wide as it is high. With `flush` the columns
- * that are over go between the groups, so that the mass reaches the far edge too.
+ * Groups of dots standing against the right edge (the line), filled column by column from there, in
+ * a box `aspect` times as wide as it is high. `scale` gives each group's pitch against the others:
+ * the box is as few units high as still holds them, and every group fills its height. With `flush`
+ * the width that is over goes between the groups, so that the mass reaches the far edge too.
  */
 export function mass(
   counts: readonly number[],
-  aspect: number,
-  gap: number,
-  minRows: number,
+  { aspect, gap, scale }: { aspect: number; gap: number; scale: readonly number[] },
   flush = false,
 ): Mass {
-  const gaps = gap * Math.max(0, counts.filter((n) => n > 0).length - 1);
-  let rows = minRows;
-  const used = () => counts.reduce((sum, n) => sum + Math.ceil(n / rows), gaps);
-  while (used() > Math.round(aspect * rows)) rows += 1;
-  const width = Math.round(aspect * rows);
-  const between = counts.filter((n) => n > 0).length - 1;
-  const spare = width - used();
-  const apart = flush && between > 0 ? gap + spare / between : gap;
+  const groups = counts.filter((n) => n > 0).length;
+  const gaps = gap * Math.max(0, groups - 1);
+  const shape = (height: number) =>
+    counts.map((n, k) => {
+      const rows = Math.max(1, Math.floor(height / scale[k]!));
+      return { n, rows, pitch: height / rows, cols: Math.ceil(n / rows) };
+    });
+  const used = (height: number) => shape(height).reduce((sum, b) => sum + b.cols * b.pitch, gaps);
+  let height = Math.ceil(Math.max(...scale) * 8);
+  while (used(height) > aspect * height) height += 1;
+  const width = aspect * height;
+  const spare = width - used(height);
+  const apart = flush && groups > 1 ? gap + spare / (groups - 1) : gap;
 
   let edge = width;
   const blocks: Block[] = [];
-  for (const n of [...counts].reverse()) {
-    const cols = Math.ceil(n / rows);
-    const right = n > 0 ? edge : undefined;
+  for (const block of shape(height).reverse()) {
+    const right = block.n > 0 ? edge : undefined;
     let d = "";
-    for (let col = 0; col < cols; col++) {
-      const here = Math.min(rows, n - col * rows);
-      const [x, y] = columnCell(edge, rows, col * rows);
-      d += `M${x} ${y}v${here - 1 + 0.01}`;
+    for (let col = 0; col < block.cols; col++) {
+      const here = Math.min(block.rows, block.n - col * block.rows);
+      const [x, y] = columnCell(edge, block, col * block.rows);
+      d += `M${x} ${y}v${(here - 1) * block.pitch + 0.01}`;
     }
-    blocks.unshift({ n, cols, right, d });
-    if (n > 0) edge -= cols + apart;
+    blocks.unshift({ ...block, right, d });
+    if (block.n > 0) edge -= block.cols * block.pitch + apart;
   }
-  return { width, rows, spare: flush && between > 0 ? 0 : spare, gap: apart, blocks };
+  return { width, height, spare: flush && groups > 1 ? 0 : spare, gap: apart, blocks };
 }
 
 /** `n` dots in rows from the left edge, `cols` to a row. */
@@ -98,13 +108,13 @@ export function rows(n: number, cols: number) {
 }
 
 /**
- * The dots over the line, in a box of `width` by `height` cells of the mass. They are larger than
- * the mass's, as large as their number allows: `cell` is their size in the mass's cells.
+ * The dots over the line, in a box of `width` by `height`. They are larger than any of the mass's,
+ * `largest` apart while there is room, and closer as their number asks.
  */
-export function pile(n: number, width: number, height: number, largest = 1.8) {
+export function pile(n: number, width: number, height: number, largest: number) {
   let cell = largest;
   const fits = () => Math.ceil(n / Math.floor(width / cell)) * cell <= height;
-  while (cell > 0.2 && !fits()) cell -= 0.1;
+  while (cell > largest / 100 && !fits()) cell -= largest / 100;
   const cols = Math.max(1, Math.floor(width / cell));
   const { d, ...box } = rows(n, cols);
   return { d, cell, ...box };

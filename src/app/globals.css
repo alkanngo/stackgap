@@ -16,7 +16,6 @@
   --line: #121517;
   --over: #bd3806; /* text and controls, AA on surface and raised */
   --over-dot: #e2480c;
-  --over-tint: #f0a684; /* in the pile, while newcomers are set apart */
   --dot-faint: #c3c9cd; /* no score: all there, and quiet */
   --dot-short: #7b848b;
   --dot-quiet: #aab1b6;
@@ -35,7 +34,6 @@
     --line: #7d868c; /* a near-white rule glares on the dark surface */
     --over: #ff7e47;
     --over-dot: #ff6a2b;
-    --over-tint: #8c4a30;
     --dot-faint: #3d4348;
     --dot-short: #78828a;
     --dot-quiet: #596168;
@@ -359,19 +357,21 @@
     line-height: 1.25;
     color: var(--ink-2);
   }
-  /* room kept for what the last change did and what the next would: nothing moves when said */
-  .goal-delta,
-  .goal-preview {
+  /* room kept for what the last change did, what the next would, and on a first visit what the
+     line means: one place, so nothing moves and no hole is left over the pile */
+  .goal-said {
+    display: grid;
     flex: none;
+    height: 3rem;
     overflow: hidden;
     font-size: var(--text-xs);
     line-height: 1rem;
   }
-  .goal-delta {
-    height: 2rem;
+  .goal-said > * {
+    grid-area: 1 / 1;
   }
-  .goal-preview {
-    height: 1rem;
+  .goal-intro {
+    color: var(--ink-2);
   }
 
   .next {
@@ -430,6 +430,40 @@
   .next-count {
     white-space: nowrap;
     font-size: var(--text-sm);
+  }
+  @media (min-width: 1024px) {
+    /* the column is wide enough for each of these on one line */
+    .goal-said {
+      height: 1.375rem;
+    }
+  }
+  .next-name::before {
+    content: "+ ";
+    content: "+ " / "";
+  }
+  @media (max-width: 639px) {
+    .next {
+      column-gap: 1rem;
+      row-gap: 0;
+    }
+    .next-title,
+    .field-pill {
+      border-bottom: 1px solid var(--hairline);
+    }
+    .field-pill {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0;
+      padding: 0.25rem 0;
+      border-width: 0 0 1px;
+      border-color: var(--hairline);
+      border-radius: 0;
+      background: transparent;
+    }
+    .next-count {
+      font-size: var(--text-xs);
+    }
   }
   .field-see {
     display: block;
@@ -513,14 +547,10 @@
     .goal-rule {
       font-size: var(--text-xs);
     }
-    .goal-delta {
-      height: 3rem;
-      font-size: var(--text-base);
-      line-height: 1.5rem;
-    }
-    .goal-preview {
-      height: 1.25rem;
+    .goal-said {
+      height: 2.75rem;
       font-size: var(--text-sm);
+      line-height: 1.375rem;
     }
     /* the next steps under the mass, and the line runs on beside them */
     .next {
@@ -656,6 +686,17 @@
     }
     .best-row:nth-child(n + 10) {
       display: none;
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    /* beside the steps there is no room for their names: the title stands over them */
+    .next-title {
+      display: flex;
+      flex-basis: 100%;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 1rem;
     }
   }
   .split {

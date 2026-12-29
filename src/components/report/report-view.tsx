@@ -36,8 +36,6 @@ export function ReportView({ report }: { report: Report }) {
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
           </p>
           <p className="wide mt-3 max-w-3xl text-xl font-extrabold">
-            <Metric {...count("over")} className="text-over" />{" "}
-            {payload.counts.over === 1 ? "ad matches" : "ads match"} these skills.{" "}
             <span className="block">
               {next?.basis === "line" ? (
                 <>

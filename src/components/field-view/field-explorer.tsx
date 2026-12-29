@@ -183,8 +183,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   /** On a wide screen: where the field's left side is, for a list to stand on it. */
   const [panel, setPanel] = useState<{ left: number; width: number }>();
   const sheet = useRef<HTMLElement>(null);
-  /** On a wide screen: the room under the total, where one ad's sheet stands. */
-  const [dock, setDock] = useState<{ left: number; width: number }>();
+  /** On a wide screen: the top of the column past the line, where one ad's card stands. */
+  const [dock, setDock] = useState<{ left: number; width: number; top: number }>();
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   /** What the total says, and what it said when the dots set out. */
@@ -201,11 +201,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       if (opened >= 0) closeAd();
       return;
     }
-    const line = main.current!.querySelector("[data-line]")!.getBoundingClientRect().right;
-    const edge = main.current!.querySelector(".stage")!.getBoundingClientRect().right;
+    const column = main.current!.querySelector(".goal")!.getBoundingClientRect();
     setDock(
       window.matchMedia("(min-width: 1024px)").matches
-        ? { left: line, width: edge - line }
+        ? {
+            left: column.left,
+            width: column.width,
+            // the top of the column, or of the window once that has scrolled away
+            top: Math.max(8, Math.min(column.top, window.innerHeight / 2)),
+          }
         : undefined,
     );
     setOpened(ad);
@@ -599,12 +603,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <div className="on-field">
           <div className="reach">
             <div data-flow data-line className="mass">
-              {Object.entries(MASS_SHAPES).map(([name, { aspect, gap, minRows }]) => (
+              {Object.entries(MASS_SHAPES).map(([name, shape]) => (
                 <ul
                   key={name}
                   className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
                   style={{
-                    gridTemplateColumns: labelTracks(mass(counts, aspect, gap, minRows, true)),
+                    gridTemplateColumns: labelTracks(mass(counts, shape, true)),
                   }}
                 >
                   {SHORT_GROUPS.map(([key, long, brief], at) => ({ key, long, brief, at }))
@@ -657,53 +661,60 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 you cover at least <span data-number-source="definition">{formatPercent(70)}</span>{" "}
                 of what they ask
               </p>
-              <p role="status" className="goal-delta">
-                {onlyNearer ? (
-                  <span data-testid="done">
-                    {onlyNearer.nearer > 0 ? (
-                      <span data-testid="nearer">
-                        <span data-number-source="difference" className="font-bold">
-                          {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
-                        </span>{" "}
-                        {onlyNearer.oneAway.length > 0
-                          ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
-                          : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
-                      </span>
-                    ) : (
-                      `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
-                    )}
-                  </span>
-                ) : (
-                  gained &&
-                  (change.delta === 0 ? (
-                    <span data-testid="done">As many ads match as before</span>
-                  ) : (
+              {/* one place under the total, kept: the pile starts right under it */}
+              <div className="goal-said">
+                <p role="status" className={preview ? "goal-delta invisible" : "goal-delta"}>
+                  {onlyNearer ? (
                     <span data-testid="done">
-                      <span data-testid="delta" className="font-bold text-over">
-                        {change.delta < 0 ? "−" : "+"}
-                        <span data-number-source="difference">
-                          {formatCount(Math.abs(change.delta))}
+                      {onlyNearer.nearer > 0 ? (
+                        <span data-testid="nearer">
+                          <span data-number-source="difference" className="font-bold">
+                            {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
+                          </span>{" "}
+                          {onlyNearer.oneAway.length > 0
+                            ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
+                            : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
                         </span>
-                      </span>{" "}
-                      {change.added.length > 0 && change.removed.length === 0
-                        ? `from ${listFormat.format(change.added.map(nameOf))}`
-                        : change.removed.length === 1 && change.added.length === 0
-                          ? `without ${nameOf(change.removed[0]!)}`
-                          : ""}
+                      ) : (
+                        `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
+                      )}
                     </span>
-                  ))
+                  ) : (
+                    gained &&
+                    (change.delta === 0 ? (
+                      <span data-testid="done">As many ads match as before</span>
+                    ) : (
+                      <span data-testid="done">
+                        <span data-testid="delta" className="font-bold text-over">
+                          {change.delta < 0 ? "−" : "+"}
+                          <span data-number-source="difference">
+                            {formatCount(Math.abs(change.delta))}
+                          </span>
+                        </span>{" "}
+                        {change.added.length > 0 && change.removed.length === 0
+                          ? `from ${listFormat.format(change.added.map(nameOf))}`
+                          : change.removed.length === 1 && change.added.length === 0
+                            ? `without ${nameOf(change.removed[0]!)}`
+                            : ""}
+                      </span>
+                    ))
+                  )}
+                </p>
+                <p data-testid="preview" className="goal-preview">
+                  {preview && model && (
+                    <>
+                      With {nameOf(pointed!.added[0]!)}:{" "}
+                      <span data-number-source="sum" className="font-bold">
+                        {formatCount(model.over.length + preview.length)}
+                      </span>
+                    </>
+                  )}
+                </p>
+                {/* until the first add: what the line means */}
+                {isExample && !canUndo && !canRedo && !preview && (
+                  <p className="goal-intro">Add a skill: dots cross</p>
                 )}
-              </p>
-              <p data-testid="preview" className="goal-preview">
-                {preview && model && (
-                  <>
-                    With {nameOf(pointed!.added[0]!)}:{" "}
-                    <span data-number-source="sum" className="font-bold">
-                      {formatCount(model.over.length + preview.length)}
-                    </span>
-                  </>
-                )}
-              </p>
+              </div>
               <Dots group="over" />
             </div>
           </div>

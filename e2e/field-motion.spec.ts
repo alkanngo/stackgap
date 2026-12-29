@@ -18,6 +18,7 @@ import {
   seeAds,
   steps as rows,
   pills,
+  standOut,
 } from "./field-helpers";
 
 const fresh = (page: Page) =>
@@ -179,7 +180,7 @@ test("the dots light up, cross, are counted, and only then does the mass close u
   const added = await gain(page);
   const frames = await page.evaluate(
     () =>
-      new Promise<{ lit: number; total: number; groups: string; ms: number }[]>((finish) => {
+      new Promise<{ lit: number; total: number; groups: string }[]>((finish) => {
         const field = document.querySelector<HTMLElement>('[role="application"]')!;
         const canvas = field.querySelector("canvas")!;
         const context = canvas.getContext("2d")!;
@@ -187,8 +188,9 @@ test("the dots light up, cross, are counted, and only then does the mass close u
         const mass = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
         const from = canvas.getBoundingClientRect();
         const scale = canvas.width / from.width;
-        const seen: { lit: number; total: number; groups: string; ms: number }[] = [];
-        const started = performance.now();
+        const seen: { lit: number; total: number; groups: string }[] = [];
+        // the page says when it flies and when it has landed: nothing here goes by the clock
+        let flown = false;
         const look = () => {
           const { data } = context.getImageData(
             (mass.left - from.left) * scale,
@@ -204,9 +206,9 @@ test("the dots light up, cross, are counted, and only then does the mass close u
           const groups = [...document.querySelectorAll<HTMLElement>(".group-count")]
             .map((e) => e.textContent)
             .join();
-          const ms = performance.now() - started;
-          seen.push({ lit, total: Number(total.replaceAll(",", "")), groups, ms });
-          if (ms > 1800 && field.dataset.flight === "landed") finish(seen);
+          seen.push({ lit, total: Number(total.replaceAll(",", "")), groups });
+          flown ||= field.dataset.flight === "flying";
+          if (flown && field.dataset.flight === "landed") finish(seen);
           else requestAnimationFrame(look);
         };
         document.querySelector<HTMLButtonElement>(".field-pill")!.click();
@@ -214,8 +216,8 @@ test("the dots light up, cross, are counted, and only then does the mass close u
       }),
   );
   const words = frames[0]!.groups;
-  // lit in the mass while the total still stands
-  expect(frames.some((f) => f.lit > 0 && f.total === before)).toBe(true);
+  // lit in the mass while the total still stands, and before the first has crossed
+  expect(frames.filter((f) => f.lit > 0 && f.total === before).length).toBeGreaterThan(1);
   // counted as they land, never past the sum
   const totals = [...new Set(frames.map((f) => f.total))];
   expect(totals.length).toBeGreaterThan(3);
@@ -228,24 +230,22 @@ test("the dots light up, cross, are counted, and only then does the mass close u
   expect(frames.at(-1)!.lit).toBe(0);
 });
 
-test("the newcomers stay in the full accent, and the sum stays said, until the next action", async ({
+test("newcomers stand out for a moment in the one accent, and the sum stays said", async ({
   page,
 }) => {
   await open(page);
   const before = await count(page);
-  expect((await painted(page)).tint).toBe(0);
   const added = await gain(page);
-  await rows(page).first().click();
+  // larger for a moment, then as the rest
+  const pile = await standOut(rows(page).first(), "over");
+  expect(pile.most.accent).toBeGreaterThan(pile.rest.accent * 1.1);
   await landed(page);
   await expect(pill(page, 0)).toContainText("added");
-  // long after any passing highlight would have gone: the ones that were there are paler
-  await page.waitForTimeout(3000);
-  expect((await painted(page)).tint).toBeGreaterThan(before);
+  expect((await painted(page)).blobs).toBe(before + added);
   await expect(done(page)).toHaveText(new RegExp(`^\\+${added} from `));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await landed(page);
   await expect(over(page)).toHaveAttribute("data-value", String(before));
-  await expect.poll(async () => (await painted(page)).tint).toBe(0);
 });
 
 test("a loss is said together with the total it leaves", async ({ page }) => {
@@ -599,4 +599,71 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await whole();
+});
+
+test("a first visit is told what the line means, until the first add", async ({ page }) => {
+  await open(page);
+  const intro = page.getByText("Add a skill: dots cross");
+  await expect(intro).toBeVisible();
+  await rows(page).first().click();
+  await landed(page);
+  await expect(intro).toHaveCount(0);
+});
+
+test("a next step says that it adds, and how many more ads", async ({ page }) => {
+  await open(page);
+  const first = pill(page, 0);
+  const added = await gain(page);
+  await expect(first).toContainText(`${added} more ads`);
+  const plus = await first
+    .locator(".next-name")
+    .evaluate((e) => getComputedStyle(e, "::before").content);
+  expect(plus).toContain("+ ");
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`the newest chip, the list of skills and the pile's place, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await search(page).fill("kubern");
+    await search(page).press("Enter");
+    await landed(page);
+    // never folded away with the older ones
+    await expect(page.getByRole("button", { name: "Remove Kubernetes" })).toBeVisible();
+    await search(page).click();
+    const list = (await page.getByRole("listbox").boundingBox())!;
+    expect(list.width).toBeGreaterThanOrEqual(280);
+    expect(list.x).toBeGreaterThanOrEqual(0);
+    expect(list.x + list.width).toBeLessThanOrEqual(width);
+    for (const option of await page.getByRole("option").all())
+      expect((await option.boundingBox())!.height).toBeLessThan(48);
+    await page.keyboard.press("Escape");
+    // no hole between the words under the total and the first of the pile
+    const [words, pile] = await Promise.all(
+      [".goal-said", '[data-dots="over"]'].map((s) => page.locator(s).boundingBox()),
+    );
+    expect(pile!.y - (words!.y + words!.height)).toBeLessThan(2);
+  });
+}
+
+test("the card of one dot stands whole in the window at the top of its column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await dots(page).focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  const card = page.getByRole("region", { name: "Selected ad" });
+  const box = (await card.boundingBox())!;
+  const column = (await page.locator(".goal").boundingBox())!;
+  expect(box.x).toBeCloseTo(column.x, 0);
+  expect(box.y).toBeCloseTo(column.y, 0);
+  expect(box.y + box.height).toBeLessThanOrEqual(900);
+  expect(await card.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
 });

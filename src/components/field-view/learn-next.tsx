@@ -117,7 +117,8 @@ export function LearnNext({
         >
           <span className="min-w-0 font-bold wrap-anywhere">
             <span className="sr-only">{taken ? "" : "Add "}</span>
-            {step.name}
+            {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
+            <span className={taken ? undefined : "next-name"}>{step.name}</span>
             {taken && " added"}
           </span>
           <span className="next-count">
@@ -136,10 +137,12 @@ export function LearnNext({
                   // the accent is for what would cross the line only
                   className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
                 >
-                  {step.metric.id !== "skill.ads" && "+"}
                   <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
                 </span>{" "}
-                <span className="text-ink-2 max-sm:sr-only">{plural(step.count, "ad", "ads")}</span>
+                <span className="text-ink-2">
+                  {step.metric.id !== "skill.ads" && "more "}
+                  {plural(step.count, "ad", "ads")}
+                </span>
               </>
             ) : null}
           </span>

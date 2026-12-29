@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
 export const dots = (page: Page) => page.getByRole("application");
@@ -50,7 +50,7 @@ export async function startWithMine(page: Page) {
 
 /**
  * The dots of the pile as they are painted (in the light scheme): how many blobs of the accent its
- * box holds, and how many of its pixels are in the paler tint of those that were there before.
+ * box holds, and how many of its pixels are in that accent.
  */
 export const painted = (page: Page) =>
   page.evaluate(() => {
@@ -67,12 +67,14 @@ export const painted = (page: Page) =>
         Math.round(box.height * scale) + 4,
       );
     const accent = new Uint8Array(width * height);
-    let tint = 0;
+    let area = 0;
     for (let k = 0; k < accent.length; k++) {
-      const [r, g, b, a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
+      const [r, g, , a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
       if (a! < 128) continue;
-      if (r! > 150 && r! - g! > 40) accent[k] = 1;
-      if (r! > 200 && g! > 140 && g! < 200 && b! < 180) tint++;
+      if (r! > 150 && r! - g! > 40) {
+        accent[k] = 1;
+        area++;
+      }
     }
     let blobs = 0;
     for (let k = 0; k < accent.length; k++) {
@@ -90,5 +92,59 @@ export const painted = (page: Page) =>
         }
       }
     }
-    return { blobs, tint };
+    return { blobs, area };
   });
+
+/**
+ * Presses `button` and looks at every frame while the newly moved dots of one box stand out, which
+ * the canvas says with `data-standing`: the most ink and accent that the box held then, what it
+ * holds once they have settled, and the accent it held in any frame.
+ */
+export const standOut = (button: Locator, box: "mass" | "over") =>
+  button.evaluate(
+    (element, box) =>
+      new Promise<{
+        most: { accent: number; ink: number };
+        rest: { accent: number; ink: number };
+        everAccent: number;
+      }>((finish) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('[role="application"] canvas')!;
+        const read = () => {
+          const from = canvas.getBoundingClientRect();
+          const at = document.querySelector(`[data-dots="${box}"]`)!.getBoundingClientRect();
+          const scale = canvas.width / from.width;
+          const { data } = canvas
+            .getContext("2d")!
+            .getImageData(
+              (at.left - from.left) * scale,
+              (at.top - from.top) * scale,
+              at.width * scale,
+              at.height * scale,
+            );
+          let accent = 0;
+          let ink = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3]! < 128) continue;
+            if (data[i]! > 150 && data[i]! - data[i + 1]! > 60) accent++;
+            else if (data[i]! < 80 && data[i + 1]! < 80 && data[i + 2]! < 80) ink++;
+          }
+          return { accent, ink };
+        };
+        const most = { accent: 0, ink: 0 };
+        let everAccent = 0;
+        let stood = false;
+        const look = () => {
+          const seen = read();
+          everAccent += seen.accent;
+          if (canvas.dataset.standing !== undefined) {
+            stood = true;
+            most.accent = Math.max(most.accent, seen.accent);
+            most.ink = Math.max(most.ink, seen.ink);
+          } else if (stood) return finish({ most, rest: seen, everAccent });
+          requestAnimationFrame(look);
+        };
+        (element as HTMLElement).click();
+        requestAnimationFrame(look);
+      }),
+    box,
+  );

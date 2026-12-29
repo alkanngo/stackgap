@@ -14,6 +14,7 @@ import {
   startWithMine,
   seeAds,
   search,
+  standOut,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -218,9 +219,10 @@ test("an ad opened from a list is one step back from the field", async ({ page }
 test("an add that takes nothing over says what did move, and marks those ads", async ({ page }) => {
   await open(page);
   await startWithMine(page);
-  await pills(page)
-    .filter({ hasText: /^Add Python/ })
-    .click();
+  // no accent short of the line: the newly near stay black, larger for a moment
+  const mass = await standOut(pills(page).filter({ hasText: /^Add Python/ }), "mass");
+  expect(mass.everAccent).toBe(0);
+  expect(mass.most.ink).toBeGreaterThan(mass.rest.ink * 1.1);
   await landed(page);
   const one = (await groups(page)).at(-1)!;
   // from no skills at all, every ad one skill away is new there
@@ -228,26 +230,6 @@ test("an add that takes nothing over says what did move, and marks those ads", a
   await expect(done(page).locator('[data-number-source="difference"]')).toHaveText(String(one));
   await expect(page.locator(".goal")).not.toContainText("+0");
   await expect(page.locator(".next")).not.toContainText("+0");
-  // the newcomers are painted in the accent, in their group and not in the pile
-  const lit = await dots(page).evaluate((field) => {
-    const canvas = field.querySelector("canvas")!;
-    const from = canvas.getBoundingClientRect();
-    const box = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
-    const scale = canvas.width / from.width;
-    const { data } = canvas
-      .getContext("2d")!
-      .getImageData(
-        (box.left - from.left) * scale,
-        (box.top - from.top) * scale,
-        box.width * scale,
-        box.height * scale,
-      );
-    let lit = 0;
-    for (let i = 0; i < data.length; i += 4)
-      if (data[i + 3]! > 128 && data[i]! > 150 && data[i]! - data[i + 1]! > 60) lit++;
-    return lit;
-  });
-  expect(lit).toBeGreaterThan(one);
 });
 
 test("few skills rank the next steps by what they bring closer, in words", async ({ page }) => {

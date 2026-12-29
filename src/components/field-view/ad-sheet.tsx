@@ -26,8 +26,8 @@ export function AdSheet({
   dock,
   ref,
 }: {
-  /** On a wide screen: the column right of the line, under the total, where the sheet stands. */
-  dock?: { left: number; width: number };
+  /** On a wide screen: the top of the column right of the line, where the card stands. */
+  dock?: { left: number; width: number; top: number };
   ref?: React.Ref<HTMLElement>;
   payload: FieldPayload;
   model: FieldModel;
@@ -51,8 +51,17 @@ export function AdSheet({
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label="Selected ad"
       data-number-source="ad"
-      style={dock && { left: dock.left, width: dock.width, right: "auto" }}
-      className={`fixed inset-x-0 bottom-0 z-30 overflow-y-auto border-t border-ink bg-raised shadow-lg ${dock ? "max-h-[55dvh] border-x" : "max-h-[70dvh]"}`}
+      style={
+        dock && {
+          left: dock.left,
+          width: dock.width,
+          top: dock.top,
+          right: "auto",
+          bottom: "auto",
+          maxHeight: `calc(100dvh - ${dock.top + 8}px)`,
+        }
+      }
+      className={`fixed inset-x-0 bottom-0 z-30 overflow-y-auto bg-raised shadow-lg ${dock ? "rounded-control border border-ink" : "max-h-[70dvh] border-t border-ink"}`}
     >
       <div className={dock ? "px-3" : "shell"}>
         <div className="mx-auto max-w-2xl pt-3 pb-4">
