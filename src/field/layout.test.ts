@@ -100,14 +100,24 @@ describe.each(screens)("layout at $name", (screen) => {
     }
   });
 
-  it("has one size for every ad short of the line, and twice that over it", () => {
-    const { model, layout } = place(["a"], screen);
+  it("draws the nearer the larger, one size to a group, and the matches largest", () => {
+    const { model, layout } = place(["a", "b", "c"], screen);
     const rest = restGroups(model);
-    const short = [...rest.one, ...rest.two, ...rest.more];
-    expect(new Set(short.map((i) => layout.size[i])).size).toBe(1);
-    for (const i of model.over) {
-      expect(layout.size[i]! / layout.size[short[0]!]!).toBeGreaterThan(1.3);
-    }
+    const sizes = [rest.more, rest.two, rest.one, model.over].map((ads) => {
+      const set = new Set(ads.map((i) => layout.size[i]!));
+      expect(set.size).toBe(1);
+      return [...set][0]!;
+    });
+    const mass = sizes.slice(0, 3);
+    expect(mass).toEqual([...mass].sort((a, b) => a - b));
+    expect(new Set(mass).size).toBe(3);
+    // the matches are larger still, while there is room for them
+    const few = place(["a", "b"], screen);
+    expect(few.model.over.length).toBeGreaterThan(0);
+    const near = restGroups(few.model).one[0]!;
+    expect(few.layout.size[few.model.over[0]!]).toBeGreaterThan(few.layout.size[near]!);
+    // one skill short is unmistakably larger than far off
+    expect(sizes[2]! / sizes[0]!).toBeGreaterThan(1.6);
   });
 
   it("stands the groups against the line, the nearest last", () => {
@@ -116,10 +126,10 @@ describe.each(screens)("layout at $name", (screen) => {
     const edge = (ads: number[]) => Math.max(...ads.map((i) => layout.x[i]!));
     expect(edge(rest.more)).toBeLessThan(edge(rest.two));
     expect(edge(rest.two)).toBeLessThan(edge(rest.one));
-    expect(layout.lineX - edge(rest.one)).toBeLessThan(10 + layout.step + 0.01);
+    expect(layout.lineX - edge(rest.one)).toBeLessThan(10 + 3 * layout.step);
   });
 
-  it("repacks the ads over the line after every change, from the bottom and without a hole", () => {
+  it("repacks the ads over the line after every change, from the top and without a hole", () => {
     let before = layouts[2]!.layout;
     for (const stack of [
       ["a", "b", "c", "d", "e"],
@@ -133,13 +143,13 @@ describe.each(screens)("layout at $name", (screen) => {
       expect(model.over.length).toBeGreaterThan(0);
       const box = measured.find((b) => b.key === "over")!;
       const first = next.pile[0]!;
-      expect(next.y[first]).toBeGreaterThan(box.top + box.height - 3 * next.step);
-      // row under row: each dot is right of the one before, or starts the row above it
+      expect(next.y[first]).toBeLessThan(box.top + 24);
+      // row under row: each dot is right of the one before, or starts the row below it
       for (let k = 1; k < next.pile.length; k++) {
         const [was, is] = [next.pile[k - 1]!, next.pile[k]!];
         if (next.y[is] === next.y[was]) expect(next.x[is]).toBeGreaterThan(next.x[was]!);
         else {
-          expect(next.y[is]).toBeLessThan(next.y[was]!);
+          expect(next.y[is]).toBeGreaterThan(next.y[was]!);
           expect(next.x[is]).toBeCloseTo(next.x[first]!, 2);
         }
       }

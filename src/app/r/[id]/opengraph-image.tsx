@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { notFound } from "next/navigation";
-import { groupsOf } from "@/components/report/picture";
+import { groupsOf, SHAPES } from "@/components/report/picture";
 import { gain, longDate, skillList } from "@/components/report/words";
 import { mass, pile } from "@/lib/dot-grid";
 import { formatCount } from "@/lib/format";
@@ -26,15 +26,14 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { payload } = report;
   const { counts } = payload;
   const groups = groupsOf(report);
+  const { heap, ...shape } = SHAPES[1];
   const layout = mass(
     groups.map((g) => g.n),
-    BOX.width / BOX.height,
-    3,
-    24,
+    { ...shape, aspect: BOX.width / BOX.height },
   );
   const cell = BOX.width / layout.width;
-  const room = Math.floor((size.width - LINE - 48) / cell);
-  const dots = pile(counts.over, room, Math.floor((BOX.height - 40) / cell));
+  const room = (size.width - LINE - 48) / cell;
+  const dots = pile(counts.over, room, (BOX.height - 40) / cell, heap);
   const column = { display: "flex", flexDirection: "column" } as const;
   const dotted = { fill: "none", strokeWidth: 0.74, strokeLinecap: "round" } as const;
   return new ImageResponse(
@@ -61,9 +60,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
       <div style={{ ...column, position: "absolute", left: 48, top: 28, width: LINE - 80 }}>
         <div style={{ fontSize: 26, fontWeight: 700 }}>Stackgap</div>
         <div style={{ fontSize: 40, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>
-          {`${formatCount(counts.over)} ${counts.over === 1 ? "ad matches" : "ads match"} these skills.`}
+          {gain(payload)}
         </div>
-        <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.2 }}>{gain(payload)}</div>
         <div style={{ fontSize: 22, marginTop: 8 }}>{skillList(payload.skills)}</div>
       </div>
       <div style={{ ...column, position: "absolute", left: LINE + 28, top: 48, color: OVER }}>
@@ -76,10 +74,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ fontSize: 20, color: INK }}>70% match or more</div>
       </div>
       {groups.map((g, i) => {
-        const { n, cols } = layout.blocks[i]!;
-        // where the block ends, from the columns that stand between it and the line
-        const nearer = layout.blocks.slice(i + 1).filter((b) => b.n > 0);
-        const right = nearer.reduce((sum, b) => sum + b.cols + 3, 0) * cell;
+        const { n, cols, right: end = 0 } = layout.blocks[i]!;
+        // from where the block ends to the line
+        const right = (layout.width - end) * cell;
         if (n === 0 || cols === 0) return null;
         return (
           <div
@@ -101,11 +98,18 @@ export default async function Image({ params }: { params: Promise<{ id: string }
       <svg
         width={BOX.width}
         height={BOX.height}
-        viewBox={`0 0 ${layout.width} ${layout.rows}`}
+        viewBox={`0 0 ${layout.width} ${layout.height}`}
         style={{ position: "absolute", left: BOX.left, top: BOX.top }}
       >
         {layout.blocks.map((b, i) => (
-          <path key={i} d={b.d} stroke={TONES[i]} strokeDasharray="0 1" {...dotted} />
+          <path
+            key={i}
+            d={b.d}
+            stroke={TONES[i]}
+            {...dotted}
+            strokeWidth={0.74 * b.pitch}
+            strokeDasharray={`0 ${b.pitch}`}
+          />
         ))}
       </svg>
       {counts.over > 0 && (

@@ -11,17 +11,21 @@ export const TABLET_FROM = 640;
 
 export type Mode = "phone" | "tablet" | "wide";
 
-/** The box of the mass, short of the line: how wide for its height, and the grid it starts from. */
+/**
+ * The box of the mass, short of the line: how wide for its height, and how far apart the dots of
+ * the three groups stand against each other, far to near. Nearer is larger.
+ */
 export const MASS_SHAPES = {
-  phone: { aspect: 1.05, gap: 4, minRows: 40 },
-  wide: { aspect: 2.35, gap: 3, minRows: 24 },
+  phone: { aspect: 1, gap: 3, scale: [1, 1.5, 2.3] },
+  wide: { aspect: 2.35, gap: 2, scale: [1, 1.43, 2] },
 } as const;
 
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
 
 /** The widest step of the pile, in CSS pixels, and how many matches keep it. */
-const PILE_STEP = 24;
+const PILE_STEP = { phone: 10, tablet: 18, wide: 24 };
 const PILE_FEW = 80;
+const NEARER = 1.15;
 
 /** The share of a grid step a dot fills. */
 const DOT = 0.74;
@@ -52,7 +56,7 @@ export type FieldLayout = Frame & {
   size: Uint8Array;
   /** How far from the line: 0 one skill short (or over, or without a score), 1 two, 2 more. */
   far: Uint8Array;
-  /** The grid step of the mass, in CSS pixels. */
+  /** The grid step of the farthest group, in CSS pixels. */
   step: number;
   /** Below this, right of the line, there are no words: where a flight may cross. */
   clear: number;
@@ -118,14 +122,12 @@ export function layoutField(
   const short = [rest.more, rest.two, rest.one];
   const grid = mass(
     short.map((ads) => ads.length),
-    shape.aspect,
-    shape.gap,
-    shape.minRows,
+    shape,
     true,
   );
-  // one step for every dot that is not over the line
+  // CSS pixels to one unit of that grid
   const massBox = boxes.find((box) => box.key === "mass");
-  const step = massBox ? Math.min(massBox.width / grid.width, massBox.height / grid.rows) : 0;
+  const step = massBox ? Math.min(massBox.width / grid.width, massBox.height / grid.height) : 0;
 
   const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) =>
     groups.push({
@@ -140,12 +142,12 @@ export function layoutField(
   if (massBox && step > 0) {
     // the grid stands against the line
     const origin = massBox.left + massBox.width - grid.width * step;
-    const dot = dotOf(step);
     grid.blocks.forEach((block, at) => {
       const ads = short[at]!;
       if (block.right === undefined) return;
+      const dot = dotOf(block.pitch * step);
       ads.forEach((i, k) => {
-        const [column, row] = columnCell(block.right!, grid.rows, k);
+        const [column, row] = columnCell(block.right!, block, k);
         x[i] = origin + column * step;
         y[i] = massBox.top + row * step;
         size[i] = dot;
@@ -154,9 +156,9 @@ export function layoutField(
       group(
         (["more", "two", "one"] as const)[at]!,
         ads,
-        origin + (block.right - block.cols) * step,
+        origin + (block.right - block.cols * block.pitch) * step,
         massBox.top,
-        block.cols * step,
+        block.cols * block.pitch * step,
         massBox.height,
       );
     });
@@ -164,17 +166,19 @@ export function layoutField(
 
   for (const box of boxes) {
     if (box.key === "over" && heap.length && step > 0) {
-      // the one difference in size: large while the matches are few, so that they stand as a pile,
-      // then stepping down evenly as they grow
-      const most = PILE_STEP * Math.sqrt(PILE_FEW / Math.max(PILE_FEW, heap.length));
-      const dots = pile(heap.length, box.width / step, box.height / step, most / step);
-      const cell = dots.cell * step;
-      const bottom = box.top + box.height;
+      // the largest dots of all while the matches are few, so that they stand as a pile under the
+      // total, then stepping down evenly as they grow
+      // (and no smaller than the nearest of the mass while there is room: they are the largest)
+      const most = Math.max(
+        PILE_STEP[frame.mode] * Math.sqrt(PILE_FEW / Math.max(PILE_FEW, heap.length)),
+        NEARER * grid.blocks[2]!.pitch * step,
+      );
+      const dots = pile(heap.length, box.width, box.height, most);
       heap.forEach((i, k) => {
         const [column, row] = rowCell(k, dots.width);
-        x[i] = box.left + column * cell;
-        y[i] = bottom - row * cell;
-        size[i] = dotOf(cell);
+        x[i] = box.left + column * dots.cell;
+        y[i] = box.top + row * dots.cell;
+        size[i] = dotOf(dots.cell);
       });
       group("over", model.over, box.left, box.top, box.width, box.height);
     } else if (box.key === "unscored" && rest.unscored.length && step > 0) {

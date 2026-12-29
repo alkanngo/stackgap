@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Skill } from "@/contract";
 import { Metric } from "./metric";
 
@@ -55,6 +55,15 @@ export function SkillCombobox({
     [options, query, owned, also],
   );
   const current = Math.min(active, Math.max(0, found.length - 1));
+  const list = useRef<HTMLUListElement>(null);
+  // the list is wider than a narrow box: it is moved as far left as keeps it in the window
+  useLayoutEffect(() => {
+    const ul = list.current!;
+    if (!open) return;
+    ul.style.left = "0px";
+    const spare = document.documentElement.clientWidth - 8 - ul.getBoundingClientRect().right;
+    ul.style.left = `${Math.min(0, spare)}px`;
+  }, [open, found]);
   const listId = `${id}-list`;
 
   const choose = (slug: string) => {
@@ -106,11 +115,12 @@ export function SkillCombobox({
         className="min-h-12 w-full rounded-control border border-edge bg-raised px-3.5 text-base placeholder:text-ink-3"
       />
       <ul
+        ref={list}
         id={listId}
         role="listbox"
         aria-label={label}
         hidden={!open}
-        className="absolute inset-x-0 top-full z-30 mt-1 max-h-96 overflow-y-auto rounded-control border border-ink bg-raised py-1 shadow-lg"
+        className="absolute left-0 top-full z-30 mt-1 max-h-96 w-max max-w-[calc(100vw-1rem)] min-w-[max(100%,17.5rem)] overflow-y-auto rounded-control border border-ink bg-raised py-1 shadow-lg"
       >
         {found.map((o, i) => (
           <li
@@ -124,7 +134,7 @@ export function SkillCombobox({
             onClick={() => choose(o.slug)}
             className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 text-sm aria-selected:bg-ink aria-selected:text-surface"
           >
-            <span className="font-medium">{o.name}</span>
+            <span className="min-w-0 truncate font-medium">{o.name}</span>
             <span className="narrow shrink-0 opacity-80">
               <Metric id="skill.ads" params={{ skill: o.slug }} value={o.ads} />{" "}
               {o.ads === 1 ? "ad" : "ads"}

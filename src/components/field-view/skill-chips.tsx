@@ -27,8 +27,9 @@ export function SkillChips({
     const fit = () => {
       const chips = [...ul.querySelectorAll<HTMLElement>("li[data-chip]")];
       const more = ul.querySelector<HTMLElement>("li[data-more]")!;
+      // the newest is always in sight: the older ones are folded away from the newest but one
       const show = (n: number) => {
-        chips.forEach((chip, i) => (chip.hidden = i >= n));
+        chips.forEach((chip, i) => (chip.hidden = i >= n - 1 && i < chips.length - 1));
         more.hidden = n === chips.length;
         more.querySelector("data, span")!.textContent = `${chips.length - n}`;
       };

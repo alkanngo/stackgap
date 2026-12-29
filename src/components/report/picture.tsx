@@ -1,6 +1,6 @@
 /**
- * The frozen field, drawn on the server: every scored ad as one dot. Short of the line a single
- * even grid in three groups stands against it; over the line the matching ads pile up, larger.
+ * The frozen field, drawn on the server: every scored ad as one dot. Short of the line three
+ * groups stand against it, the nearer the larger; over the line the matching ads pile up, largest.
  */
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
@@ -47,33 +47,31 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
 
 /** A phone has a tall narrow box for the mass, everything wider a broad one. */
 export const SHAPES = [
-  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 4, minRows: 40 },
-  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 3, minRows: 24 },
+  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 3, scale: [1, 1.5, 2.3], heap: 3.3 },
+  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1.43, 2], heap: 3.2 },
 ] as const;
 
 export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--ink)"] as const;
 
-function Path({ d, stroke }: { d: string; stroke: string }) {
+function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: number }) {
   return (
     <path
       d={d}
       fill="none"
       stroke={stroke}
-      strokeWidth={0.74}
+      strokeWidth={0.74 * pitch}
       strokeLinecap="round"
-      strokeDasharray="0 1"
+      strokeDasharray={`0 ${pitch}`}
     />
   );
 }
 
 /** The mass, with each group's number over it. */
 export function Mass({ groups }: { groups: Group[] }) {
-  return SHAPES.map(({ name, show, aspect, gap, minRows }) => {
+  return SHAPES.map(({ name, show, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
-      aspect,
-      gap,
-      minRows,
+      shape,
     );
     const shown = groups.flatMap((g, i) =>
       g.n > 0 ? [{ ...g, i, cols: layout.blocks[i]!.cols }] : [],
@@ -99,11 +97,16 @@ export function Mass({ groups }: { groups: Group[] }) {
         </ul>
         <svg
           aria-hidden="true"
-          viewBox={`0 0 ${layout.width} ${layout.rows}`}
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
           className="mt-3 block w-full"
         >
           {shown.map((g) => (
-            <Path key={g.key} d={layout.blocks[g.i]!.d} stroke={TONES[g.i]!} />
+            <Path
+              key={g.key}
+              d={layout.blocks[g.i]!.d}
+              pitch={layout.blocks[g.i]!.pitch}
+              stroke={TONES[g.i]!}
+            />
           ))}
         </svg>
       </div>
@@ -111,19 +114,18 @@ export function Mass({ groups }: { groups: Group[] }) {
   });
 }
 
-/** The matching ads, past the line. */
+/** The matching ads, past the line: from just under the total downwards. */
 export function Pile({ n, groups }: { n: number; groups: Group[] }) {
   if (n === 0) return null;
-  return SHAPES.map(({ name, show, aspect, gap, minRows }) => {
+  return SHAPES.map(({ name, show, heap, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
-      aspect,
-      gap,
-      minRows,
+      shape,
     );
     // three tenths of the width against the mass's seven
-    const width = Math.floor((layout.width * 3) / 7);
-    const dots = pile(n, width, layout.rows * 0.7);
+    const width = (layout.width * 3) / 7;
+    const largest = heap * Math.sqrt(80 / Math.max(80, n));
+    const dots = pile(n, width, layout.height, Math.max(largest, 1.15 * layout.blocks[2]!.pitch));
     return (
       <svg
         key={name}

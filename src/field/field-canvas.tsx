@@ -72,7 +72,6 @@ function readColors(): FieldColors {
     more: v("--dot-far"),
     over: v("--over-dot"),
     quiet: v("--dot-faint"),
-    earlier: v("--over-tint"),
     ink: v("--ink"),
     surface: v("--surface"),
   };
@@ -229,7 +228,10 @@ export function FieldCanvas({
     latest.current = { model, placed, onProgress };
     redraw.current(true);
   }, [model, placed, onProgress]);
-  useEffect(() => renderer.current?.setMarked(ringed), [ringed, layout]);
+  useEffect(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    renderer.current?.setMarked(ringed, !still);
+  }, [ringed, layout]);
   useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   // the pointer wins over the keyboard's dot
