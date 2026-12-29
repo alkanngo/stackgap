@@ -44,3 +44,4 @@ Rounds used: 3.
 - 12-29 00:02 Merged the finished front page and the history fix (cause: the dialog closed before history.back() landed; old 20/20 fail, new 300/300). Executor checks: unit 932, e2e 298/298, layout 0. Reviewers 19-21 next.
 - 12-29 00:09 Reviewers 19-21 on a30eaaf: 7.5, 7, 7 (idea 8, interaction 8, consistency 8-8.5, visual/clarity/phone 7). Shared points: empty state mixes totals and gains, month chart stubs, 100% from two skills, slots moving, toolbar, unscored strip. In work: design (/), p-trends (chart), p-jobs (order by evidence).
 - 12-29 00:21 CI red on 8a01239: history test looks for the replaced button (merge crossing); design adapts it. Merged the month chart with bands.
+- 12-29 01:05 Merged steady slots, one toolbar, quiet strip on /. design: first own skill as progress. p-jobs: order by evidence still in work.
