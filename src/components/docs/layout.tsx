@@ -18,29 +18,47 @@ export function DocHeader({
 }: {
   title: string;
   children: React.ReactNode;
-  contents: Contents;
+  /** Left out when the page puts something else first and its contents after that. */
+  contents?: Contents;
 }) {
   return (
     <header className={`pt-8 pb-8 md:pt-12 ${RAIL}`}>
       <h1 className={PAGE_TITLE}>{title}</h1>
       <div className="min-w-0">
         <div className="mt-2 max-w-prose text-base text-ink-2 lg:mt-0">{children}</div>
-        <nav aria-label="On this page" className="mt-3">
-          <ul className="flex flex-wrap gap-x-5">
-            {contents.map((c) => (
-              <li key={c.id}>
-                <a
-                  href={`#${c.id}`}
-                  className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
-                >
-                  {c.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {contents && <ContentsNav contents={contents} />}
       </div>
     </header>
+  );
+}
+
+function ContentsNav({ contents }: { contents: Contents }) {
+  return (
+    <nav aria-label="On this page" className="mt-3">
+      <ul className="flex flex-wrap gap-x-5">
+        {contents.map((c) => (
+          <li key={c.id}>
+            <a
+              href={`#${c.id}`}
+              className="flex min-h-11 min-w-11 items-center text-sm font-medium underline decoration-edge underline-offset-4 hover:decoration-ink"
+            >
+              {c.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** The contents on their own, in the content column. */
+export function DocContents({ contents }: { contents: Contents }) {
+  return (
+    <div className={`pb-4 ${RAIL}`}>
+      <div className="min-w-0 lg:col-start-2">
+        <ContentsNav contents={contents} />
+      </div>
+    </div>
   );
 }
 

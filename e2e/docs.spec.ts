@@ -60,25 +60,20 @@ test("shows addresses on the host the visitor reached", async ({ page, baseURL, 
 
 test("methods explains the rule with a real ad and shows each query", async ({ page }) => {
   await page.goto("/methods");
-  const example = page.getByTestId("worked-example");
-  await expect(example).toContainText("short of the line");
-  await expect(example).toContainText("over the line");
-  // The blocks carry no text for the line to strike through; their names are listed below.
-  await expect(example.locator("figure [data-legend]")).toHaveCount(2);
-  const struck = await example.locator("figure").evaluateAll((figures) =>
-    figures.flatMap((figure) => {
-      const rule = figure.querySelector("div[aria-hidden] > .absolute")!.getBoundingClientRect();
-      return [...figure.querySelectorAll("[data-legend] li")]
-        .filter((li) => li.getBoundingClientRect().right > rule.x)
-        .map((li) => li.textContent);
-    }),
+  const picture = page.getByTestId("match-picture");
+  // the sum is the ad's own: the held weights over all of them is the match beside it
+  const values = (id: string) =>
+    picture
+      .locator(`[data-metric="${id}"]`)
+      .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-value"))));
+  const held = (await values("job.weight")).reduce((a, b) => a + b, 0);
+  const [total] = await values("job.weight.total");
+  const [percent] = await values("job.match");
+  expect(percent).toBe(Math.floor((100 * held) / total!));
+  await expect(picture.locator("[data-sum]")).toContainText(
+    percent! >= 70 ? "a match" : /skills? away/,
   );
-  expect(struck).toEqual([]);
-  const [before, after] = await example
-    .locator('[data-metric="job.match"]')
-    .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-value"))));
-  expect(before).toBeLessThan(70);
-  expect(after).toBeGreaterThanOrEqual(70);
+  await expect(picture.locator("[data-bar] [data-block]").first()).toBeVisible();
 
   const entry = page.locator("details").filter({ hasText: "ads.unscored" });
   await entry.locator("summary").click();

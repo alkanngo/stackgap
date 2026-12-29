@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
-import { namesFew } from "@/lib/match";
+import { FEW_WORDS, namesFew } from "@/lib/match";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -41,7 +41,7 @@ export function AdLink({
       replace={replace}
       data-number-source="ad"
       className={`group flex gap-2 py-1 sm:py-1.5 ${
-        best ? "h-full min-h-14 items-start sm:min-h-12" : "min-h-12 items-baseline"
+        best ? "h-full min-h-16 items-start" : "min-h-12 items-baseline"
       }`}
     >
       <span className="min-w-0 flex-1">
@@ -72,7 +72,10 @@ export function AdLink({
           {formatPercent(reaches)}
         </strong>
       ) : ad.after === undefined ? (
-        <span className="shrink-0 text-right text-sm leading-tight text-ink-2">
+        // One width among the best matches, so that no row's words re-wrap another's title.
+        <span
+          className={`shrink-0 text-right text-sm leading-tight text-ink-2 ${best ? "w-[5.5rem]" : ""}`}
+        >
           {best ? (
             <strong className="block text-base font-bold text-ink">
               {formatPercent(ad.percent!)}
@@ -85,9 +88,16 @@ export function AdLink({
           {ad.skills && (
             // the share weighs required skills more, so the count beside it can seem not to fit
             <span className={`block text-xs text-ink-3 ${best ? "" : "max-sm:sr-only"}`}>
-              {ad.skills.matched} of {ad.skills.asked}
-              {best && " skills"}
-              {namesFew(ad.skills.asked) && " · names few"}
+              {best && namesFew(ad.skills.asked) ? (
+                // over the line with two asked for: both are yours
+                FEW_WORDS
+              ) : (
+                <>
+                  {ad.skills.matched} of {ad.skills.asked}
+                  {best && " skills"}
+                  {namesFew(ad.skills.asked) && ` · ${FEW_WORDS}`}
+                </>
+              )}
             </span>
           )}
         </span>

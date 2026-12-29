@@ -3,7 +3,7 @@
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { type Requirement } from "@/contract";
-import { isOver, namesFew } from "@/lib/match";
+import { FEW_WORDS, isOver, namesFew } from "@/lib/match";
 import {
   selectCanUndo,
   selectSkills,
@@ -112,7 +112,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         </span>
         <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
           {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
-          {namesFew(job.skills.length) && " · names few"}
+          {namesFew(job.skills.length) && ` · ${FEW_WORDS}`}
         </span>
       </span>
     </p>
@@ -206,7 +206,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">
-                      With one more skill you would match it:{" "}
+                      1 skill away from a match:{" "}
                       <span data-number-source="skill names">
                         {single.map((s) => s.name).join(" or ")}
                       </span>

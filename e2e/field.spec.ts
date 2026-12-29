@@ -141,7 +141,7 @@ test.describe("by touch", () => {
     const box = (await label.boundingBox())!;
     // the dots of the group start under its words, which end where they do
     await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
-    const dialog = page.getByRole("dialog", { name: "Ads 2 skills away" });
+    const dialog = page.getByRole("dialog", { name: "2 skills away" });
     await expect(dialog.getByRole("link").first()).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).tap();
     await expect(dialog).toBeHidden();

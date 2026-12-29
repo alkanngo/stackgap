@@ -1,28 +1,26 @@
 import { connection } from "next/server";
 import Link from "next/link";
-import { DataTable } from "@/components/data-table";
 import { Evaluation } from "@/components/docs/evaluation";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
 import {
   Code,
+  DocContents,
   DocHeader,
   DocSection,
   Entry,
   Ledger,
   type Contents,
 } from "@/components/docs/layout";
-import { MatchLine } from "@/components/docs/match-line";
+import { MatchPicture } from "@/components/docs/match-picture";
 import { MetricList } from "@/components/docs/metric-list";
 import { loadMethodsData } from "@/components/docs/methods-data";
 import { readQuality } from "@/components/docs/quality";
 import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay, formatInstant } from "@/components/docs/values";
 import { Metric } from "@/components/metric";
-import { formatPercent } from "@/lib/format";
-import { HALF_WEIGHT, SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
+import { SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
 import { BOARDS } from "@/ingest/boards";
 import { EXTRACTOR_VERSION } from "@/lib/extract";
-import { HALF_WEIGHTS, scoreAd } from "@/lib/match";
 import { TAXONOMY } from "@/lib/skills/taxonomy";
 
 export const metadata = pageMetadata(
@@ -55,12 +53,6 @@ const SOURCE_NOTES = {
   ashby: "The same choice of roles as for Greenhouse.",
 } as const;
 
-const CLASS_NAMES = { required: "Required", unknown: "Not said", preferred: "Preferred" } as const;
-/** The contract counts in halves to stay in integers; the page shows the weights themselves. */
-function Weight({ of }: { of: keyof typeof HALF_WEIGHT }) {
-  return <Fixed source="SPEC.md, match weights">{HALF_WEIGHT[of] / 2}</Fixed>;
-}
-
 const categoryName = (category: string) =>
   category === "ai-ml" ? "AI and machine learning" : category[0]!.toUpperCase() + category.slice(1);
 
@@ -71,13 +63,10 @@ export default async function MethodsPage() {
   const name = (slug: string) => names.get(slug) ?? slug;
   const stackNames = stack.map(name).join(", ");
   const unscoredShare = totals.live ? Math.round((100 * totals.unscored) / totals.live) : 0;
-  const held = new Set(stack);
-  const heldAfter = new Set([...stack, example?.added ?? ""]);
-  const exampleParams = (skills: string[]) => ({ id: example!.ad.id, skills });
 
   return (
     <main data-own-line>
-      <DocHeader title="Methods" contents={CONTENTS}>
+      <DocHeader title="Methods">
         <p>
           What is counted, how a match is computed, where it can be wrong, and the query behind
           every number on this site.
@@ -94,6 +83,17 @@ export default async function MethodsPage() {
         </p>
       </DocHeader>
 
+      <section id="picture" aria-label="The match rule, on one live ad" className="ruled pb-8">
+        {example ? (
+          <MatchPicture {...example} stack={stack} names={names} />
+        ) : (
+          <p className="max-w-prose text-ink-2">
+            No live ad in this database has a score, so there is no match to draw yet.
+          </p>
+        )}
+      </section>
+      <DocContents contents={CONTENTS} />
+
       <DocSection
         id="definitions"
         title="Definitions"
@@ -107,24 +107,9 @@ export default async function MethodsPage() {
               A technology or working method from a fixed list. An ad asks for a skill when its
               title or text names it.
             </Entry>
-            <Entry term="Required" value={<Weight of="required" />}>
-              The ad presents the skill as a requirement. The figure is its weight.
-            </Entry>
-            <Entry term="Not said" value={<Weight of="unknown" />}>
-              The ad names the skill without saying whether it is needed.
-            </Entry>
-            <Entry term="Preferred" value={<Weight of="preferred" />}>
-              The ad presents the skill as a merit.
-            </Entry>
-            <Entry term="Match">
-              The share of an ad&apos;s skill weight that your skills cover.
-            </Entry>
-            <Entry term="70% line" value={<span className="text-over">70%</span>}>
-              A match of 70% or more. A vertical rule marks it wherever ads are placed by match.
-            </Entry>
             <Entry term="Skills away">
-              How many more skills an ad needs to reach 70%, taking its heaviest missing ones first.
-              An ad one skill away is matched by adding one.
+              How many more skills an ad needs to match, taking its heaviest missing ones first. An
+              ad <span data-number-source="definition">1 skill away</span> matches once you add one.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
@@ -137,123 +122,23 @@ export default async function MethodsPage() {
         }
       />
 
-      <DocSection
-        id="match"
-        title="The match rule"
-        ruled
-        wide={
-          example && (
-            <div data-testid="worked-example">
-              <MatchLine
-                skills={example.ad.skills}
-                held={held}
-                names={names}
-                caption={
-                  <>
-                    With <span data-number-source="skill names">{stackNames}</span>: short of the
-                    line.
-                  </>
-                }
-                figure={
-                  <Metric
-                    id="job.match"
-                    params={exampleParams(stack)}
-                    value={example.before}
-                    format={formatPercent}
-                  />
-                }
-              />
-              <MatchLine
-                skills={example.ad.skills}
-                held={heldAfter}
-                names={names}
-                caption={
-                  <>
-                    Add <span data-number-source="skill names">{name(example.added)}</span>: over
-                    the line.
-                  </>
-                }
-                figure={
-                  <Metric
-                    id="job.match"
-                    params={exampleParams([...stack, example.added])}
-                    value={example.after}
-                    format={formatPercent}
-                  />
-                }
-              />
-              <p className="mt-2 text-sm text-ink-3 md:w-[68%]">
-                One live ad:{" "}
-                <Link
-                  href={`/jobs/${encodeURIComponent(example.ad.id)}`}
-                  className="inline-block py-2 text-ink underline underline-offset-4"
-                  data-number-source="ad title and company"
-                >
-                  {example.ad.title}, {example.ad.company}
-                </Link>
-              </p>
-              <div className="md:w-[68%]">
-                <DataTable
-                  caption="The skills in this ad"
-                  rowKey={(s) => s.slug}
-                  rows={example.ad.skills}
-                  columns={[
-                    {
-                      key: "skill",
-                      header: "Skill",
-                      cell: (s) => <span data-number-source="skill name">{name(s.slug)}</span>,
-                    },
-                    { key: "class", header: "In the ad", cell: (s) => CLASS_NAMES[s.requirement] },
-                    {
-                      key: "weight",
-                      header: "Weight",
-                      numeric: true,
-                      cell: (s) => (
-                        <Fixed source="SPEC.md, match weights">
-                          {HALF_WEIGHTS[s.requirement] / 2}
-                        </Fixed>
-                      ),
-                    },
-                    {
-                      key: "yours",
-                      header: "Held",
-                      cell: (s) =>
-                        held.has(s.slug) ? "Yes" : s.slug === example.added ? "Added" : "No",
-                    },
-                  ]}
-                />
-                <p className="mt-3 text-sm text-ink-2">
-                  <Fixed source="weights of the table above">
-                    Held weight is {scoreAd(example.ad.skills, held).have / 2} of{" "}
-                    {scoreAd(example.ad.skills, held).total / 2} before, and{" "}
-                    {scoreAd(example.ad.skills, heldAfter).have / 2} after.
-                  </Fixed>
-                </p>
-              </div>
-            </div>
-          )
-        }
-      >
+      <DocSection id="match" title="The match rule">
         <p>
           Your match is the weight of the skills you have divided by the weight of all the skills in
-          the ad, with the weights above.
+          the ad. The comparison with the line is done in whole numbers (the weights doubled), so an
+          ad exactly on it is a match, with no rounding.
         </p>
         <p>
-          An ad is over the line at 70% or more. The comparison is done in whole numbers (the
-          weights doubled), so an ad that sits exactly on the line counts as over it, with no
-          rounding.
-        </p>
-        <p>
-          The best ads are ordered: over the line first, then by match, then by how many of your
-          skills they name, then newest. So among the full matches five of five stands before two of
-          two. The job list, the best matches on the front page and new reports use this order, and
-          lists show the count behind each figure. An ad that names only two skills is marked
-          &quot;names few&quot;. The order never changes a figure, and a report made earlier keeps
-          the ads it named.
+          The best ads are ordered: matches first, then by match, then by how many of your skills
+          they name, then newest. So among the full matches five of five stands before two of two.
+          The job list, the best matches on the front page and new reports use this order, and lists
+          show the count behind each figure. An ad that names only two skills is marked &quot;names
+          few&quot;. The order never changes a figure, and a report made earlier keeps the ads it
+          named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2
-over   = scored && 10 * have >= 7 * total`}</Code>
+match  = scored && 10 * have >= 7 * total`}</Code>
       </DocSection>
 
       <DocSection
@@ -290,10 +175,9 @@ over   = scored && 10 * have >= 7 * total`}</Code>
         }
       >
         <p>
-          Of the skills you do not have, the one that would move the most scored ads from short of
-          the line to over it. Ties go to the larger total gain in match, then to the name first in
-          the alphabet. If no single skill moves any ad, the one with the largest gain is shown and
-          labelled as that.
+          Of the skills you do not have, the one that would turn the most scored ads into matches.
+          Ties go to the larger total gain in match, then to the name first in the alphabet. If no
+          single skill moves any ad, the one with the largest gain is shown and labelled as that.
         </p>
         {next && (
           <p>

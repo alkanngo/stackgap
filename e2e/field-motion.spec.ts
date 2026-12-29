@@ -99,6 +99,37 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   await expect(fresh(page).first()).toBeVisible();
 });
 
+test("the first skill turns the most asked for into what moves ads, on a phone with no hole", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const matches = page.getByRole("list", { name: "Best matches" });
+  const share = page.getByRole("button", { name: "Share this result" });
+  await expect(share).toBeVisible();
+  await startWithMine(page);
+  await landed(page);
+  await expect(page.getByRole("heading", { name: "Most asked for" })).toBeVisible();
+  for (const gone of [matches, share, page.getByText("You match no ad yet.")]) {
+    await expect(gone).toBeHidden();
+  }
+
+  const taken = (await rows(page).first().locator(".next-name").textContent())!;
+  await rows(page).first().click();
+  await landed(page);
+  await expect(page.getByRole("heading", { name: "Learn next" })).toBeVisible();
+  // by what each moves now: not the slots of before, and none that would bring nothing
+  await expect(rows(page).filter({ hasText: taken })).toHaveCount(0);
+  await expect(rows(page).first()).toContainText(/\d/);
+  await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
+
+  await rows(page).first().click();
+  await landed(page);
+  await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
+  await expect(matches).toBeVisible();
+  await expect(share).toBeVisible();
+});
+
 test("a flight can be interrupted", async ({ page }) => {
   await open(page);
   const before = await count(page);
@@ -872,7 +903,7 @@ test("the chosen dot keeps its ring while the pointer is elsewhere", async ({ pa
   await expect.poll(ring).toBeGreaterThan(bare);
 });
 
-test("a held step with nothing to bring says so", async ({ page }) => {
+test("after the first skill no step without a gain stands beside one with", async ({ page }) => {
   await open(page);
   await startWithMine(page);
   await pills(page)
@@ -882,8 +913,8 @@ test("a held step with nothing to bring says so", async ({ page }) => {
   const figures = await page
     .locator(".field-pill:not([aria-disabled]) .next-count")
     .allInnerTexts();
-  expect(figures.every((text) => text.trim() !== "")).toBe(true);
-  expect(figures).toContain("none on its own");
+  expect(figures.length).toBeGreaterThan(0);
+  for (const text of figures) expect(text).toMatch(/^[1-9][\d,]* (more ads?|closer)$/);
 });
 
 for (const size of ["100%", "200%"]) {
@@ -948,7 +979,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
         const box = (await head.boundingBox())!;
         await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
       } else await head.getByRole("button").click();
-      const dialog = page.getByRole("dialog", { name: "Ads 1 skill away" });
+      const dialog = page.getByRole("dialog", { name: "1 skill away" });
       // most ads first, so the first is the step the row under the field leads with
       const first = dialog.getByRole("region").first();
       await expect(first.getByRole("heading")).toContainText(`${added} ads`);

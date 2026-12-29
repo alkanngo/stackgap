@@ -318,9 +318,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const groupTitle = (key: ListKey) => {
     if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the 70% line`;
     if (key === "over") return "Ads you match";
-    if (key === "one") return "Ads 1 skill away";
-    if (key === "two") return "Ads 2 skills away";
-    if (key === "more") return "Ads 3 or more skills away";
+    if (key === "one") return "1 skill away";
+    if (key === "two") return "2 skills away";
+    if (key === "more") return "3 or more away";
     return "Ads without a score";
   };
 
@@ -419,7 +419,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     const open = row.steps.filter((step) => !row.done.includes(step.key));
     const over = new Map(open.map((s) => [s.key, movedBy(payload!, placed!, s.added).length]));
     const gains = [...over.values()].some((count) => count > 0);
-    return row.steps.map((step) => {
+    const counted = row.steps.map((step): Step => {
       if (row.done.includes(step.key)) return step;
       const [first, second] = step.added;
       if (!gains && !second) {
@@ -433,11 +433,24 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
       };
     });
+    // a step that would bring nothing does not stand while another would bring something: the
+    // best one not in the row takes its slot, so that no other slot moves
+    const offered = (step: Step) => !row.done.includes(step.key);
+    if (!counted.some((step) => offered(step) && step.count > 0)) return counted;
+    const others = listedSteps.filter(
+      (step) => step.count > 0 && !counted.some((shown) => shown.key === step.key),
+    );
+    return counted.flatMap((step) => {
+      if (!offered(step) || step.count > 0) return [step];
+      return others.splice(0, 1);
+    });
   };
   const steps: Step[] = !held ? listedSteps : flying ? held.steps : recount(held);
   const done = held?.done ?? NO_KEYS;
   const take = (step: Step) => {
-    if (model) {
+    // the most asked for are not held: what follows the first skill is another list, by what
+    // each one moves
+    if (model && !empty) {
       setHeld({
         steps,
         done: [...done, step.key],
@@ -830,7 +843,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             }
           />
 
-          <section data-flow aria-labelledby="best-heading" className="result">
+          {/* a phone leaves it out until there is a match to name or to share */}
+          <section
+            data-flow
+            data-none={view.over === 0 || undefined}
+            aria-labelledby="best-heading"
+            className="result"
+          >
             <h2 id="best-heading" className="result-head">
               Best matches
             </h2>

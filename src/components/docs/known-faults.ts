@@ -14,7 +14,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     title: "Many ads get no score",
     detail:
       "An ad that names fewer than two tracked technologies has no score. It stays in the lists, " +
-      "but it counts neither as over the line nor as short of it.",
+      "but it counts neither as over the line nor as below it.",
   },
   {
     id: "duplicates",
