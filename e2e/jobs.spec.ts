@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
@@ -332,25 +333,82 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   await expect(bar.getByText("70%")).toBeVisible();
 });
 
-test("every row has one format and a bar, full when nothing is missing", async ({ page }) => {
+test("every kind of row has one format: a score column, and a bar where there is a score", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/jobs");
-  await ready(page);
-  const full = rows(page)
-    .filter({ has: page.locator('[data-figure] data[data-value="100"]') })
-    .first();
-  await expect(full.locator("[data-figure] > :first-child")).toHaveText("100%");
-  await expect(full.locator("[data-figure]")).toContainText(/(\d+) of \1 skills/);
-  await expect(full.locator("[data-bar]")).toHaveCount(1);
-  await expect(full.locator('[data-bar] [data-block="missing"]')).toHaveCount(0);
-  const at = async (row: Locator) =>
-    (await row.locator("[data-figure] > :first-child").boundingBox())!.x;
-  const x = await at(full);
-  await page.goto("/jobs?sort=newest");
-  await ready(page);
-  const short = rows(page).filter({ hasText: "match, below the 70% line" }).first();
-  await expect(short.locator("[data-bar]")).toHaveCount(1);
-  expect(await at(short)).toBeCloseTo(x, 0);
+  const ads = await liveAds(page.request);
+  const mine = new Set(EXAMPLE_SKILLS);
+  const held = (ad: (typeof ads)[number]) =>
+    ad.skills.filter((skill) => mine.has(skill.split(":")[0]!)).length;
+  // Each kind is looked for among every live ad, so that none depends on what is newest today.
+  const kinds = {
+    "full match": (ad: (typeof ads)[number]) =>
+      ad.skills.length >= 2 && held(ad) === ad.skills.length,
+    "part matched": (ad: (typeof ads)[number]) => held(ad) > 0 && held(ad) < ad.skills.length,
+    "nothing matched": (ad: (typeof ads)[number]) => ad.skills.length >= 2 && held(ad) === 0,
+    "one skill": (ad: (typeof ads)[number]) => ad.skills.length === 1,
+    "no skill": (ad: (typeof ads)[number]) => ad.skills.length === 0,
+  };
+  const columns = new Set<string>();
+  const bars = new Set<string>();
+  for (const [kind, is] of Object.entries(kinds)) {
+    // A title that few ads share, so that its row is on the first page.
+    const ad = ads.find((a) => is(a) && searchable(a.title) && searchHits(ads, a.title) <= 20);
+    expect(ad, `${kind} among ${ads.length}`).toBeDefined();
+    await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad!.title)}`);
+    await ready(page);
+    // Its own row, or the row that holds it among other openings of the same job.
+    const row = rows(page).filter({
+      has: page.locator(`a[href="/jobs/${encodeURIComponent(ad!.id)}"]`),
+    });
+    await expect(row, kind).toHaveCount(1);
+    const figure = row.locator("[data-figure]");
+    await expect(row.getByRole("button", { name: /^Saved?:/ }), kind).toHaveCount(1);
+    columns.add((await figure.boundingBox())!.x.toFixed(0));
+    if (ad!.skills.length < 2) {
+      await expect(figure, kind).toContainText("No score");
+      await expect(row.locator("[data-bar]"), kind).toHaveCount(0);
+      continue;
+    }
+    await expect(figure, kind).toContainText(
+      new RegExp(`${held(ad!)} of ${ad!.skills.length} skills`),
+    );
+    await expect(row.locator('[data-bar] [data-block="missing"]'), kind).toHaveCount(
+      ad!.skills.length - held(ad!),
+    );
+    const bar = (await row.locator("[data-bar]").boundingBox())!;
+    bars.add(`${bar.x.toFixed(0)} ${bar.width.toFixed(0)}`);
+    const percent = (await figure.locator("data").boundingBox())!;
+    // Nothing matched is told by the count alone; every other share stands in big figures.
+    if (held(ad!) === 0) expect(percent.width, kind).toBeLessThan(2);
+    else expect(percent.height, kind).toBeGreaterThan(15);
+    if (kind === "full match") await expect(figure.locator("data")).toHaveText("100%");
+  }
+  // Several openings of one job: the same column, the same bar.
+  const same = new Map<string, typeof ads>();
+  for (const ad of ads) {
+    const key = JSON.stringify([ad.company, ad.title, [...ad.skills].sort()]);
+    same.set(key, [...(same.get(key) ?? []), ad]);
+  }
+  const joined = rows(page).filter({ has: page.getByText(/^\d+ openings:$/) });
+  let found = false;
+  for (const [ad, ...others] of same.values()) {
+    if (!others.length || ad!.skills.length < 2 || !searchable(ad!.title)) continue;
+    if (searchHits(ads, ad!.title) > 20) continue;
+    await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad!.title)}`);
+    await ready(page);
+    // Only openings that are neighbours share a row.
+    found = (await joined.count()) > 0;
+    if (found) break;
+  }
+  expect(found, "a row of several openings").toBe(true);
+  const row = joined.first();
+  columns.add((await row.locator("[data-figure]").boundingBox())!.x.toFixed(0));
+  const bar = (await row.locator("[data-bar]").boundingBox())!;
+  bars.add(`${bar.x.toFixed(0)} ${bar.width.toFixed(0)}`);
+  expect([...columns], "one score column").toHaveLength(1);
+  expect([...bars], "one bar column").toHaveLength(1);
 });
 
 /**
