@@ -711,7 +711,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 }
               />
             </div>
-            <div data-flow className="goal">
+            <div data-flow data-none={none || undefined} className="goal">
               <p className="line-label">
                 <span data-number-source="definition">{formatPercent(70)}</span> line
               </p>

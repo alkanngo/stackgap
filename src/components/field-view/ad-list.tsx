@@ -1,7 +1,6 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
-import { FEW_WORDS, namesFew } from "@/lib/match";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -92,16 +91,7 @@ export function AdLink({
           {ad.skills && (
             // the share weighs required skills more, so the count beside it can seem not to fit
             <span className={`block text-xs text-ink-3 ${best ? "" : "max-sm:sr-only"}`}>
-              {best && namesFew(ad.skills.asked) ? (
-                // over the line with two asked for: both are yours
-                FEW_WORDS
-              ) : (
-                <>
-                  {ad.skills.matched} of {ad.skills.asked}
-                  {best && " skills"}
-                  {namesFew(ad.skills.asked) && ` · ${FEW_WORDS}`}
-                </>
-              )}
+              {ad.skills.matched} of {ad.skills.asked} skills
             </span>
           )}
         </span>
