@@ -50,3 +50,4 @@ Rounds used: 3.
 - 12-29 02:05 CI green on main 768e074 (52426381086). Merged complete months by default (minimums on a switch) and group headings with full bars. Found: WebKit test 'dots light up, cross' fails 6-8 of 30 under load; design finds the cause.
 - 12-29 02:27 Merged best matches led by the skill count. Watch: 'WebKit encountered an internal error' at page.goto twice locally under load (/methods, /trends), never on CI: measure on a quiet machine.
 - 12-29 02:57 Merged the field scaled by nearness. Cause of the flaky crossing test: the wall-clock animation skipped stages on slow machines (visitors too); now capped at 50 ms per frame; before 17/20 failed, after 240/240 passed. Executor e2e 330/330, unit 946.
+- 12-29 03:46 Merged band captions for any font (CI fault on d9a97f6) and the whole dot card (e2e 350/350). Reviewers 25-27 next.
