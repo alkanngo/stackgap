@@ -154,6 +154,42 @@ export type FieldLayout = Frame & {
 /** Under the words by this much: a dot's radius and a little air. */
 const CLEARANCE = 12;
 
+/** How far under its way to the pile a flight beside the line bulges, to be seen from the side. */
+export const BULGE = 70;
+
+/**
+ * Beside a line that stands: level to the line, then an open arc through the free ground under the
+ * pile, and up into its slot from below. Never over the words above the pile (`clear`) or below
+ * it (`floor`).
+ */
+function arc(
+  mass: { x: number; y: number },
+  pile: { x: number; y: number },
+  lineX: number,
+  clear: number,
+  floor: number,
+  share: number,
+) {
+  const via = { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) };
+  const low = Math.min(floor, Math.max(via.y, pile.y + BULGE));
+  const one = { x: lineX + Math.max(2 * BULGE, (pile.x - lineX) * 0.8), y: low };
+  const two = { x: pile.x + BULGE, y: low };
+  const apart = (a: typeof via, b: typeof via) => Math.hypot(b.x - a.x, b.y - a.y);
+  const first = apart(mass, via);
+  // about the length of the curve: between its chord and the way round its handles
+  const second = (apart(via, pile) + apart(via, one) + apart(one, two) + apart(two, pile)) / 2;
+  const gone = share * (first + second);
+  if (gone < first) {
+    const t = gone / first;
+    return { x: mass.x + (via.x - mass.x) * t, y: mass.y + (via.y - mass.y) * t };
+  }
+  const t = (gone - first) / second;
+  const u = 1 - t;
+  const bend = (a: number, b: number, c: number, d: number) =>
+    u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  return { x: bend(via.x, one.x, two.x, pile.x), y: bend(via.y, one.y, two.y, pile.y) };
+}
+
 /**
  * Where a dot on its way is, `share` of the way from one place to the other. One that crosses the
  * line of the page goes level to it from its place in the mass and drops from there into its slot,
@@ -178,17 +214,21 @@ export function flightPoint(
       ? (from.x - lineX) * (to.x - lineX) >= 0
       : (from.y - lineY) * (to.y - lineY) >= 0;
   if (straight) return along(from, to, share);
+  if (lineY === undefined) {
+    const back = from.x > lineX;
+    const [mass, pile] = back ? [to, from] : [from, to];
+    return arc(mass, pile, lineX, clear, floor, back ? 1 - share : share);
+  }
   // where the line lies across, straight up to it beside the words under it, or down from it
-  const mass = (lineY === undefined ? from.x < lineX : from.y > lineY) ? from : to;
-  const via =
-    lineY === undefined
-      ? { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) }
-      : { x: mass.x, y: lineY };
+  const via = { x: (from.y > lineY ? from : to).x, y: lineY };
   const first = Math.hypot(via.x - from.x, via.y - from.y);
   const second = Math.hypot(to.x - via.x, to.y - via.y);
   const gone = share * (first + second);
   return gone < first ? along(from, via, gone / first) : along(via, to, (gone - first) / second);
 }
+
+/** Beside the line, the rows of those about to cross, unless they are many. */
+const GATE_ROWS = 6;
 
 /**
  * Where `count` ads stand before they cross the line, or once they have come back: in the columns
@@ -199,7 +239,12 @@ export function gate(layout: FieldLayout, count: number) {
   const { near, step, mode } = layout;
   const places: { x: number; y: number }[] = [];
   if (!near || count === 0) return { places, dx: 0, dy: 0 };
-  const across = mode === "phone" ? Math.max(1, Math.floor(near.n * GATE_SHARE)) : near.n;
+  // beside the line a low block, at the height the arc leaves from, so that they cross side by
+  // side with the free ground; on a phone rows
+  const high = Math.min(near.n, Math.max(GATE_ROWS, Math.ceil(count / 8)));
+  const low = Math.round((layout.clear + BULGE - near.y) / step);
+  const first = Math.min(near.n - high, Math.max(0, low));
+  const across = mode === "phone" ? Math.max(1, Math.floor(near.n * GATE_SHARE)) : high;
   for (let k = 0; k < count; k++) {
     if (mode === "phone") {
       places.push({
@@ -207,8 +252,8 @@ export function gate(layout: FieldLayout, count: number) {
         y: near.y + (Math.floor(k / across) + 0.5) * step,
       });
     } else {
-      const [x, row] = columnCell(near.x, { rows: near.n, pitch: step }, k);
-      places.push({ x, y: near.y + row });
+      const [x, row] = columnCell(near.x, { rows: high, pitch: step }, k);
+      places.push({ x, y: near.y + first * step + row });
     }
   }
   const gap = Math.ceil(count / across) * step;

@@ -1622,6 +1622,21 @@ li.group-label.report-head {
 .next li.field-row[data-held] .next-name {
   white-space: normal;
 }
+/* beside the line the slot taken and those before it keep their widths; those after it are as
+   wide as what they say, a line for every name */
+@media (min-width: 1024px) {
+  .next li.field-row[data-held]:has(.next-done),
+  .next li.field-row[data-held]:has(~ li .next-done) {
+    flex: 0 0 var(--held);
+  }
+  .next li.field-row[data-held]:has(.next-done) ~ li.field-row[data-held] {
+    flex: var(--grow, 10) 1 auto;
+    min-width: min-content;
+  }
+  .next li.field-row[data-held]:has(.next-done) ~ li.field-row[data-held] .next-name {
+    white-space: nowrap;
+  }
+}
 /* in the row that scrolls the slot taken is as wide as its words, and no narrower than it was */
 @media (max-width: 1023.98px) {
   /* one height for every slot, whatever it says, so that nothing under the row moves */
