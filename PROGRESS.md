@@ -79,3 +79,4 @@ Rounds used: 3.
 - 12-29 20:42 Reviewers 46-48 on 22fcfdd: 7, 7, 7; same first point from all: the crossing drowns in moving dots. Decision: gather (one fade), cross (only crossers fly, orange), close. Ad bar as one bar with evidence as legend; one pair of terms; report composed as the front page. p-trends hunts the WebKit crash (1 in 592).
 - 12-29 22:24 Merged p-trends 29e97ff: WebKit crash per 300 loads: as-is 1, unclosed 2, waited 1; fresh context 0 of 484 (suggestive, not proof). CI limit 75 min.
 - 12-29 23:16 Merged design ae2aeac (gather, cross, close; unscored ads as outlined dots), p-jobs 1a63823 (one ad bar, one pair of terms, report as the front page), docs2 9515bea. Reviewers 49-51 next.
+- 12-29 23:25 Reviewers 49-51 on 6300105: 7, 7, 7 (idea 8). Decision, final structure: matched ads stand in the field across the line as the same dots; no cross-fade; 950 below; phone answer first, best matches before the far group.
