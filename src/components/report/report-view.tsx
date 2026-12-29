@@ -23,12 +23,13 @@ export function ReportView({ report }: { report: Report }) {
     value: payload.counts[name],
   });
   return (
-    <main className="[print-color-adjust:exact]">
+    <main data-own-line className="[print-color-adjust:exact]">
       {/*
        * One picture: the sentence and the mass short of the line, the total and the matching
        * ads past it. On a phone the sentence covers the line, which starts at the figure.
        */}
-      <div className="split grid-rows-[auto_auto_1fr] pb-8 max-lg:pb-0">
+      {/* the page draws its own line: one stroke, beside the tint and on below it */}
+      <div className="split grid-rows-[auto_auto_1fr]">
         <header className="short-side col-start-1 row-start-1 pt-6 pb-8 max-sm:col-span-2 max-sm:bg-surface max-sm:pr-0 md:pt-10">
           <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
@@ -125,11 +126,11 @@ export function ReportView({ report }: { report: Report }) {
       </div>
 
       {/* Side by side where there is room; stacked, they cover the line. */}
-      <div className="split pt-4 max-lg:block max-lg:bg-surface max-lg:pt-10">
-        <div className="short-side max-lg:pr-0">
+      <div className="split max-lg:block max-lg:bg-surface max-lg:pt-10">
+        <div className="short-side max-lg:pr-0 lg:pt-12">
           <Matches report={report} />
         </div>
-        <div className="over-side space-y-2 text-sm text-ink-2 max-lg:mt-8 max-lg:pl-0 lg:pt-12">
+        <div className="report-after over-side space-y-2 text-sm text-ink-2 max-lg:mt-8 max-lg:pl-0 lg:pt-24">
           <p className="max-w-prose">
             These numbers do not change. The ads were read on{" "}
             <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches

@@ -44,7 +44,7 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
 
 /** A phone has a tall narrow box for the mass, everything wider a broad one. */
 export const SHAPES = [
-  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 3, scale: [1, 1, 1], heap: 1.7 },
+  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 7, scale: [1, 1, 1], heap: 1.7 },
   { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
 ] as const;
 
@@ -80,7 +80,11 @@ export function Mass({ groups }: { groups: Group[] }) {
         {!bySkills && <p className="text-xs font-bold text-ink-2">Match</p>}
         <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout) }}>
           {shown.map((g, k) => (
-            <li key={g.key} className="text-right leading-tight" style={{ gridColumn: 2 + 2 * k }}>
+            <li
+              key={g.key}
+              className="group-label text-right leading-tight"
+              style={{ gridColumn: 2 + 2 * k }}
+            >
               <Metric
                 {...g.metric}
                 value={g.n}

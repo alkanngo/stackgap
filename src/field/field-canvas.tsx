@@ -13,7 +13,7 @@ import {
   type GroupKey,
   type Mode,
 } from "./layout";
-import { restGroups, ZONE, type FieldModel } from "./model";
+import { restGroups, type FieldModel } from "./model";
 import { FieldRenderer, type FieldColors, type Tally } from "./renderer";
 
 const KEYS: Record<string, Direction> = {
@@ -94,10 +94,7 @@ export type FieldCanvasProps = {
   onOpen: (ad: number, at?: { x: number; y: number }) => void;
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
-  /**
-   * The model the page is laid out for. While it lags behind `model`, only the dots that cross the
-   * line move: the rest keep their places until the page follows.
-   */
+  /** The model the page is laid out for: when it follows `model`, the boxes are measured again. */
   placed: FieldModel;
   /** The ads that crossed with the latest change, set apart until the next. */
   marked: readonly number[];
@@ -135,7 +132,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, placed, onProgress });
+  const latest = useRef({ model, onProgress });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -147,7 +144,7 @@ export function FieldCanvas({
     let timer = 0;
 
     const draw = (changed: boolean) => {
-      const { model, placed, onProgress } = latest.current;
+      const { model, onProgress } = latest.current;
       const page = measure(stage);
       if (!page) return;
       const signature = JSON.stringify(page);
@@ -155,19 +152,6 @@ export function FieldCanvas({
       drawn = signature;
       const before = field.current;
       const next = layoutField(model, page.frame, page.boxes, before);
-      const held = model !== placed && before && before.x.length === model.n;
-      if (held) {
-        for (let i = 0; i < model.n; i++) {
-          // a dot that stays short of the line waits for the page to follow
-          if (!before.size[i] || model.zone[i] === ZONE.over || placed.zone[i] === ZONE.over) {
-            continue;
-          }
-          next.x[i] = before.x[i]!;
-          next.y[i] = before.y[i]!;
-          next.size[i] = before.size[i]!;
-          next.far[i] = before.far[i]!;
-        }
-      }
       const animate =
         (changed || element.dataset.flight === "flying") &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -245,7 +229,7 @@ export function FieldCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    latest.current = { model, placed, onProgress };
+    latest.current = { model, onProgress };
     redraw.current(true);
   }, [model, placed, onProgress]);
   useEffect(() => {

@@ -72,12 +72,11 @@ test("the groups, the total and the ads without a score are all the live ads", a
 test("a first skill that brings little is shown beside pairs that bring more", async ({ page }) => {
   await open(page);
   await startWithMine(page);
-  await pills(page)
+  await page
+    .locator(".starter-skill")
     .filter({ hasText: /^Add Python/ })
     .click();
   await landed(page);
-  // leaving the row lets the next ranking in
-  await page.mouse.move(5, 5);
   await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(0);
   const singles = page.locator('.field-row [data-metric="stack.moved"]');
   const best = (await singles.count())
@@ -99,18 +98,18 @@ test("a first skill that brings little is shown beside pairs that bring more", a
 });
 
 test("starting with one's own is no loss, and every first step leads on", async ({ page }) => {
+  // ten skills are each added and removed: what is offered then is asked here, not how dots move
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await startWithMine(page);
   await expect(done(page)).toHaveCount(0);
   await expect(delta(page)).toHaveCount(0);
-  const starters = page.locator('.field-row .field-pill:has([data-metric="skill.ads"])');
-  await expect(starters).toHaveCount(5);
+  const starters = page.getByRole("list", { name: "Most asked for" }).getByRole("button");
+  await expect(starters).toHaveCount(10);
 
   // whichever of them is picked first, there is a next choice
-  const names = await starters.locator(":scope > span:first-child").allTextContents();
+  const names = await starters.locator("span:first-child:not(.sr-only)").allTextContents();
   for (const name of names.map((n) => n.replace("Add ", ""))) {
-    // the steps have only just come back: a tap is taken once they have been there a moment
-    await page.waitForTimeout(600);
     await starters.filter({ hasText: name }).first().click();
     await landed(page);
     await expect(
@@ -226,7 +225,10 @@ test("an add that takes nothing over says what did move, and marks those ads", a
   await open(page);
   await startWithMine(page);
   // no accent short of the line: the newly near stay black, larger for a moment
-  const mass = await standOut(pills(page).filter({ hasText: /^Add Python/ }), "mass");
+  const mass = await standOut(
+    page.locator(".starter-skill").filter({ hasText: /^Add Python/ }),
+    "mass",
+  );
   expect(mass.everAccent).toBe(0);
   expect(mass.most.ink).toBeGreaterThan(mass.rest.ink * 1.1);
   await landed(page);

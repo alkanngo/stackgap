@@ -19,6 +19,15 @@ export const delta = (page: Page) => page.getByTestId("delta");
 export const note = (page: Page) => page.locator(".tools-note");
 export const seeAds = (page: Page) => page.getByRole("button", { name: "See which ads" });
 export const search = (page: Page) => page.getByRole("combobox", { name: "Add a skill" });
+/** The box to type a skill in: on a phone, behind the chip that opens it. */
+export async function adding(page: Page) {
+  const open = page.getByRole("button", { name: "Add a skill", exact: true });
+  if (await open.isVisible()) await open.click();
+  return search(page);
+}
+/** The buttons of the empty state. */
+export const asked = (page: Page) =>
+  page.getByRole("list", { name: "Most asked for" }).getByRole("button");
 export const landed = (page: Page) => expect(dots(page)).toHaveAttribute("data-flight", "landed");
 
 /** The page with its dots drawn and the saved skills read. */
@@ -43,7 +52,7 @@ export const groups = (page: Page) =>
     .then((all) => all.map((text) => Number(text.replaceAll(",", ""))));
 
 export async function startWithMine(page: Page) {
-  await page.getByRole("button", { name: "Use mine" }).click();
+  await page.getByRole("button", { name: "Enter my skills" }).click();
   await expect(chips(page)).toHaveCount(0);
   await landed(page);
 }

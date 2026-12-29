@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
@@ -22,33 +22,26 @@ export type Step = {
 };
 
 /**
- * The row of next steps. A pressed button keeps its place, saying what it did, until the next
- * action; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
+ * The row of next steps. A pressed button keeps its place, saying what it did and offering to
+ * undo it; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
  */
 export function LearnNext({
   title,
-  hint,
   steps,
   done,
-  held,
-  settled,
-  onRelease,
+  onUndo,
   busy,
   onTake,
   onSee,
   onPoint,
   tools,
 }: {
+  /** Empty where there is nothing to offer and only the tools stand. */
   title: string;
-  hint: string;
   steps: readonly Step[];
-  /** The keys of the steps taken, which say so in their slots. */
+  /** The key of the step taken, which says so in its slot. */
   done: readonly string[];
-  /** True while the row is kept as it was, with what was taken still in its slot. */
-  held: boolean;
-  /** True once the dots of the last change have landed. */
-  settled: boolean;
-  onRelease: () => void;
+  onUndo: () => void;
   /** True while dots are on their way. */
   busy: boolean;
   onTake: (step: Step) => void;
@@ -57,6 +50,14 @@ export function LearnNext({
   /** What undoes and redoes, at the far end of the heading's line. */
   tools: React.ReactNode;
 }) {
+  /** The way back from the step taken: the focus goes there from the step that was pressed. */
+  const undo = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (!pressed.current || !undo.current) return;
+    pressed.current = false;
+    undo.current.focus({ preventScroll: true });
+  });
   /** Where the last click was: a pointer that has not moved since is not asking anything. */
   const clicked = useRef<{ x: number; y: number } | null>(null);
   /** Rows that have just changed places would take a tap meant for another skill. */
@@ -66,26 +67,6 @@ export function LearnNext({
     if (moved.current.order === order) return;
     moved.current = { order, at: moved.current.order ? performance.now() : -Infinity };
   }, [order]);
-  const section = useRef<HTMLElement>(null);
-  /** True while a mouse is over the steps. */
-  const pointed = useRef(false);
-  // ranked anew once the dots are in, unless the pointer or the keyboard is still on the list
-  useEffect(() => {
-    if (!held || !settled || pointed.current) return;
-    if (section.current!.querySelector("ul :focus-visible")) return;
-    onRelease();
-  }, [held, settled, onRelease]);
-  // a press or the focus anywhere else is the next action
-  useEffect(() => {
-    if (!held) return;
-    const elsewhere = (e: Event) => !section.current!.contains(e.target as Node) && onRelease();
-    document.addEventListener("pointerdown", elsewhere);
-    document.addEventListener("focusin", elsewhere);
-    return () => {
-      document.removeEventListener("pointerdown", elsewhere);
-      document.removeEventListener("focusin", elsewhere);
-    };
-  }, [held, onRelease]);
   const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - moved.current.at < 600;
 
   /** The first skill on offer that has ads of its own to show. */
@@ -119,95 +100,117 @@ export function LearnNext({
         data-long={step.name.length > 18 || undefined}
         style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
       >
-        <button
-          type="button"
-          className={taken ? "field-pill next-done" : "field-pill"}
-          aria-disabled={busy || taken ? true : undefined}
-          onClick={(e) => {
-            clicked.current = { x: e.clientX, y: e.clientY };
-            onPoint(null);
-            if (!busy && !taken && !tooSoon(e)) onTake(step);
-          }}
-          onPointerMove={(e) => {
-            const last = clicked.current;
-            if (e.pointerType !== "mouse") return;
-            if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
-            clicked.current = null;
-            onPoint(step);
-          }}
-          onPointerLeave={() => onPoint(null)}
-          onFocus={(e) => e.currentTarget.matches(":focus-visible") && onPoint(step)}
-          onBlur={() => onPoint(null)}
-        >
-          <span className="min-w-0 font-bold wrap-anywhere">
-            <span className="sr-only">{taken ? "" : "Add "}</span>
-            {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
-            <span className={taken ? "next-taken" : "next-name"}>{step.name}</span>
-            {/* said, where the eye has the check mark */}
-            {taken && <span className="sr-only"> added</span>}
-          </span>
-          <span className="next-count">
-            {step.metric.id === "closer" ? (
-              step.count > 0 ? (
-                <>
-                  <span data-number-source="difference" className="font-bold">
-                    {formatCount(step.count)}
-                  </span>{" "}
-                  <span className="text-ink-2">closer</span>
-                </>
-              ) : taken ? null : (
-                <span className="text-ink-3">none on its own</span>
-              )
-            ) : step.count > 0 ? (
-              <>
-                <span
-                  // the accent is for what would cross the line only
-                  className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
-                >
-                  <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
-                </span>{" "}
-                <span className="text-ink-2">
-                  {step.metric.id !== "skill.ads" && "more "}
-                  {plural(step.count, "ad", "ads")}
-                </span>
-              </>
-            ) : taken ? null : (
-              <span className="text-ink-3">none on its own</span>
-            )}
-          </span>
-          {gain(step) > 0 && (
-            <span
-              aria-hidden="true"
-              className="next-bar"
-              // one length for the largest gain in every box, however wide, so that bars compare
-              style={{ width: `${(6 * gain(step)) / most}rem` }}
-            />
-          )}
-        </button>
+        {taken ? (
+          // nothing here adds anything: what was under the finger can only be taken back
+          <div className="field-pill next-done">
+            <span className="min-w-0 font-bold wrap-anywhere">
+              <span className="next-taken">{step.name}</span>
+            </span>{" "}
+            <span className="next-done-line">
+              <span>added</span>{" "}
+              <button
+                ref={undo}
+                type="button"
+                className="next-undo"
+                aria-label={`Undo adding ${step.name}`}
+                onClick={(e) => !tooSoon(e) && onUndo()}
+              >
+                Undo
+              </button>
+            </span>
+          </div>
+        ) : (
+          offer(step, at)
+        )}
       </li>
     );
   };
 
-  return (
-    <section
-      ref={section}
-      data-flow
-      aria-labelledby="learn-next"
-      className="next"
-      // a finger leaves as it lifts, so only a mouse's comings and goings mean anything
-      onPointerEnter={(e) => e.pointerType === "mouse" && (pointed.current = true)}
-      onPointerLeave={(e) => {
-        if (e.pointerType !== "mouse") return;
-        pointed.current = false;
-        if (held) onRelease();
+  const offer = (step: Step, at: number) => (
+    <button
+      type="button"
+      className="field-pill"
+      aria-disabled={busy ? true : undefined}
+      onClick={(e) => {
+        clicked.current = { x: e.clientX, y: e.clientY };
+        onPoint(null);
+        if (busy || tooSoon(e)) return;
+        pressed.current = true;
+        onTake(step);
       }}
+      onPointerMove={(e) => {
+        const last = clicked.current;
+        if (e.pointerType !== "mouse") return;
+        if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
+        clicked.current = null;
+        onPoint(step);
+      }}
+      onPointerLeave={() => onPoint(null)}
+      onFocus={(e) => e.currentTarget.matches(":focus-visible") && onPoint(step)}
+      onBlur={() => onPoint(null)}
     >
+      <span className="min-w-0 font-bold wrap-anywhere">
+        <span className="sr-only">Add </span>
+        {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
+        <span className="next-name">{step.name}</span>
+      </span>
+      <span className="next-line">
+        <span className="next-count">
+          {step.metric.id === "closer" ? (
+            step.count > 0 ? (
+              <>
+                <span data-number-source="difference" className="font-bold">
+                  {formatCount(step.count)}
+                </span>{" "}
+                <span className="text-ink-2">closer</span>
+              </>
+            ) : (
+              <span className="text-ink-3">none on its own</span>
+            )
+          ) : step.count > 0 ? (
+            <>
+              <span
+                // the accent is for what would cross the line only
+                className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
+              >
+                <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
+              </span>{" "}
+              <span className="text-ink-2">more {plural(step.count, "ad", "ads")}</span>
+            </>
+          ) : (
+            <span className="text-ink-3">none on its own</span>
+          )}
+        </span>
+        {at === 0 && gain(step) > 0 && (
+          <>
+            {" "}
+            <span className="next-best">Best next</span>
+          </>
+        )}
+      </span>
+      {gain(step) > 0 && (
+        <span
+          aria-hidden="true"
+          className="next-bar"
+          // one length for the largest gain in every box, however wide, so that bars compare
+          style={{ width: `${(6 * gain(step)) / most}rem` }}
+        />
+      )}
+    </button>
+  );
+
+  return (
+    <section data-flow aria-labelledby={title ? "learn-next" : undefined} className="next">
       <div className="next-title">
-        <h2 id="learn-next" className="text-sm font-bold">
-          {title}
-        </h2>
-        {hint && (
-          <p className={`text-xs text-ink-2 sm:text-sm ${first ? "max-sm:hidden" : ""}`}>{hint}</p>
+        {title && (
+          <h2 id="learn-next" className="text-sm font-bold">
+            {title.split(": ").map((part, at, all) => (
+              <span key={part}>
+                {part}
+                {at < all.length - 1 && ": "}
+              </span>
+            ))}
+          </h2>
         )}
         {first && (
           <button
@@ -220,9 +223,11 @@ export function LearnNext({
         )}
         {tools}
       </div>
-      <ul aria-label="Skills that move ads over the 70% line" className="next-list">
-        {steps.slice(0, apart).map(row)}
-      </ul>
+      {steps.length > 0 && (
+        <ul aria-label="Skills that move ads over the 70% line" className="next-list">
+          {steps.slice(0, apart).map(row)}
+        </ul>
+      )}
       {apart < steps.length && (
         <>
           <h3 className="next-apart">Two together</h3>

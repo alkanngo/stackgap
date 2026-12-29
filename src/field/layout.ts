@@ -18,7 +18,7 @@ export type Mode = "phone" | "tablet" | "wide";
  * least, which is room for its head.
  */
 export const MASS_SHAPES = {
-  phone: { aspect: 1, gap: 3, min: 13 },
+  phone: { aspect: 0.76, gap: 2, min: 9 },
   wide: { aspect: 2.2, gap: 4, min: 9 },
 } as const;
 
@@ -62,7 +62,7 @@ export function massGrid(
 }
 
 /** A match is the same dot, a little larger, so that a few of them are not lost. */
-const PILE = { phone: 1.6, tablet: 1.6, wide: 1.75 };
+const PILE = { phone: 2.25, tablet: 1.6, wide: 1.75 };
 /** The air after each ten of a wider pile, in cells. */
 const TEN_APART = 0.6;
 /** A pile is so many to a row, or so many tens of them when it is large: a block to be counted. */
@@ -109,6 +109,8 @@ export type FieldLayout = Frame & {
   size: Uint8Array;
   /** How far from the line: 0 one skill short (or over, or without a score), 1 two, 2 more. */
   far: Uint8Array;
+  /** Of an ad short of the line: its place in its group's grid, counted from the line; else -1. */
+  slot: Int32Array;
   /** The grid step of the farthest group, in CSS pixels. */
   step: number;
   /** Between these, right of the line, there are no words: where a flight may cross. */
@@ -157,6 +159,52 @@ export function flightPoint(
   return gone < first ? along(from, via, gone / first) : along(via, to, (gone - first) / second);
 }
 
+/**
+ * The places of a group's ads in its grid. An ad that was in the group keeps its own, so that
+ * nothing stands elsewhere for no reason; newcomers take the places that are free, and what is
+ * still free after them is taken by the ads of the ragged column at the far end.
+ */
+function places(ads: readonly number[], far: number, before: FieldLayout | null) {
+  const slots = new Int32Array(ads.length).fill(-1);
+  if (!before) return slots.map((_, k) => k);
+  const taken = new Uint8Array(ads.length);
+  const beyond: number[] = [];
+  const newcomers: number[] = [];
+  ads.forEach((i, k) => {
+    const was = before.far[i] === far ? before.slot[i]! : -1;
+    if (was < 0) newcomers.push(k);
+    else if (was < ads.length) {
+      slots[k] = was;
+      taken[was] = 1;
+    } else beyond.push(k);
+  });
+  beyond.sort((a, b) => before.slot[ads[b]!]! - before.slot[ads[a]!]!);
+  let free = 0;
+  for (const k of [...newcomers, ...beyond]) {
+    while (taken[free]) free++;
+    slots[k] = free;
+    taken[free] = 1;
+  }
+  return slots;
+}
+
+/**
+ * The pile in its new order: who stays keeps the place, a place left empty goes to one from the
+ * end, and newcomers follow.
+ */
+function piled(over: readonly number[], before: readonly number[]) {
+  const here = new Set(over);
+  const heap = before.slice();
+  for (let k = 0; k < heap.length; k++) {
+    if (here.has(heap[k]!)) continue;
+    while (heap.length > k + 1 && !here.has(heap[heap.length - 1]!)) heap.pop();
+    if (heap.length === k + 1) heap.pop();
+    else heap[k] = heap.pop()!;
+  }
+  const were = new Set(heap);
+  return { kept: heap, fresh: over.filter((i) => !were.has(i)) };
+}
+
 /** A finger may miss a group by this much. */
 const REACH = 6;
 
@@ -171,12 +219,9 @@ export function layoutField(
   const rest = restGroups(model);
   // those already over keep their places; newcomers stand under them, and after an add that lost
   // none, as a block of their own until the next change
-  const over = new Set(model.over);
   const same = before?.of === model;
-  const kept = before?.pile.filter((i) => over.has(i)) ?? [];
-  const were = new Set(kept);
-  // newcomers take their slots as they stood in the mass, row by row from the top
-  const fresh = model.over.filter((i) => !were.has(i));
+  const { kept, fresh } = piled(model.over, before?.pile ?? []);
+  // newcomers take their places as they stood in the mass, row by row from the top
   if (before) fresh.sort((a, b) => before.y[a]! - before.y[b]! || before.x[b]! - before.x[a]!);
   const heap = same ? before.pile : [...kept, ...fresh];
   const news = same ? before.news : before && kept.length === before.pile.length ? fresh.length : 0;
@@ -186,6 +231,7 @@ export function layoutField(
   const y = new Float32Array(model.n).fill(NaN);
   const size = new Uint8Array(model.n);
   const far = new Uint8Array(model.n);
+  const slot = new Int32Array(model.n).fill(-1);
   const groups: Group[] = [];
   const dotOf = (step: number) => Math.max(2, Math.round(step * DOT * dpr));
 
@@ -218,8 +264,10 @@ export function layoutField(
     for (const at of [2, 1, 0]) {
       const ads = short[at]!;
       if (!ads.length) continue;
+      const own = places(ads, 2 - at, before && before.x.length === model.n ? before : null);
       ads.forEach((i, k) => {
-        const [column, row] = columnCell(edge, { rows: grid.rows, pitch: step }, k);
+        slot[i] = own[k]!;
+        const [column, row] = columnCell(edge, { rows: grid.rows, pitch: step }, own[k]!);
         x[i] = column;
         y[i] = massBox.top + row;
         size[i] = dotOf(step);
@@ -243,7 +291,8 @@ export function layoutField(
     if (box.key === "over" && heap.length && step > 0) {
       // one step for every number of matches, so that they too keep their size; closer only when
       // the box cannot hold them
-      const most = PILE[frame.mode] * step;
+      // no larger than ten to a row can be
+      const most = Math.min(PILE[frame.mode] * step, box.width / TEN);
       const gap = news ? (frame.newsHeight ?? 0) + NEWS_AIR : 0;
       const old = heap.length - news;
       let cell = most;
@@ -289,6 +338,7 @@ export function layoutField(
     y,
     size,
     far,
+    slot,
     step,
     clear,
     floor,

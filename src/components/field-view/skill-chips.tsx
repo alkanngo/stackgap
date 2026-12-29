@@ -7,10 +7,13 @@ export function SkillChips({
   skills,
   nameOf,
   onRemove,
+  last,
 }: {
   skills: readonly string[];
   nameOf: (slug: string) => string;
   onRemove: (slug: string, at: number) => void;
+  /** What adds one more, after them. */
+  last: React.ReactNode;
 }) {
   return (
     <ul aria-label="Skills counted as yours" className="chips">
@@ -21,6 +24,7 @@ export function SkillChips({
           </Chip>
         </li>
       ))}
+      <li>{last}</li>
     </ul>
   );
 }

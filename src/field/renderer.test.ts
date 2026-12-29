@@ -57,6 +57,7 @@ const layout = (places: [number, number, number][]): FieldLayout => ({
   y: Float32Array.from(places, (p) => p[1]),
   size: Uint8Array.from(places, (p) => p[2]),
   far: new Uint8Array(places.length),
+  slot: new Int32Array(places.length).fill(-1),
 });
 
 const colors: FieldColors = {

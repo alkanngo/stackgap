@@ -25,8 +25,9 @@ for (const width of SWEEP_WIDTHS) {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto(stack.length ? `/?skills=${stack.join(",")}` : "/");
         await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
-        if (!stack.length) await page.getByRole("button", { name: "Use mine" }).click();
-        await page.locator(".field-pill").first().waitFor();
+        if (!stack.length) await page.getByRole("button", { name: "Enter my skills" }).click();
+        // with no skills the way in is the panel of the most asked, else the row of next steps
+        await page.locator(".field-pill, .starter-skill").first().waitFor();
         const faults = (await findFaults(page)).map((f) => `${f.kind}: ${f.detail}`);
         const name = stack.join(" + ") || "no skills";
         for (const fault of [

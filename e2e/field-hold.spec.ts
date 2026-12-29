@@ -10,7 +10,7 @@ import {
   over,
   pill,
   pills,
-  search,
+  adding,
   note,
 } from "./field-helpers";
 
@@ -30,9 +30,9 @@ test("what is written stays as it was read until the last dot has landed", async
   const promised = Number(await pill(page, 0).locator("[data-metric]").getAttribute("data-value"));
   await pill(page, 0).click();
   await expect(pill(page, 0)).toContainText(`${skill} added`);
-  expect((await written(page)).filter((t) => !String(t).startsWith("See"))).toEqual(
-    before.filter((t) => !String(t).startsWith("See")),
-  );
+  // as before but for the slot taken, which offers nothing now
+  const offered = (all: readonly unknown[]) => all.filter((t) => !String(t).startsWith("See"));
+  expect(offered(await written(page))).toEqual(offered(before).slice(1));
   // the difference comes with the landing, not ahead of the total
   await expect(delta(page)).toHaveCount(0);
   // another step cannot be taken meanwhile
@@ -43,7 +43,6 @@ test("what is written stays as it was read until the last dot has landed", async
   expect(await written(page)).not.toEqual(before);
   await expect(chips(page)).toHaveCount(7);
   await expect(pill(page, 0)).toContainText(`${skill} added`);
-  await expect(pill(page, 0)).toBeFocused();
 });
 
 test("with reduced motion the new steps are there at once", async ({ page }) => {
@@ -60,16 +59,16 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await open(page);
   const title = note(page);
   await expect(title).toHaveText("This is an example.", { useInnerText: true });
-  await expect(page.getByRole("button", { name: "Keep these" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep this example" })).toBeVisible();
   await pill(page, 0).click();
   await expect(title).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
-  await expect(page.getByRole("button", { name: "Use mine" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter my skills" })).toBeVisible();
   const said = await title.textContent();
   await page.reload();
   await expect(title).toHaveText(said!);
-  await page.getByRole("button", { name: "Keep these" }).click();
+  await page.getByRole("button", { name: "Keep this example" }).click();
   await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
-  await expect(page.getByRole("button", { name: "Use mine" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Enter my skills" })).toHaveCount(0);
   await page.reload();
   await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(chips(page)).toHaveCount(7);
@@ -135,11 +134,12 @@ test("the pressed button stays where it was: a second tap adds nothing", async (
   // another step of the row is taken in its own slot, and both say so
   await pill(page, 1).click();
   await expect(pill(page, 1)).toContainText("added");
-  await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(2);
+  // the one before is an offer again: only the last step taken stands in its slot
+  await expect(pills(page).filter({ hasText: /added/ })).toHaveCount(1);
   // the next action elsewhere ends it, and undo and redo do not bring an ended one back
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(0);
+  await expect(pills(page).filter({ hasText: /added/ })).toHaveCount(0);
 });
 
 for (const [width, height] of [
@@ -150,7 +150,7 @@ for (const [width, height] of [
   test(`the list of skills to choose from is over everything, at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width: width!, height: height! });
     await open(page);
-    await search(page).fill("a");
+    await (await adding(page)).fill("a");
     const list = page.getByRole("listbox");
     await expect(list).toBeVisible();
     // every point of it that is on the screen belongs to it
@@ -169,10 +169,10 @@ for (const [width, height] of [
   });
 }
 
-test("on a phone there is one undo, before and after a step", async ({ page }) => {
+test("on a phone there is one undo in the tools, before and after a step", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  const undo = page.getByRole("button", { name: /^Undo/ });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toHaveCount(1);
   await expect(undo).toHaveAttribute("aria-disabled", "true");
   await pill(page, 0).click();
