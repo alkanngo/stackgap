@@ -15,7 +15,7 @@ export function RowBar({
   if (matchOf(skills, mine).percent === null) return null;
   const total = skills.reduce((w, s) => w + WEIGHT[s.requirement], 0);
   return (
-    <div data-match className="max-w-md py-1">
+    <div data-match className="py-1.5">
       <div aria-hidden="true" data-bar className="relative flex h-1.5 gap-0.5">
         {inBarOrder(skills, mine).map((s) => (
           <span

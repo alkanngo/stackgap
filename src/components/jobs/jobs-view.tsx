@@ -233,17 +233,20 @@ function Header({
       {params.view === "saved" && savedCount > 0 && (
         <div data-match className="flex flex-wrap items-baseline gap-x-4">
           <p className={`${figure} text-over`}>
+            <span className={label}>You match</span>
             <span className={big} data-number-source="your saved ads">
               {savedOver}
             </span>
-            <span className={label}>saved you match</span>
+            <span className={label} data-number-source="your saved ads">
+              of {savedCount} saved {plural(savedCount, "ad", "ads")}
+            </span>
           </p>
           <p className={`${figure} text-ink-2`}>
             <span className={big} data-number-source="your saved ads">
               {savedCount - savedOver - savedUnscored}
             </span>
             <span className={label}>
-              saved <LineName />
+              <LineName />
             </span>
             {savedUnscored > 0 && (
               <span className="text-sm text-ink-3" data-number-source="your saved ads">

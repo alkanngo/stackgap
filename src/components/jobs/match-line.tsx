@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import { FEW_WORDS, namesFew } from "@/lib/match";
@@ -5,47 +6,41 @@ import { matchOf, type JobRowSkill } from "./model";
 import { LineName } from "./line-words";
 
 /**
- * A row's figure, in a fixed place past the line so that a list can be scanned top to bottom:
- * the match and, right after it, how many skills it rests on, which the order goes by first.
+ * A row's score: the match, how many skills it rests on, and the bar. From `md` it is a column of
+ * its own, the bar under the figures, so that the 70 % ticks of the rows stand above each other; on
+ * a phone the bar runs between the two figures.
  */
 export function MatchFigure({
   id,
   mine,
   skills,
+  bar,
 }: {
   id: string;
   mine: ReadonlySet<string>;
   skills: readonly JobRowSkill[];
+  bar?: ReactNode;
 }) {
   const { percent, over } = matchOf(skills, mine);
-  // A tablet's column past the line has no room for both beside Save: there the count goes under.
-  const layout = "flex flex-wrap items-baseline gap-x-2 sm:max-lg:flex-col";
+  const layout = "flex flex-wrap items-center gap-x-2 md:items-baseline";
   if (percent === null) {
     return (
-      <p
-        data-match
-        data-figure
-        className={`text-sm text-ink-3 sm:min-h-11 sm:content-center ${layout}`}
-      >
+      <div data-match data-figure className={`text-sm text-ink-3 ${layout}`}>
         <span className="font-semibold text-ink-2">No score</span>
         <span>fewer than 2 skills</span>
-      </p>
+      </div>
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
   return (
-    <p
-      data-match
-      data-figure
-      className={`sm:min-h-11 sm:content-center ${layout} ${over ? "text-over" : "text-ink-2"}`}
-    >
+    <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
       <Metric
         id="job.match"
         params={{ id, skills: [...mine].sort() }}
         value={percent}
         format={formatPercent}
-        // One width for every percentage, so that the counts line up too.
-        className="narrow min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
+        // One width for every percentage, so that what follows starts at one place.
+        className="narrow order-1 min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
       />
       <span className="sr-only">
         {" match, "}
@@ -53,17 +48,22 @@ export function MatchFigure({
         {", "}
       </span>
       <span
-        className="text-sm font-semibold whitespace-nowrap text-ink-2"
+        // On a phone one width, so that every bar ends at one place.
+        className="order-3 text-sm font-semibold whitespace-nowrap text-ink-2 max-md:w-[6.75rem] max-md:text-right md:order-2"
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
       </span>
       {namesFew(skills.length) && (
-        <span className="text-xs text-ink-3" data-number-source="this ad's skills">
+        <span
+          className="order-4 text-xs text-ink-3 max-md:basis-full max-md:text-right md:order-3"
+          data-number-source="this ad's skills"
+        >
           <span className="sr-only">, </span>
           {FEW_WORDS}
         </span>
       )}
-    </p>
+      <div className="order-2 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
+    </div>
   );
 }

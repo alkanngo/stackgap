@@ -88,7 +88,7 @@ describe("match and place", () => {
     const { container } = render(
       <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
     );
-    expect(container.querySelector("p")?.textContent).toBe(
+    expect(container.querySelector("[data-figure]")?.textContent).toBe(
       "50% match, below the 70% line, 1 of 2 skills, asks for only 2 skills",
     );
   });
@@ -101,10 +101,10 @@ describe("match and place", () => {
         <RowBar mine={mine} skills={job.skills} />
       </>,
     );
-    expect(container.querySelector("p")?.textContent).toBe(
+    expect(container.querySelector("[data-figure]")?.textContent).toBe(
       "100% match, you match this ad, 2 of 2 skills, asks for only 2 skills",
     );
-    expect(container.querySelector("p > :first-child")?.tagName).toBe("DATA");
+    expect(container.querySelector("[data-figure] > :first-child")?.tagName).toBe("DATA");
     expect(container.querySelectorAll("[data-bar] [data-block=held]")).toHaveLength(2);
   });
 
