@@ -7,7 +7,7 @@ import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchFigure } from "./match-line";
 import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
-import { namedBar, RowBar } from "./row-bar";
+import { RowBar } from "./row-bar";
 import { SaveButton } from "./save-button";
 
 const push = vi.fn();
@@ -89,7 +89,7 @@ describe("match and place", () => {
       <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "50% match, below the 70% line, 1 of 2 skills · names few",
+      "50% match, below the 70% line, 1 of 2 skills, asks for only 2 skills",
     );
   });
 
@@ -102,7 +102,7 @@ describe("match and place", () => {
       </>,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "100% match, you match this ad, 2 of 2 skills · names few",
+      "100% match, you match this ad, 2 of 2 skills, asks for only 2 skills",
     );
     expect(container.querySelector("p > :first-child")?.tagName).toBe("DATA");
     expect(container.querySelectorAll("[data-bar] [data-block=held]")).toHaveLength(2);
@@ -118,20 +118,8 @@ describe("match and place", () => {
     expect(container.textContent).toContain("1 of 2 skills");
     const blocks = [...container.querySelectorAll("[data-block]")];
     expect(blocks.map((b) => b.getAttribute("data-block"))).toEqual(["held", "missing"]);
-    expect(blocks.map((b) => b.textContent)).toEqual(["Go", "Python"]);
-    expect(blocks.map((b) => b.querySelector("[title]")?.getAttribute("title"))).toEqual([
-      "Go",
-      "Python",
-    ]);
-  });
-
-  it("asks of a row the width that the longest name needs in its block", () => {
-    // Narrow rows keep the text line, however short the names.
-    expect(namedBar(job.skills, true)!.id).toBe("row-bar-900");
-    const long = skill("x", "A skill with a very long name indeed, the longest");
-    const many = [long, ...Array.from({ length: 9 }, (_, i) => skill(`s${i}`, "Go"))];
-    expect(namedBar(many, true)!.id).toBe(`row-bar-${(7 * long.name.length + 16) * 10}`);
-    expect(namedBar(job.skills, false)).toBeNull();
+    // no names in the bar: they stand as text beside it
+    expect(blocks.map((b) => b.textContent)).toEqual(["", ""]);
   });
 });
 

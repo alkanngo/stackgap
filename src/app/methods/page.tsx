@@ -244,8 +244,8 @@ export default async function MethodsPage() {
           skills they name, then newest. So among the full matches five of five stands before two of
           two. The job list, the best matches on the front page and new reports use this order, and
           lists show the count behind each figure. An ad that names only two skills is marked
-          &quot;names few&quot;. The order never changes a figure, and a report made earlier keeps
-          the ads it named.
+          <span data-number-source="definition">&quot;asks for only 2 skills&quot;</span>. The order
+          never changes a figure, and a report made earlier keeps the ads it named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2

@@ -10,7 +10,7 @@ export const SHORT_GROUPS = [
   ["one", "1"],
 ] as const;
 
-export const SHORT_HEADING = "More skills needed";
+export const SHORT_HEADING = "How many skills away";
 
 /** How many of the missing weights, heaviest first, take `have` of `total` over the line. */
 export function weightsShort(have: number, total: number, missing: number[]) {

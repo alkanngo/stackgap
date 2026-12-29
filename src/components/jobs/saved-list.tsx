@@ -10,10 +10,6 @@ import type { JobRow } from "./model";
 import { SaveNote } from "./save-note";
 import { useSavedJobs } from "./use-saved";
 
-/** The page's rule for one block of a list that ends: the page draws none there. */
-export const RULE =
-  "relative isolate before:pointer-events-none before:absolute before:inset-y-0 before:left-[calc(70%-0.75px)] before:-z-10 before:w-[1.5px] before:bg-(--line)";
-
 /** Saved ads, newest first. One you remove stays until you leave, so it can be put back. */
 export function SavedList({ initial, mine }: { initial: JobRow[]; mine: ReadonlySet<string> }) {
   const current = useSavedJobs(initial).data;
@@ -23,7 +19,6 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
   if (fresh.length) setShown([...fresh, ...shown]);
 
   if (shown.length === 0) {
-    // Nothing to hold against the line, so the page draws none (see OwnStackGuard).
     return (
       <div data-empty>
         <EmptyState
@@ -46,7 +41,7 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
   }
   return (
     <section aria-label="Saved ads">
-      <ol className={`border-t border-ink ${RULE}`} data-testid="job-list">
+      <ol className="border-t border-ink" data-testid="job-list">
         {shown.map((job) => (
           <JobRowItem key={job.id} job={job} mine={mine} saved={initial} />
         ))}

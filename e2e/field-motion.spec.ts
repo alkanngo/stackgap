@@ -927,7 +927,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
         const box = (await head.boundingBox())!;
         await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
       } else await head.getByRole("button").click();
-      const dialog = page.getByRole("dialog", { name: "One more skill needed" });
+      const dialog = page.getByRole("dialog", { name: "1 skill away" });
       // most ads first, so the first is the step the row under the field leads with
       const first = dialog.getByRole("region").first();
       await expect(first.getByRole("heading")).toContainText(`${added} ads`);

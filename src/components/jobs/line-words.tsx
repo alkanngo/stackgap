@@ -7,7 +7,8 @@ import { formatPercent } from "@/lib/format";
 export function LineName({ lead = "below the" }: { lead?: string }) {
   return (
     <>
-      {lead} <span data-number-source="match rule">{formatPercent(70)}</span> line
+      {lead && `${lead} `}
+      <span data-number-source="match rule">{formatPercent(70)}</span> line
     </>
   );
 }

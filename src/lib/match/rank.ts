@@ -32,3 +32,5 @@ export function compareBest(a: Standing, b: Standing): number {
 
 /** An ad that names this few skills is thin evidence, and lists say so. */
 export const namesFew = (skills: number) => skills === 2;
+/** The words of that mark. */
+export const FEW_WORDS = "asks for only 2 skills";
