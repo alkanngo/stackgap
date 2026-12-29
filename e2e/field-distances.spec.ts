@@ -176,7 +176,12 @@ test("a list of ads never reads as closed while its step is still in history", a
     await expect(dialog).toBeVisible();
     // Its step is in, so there is something to take out.
     await expect.poll(() => page.evaluate(() => history.state?.sheet)).toBe(true);
-    if (way === "Close twice") await dialog.getByRole("button", { name: "Close" }).dblclick();
+    // Both clicks go to the button: a real second click can land on whatever the list uncovered.
+    if (way === "Close twice")
+      await dialog.getByRole("button", { name: "Close" }).evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
     else await page.keyboard.press("Escape");
     if (way === "Escape twice") await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

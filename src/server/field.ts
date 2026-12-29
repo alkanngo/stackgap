@@ -52,7 +52,8 @@ export function toFieldPayload(ads: readonly LiveAd[], generatedAt: string): Fie
 }
 
 export async function getFieldPayload(sql: postgres.ISql = getSql()): Promise<FieldPayload> {
-  const ads = await loadLiveAds(sql);
+  // Newest first: the client's order of the best ads breaks its ties by the order given.
+  const ads = (await loadLiveAds(sql)).sort((a, b) => a.newest - b.newest);
   // The data date, not the clock, so that unchanged data keeps its ETag.
   return toFieldPayload(ads, (await getDataDate(sql)) ?? new Date(0).toISOString());
 }

@@ -191,7 +191,7 @@ export function FilterForm({
         </div>
         <div className="over-side flex flex-col gap-2.5 md:flex-row">
           <Select label="Sort" name="sort" value={params.sort} onChange={set}>
-            <option value="match">Match</option>
+            <option value="match">Best</option>
             <option value="newest">Newest</option>
           </Select>
           <Select label="Match at least" name="min" value={String(params.min ?? "")} onChange={set}>

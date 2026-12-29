@@ -29,7 +29,7 @@ import {
 } from "./params";
 import { JobCountsQuery } from "./queries";
 import { SaveNote } from "./save-note";
-import { SavedList } from "./saved-list";
+import { RULE, SavedList } from "./saved-list";
 import { useSavedJobs } from "./use-saved";
 
 const PAGE_SIZE = 20;
@@ -72,7 +72,8 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
   const savedView = params.view === "saved";
 
   return (
-    <main>
+    // The saved view ends: its rule ends with the last row, not with the page.
+    <main data-own-line={savedView || undefined}>
       <Header
         params={params}
         initial={initial}
@@ -95,7 +96,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
               className="over-side self-center text-xs text-ink-3 max-sm:pb-1 max-sm:pl-0"
             >
               {params.sort === "match"
-                ? "Best match first, then most of your skills, then newest"
+                ? "Over the line, then most of your skills, match, newest"
                 : "Newest first"}
             </p>
           </div>
@@ -182,7 +183,11 @@ function Header({
   const savedOver = savedMatches.filter((m) => m.over).length;
   const savedUnscored = savedMatches.filter((m) => m.percent === null).length;
   return (
-    <div className="split items-end pt-2 pb-1 sm:pt-3 sm:pb-2 md:pt-5">
+    <div
+      className={`split items-end pt-2 pb-1 sm:pt-3 sm:pb-2 md:pt-5 ${
+        params.view === "saved" && savedCount > 0 ? RULE : ""
+      }`}
+    >
       <div className="short-side flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
         <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
           <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>

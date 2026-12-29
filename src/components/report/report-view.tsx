@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
+import { namesFew } from "@/lib/match";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
@@ -198,6 +199,7 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
                     data-number-source="frozen report"
                   >
                     {ad.held} of {ad.skills} skills
+                    {namesFew(ad.skills) && " · names few"}
                   </span>
                 </p>
               </li>

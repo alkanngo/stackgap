@@ -3,7 +3,7 @@
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { type Requirement } from "@/contract";
-import { isOver } from "@/lib/match";
+import { isOver, namesFew } from "@/lib/match";
 import {
   selectCanUndo,
   selectSkills,
@@ -85,6 +85,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         </span>
         <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
           {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
+          {namesFew(job.skills.length) && " · names few"}
         </span>
       </span>
     </p>
@@ -173,8 +174,8 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                     />
                   </div>
                   <p data-number-source="match rule">
-                    One block per skill, in the order listed, filled when you have it. A required
-                    skill is twice as wide as a preferred one, an unmarked one 1.5 times.
+                    One block per skill, yours first, filled when you have it. A required skill is
+                    twice as wide as a preferred one, an unmarked one 1.5 times.
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">

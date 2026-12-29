@@ -88,7 +88,7 @@ describe("match and place", () => {
       <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "50% match, short of the line, 1 of 2 skills",
+      "50% match, short of the line, 1 of 2 skills · names few",
     );
   });
 
@@ -101,7 +101,7 @@ describe("match and place", () => {
       </>,
     );
     expect(container.querySelector("p")?.textContent).toBe(
-      "100% match, over the line, 2 of 2 skills",
+      "100% match, over the line, 2 of 2 skills · names few",
     );
     expect(container.querySelector("p > :first-child")?.tagName).toBe("DATA");
     expect(container.querySelector("[data-bar]")).toBeNull();

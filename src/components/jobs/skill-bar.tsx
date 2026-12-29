@@ -61,7 +61,7 @@ export function BarLabels({
     <div className={`@container/match ${id}`}>
       <style href={id} precedence="bar">
         {`@container match (width >= ${level}px){${k} [data-block-number]{margin-top:.625rem}}` +
-          `@container match (width >= ${named}px){${k} [data-block-name]{display:block}${noNumbers}}` +
+          `@container match (width >= ${named}px){${k} [data-block-name]{display:block}${noNumbers}${k} [data-legend]{display:none}}` +
           `@container match (width < ${bare}px){${noNumbers}${k} [data-group]{display:block;width:100%}${k} [data-group-name]{display:block}${k} [data-group] ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem}}`}
       </style>
       {children}

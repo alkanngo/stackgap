@@ -8,6 +8,8 @@ export type LiveAd = {
   source: Source;
   workplace: Workplace;
   skills: { slug: string; requirement: Requirement }[];
+  /** Place among the live ads, newest first: the last tie-break of the best ads. */
+  newest: number;
 };
 
 /** Every live ad with its skills, in one query and a stable order (by id). */
@@ -16,6 +18,8 @@ export async function loadLiveAds(sql: postgres.ISql): Promise<LiveAd[]> {
     (Omit<LiveAd, "skills"> & { slugs: string[]; requirements: Requirement[] })[]
   >`
     select a.id, a.title, a.company, a.source, a.workplace,
+      (row_number() over (order by a.published_at desc nulls last, a.id collate "C"))::int
+        as newest,
       coalesce(array_agg(k.skill_slug order by k.skill_slug)
         filter (where k.skill_slug is not null), '{}') as slugs,
       coalesce(array_agg(k.requirement::text order by k.skill_slug)
