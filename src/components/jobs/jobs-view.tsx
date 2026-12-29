@@ -5,7 +5,6 @@ import Link from "next/link";
 import { plural } from "@/lib/plural";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { headingsFor } from "@/lib/match";
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -91,18 +90,6 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
             <div className="short-side max-sm:pr-0">
               <Basis />
             </div>
-            {/* What the query does with equal matches: see src/server/jobs.ts. On a phone the
-                list's headings show it, and the words are for screen readers. */}
-            <p
-              data-order
-              className={`over-side self-center text-xs text-ink-3 max-sm:pl-0 ${
-                params.sort === "match" ? "max-sm:sr-only" : "max-sm:pb-1"
-              }`}
-            >
-              {params.sort === "match"
-                ? "Over the line, then most of your skills, match, newest"
-                : "Newest first"}
-            </p>
           </div>
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
@@ -283,9 +270,6 @@ function Header({
   );
 }
 
-/** A page, and what it was ordered by, which the headings must be read with. */
-type OrderedPage = JobsPage & { by: { sort: string; mine: readonly string[] } };
-
 function List({
   params,
   initial,
@@ -304,7 +288,7 @@ function List({
   const seeded = initial?.search === key && (!uses || isExampleStack(mine));
   const query = useInfiniteQuery({
     queryKey: ["jobs", key, uses ? mine : null],
-    queryFn: async ({ pageParam, signal }): Promise<OrderedPage> => {
+    queryFn: async ({ pageParam, signal }): Promise<JobsPage> => {
       const { jobs } = await gqlFetch(
         JobsQuery,
         {
@@ -317,7 +301,6 @@ function List({
         { signal },
       );
       return {
-        by: { sort: params.sort, mine },
         jobs: jobs.edges.map((e) => fromGraphQL(e.node)),
         total: jobs.totalCount,
         endCursor: jobs.pageInfo.endCursor ?? null,
@@ -328,7 +311,7 @@ function List({
     getNextPageParam: (last) => (last.hasNextPage ? last.endCursor : undefined),
     initialData: seeded
       ? {
-          pages: [{ ...initial.page, by: { sort: params.sort, mine } }],
+          pages: [initial.page],
           pageParams: [null] as (string | null)[],
         }
       : undefined,
@@ -347,18 +330,6 @@ function List({
     return [...byId.values()];
   }, [query.data]);
   const copies = useMemo(() => copiesIn(jobs), [jobs]);
-  // While a new list loads, the old rows keep the headings of their own order.
-  const by = query.data?.pages[0]?.by;
-  const headings = useMemo(() => {
-    if (by?.sort !== "match") return [];
-    const ranked = new Set(by.mine);
-    return headingsFor(
-      jobs.map((job) => ({
-        ...matchOf(job.skills, ranked),
-        matched: job.skills.filter((s) => ranked.has(s.slug)).length,
-      })),
-    );
-  }, [jobs, by]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
   const sentinel = useRef<HTMLDivElement>(null);
@@ -413,14 +384,13 @@ function List({
         className={`border-t border-ink ${isPlaceholderData ? "border-dashed" : ""}`}
         data-testid="job-list"
       >
-        {jobs.map((job, i) => (
+        {jobs.map((job) => (
           <JobRowItem
             key={job.id}
             job={job}
             mine={mineSet}
             saved={saved}
             copy={copies.has(job.id)}
-            headings={headings[i]}
           />
         ))}
       </ol>

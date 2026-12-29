@@ -1,7 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { APIResponse, Locator, Page } from "@playwright/test";
-import type { Requirement } from "../src/contract";
-import { headingsFor, scoreAd } from "../src/lib/match";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
@@ -397,30 +395,34 @@ test("every row has one format and a bar, full when nothing is missing", async (
 });
 
 /**
- * Faults of the labels on the ad's bar and in its legend: cut, or crossed by the line, and blocks
- * that show neither a name nor a number.
+ * Faults of the labels on the ad's bar and in its legend: cut, off the middle of their block, or
+ * touched by the line's marks, and blocks that show neither a name nor a number.
  */
 function labelFaults(page: Page) {
   return page.locator("main").evaluate((main) => {
-    const rule = main.querySelector("[data-bar] [data-rule]")!.getBoundingClientRect();
-    const x = rule.x + rule.width / 2;
+    const marks = [...main.querySelectorAll("[data-bar] [data-mark]")].map((mark) =>
+      mark.getBoundingClientRect(),
+    );
     const shown = (e: Element) => getComputedStyle(e).display !== "none";
-    const faults: string[] = [];
+    const faults: string[] = marks.length === 2 ? [] : [`${marks.length} marks of the line`];
     for (const e of main.querySelectorAll(
       "[data-block-name], [data-block-number], [data-legend] li > span",
     )) {
       if (!shown(e) || !e.textContent) continue;
       const box = e.getBoundingClientRect();
-      const crossed =
-        box.left < x && box.right > x && box.top < rule.bottom && box.bottom > rule.top;
-      // A name keeps clear of the line, not merely off it.
-      const near =
-        e.matches("[data-block-name]") &&
-        box.left - 4 < x &&
-        box.right + 4 > x &&
-        box.top < rule.bottom &&
-        box.bottom > rule.top;
-      if (crossed || near || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
+      const touched = marks.some(
+        (mark) =>
+          box.left < mark.right &&
+          box.right > mark.left &&
+          box.top < mark.bottom &&
+          box.bottom > mark.top,
+      );
+      const block = e.closest("[data-block]")?.getBoundingClientRect();
+      // The block's own gap to the next is not part of its middle.
+      const off = block
+        ? Math.abs(box.left + box.width / 2 - (block.left + block.width / 2)) > 1.5
+        : false;
+      if (touched || off || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
     }
     // One way for the whole bar: all names, or all numbers, or (thin blocks only) neither.
     const blocks = [...main.querySelectorAll("[data-bar] [data-block]")];
@@ -449,7 +451,7 @@ function labelFaults(page: Page) {
 }
 
 for (const width of [390, 768, 1440]) {
-  test(`at ${width} every block of a long ad and a short one is labelled, clear of the line`, async ({
+  test(`at ${width} every block of a long ad and a short one is labelled in its middle, clear of the line`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -657,9 +659,7 @@ test("an ad has its rule at the bar alone, not down the page", async ({ page }) 
   ).toBe("none");
 });
 
-test("a row gives the count beside the percentage, and the list says its order once", async ({
-  page,
-}) => {
+test("a row gives the count beside the percentage", async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/jobs");
@@ -669,14 +669,9 @@ test("a row gives the count beside the percentage, and the list says its order o
     const count = (await figure.getByText(/^\d+ of \d+ skills$/).boundingBox())!;
     expect(count.x - (percent.x + percent.width)).toBeLessThan(24);
     expect(count.y).toBeLessThan(percent.y + percent.height);
-    await expect(
-      page.getByText("Over the line, then most of your skills, match, newest", { exact: true }),
-    ).toHaveCount(1);
     const save = (await rows(page).first().getByRole("button").boundingBox())!;
     expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
   }
-  await page.goto("/jobs?sort=newest");
-  await expect(page.getByText("Newest first", { exact: true })).toBeVisible();
 });
 
 const byRule = async (page: Page, mine: string[]) => {
@@ -705,8 +700,6 @@ for (const mine of [
       mine,
     );
     const ranked = await byRule(page, mine);
-    const held = ranked.map((ad) => ad.skills.filter((s) => mine.includes(s.slug)).length);
-    // Down the ads over the line, the count of my skills never rises.
     const overLine = await page.request.post("/api/graphql", {
       data: {
         query: `query ($mine: [String!]) {
@@ -714,12 +707,11 @@ for (const mine of [
         variables: { mine },
       },
     });
-    const over = held.slice(0, (await overLine.json()).data.jobs.totalCount);
-    expect(over.length).toBeGreaterThan(1);
-    expect(over).toEqual([...over].sort((a, b) => b - a));
+    const over: number = (await overLine.json()).data.jobs.totalCount;
+    expect(over).toBeGreaterThan(1);
     // The front page's list holds only ads over the line.
     const seen = new Set<string>();
-    const once = ranked.slice(0, over.length).filter((ad) => {
+    const once = ranked.slice(0, over).filter((ad) => {
       const key = `${ad.company}\n${ad.title}`;
       return !seen.has(key) && seen.add(key);
     });
@@ -736,6 +728,12 @@ for (const mine of [
     await expect(rows(page).first()).toHaveAttribute("data-job", ranked[0]!.id);
     const ids = await rows(page).evaluateAll((all) => all.map((li) => li.dataset.job));
     expect(ids).toEqual(ranked.slice(0, ids.length).map((ad) => ad.id));
+    // Down the ads over the line, the percentage never rises.
+    const percents = await rows(page)
+      .locator("[data-figure] data")
+      .evaluateAll((all) => all.map((data) => Number(data.getAttribute("data-value"))));
+    const top = percents.slice(0, over);
+    expect(top).toEqual([...top].sort((a, b) => b - a));
   });
 }
 
@@ -776,42 +774,12 @@ test("the saved view's rule ends with its last row", async ({ page }) => {
   }
 });
 
-test("the best order is visible: a heading for each count of my skills, once", async ({
-  page,
-  request,
-}) => {
+test("in the best order the percentages only fall, page after page", async ({ page }) => {
   const mine = ["agile", "ci-cd", "java", "linux", "python", "test-automation"];
-  // The same list from the database, far enough to pass the end of the ads over the line.
-  const nodes: { id: string; skills: { slug: string; requirement: Requirement }[] }[] = [];
-  let after: string | null = null;
-  do {
-    const response: APIResponse = await request.post("/api/graphql", {
-      data: {
-        query:
-          "query($m:[String!],$a:String){jobs(sort:MATCH,mySkills:$m,first:50,after:$a){pageInfo{endCursor hasNextPage} edges{node{id skills{slug requirement}}}}}",
-        variables: { m: mine, a: after },
-      },
-    });
-    const { jobs } = (await response.json()).data;
-    nodes.push(...jobs.edges.map((e: { node: (typeof nodes)[number] }) => e.node));
-    after = jobs.pageInfo.hasNextPage ? jobs.pageInfo.endCursor : null;
-  } while (after && nodes.length < 100);
-  const expected = headingsFor(
-    nodes.map((job) => ({
-      // GraphQL names a requirement in capitals.
-      ...scoreAd(
-        job.skills.map((s) => ({ ...s, requirement: s.requirement.toLowerCase() as Requirement })),
-        new Set(mine),
-      ),
-      matched: job.skills.filter((s) => mine.includes(s.slug)).length,
-    })),
-  );
-
   await page.goto(`/jobs?skills=${mine.join(",")}`);
   await ready(page);
-  const list = page.getByTestId("job-list");
   // Past the first page of 25 and the second.
-  for (let shown = 25; shown < nodes.length; shown += 25) {
+  for (const shown of [25, 50]) {
     // The list may load by itself on the way to the button.
     await expect(async () => {
       if ((await rows(page).count()) <= shown) {
@@ -820,44 +788,42 @@ test("the best order is visible: a heading for each count of my skills, once", a
       expect(await rows(page).count()).toBeGreaterThan(shown);
     }).toPass();
   }
-  const shown = await rows(page).evaluateAll((all) =>
-    all.map((li) => ({
-      id: li.getAttribute("data-job")!,
-      headings: [...li.querySelectorAll("[data-group-heading]")].map((h) => h.textContent),
-    })),
+  const figures = await rows(page).evaluateAll((all) =>
+    all.map((li) => {
+      const percent = Number(li.querySelector("[data-figure] data")!.getAttribute("data-value"));
+      const [matched] = li.querySelector("[data-figure]")!.textContent!.match(/\d+(?= of \d)/)!;
+      return { percent, matched: Number(matched), over: percent >= 70 };
+    }),
   );
-  const count = Math.min(shown.length, nodes.length);
-  expect(count).toBeGreaterThanOrEqual(75);
-  expect(shown.slice(0, count)).toEqual(
-    nodes.slice(0, count).map((job, i) => ({ id: job.id, headings: expected[i] })),
+  expect(figures.length).toBeGreaterThan(50);
+  const percents = figures.map((f) => f.percent);
+  expect(figures).toEqual(
+    [...figures].sort((a, b) => Number(b.over) - Number(a.over) || b.percent - a.percent),
   );
-  const all = shown.flatMap((row) => row.headings);
-  expect(all.filter((h) => h === "Short of the line").length).toBeLessThanOrEqual(1);
-
-  await page.goto(`/jobs?sort=newest&skills=${mine.join(",")}`);
-  await ready(page);
-  await expect(rows(page).first()).toBeVisible();
-  await expect(list.locator("[data-group-heading]")).toHaveCount(0);
+  // Full matches are equal to the last decimal: there the count of my skills falls.
+  const full = figures.slice(0, percents.lastIndexOf(100) + 1).map((f) => f.matched);
+  expect(full.length).toBeGreaterThan(1);
+  expect(full).toEqual([...full].sort((a, b) => b - a));
+  await expect(page.locator("[data-group-heading]")).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {
-  test(`the best matches lead with the count, in rows of one height, at ${width}`, async ({
+  test(`the best matches lead with the percentage, in rows of one height, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const list = page.getByRole("list", { name: "Best matches" });
-    await expect(list.locator("li strong").first()).toHaveText(/^\d+ of \d+ skills$/);
-    await expect(page.getByText("most of your skills first", { exact: true })).toBeVisible();
-    await expect(list.locator("[data-group-heading]")).toHaveCount(0);
+    await expect(list.locator("li strong").first()).toHaveText(/^\d+%$/);
+    await expect(list.locator("li").first()).toContainText(/\d+ of \d+ skills/);
     const rows = await list.locator("li:visible").evaluateAll((all) =>
       all.map((li) => ({
         height: li.getBoundingClientRect().height,
-        count: parseInt(li.querySelector("a > span:last-child strong")!.textContent!, 10),
+        percent: parseInt(li.querySelector("a > span:last-child strong")!.textContent!, 10),
       })),
     );
     expect(new Set(rows.map((r) => r.height)).size).toBe(1);
-    const counts = rows.map((r) => r.count);
-    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    const percents = rows.map((r) => r.percent);
+    expect(percents).toEqual([...percents].sort((a, b) => b - a));
   });
 }
