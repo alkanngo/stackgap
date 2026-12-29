@@ -318,20 +318,9 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
   const bar = page.locator("[data-bar]");
   await expect(bar.locator("[data-block]")).toHaveCount(ad.skills.length);
-  const legend = page.locator("[data-legend]");
-  await expect(legend.getByRole("listitem", { includeHidden: true })).toHaveCount(ad.skills.length);
-  const faults = await legend.evaluate((list) => {
-    const rule = document.querySelector("[data-bar] [data-rule]")!.getBoundingClientRect();
-    return [...list.querySelectorAll("li > span:last-child")]
-      .filter((e) => {
-        // The line ends below the bar: names under it may use the full width.
-        const box = e.getBoundingClientRect();
-        const crossed = box.right > rule.x && box.left < rule.x && box.top < rule.bottom;
-        return crossed || e.scrollWidth > e.clientWidth;
-      })
-      .map((e) => e.textContent);
-  });
-  expect(faults).toEqual([]);
+  // Each on a line of its own: no numbers to look up.
+  await expect(page.locator("[data-legend], [data-block-number]")).toHaveCount(0);
+  expect(await labelFaults(page)).toEqual([]);
   await expect(bar.getByText("70%")).toBeVisible();
 });
 
@@ -414,21 +403,26 @@ test("every kind of row has one format: a score column, and a bar where there is
 });
 
 /**
- * Faults of the labels on the ad's bar and in its legend: cut, off the middle of their block, or
- * touched by the line's marks, and blocks that show neither a name nor a number.
+ * Faults of the names on the ad's bar: cut, away from their part, or touched by the line's marks.
+ * Every part is named, in its block where all names fit, else on a line of its own.
  */
 function labelFaults(page: Page) {
   return page.locator("main").evaluate((main) => {
     const marks = [...main.querySelectorAll("[data-bar] [data-mark]")].map((mark) =>
       mark.getBoundingClientRect(),
     );
-    const shown = (e: Element) => getComputedStyle(e).display !== "none";
     const faults: string[] = marks.length === 2 ? [] : [`${marks.length} marks of the line`];
-    for (const e of main.querySelectorAll(
-      "[data-block-name], [data-block-number], [data-legend] li > span",
-    )) {
-      if (!shown(e) || !e.textContent) continue;
+    const names = [...main.querySelectorAll<HTMLElement>("[data-bar] [data-block-name]")];
+    const blocks = main.querySelectorAll("[data-bar] [data-block]").length;
+    if (names.length !== blocks) faults.push(`${names.length} names on ${blocks} blocks`);
+    // One way for the whole bar.
+    const inBlocks = names.map(
+      (e) => getComputedStyle(e.parentElement!.querySelector("[data-track]")!).display === "none",
+    );
+    if (new Set(inBlocks).size > 1) faults.push("two ways of naming");
+    names.forEach((e, i) => {
       const box = e.getBoundingClientRect();
+      const block = e.parentElement!.getBoundingClientRect();
       const touched = marks.some(
         (mark) =>
           box.left < mark.right &&
@@ -436,41 +430,21 @@ function labelFaults(page: Page) {
           box.top < mark.bottom &&
           box.bottom > mark.top,
       );
-      const block = e.closest("[data-block]")?.getBoundingClientRect();
-      // The block's own gap to the next is not part of its middle.
-      const off = block
+      // In a block the name stands in its middle; on its own line, inside the line.
+      const off = inBlocks[i]
         ? Math.abs(box.left + box.width / 2 - (block.left + block.width / 2)) > 1.5
-        : false;
-      if (touched || off || e.scrollWidth > e.clientWidth + 1) faults.push(e.textContent);
-    }
-    // One way for the whole bar: all names, or all numbers, or (thin blocks only) neither.
-    const blocks = [...main.querySelectorAll("[data-bar] [data-block]")];
-    const count = (selector: string) => [...main.querySelectorAll(selector)].filter(shown).length;
-    const names = count("[data-bar] [data-block-name]");
-    const numbers = count("[data-bar] [data-block-number]");
-    const chips = count("[data-legend] [data-chip]");
-    const headings = count("[data-legend] [data-group-name]");
-    const thinnest = Math.min(...blocks.map((b) => b.getBoundingClientRect().width));
-    const all = blocks.length;
-    const is = (...want: number[]) => [names, numbers, chips, headings].join() === want.join();
-    const groups = main.querySelectorAll("[data-legend] [data-group]").length;
-    const way = is(all, 0, 0, 0)
-      ? "names"
-      : is(0, all, all, 0)
-        ? "numbers"
-        : is(0, 0, 0, groups) && thinnest < 16.5
-          ? "groups"
-          : `mixed: ${names} names, ${numbers} numbers, ${chips} chips, ${headings} headings`;
-    if (way.startsWith("mixed")) faults.push(way);
-    // Names in the blocks need no legend; numbers and groups do.
-    if ((way === "names") === count("[data-legend]") > 0) faults.push(`legend beside ${way}`);
-    if (way === "numbers" && thinnest < 15.5) faults.push(`numbers under ${thinnest} px blocks`);
+        : box.left < block.left - 1 || box.right > block.right + 1;
+      const small = parseFloat(getComputedStyle(e).fontSize) < 14;
+      if (!box.height || touched || off || small || e.scrollWidth > e.clientWidth + 1) {
+        faults.push(e.textContent!);
+      }
+    });
     return faults;
   });
 }
 
 for (const width of [390, 768, 1440]) {
-  test(`at ${width} every block of a long ad and a short one is labelled in its middle, clear of the line`, async ({
+  test(`at ${width} every part of a long ad's bar and a short one's is named, clear of the line`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -485,7 +459,6 @@ for (const width of [390, 768, 1440]) {
     await page.waitForURL(/\/jobs\/./);
     await expect(page.locator("[data-bar]")).toBeVisible();
     expect(await labelFaults(page)).toEqual([]);
-    if (width >= 1440) await expect(page.locator("[data-block-name]").first()).toBeVisible();
   });
 }
 
@@ -518,11 +491,31 @@ test("an ad says whose skills it is matched against, and starting with yours lan
   await page.goto("/jobs");
   await ready(page);
   await titles(page).first().getByRole("link").click();
+  // the list says whose skills too: wait for the ad's own page
+  await page.waitForURL(/\/jobs\/./);
   await expect(page.getByText(/^Example stack:/)).toBeVisible();
+  // the dots' data held back: the front page must not show the example's figures meanwhile
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/field", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "Start with mine" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator("section[aria-labelledby=skills-heading] input")).toBeFocused();
-  await expect(page.getByText("Add the skills you know")).toBeVisible();
+  const box = page.locator("section[aria-labelledby=starter-heading] input");
+  await expect(box).toBeFocused();
+  await expect(page.locator("#skills-heading")).toBeHidden();
+  // nobody's ads are matched yet: a total, if said at all, is nought
+  for (const total of await page.locator('[data-metric="stack.over"]').all()) {
+    await expect(total).toHaveAttribute("data-value", "0");
+  }
+  release();
+  // the same box when the data is in, with what to choose from and the focus still in it
+  await expect(
+    page.getByRole("list", { name: "Most asked for" }).getByRole("button"),
+  ).not.toHaveCount(0);
+  await expect(box).toBeFocused();
 });
 
 test("on a phone the over-the-line switch is one line, and an empty list has no line beside it", async ({
@@ -1116,4 +1109,37 @@ test("the best order heads its full matches, which show their skills and no bar"
   await ready(page);
   await expect(rows(page).first()).toBeVisible();
   await expect(page.locator("[data-group-heading]")).toHaveCount(0);
+});
+
+test("at 1440 the company, place and date of a row are no smaller than 14px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await ready(page);
+  const sizes = await rows(page).evaluateAll((items) =>
+    items.flatMap((li) =>
+      [...li.querySelectorAll("article p, article p *")].map((e) =>
+        parseFloat(getComputedStyle(e).fontSize),
+      ),
+    ),
+  );
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+});
+
+test("a required skill carries its word in the list, and the 70% group says why", async ({
+  page,
+}) => {
+  await page.goto("/jobs");
+  await ready(page);
+  await expect(
+    rows(page).locator("[data-skill-line]").filter({ hasText: "(must)" }).first(),
+  ).toBeVisible();
+  const head = page.locator("[data-group-heading]").filter({ hasText: "70% or more" });
+  await expect(async () => {
+    if ((await head.count()) === 0) {
+      await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+    }
+    await expect(head).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
+  await expect(head).toContainText("Must-haves count double nice-to-haves");
+  await expect(head.getByRole("link")).toHaveAttribute("href", "/methods");
 });
