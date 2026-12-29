@@ -240,13 +240,12 @@ export default async function MethodsPage() {
           rounding.
         </p>
         <p>
-          A full match on two skills says less than five of six, so the best ads are ordered: over
-          the line first, then by how many of your skills they name, then by match, then newest. The
-          job list, the best matches on the front page and new reports use this order, and lists
-          show the count behind each figure, under a heading for each count, or, among the best
-          matches on the front page, as the leading figure of each row. An ad that names only two
-          skills is marked &quot;names few&quot;. The order never changes a figure, and a report
-          made earlier keeps the ads it named.
+          The best ads are ordered: over the line first, then by match, then by how many of your
+          skills they name, then newest. So among the full matches five of five stands before two of
+          two. The job list, the best matches on the front page and new reports use this order, and
+          lists show the count behind each figure. An ad that names only two skills is marked
+          &quot;names few&quot;. The order never changes a figure, and a report made earlier keeps
+          the ads it named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2

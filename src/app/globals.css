@@ -333,6 +333,9 @@
     grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
   }
   .mass {
+    container-type: inline-size;
+    --group-gap: 11px;
+    --group-min: 34px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -340,9 +343,19 @@
     padding-right: var(--gap);
     border-right: 1.5px solid var(--line);
   }
-  /* each group's words end where its dots do: the columns come from the geometry */
+  /* each group's words end where its dots do: the columns come from the geometry, packed towards
+     the line; the caption stands beside them where there is room, else over them */
+  .group-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    column-gap: 0.5rem;
+  }
   .group-labels {
     display: grid;
+    margin-left: auto;
+    justify-content: end;
+    justify-items: end;
     align-items: end;
     padding-bottom: 0.375rem;
   }
@@ -357,6 +370,8 @@
     min-width: 2.75rem;
     cursor: pointer;
     text-align: right;
+  }
+  .group-open .group-count {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -473,6 +488,15 @@
     .goal-news,
     .goal-news-size {
       font-size: var(--text-sm);
+    }
+    /* one line where there is width, which leaves the pile its height */
+    .goal-gain,
+    .goal-news-size::before {
+      display: inline;
+    }
+    .goal-news-size::before {
+      margin-right: 0.25em;
+      font-size: 1.5rem;
     }
   }
   .next {
@@ -650,6 +674,10 @@
     }
     .dots-mass {
       aspect-ratio: var(--wide);
+    }
+    .mass {
+      --group-gap: 18px;
+      --group-min: 44px;
     }
     .line-label {
       font-size: var(--text-xs);
@@ -925,5 +953,11 @@
       "input input input"
       "history history share"
       "note note note";
+  }
+}
+
+@media (min-width: 1180px) {
+  .stage .mass {
+    --group-gap: 28px;
   }
 }

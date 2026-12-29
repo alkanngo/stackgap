@@ -642,21 +642,35 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
-test("one sentence over the field says what a match and a dot's size mean, in every state", async ({
-  page,
-}) => {
-  await open(page);
-  const rule = page.getByText(
+for (const [width, sentence] of [
+  [
+    1280,
     "An ad matches when you have 70% of what it asks for, required skills counting most. The closer an ad is, the larger its dot.",
-  );
-  await expect(rule).toBeVisible();
-  const field = (await dots(page).boundingBox())!;
-  const above = (await rule.boundingBox())!;
-  expect(above.y + above.height).toBeLessThanOrEqual(field.y + 1);
-  await rows(page).first().click();
-  await landed(page);
-  await expect(rule).toBeVisible();
-});
+  ],
+  [
+    390,
+    "An ad matches when you have 70% of what it asks for. The closer it is, the larger its dot.",
+  ],
+] as const) {
+  test(`one sentence over the field says what a match and a dot's size mean, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    const rule = page.locator(".field-rule");
+    await expect(rule).toHaveText(sentence, { useInnerText: true });
+    const field = (await dots(page).boundingBox())!;
+    const above = (await rule.boundingBox())!;
+    expect(above.y + above.height).toBeLessThanOrEqual(field.y + 1);
+    if (width < 640) {
+      const line = await rule.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+      expect(Math.round(above.height / line)).toBe(2);
+    }
+    await rows(page).first().click();
+    await landed(page);
+    await expect(rule).toHaveText(sentence, { useInnerText: true });
+  });
+}
 
 for (const [width, height] of [
   [390, 844],
@@ -885,7 +899,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
         const box = (await head.boundingBox())!;
         await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
       } else await head.getByRole("button").click();
-      const dialog = page.getByRole("dialog", { name: "One skill short" });
+      const dialog = page.getByRole("dialog", { name: "One skill missing" });
       // most ads first, so the first is the step the row under the field leads with
       const first = dialog.getByRole("region").first();
       await expect(first.getByRole("heading")).toContainText(`${added} ads`);

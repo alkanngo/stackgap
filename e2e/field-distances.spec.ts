@@ -10,6 +10,7 @@ import {
   landed,
   open,
   over,
+  pill,
   pills,
   startWithMine,
   seeAds,
@@ -269,3 +270,49 @@ test("a long name has room on one line on a wide screen", async ({ page }) => {
   ]);
   expect(height).toBeLessThan(line * 1.5);
 });
+
+for (const [width, height] of [
+  [320, 700],
+  [390, 844],
+  [900, 900],
+  [1440, 900],
+] as const) {
+  test(`each head ends where its dots do, and the dots are packed, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    /** For each head: dots just left of where it ends, and none in the air just right of it. */
+    const ends = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
+        const from = canvas.getBoundingClientRect();
+        const scale = canvas.width / from.width;
+        const mass = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
+        const drawn = (left: number, wide: number) => {
+          const { data } = canvas
+            .getContext("2d")!
+            .getImageData(
+              Math.round((left - from.left) * scale),
+              Math.round((mass.top - from.top) * scale),
+              Math.round(wide * scale),
+              Math.round(mass.height * scale),
+            );
+          return data.some((value, i) => i % 4 === 3 && value > 128);
+        };
+        return [...document.querySelectorAll<HTMLElement>(".group-label")]
+          .filter((head) => head.checkVisibility())
+          .map((head) => {
+            const end = head.getBoundingClientRect().right;
+            return `${drawn(end - 8, 8)} ${drawn(end + 1, 7)}`;
+          });
+      });
+    for (const step of ["as it opens", "after an add"]) {
+      if (step === "after an add") {
+        await pill(page, 0).click();
+        await landed(page);
+      }
+      await expect.poll(ends, { message: step }).toEqual(Array(3).fill("true false"));
+    }
+  });
+}

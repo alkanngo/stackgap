@@ -218,134 +218,119 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           )}
         </section>
 
-        {job.skills.length > 0 && (
-          <div className="split max-sm:bg-surface">
-            <p className="short-side pt-3 text-sm text-ink-3">
-              {quotedFrom(job.language)} Contact details are removed.
-            </p>
-          </div>
-        )}
-
-        {ORDER.map((requirement) => {
-          const group = job.skills.filter(
-            (s) => s.requirement === requirement && !mine.has(s.slug),
-          );
-          if (group.length === 0) return null;
-          return (
-            <section
-              key={requirement}
-              aria-labelledby={`req-${requirement}`}
-              className="pt-4 max-sm:bg-surface"
-            >
-              <div className="split border-b border-ink">
-                <h2 id={`req-${requirement}`} className="wide short-side py-2 text-base font-bold">
-                  {REQUIREMENT_HEADINGS[requirement]}
-                </h2>
-              </div>
-              <ul>
-                {group.map((s) => (
-                  <li key={s.slug} className="split border-b border-hairline max-sm:block">
-                    <div className="short-side py-3 max-sm:pr-0 max-sm:pb-2">
-                      <h3 className="font-semibold">{s.name}</h3>
-                      {quote(s, "mt-1 text-ink-2")}
-                      <p data-match className="mt-1 text-sm font-semibold empty:hidden">
-                        {crosses(s.slug, s.requirement) && "Adding it takes this ad over the line."}
-                      </p>
-                    </div>
-                    <div
-                      data-match
-                      className="over-side flex flex-wrap content-start items-center py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
-                    >
-                      <Button
-                        variant="outline"
-                        data-skill={s.slug}
-                        className="needs-js whitespace-nowrap"
-                        aria-label={`Add to my skills: ${s.name}`}
-                        onClick={() => change("add", s.slug)}
-                      >
-                        <span aria-hidden="true">+</span>
-                        Add to my skills
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-        {held.length > 0 && (
-          <section data-match aria-labelledby="held-skills" className="pt-4 max-sm:bg-surface">
-            <div className="split border-b border-ink">
-              <h2 id="held-skills" className="wide short-side py-2 text-base font-bold">
-                Your skills in this ad
-              </h2>
-            </div>
-            <ul>
-              {held.map((s) => (
-                <li key={s.slug} className="split border-b border-hairline">
-                  <div className="short-side py-2 max-sm:pr-0">
-                    <h3 className="text-sm font-semibold">{s.name}</h3>
-                    {quote(s, "text-ink-3")}
-                  </div>
-                  <div className="over-side flex content-start items-start py-1">
-                    <Button
-                      variant="quiet"
-                      data-skill={s.slug}
-                      className="needs-js px-2! underline underline-offset-4"
-                      aria-label={`Remove ${s.name} from my skills`}
-                      onClick={() => change("remove", s.slug)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {canUndo && (
-          <div className="split needs-js max-sm:bg-surface">
-            <div className="short-side py-3">
-              <Button onClick={() => dispatch(simulatorActions.undo())}>Undo skill change</Button>
-            </div>
-          </div>
-        )}
-      </article>
-
-      <section aria-labelledby="about-heading" className="pt-8 max-sm:bg-surface">
-        <div className="split border-b border-ink">
-          <h2 id="about-heading" className="wide short-side py-2 text-base font-bold">
-            About this ad
-          </h2>
-        </div>
-        <div className="split">
-          <dl className="short-side grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 py-3 text-sm">
-            <dt className="text-ink-3">Source</dt>
-            <dd>{source}</dd>
-            {job.publishedAt && (
-              <>
-                <dt className="text-ink-3">Published</dt>
-                <dd>
-                  <time dateTime={job.publishedAt}>{formatDate(job.publishedAt)}</time>
-                </dd>
-              </>
+        {/* Wide: the skills and what the ad says of them, and beside them the facts about it. */}
+        <div className="split border-t border-hairline max-lg:block max-sm:bg-surface">
+          <div className="short-side max-lg:pr-0">
+            {job.skills.length > 0 && (
+              <p className="pt-3 text-sm text-ink-3">
+                {quotedFrom(job.language)} Contact details are removed.
+              </p>
             )}
-            <dt className="text-ink-3">First read</dt>
-            <dd>
-              <time dateTime={job.firstSeenAt}>{formatDate(job.firstSeenAt)}</time>
-            </dd>
-            <dt className="text-ink-3">{job.closedAt ? "Last seen" : "Still listed"}</dt>
-            <dd>
-              <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>
-            </dd>
-          </dl>
-        </div>
-        <div className="split">
-          <div className="short-side pb-2">
-            <SaveNote />
+            {ORDER.map((requirement) => {
+              const group = job.skills.filter(
+                (s) => s.requirement === requirement && !mine.has(s.slug),
+              );
+              if (group.length === 0) return null;
+              return (
+                <section key={requirement} aria-labelledby={`req-${requirement}`} className="pt-4">
+                  <h2
+                    id={`req-${requirement}`}
+                    className="wide border-b border-ink py-2 text-base font-bold"
+                  >
+                    {REQUIREMENT_HEADINGS[requirement]}
+                  </h2>
+                  <ul>
+                    {group.map((s) => (
+                      <li key={s.slug} className="border-b border-hairline py-3">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <h3 className="font-semibold">{s.name}</h3>
+                          <span data-match>
+                            <Button
+                              variant="outline"
+                              data-skill={s.slug}
+                              className="needs-js whitespace-nowrap"
+                              aria-label={`Add to my skills: ${s.name}`}
+                              onClick={() => change("add", s.slug)}
+                            >
+                              <span aria-hidden="true">+</span>
+                              Add to my skills
+                            </Button>
+                          </span>
+                        </div>
+                        {quote(s, "mt-1 text-ink-2")}
+                        <p data-match className="mt-1 text-sm font-semibold empty:hidden">
+                          {crosses(s.slug, s.requirement) &&
+                            "Adding it takes this ad over the line."}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+            {held.length > 0 && (
+              <section data-match aria-labelledby="held-skills" className="pt-4">
+                <h2 id="held-skills" className="wide border-b border-ink py-2 text-base font-bold">
+                  Your skills in this ad
+                </h2>
+                <ul>
+                  {held.map((s) => (
+                    <li key={s.slug} className="border-b border-hairline pb-2">
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        <h3 className="text-sm font-semibold">{s.name}</h3>
+                        <Button
+                          variant="quiet"
+                          data-skill={s.slug}
+                          className="needs-js px-2! underline underline-offset-4"
+                          aria-label={`Remove ${s.name} from my skills`}
+                          onClick={() => change("remove", s.slug)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                      {quote(s, "text-ink-3")}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {canUndo && (
+              <div className="needs-js py-3">
+                <Button onClick={() => dispatch(simulatorActions.undo())}>Undo skill change</Button>
+              </div>
+            )}
           </div>
+
+          <section aria-labelledby="about-heading" className="over-side pt-4 max-lg:pl-0">
+            <h2 id="about-heading" className="wide border-b border-ink py-2 text-base font-bold">
+              About this ad
+            </h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 py-3 text-sm">
+              <dt className="text-ink-3">Source</dt>
+              <dd>{source}</dd>
+              {job.publishedAt && (
+                <>
+                  <dt className="text-ink-3">Published</dt>
+                  <dd>
+                    <time dateTime={job.publishedAt}>{formatDate(job.publishedAt)}</time>
+                  </dd>
+                </>
+              )}
+              <dt className="text-ink-3">First read</dt>
+              <dd>
+                <time dateTime={job.firstSeenAt}>{formatDate(job.firstSeenAt)}</time>
+              </dd>
+              <dt className="text-ink-3">{job.closedAt ? "Last seen" : "Still listed"}</dt>
+              <dd>
+                <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>
+              </dd>
+            </dl>
+            <div className="pb-2">
+              <SaveNote />
+            </div>
+          </section>
         </div>
-      </section>
+      </article>
     </main>
   );
 }

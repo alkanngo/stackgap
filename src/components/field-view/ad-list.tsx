@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
-import { groupName, namesFew } from "@/lib/match";
+import { namesFew } from "@/lib/match";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -25,7 +25,7 @@ export function AdLink({
   reaches?: number;
   fresh?: boolean;
   /**
-   * Among the best matches: the row leads with the count it is ordered by, and every row is one
+   * Among the best matches: the row leads with the percentage it is ordered by, and every row is one
    * height, so that a new order shifts nothing.
    */
   best?: boolean;
@@ -66,23 +66,22 @@ export function AdLink({
           <span className="sr-only">would be </span>
           {formatPercent(reaches)}
         </strong>
-      ) : best && ad.skills ? (
-        <span className="shrink-0 text-right leading-tight">
-          <strong className="block text-sm font-bold text-ink">
-            {ad.skills.matched} of {ad.skills.asked} skills
-          </strong>
-          <span className="block text-xs text-ink-3">
-            {formatPercent(ad.percent!)}
-            {namesFew(ad.skills.asked) && " · names few"}
-          </span>
-        </span>
       ) : ad.after === undefined ? (
         <span className="shrink-0 text-right text-sm leading-tight text-ink-2">
-          {ad.percent === null ? "No score" : formatPercent(ad.percent)}
+          {best ? (
+            <strong className="block text-base font-bold text-ink">
+              {formatPercent(ad.percent!)}
+            </strong>
+          ) : ad.percent === null ? (
+            "No score"
+          ) : (
+            formatPercent(ad.percent)
+          )}
           {ad.skills && (
             // the share weighs required skills more, so the count beside it can seem not to fit
-            <span className="block text-xs text-ink-3 max-sm:sr-only">
+            <span className={`block text-xs text-ink-3 ${best ? "" : "max-sm:sr-only"}`}>
               {ad.skills.matched} of {ad.skills.asked}
+              {best && " skills"}
               {namesFew(ad.skills.asked) && " · names few"}
             </span>
           )}
@@ -92,32 +91,13 @@ export function AdLink({
   );
 }
 
-function Ads({
-  total,
-  ad,
-  adding,
-  grouped,
-}: {
-  total: number;
-  ad: (n: number) => AdLine;
-  adding?: string;
-  grouped: boolean;
-}) {
+function Ads({ total, ad, adding }: { total: number; ad: (n: number) => AdLine; adding?: string }) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
       <ul className="divide-y divide-hairline">
         {Array.from({ length: Math.min(shown, total) }, (_, n) => (
           <li key={n}>
-            {grouped && ad(n).skills?.matched !== (n ? ad(n - 1).skills?.matched : undefined) && (
-              <p
-                data-group-heading
-                data-number-source="your skills"
-                className="pt-3 text-xs font-bold text-ink-2"
-              >
-                {groupName(ad(n).skills!.matched)}
-              </p>
-            )}
             <AdLink ad={ad(n)} adding={adding} replace />
           </li>
         ))}
@@ -188,15 +168,12 @@ export function AdList({
   adding,
   panel,
   tabs,
-  grouped = false,
   sections,
   onClose,
 }: {
   /** In place of one list: the ads by the skill they miss. */
   sections?: Section[];
   title: string;
-  /** In the order of the best ads: each count of my skills has a heading. */
-  grouped?: boolean;
   /** Other lists of the same kind, to change to without closing. */
   tabs?: { key: string; label: React.ReactNode; selected: boolean; onSelect: () => void }[];
   total: number;
@@ -240,7 +217,7 @@ export function AdList({
       {sections ? (
         sections.map((section) => <Missing key={section.key} section={section} />)
       ) : (
-        <Ads key={title} total={total} ad={ad} adding={adding} grouped={grouped} />
+        <Ads key={title} total={total} ad={ad} adding={adding} />
       )}
     </Dialog>
   );

@@ -65,7 +65,7 @@ export function Readout({
         ) : (
           <div className="border-t-2 border-dashed border-ink-3 pt-1.5">
             <p className="font-semibold">
-              {month.status === "gap" ? "No data" : "Incomplete: shares are minimums"}
+              {month.status === "gap" ? "No data" : "Lost text: shares are minimums"}
             </p>
             {month.reason && (
               <p data-number-source="trend_totals.reason" className="mt-0.5 text-xs text-ink-2">

@@ -35,33 +35,17 @@ export function JobRowItem({
   mine,
   saved,
   copy = false,
-  headings = [],
 }: {
   job: JobRow;
   mine: ReadonlySet<string>;
   saved: JobRow[];
   /** An ad higher up in the list has the same employer, title and skills. */
   copy?: boolean;
-  /** The groups of the list's order that start at this row. */
-  headings?: readonly string[];
 }) {
   const headingId = `job-${job.id}`;
   return (
     // Below `sm` the row takes the full width: it covers the page's rule and draws its own.
     <li data-job={job.id} className="border-b border-hairline pb-2 max-sm:bg-surface">
-      {headings.map((heading) => (
-        <div key={heading} className="split">
-          <p
-            data-match
-            data-group-heading
-            data-number-source="your skills"
-            // less room above the first group of the list: on a phone it starts high
-            className="short-side pt-3 text-xs font-bold text-ink-2 [li:first-child_&]:pt-1"
-          >
-            {heading}
-          </p>
-        </div>
-      ))}
       <article aria-labelledby={headingId}>
         <div className="split max-sm:relative max-sm:block">
           {/* The whole block opens the ad: the title's link is stretched over it. */}

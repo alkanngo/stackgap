@@ -3,7 +3,7 @@
  * the pile and one for the ads without a score; the boxes are measured and filled here, with the
  * same geometry as the picture of a report (@/lib/dot-grid). So no dot can land on words.
  */
-import { columnCell, mass, rowCell } from "../lib/dot-grid";
+import { columnCell, rowCell } from "../lib/dot-grid";
 import { restGroups, type FieldModel } from "./model";
 
 export const WIDE_FROM = 1180;
@@ -12,17 +12,33 @@ export const TABLET_FROM = 640;
 export type Mode = "phone" | "tablet" | "wide";
 
 /**
- * The box of the mass, short of the line: how wide for its height, how far apart the dots of the
- * three groups stand against each other, far to near, and how high it is in far pitches. Nearer is
- * larger. The height is fixed, so that a dot of a group has one size in every state: it is what the
- * fullest state needs, that of no skills at all, with a little to spare.
+ * The mass, short of the line: the box (how wide for its height), how large the dots of the three
+ * groups are against each other, far to near, and how high the box is in far pitches. Nearer is
+ * larger. The height is fixed, so that a group's dots have one size in every state that fits the
+ * box. The groups are packed towards the line, `gap` CSS pixels apart (the style sheet's
+ * --group-gap, for their heads), and none takes less than `min`, which is room for its head.
  */
 export const MASS_SHAPES = {
-  phone: { aspect: 0.95, gap: 3, scale: [1, 1.5, 2.3], height: 94 },
-  wide: { aspect: 2.35, gap: 2, scale: [1, 1.43, 2], height: 55 },
+  phone: { aspect: 0.95, scale: [1, 1.35, 1.9], height: 76 },
+  wide: { aspect: 2.35, scale: [1, 1.43, 2], height: 48 },
 } as const;
 
+export const GROUP_GAP = { phone: 11, tablet: 18, wide: 28 };
+export const GROUP_MIN = { phone: 34, tablet: 44, wide: 44 };
+
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
+
+/** The groups' own grids, far to near: down, then towards the far side. `width` in grid units. */
+export function massBlocks(
+  counts: readonly number[],
+  { scale, height }: { scale: readonly number[]; height: number },
+) {
+  return counts.map((n, k) => {
+    const rows = Math.max(1, Math.floor(height / scale[k]!));
+    const pitch = height / rows;
+    return { n, rows, pitch, width: Math.ceil(n / rows) * pitch };
+  });
+}
 
 /** The step of the pile, in CSS pixels, while its box holds it. */
 const PILE_STEP = { phone: 10, tablet: 15, wide: 20 };
@@ -144,14 +160,22 @@ export function layoutField(
   const dotOf = (step: number) => Math.max(2, Math.round(step * DOT * dpr));
 
   const short = [rest.more, rest.two, rest.one];
-  const grid = mass(
+  const blocks = massBlocks(
     short.map((ads) => ads.length),
     shape,
-    true,
   );
-  // CSS pixels to one unit of that grid
   const massBox = boxes.find((box) => box.key === "mass");
-  const step = massBox ? Math.min(massBox.width / grid.width, massBox.height / grid.height) : 0;
+  const apart = GROUP_GAP[frame.mode];
+  const filled = blocks.filter((block) => block.n > 0);
+  // CSS pixels to one unit: the box's height gives it, unless the groups would not fit side by
+  // side, and then every size gives way by the same factor
+  const step = massBox
+    ? Math.min(
+        massBox.height / shape.height,
+        (massBox.width - apart * Math.max(0, filled.length - 1)) /
+          (filled.reduce((sum, block) => sum + block.width, 0) || 1),
+      )
+    : 0;
 
   const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) =>
     groups.push({
@@ -164,35 +188,40 @@ export function layoutField(
     });
 
   if (massBox && step > 0) {
-    // the grid stands against the line
-    const origin = massBox.left + massBox.width - grid.width * step;
-    grid.blocks.forEach((block, at) => {
+    // the first stands against the line
+    let edge = massBox.left + massBox.width;
+    for (const at of [2, 1, 0]) {
+      const block = blocks[at]!;
       const ads = short[at]!;
-      if (block.right === undefined) return;
-      const dot = dotOf(block.pitch * step);
+      if (!block.n) continue;
+      const pitch = block.pitch * step;
+      const dot = dotOf(pitch);
       ads.forEach((i, k) => {
-        const [column, row] = columnCell(block.right!, block, k);
-        x[i] = origin + column * step;
-        y[i] = massBox.top + row * step;
+        const [column, row] = columnCell(edge, { rows: block.rows, pitch }, k);
+        x[i] = column;
+        y[i] = massBox.top + row;
         size[i] = dot;
         far[i] = 2 - at;
       });
+      const width = block.width * step;
       group(
         (["more", "two", "one"] as const)[at]!,
         ads,
-        origin + (block.right - block.cols * block.pitch) * step,
+        edge - width,
         massBox.top,
-        block.cols * block.pitch * step,
+        width,
         massBox.height,
       );
-    });
+      edge -= Math.max(width, GROUP_MIN[frame.mode]) + apart;
+    }
+    groups.reverse();
   }
 
   for (const box of boxes) {
     if (box.key === "over" && heap.length && step > 0) {
       // one step for every number of matches, so that they too keep their size; closer only when
       // the box cannot hold them
-      const most = Math.max(PILE_STEP[frame.mode], NEARER * grid.blocks[2]!.pitch * step);
+      const most = Math.max(PILE_STEP[frame.mode], NEARER * blocks[2]!.pitch * step);
       const gap = news ? (frame.newsHeight ?? 0) + NEWS_AIR : 0;
       const old = heap.length - news;
       let cell = most;

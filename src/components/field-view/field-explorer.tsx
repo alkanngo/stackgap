@@ -9,8 +9,7 @@ import { ShareButton } from "@/components/report/share-button";
 import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
-import { MASS_SHAPES, type BoxKey, type GroupKey } from "@/field/layout";
-import { labelTracks, mass } from "@/lib/dot-grid";
+import { MASS_SHAPES, massBlocks, type BoxKey, type GroupKey } from "@/field/layout";
 import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
 import { carriers, closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
@@ -85,6 +84,20 @@ const SOURCE_NAMES: [Source, string][] = [
 /** The empty box of a group of dots: the canvas measures it and fills it. */
 function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
+}
+
+/**
+ * The columns of the heads, each ending where its dots do: the layout's own sum, in the style
+ * sheet's terms, so that they stand right before the dots are drawn. The farthest takes its words'
+ * width only, which leaves what is over to the caption beside it.
+ */
+function headTracks(counts: readonly number[], shape: (typeof MASS_SHAPES)["phone" | "wide"]) {
+  const filled = massBlocks(counts, shape).filter((block) => block.n > 0);
+  const units = filled.reduce((sum, block) => sum + block.width, 0) || 1;
+  const step = `min(${100 / (shape.aspect * shape.height)}cqw, (100cqw - ${filled.length - 1} * var(--group-gap)) / ${units})`;
+  return filled
+    .map((block, k) => (k ? `max(var(--group-min), ${block.width} * ${step})` : "max-content"))
+    .join(" var(--group-gap) ");
 }
 
 /** The ads that have just come to be one skill short, and how many are nearer at all. */
@@ -298,9 +311,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const groupTitle = (key: ListKey) => {
     if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the line`;
     if (key === "over") return "Ads over the line";
-    if (key === "one") return "One skill short";
-    if (key === "two") return "Two skills short";
-    if (key === "more") return "Three or more skills short";
+    if (key === "one") return "One skill missing";
+    if (key === "two") return "Two skills missing";
+    if (key === "more") return "Three or more skills missing";
     return "Ads without a score";
   };
 
@@ -613,8 +626,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         </section>
         <p className="field-rule">
           An ad matches when you have{" "}
-          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for,
-          required skills counting most. The closer an ad is, the larger its dot.
+          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for
+          <span className="max-sm:hidden">, required skills counting most</span>. The closer{" "}
+          <span className="max-sm:hidden">an ad</span>
+          <span className="sm:hidden">it</span> is, the larger its dot.
         </p>
       </div>
 
@@ -639,64 +654,64 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         <div className="on-field">
           <div className="reach">
             <div data-flow data-line className="mass">
-              <p className="groups-caption">{SHORT_HEADING}</p>
-              {Object.entries(MASS_SHAPES).map(([name, shape]) => (
-                <ul
-                  key={name}
-                  className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
-                  style={{
-                    gridTemplateColumns: labelTracks(mass(counts, shape, true)),
-                  }}
-                >
-                  {SHORT_GROUPS.map(([key, label], at) => ({ key, label, at }))
-                    .filter(({ at }) => counts[at]! > 0)
-                    .map(({ key, label, at }, k) => (
-                      <li key={key} className="group-label" style={{ gridColumn: 2 + 2 * k }}>
-                        {key === "one" && model && oneAway > 0 ? (
-                          // the pointer's and the keyboard's way to what a finger gets from the dots
-                          <button
-                            type="button"
-                            className="group-open"
-                            onClick={() => openList("one")}
-                          >
-                            <span data-number-source="definition">{label}</span>
-                            <span className="group-count">
-                              {key === "one" ? (
-                                <Metric
-                                  id="stack.reach.one"
-                                  params={{ skills: view.owned }}
-                                  value={oneAway}
-                                />
-                              ) : (
-                                <span data-number-source="/api/field">
-                                  {formatCount(counts[at]!)}
-                                </span>
-                              )}
-                            </span>
-                            <span className="sr-only">, 1 skill missing: list these ads</span>
-                          </button>
-                        ) : (
-                          <>
-                            <span data-number-source="definition">{label}</span>
-                            <span className="group-count">
-                              {key === "one" ? (
-                                <Metric
-                                  id="stack.reach.one"
-                                  params={{ skills: view.owned }}
-                                  value={oneAway}
-                                />
-                              ) : (
-                                <span data-number-source="/api/field">
-                                  {formatCount(counts[at]!)}
-                                </span>
-                              )}
-                            </span>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                </ul>
-              ))}
+              <div className="group-row">
+                <p className="groups-caption">{SHORT_HEADING}</p>
+                {Object.entries(MASS_SHAPES).map(([name, shape]) => (
+                  <ul
+                    key={name}
+                    className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
+                    style={{ gridTemplateColumns: headTracks(counts, shape) }}
+                  >
+                    {SHORT_GROUPS.map(([key, label], at) => ({ key, label, at }))
+                      .filter(({ at }) => counts[at]! > 0)
+                      .map(({ key, label, at }, k) => (
+                        <li key={key} className="group-label" style={{ gridColumn: 1 + 2 * k }}>
+                          {key === "one" && model && oneAway > 0 ? (
+                            // the pointer's and the keyboard's way to what a finger gets from the dots
+                            <button
+                              type="button"
+                              className="group-open"
+                              onClick={() => openList("one")}
+                            >
+                              <span data-number-source="definition">{label}</span>
+                              <span className="group-count">
+                                {key === "one" ? (
+                                  <Metric
+                                    id="stack.reach.one"
+                                    params={{ skills: view.owned }}
+                                    value={oneAway}
+                                  />
+                                ) : (
+                                  <span data-number-source="/api/field">
+                                    {formatCount(counts[at]!)}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="sr-only">, 1 skill missing: list these ads</span>
+                            </button>
+                          ) : (
+                            <>
+                              <span data-number-source="definition">{label}</span>
+                              <span className="group-count">
+                                {key === "one" ? (
+                                  <Metric
+                                    id="stack.reach.one"
+                                    params={{ skills: view.owned }}
+                                    value={oneAway}
+                                  />
+                                ) : (
+                                  <span data-number-source="/api/field">
+                                    {formatCount(counts[at]!)}
+                                  </span>
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                  </ul>
+                ))}
+              </div>
               <div
                 aria-hidden="true"
                 data-dots="mass"
@@ -833,12 +848,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       </div>
 
       <section aria-labelledby="best-heading" className="best">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h2 id="best-heading" className="column-head">
-            Best matches
-          </h2>
-          <p className="text-xs text-ink-3">most of your skills first</p>
-        </div>
+        <h2 id="best-heading" className="column-head">
+          Best matches
+        </h2>
         {best.length > 0 && (
           <ul aria-label="Best matches" className="best-list">
             {best.map((ad, slot) => (
@@ -906,7 +918,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           ad={listLine}
           adding={list.startsWith("skill:") ? nameOf(list.slice(6)) : undefined}
           panel={panel}
-          grouped={list === "over"}
           sections={sections?.map((section) => ({
             ...section,
             onAdd: () => {

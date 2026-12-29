@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
-import { compareBest, headingsFor, namesFew } from "@/lib/match";
+import { namesFew } from "@/lib/match";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
@@ -29,7 +29,7 @@ export function ReportView({ report }: { report: Report }) {
        * One picture: the sentence and the mass short of the line, the total and the matching
        * ads past it. On a phone the sentence covers the line, which starts at the figure.
        */}
-      <div className="split grid-rows-[auto_auto_1fr] pb-8">
+      <div className="split grid-rows-[auto_auto_1fr] pb-8 max-lg:pb-0">
         <header className="short-side col-start-1 row-start-1 pt-6 pb-8 max-sm:col-span-2 max-sm:bg-surface max-sm:pr-0 md:pt-10">
           <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
@@ -108,39 +108,44 @@ export function ReportView({ report }: { report: Report }) {
         >
           <Mass groups={groups} />
         </section>
-        <div className="over-side col-start-2 row-start-3 pt-4 sm:row-start-2 sm:pt-1">
-          <Pile n={over} groups={groups} />
+        {/* Wide: the pile, and under it the skills that would grow it, beside the short mass. */}
+        <div className="max-lg:contents lg:col-start-2 lg:row-start-2">
+          <div className="over-side col-start-2 row-start-3 pt-4 sm:row-start-2 sm:pt-1">
+            <Pile n={over} groups={groups} />
+          </div>
+          <div className="over-side max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:bg-surface max-lg:pt-10 max-lg:pl-0 lg:pt-10">
+            <NextSkills report={report} />
+          </div>
         </div>
       </div>
 
       {/* Side by side where there is room; stacked, they cover the line. */}
-      <div className="split pt-4 max-lg:block max-lg:bg-surface">
+      <div className="split pt-4 max-lg:block max-lg:bg-surface max-lg:pt-10">
         <div className="short-side max-lg:pr-0">
           <Matches report={report} />
         </div>
-        <div className="over-side max-lg:mt-10 max-lg:pl-0">
-          <NextSkills report={report} />
+        <div className="over-side space-y-2 text-sm text-ink-2 max-lg:mt-8 max-lg:pl-0 lg:pt-12">
+          <p className="max-w-prose">
+            These numbers do not change. The ads were read on{" "}
+            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
+            when the skills cover at least{" "}
+            <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
+            {!named?.groups && " This report did not keep how many skills each ad was short."}
+          </p>
+          <p className="max-w-prose">
+            Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
+            <Metric
+              id="report.count"
+              params={{ id, count: "scored" }}
+              value={payload.counts.scored}
+            />{" "}
+            could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so
+            they got no score.
+          </p>
         </div>
       </div>
 
-      <div className="space-y-2 bg-surface pt-10 pb-8 text-sm text-ink-2">
-        <p className="max-w-prose">
-          These numbers do not change. The ads were read on{" "}
-          <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches when
-          the skills cover at least <span data-number-source="definition">{formatPercent(70)}</span>{" "}
-          of what it asks for.
-          {!named?.groups && " This report did not keep how many skills each ad was short."}
-        </p>
-        <p className="max-w-prose">
-          Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
-          <Metric
-            id="report.count"
-            params={{ id, count: "scored" }}
-            value={payload.counts.scored}
-          />{" "}
-          could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so
-          they got no score.
-        </p>
+      <div className="bg-surface pt-6 pb-8">
         <Unscored n={unscored} />
       </div>
     </main>
@@ -161,16 +166,6 @@ function Note({ children }: { children: React.ReactNode }) {
 
 function Matches({ report: { id, payload, named } }: { report: Report }) {
   const { over } = payload.counts;
-  // Reports made before the list was ordered by skills held keep their order, and get no headings.
-  const standings = (named?.matches ?? []).map((ad) => ({
-    have: ad.percent,
-    total: 100,
-    scored: true,
-    matched: ad.held,
-  }));
-  const headings = standings.every((s, i) => i === 0 || compareBest(standings[i - 1]!, s) <= 0)
-    ? headingsFor(standings)
-    : [];
   return (
     <section aria-labelledby="matches">
       <Heading id="matches">Best matches</Heading>
@@ -181,21 +176,8 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
       ) : (
         <>
           <ol>
-            {named.matches.map((ad, i) => (
-              <li
-                key={ad.id}
-                className="flex flex-wrap items-start gap-x-4 border-b border-hairline py-3"
-              >
-                {headings[i]?.map((heading) => (
-                  <p
-                    key={heading}
-                    data-group-heading
-                    data-number-source="frozen report"
-                    className="basis-full pb-1 text-xs font-bold text-ink-2"
-                  >
-                    {heading}
-                  </p>
-                ))}
+            {named.matches.map((ad) => (
+              <li key={ad.id} className="flex items-start gap-4 border-b border-hairline py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-base leading-snug font-bold wrap-anywhere sm:text-lg">
                     <Link
