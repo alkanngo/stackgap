@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { freshPage, inEveryContext } from "./pages";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
 
@@ -164,7 +165,10 @@ test("an unknown ad is a 404 with a way back", async ({ page }) => {
   await expect(page.getByRole("link", { name: "See live ads" })).toBeVisible();
 });
 
-test("on a phone rows take the full width and nothing runs past the screen", async ({ page }) => {
+test("on a phone rows take the full width and nothing runs past the screen", async ({
+  page: opened,
+}) => {
+  let page = opened;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/jobs");
   await ready(page);
@@ -179,10 +183,12 @@ test("on a phone rows take the full width and nothing runs past the screen", asy
   const list = (await page.getByTestId("job-list").boundingBox())!;
   expect(text.x + text.width).toBeGreaterThan(list.x + list.width * 0.75);
   await expect(row).toContainText(/\d+ of \d+ skills/);
+  page = await freshPage(page);
   const withBar = rows(page).filter({ has: page.locator("[data-bar]") });
   await page.goto("/jobs?sort=newest");
   await ready(page);
   await expect(withBar.first().locator("[data-block]").first()).toBeVisible();
+  page = await freshPage(page);
   await page.goto("/jobs");
   await ready(page);
 
@@ -199,9 +205,13 @@ test("on a phone rows take the full width and nothing runs past the screen", asy
 });
 
 for (const width of [390, 1440]) {
-  test(`at ${width} no rule runs down the list, the form or the saved jobs`, async ({ page }) => {
+  test(`at ${width} no rule runs down the list, the form or the saved jobs`, async ({
+    page: opened,
+  }) => {
+    let page = opened;
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/jobs", "/jobs?sort=newest", "/jobs?view=saved"]) {
+      page = await freshPage(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(
@@ -309,12 +319,14 @@ async function adWithMostSkills(page: Page) {
 }
 
 test("on a phone every skill of a long ad is named in full, clear of the line", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/jobs");
   const ad = await adWithMostSkills(page);
   expect(ad.skills.length).toBeGreaterThanOrEqual(11);
+  page = await freshPage(page);
   await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
   const bar = page.locator("[data-bar]");
   await expect(bar.locator("[data-block]")).toHaveCount(ad.skills.length);
@@ -325,8 +337,9 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
 });
 
 test("every kind of row has one format: a score column, and a bar where there is a score", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   const ads = await liveAds(page.request);
   const mine = new Set(EXAMPLE_SKILLS);
@@ -347,6 +360,7 @@ test("every kind of row has one format: a score column, and a bar where there is
     // A title that few ads share, so that its row is on the first page.
     const ad = ads.find((a) => is(a) && searchable(a.title) && searchHits(ads, a.title) <= 20);
     expect(ad, `${kind} among ${ads.length}`).toBeDefined();
+    page = await freshPage(page);
     await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad!.title)}`);
     await ready(page);
     // Its own row, or the row that holds it among other openings of the same job.
@@ -382,19 +396,20 @@ test("every kind of row has one format: a score column, and a bar where there is
     const key = JSON.stringify([ad.company, ad.title, [...ad.skills].sort()]);
     same.set(key, [...(same.get(key) ?? []), ad]);
   }
-  const joined = rows(page).filter({ has: page.getByText(/^\d+ openings:$/) });
+  const joined = () => rows(page).filter({ has: page.getByText(/^\d+ openings:$/) });
   let found = false;
   for (const [ad, ...others] of same.values()) {
     if (!others.length || ad!.skills.length < 2 || !searchable(ad!.title)) continue;
     if (searchHits(ads, ad!.title) > 20) continue;
+    page = await freshPage(page);
     await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad!.title)}`);
     await ready(page);
     // Only openings that are neighbours share a row.
-    found = (await joined.count()) > 0;
+    found = (await joined().count()) > 0;
     if (found) break;
   }
   expect(found, "a row of several openings").toBe(true);
-  const row = joined.first();
+  const row = joined().first();
   columns.add((await row.locator("[data-figure]").boundingBox())!.x.toFixed(0));
   const bar = (await row.locator("[data-bar]").boundingBox())!;
   bars.add(`${bar.x.toFixed(0)} ${bar.width.toFixed(0)}`);
@@ -445,14 +460,17 @@ function labelFaults(page: Page) {
 
 for (const width of [390, 768, 1440]) {
   test(`at ${width} every part of a long ad's bar and a short one's is named, clear of the line`, async ({
-    page,
+    page: opened,
   }) => {
+    let page = opened;
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/jobs?sort=newest");
     await ready(page);
     const long = await adWithMostSkills(page);
+    page = await freshPage(page);
     await page.goto(`/jobs/${encodeURIComponent(long.id)}`);
     expect(await labelFaults(page)).toEqual([]);
+    page = await freshPage(page);
     await page.goto("/jobs");
     await ready(page);
     await titles(page).first().getByRole("link").click();
@@ -519,14 +537,16 @@ test("an ad says whose skills it is matched against, and starting with yours lan
 });
 
 test("on a phone the over-the-line switch is one line, and an empty list has no line beside it", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/jobs");
   await ready(page);
   const label = page.getByText("Only ads I match", { exact: true });
   expect((await label.boundingBox())!.height).toBeLessThan(30);
   for (const path of ["/jobs?q=zzqqxx-no-such-ad", "/jobs?view=saved"]) {
+    page = await freshPage(page);
     await page.goto(path);
     const heading = page.getByRole("heading", { level: 2 });
     await expect(heading).toBeVisible();
@@ -594,10 +614,12 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+  test(`list and ad pass axe and do not scroll sideways, ${scheme}`, async ({ page: opened }) => {
+    let page = opened;
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 850 });
+      page = await freshPage(page);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.goto("/jobs?skills=python,linux");
       await ready(page);
       const ad = await titles(page).first().getByRole("link").getAttribute("href");
@@ -634,10 +656,12 @@ test("on a phone the list starts high and its controls end at one edge", async (
 });
 
 test("on a phone an ad reads title, company, score, actions, whose skills, bar", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.setViewportSize({ width: 390, height: 844 });
   for (const url of ["/jobs?sort=newest&min=70", "/jobs?sort=newest"]) {
+    page = await freshPage(page);
     await page.goto(url);
     await ready(page);
     const row = rows(page)
@@ -671,10 +695,12 @@ test("an ad has its rule at the bar alone, not down the page", async ({ page }) 
   ).toBe("none");
 });
 
-test("a row gives the count beside the percentage", async ({ page }) => {
+test("a row gives the count beside the percentage", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     // Newest first, where every scored row has its share: the best order's full matches do not.
+    page = await freshPage(page);
     await page.goto("/jobs?sort=newest");
     await ready(page);
     // A row with a share to show: a match of zero is told by its count alone.
@@ -711,11 +737,14 @@ for (const mine of [
 ]) {
   // Real ads, ordered twice: by the database for the list, in the browser for the front page.
   test(`the list and the front page put the same ads first, with ${mine.join(", ")}`, async ({
-    page,
+    page: opened,
   }) => {
-    await page.addInitScript(
-      (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
-      mine,
+    let page = opened;
+    await inEveryContext(page.context(), (context) =>
+      context.addInitScript(
+        (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
+        mine,
+      ),
     );
     const ranked = await byRule(page, mine);
     const overLine = await page.request.post("/api/graphql", {
@@ -753,6 +782,7 @@ for (const mine of [
         ).slice(0, 14),
       )
       .toEqual(once.slice(0, 14).map((ad) => `/jobs/${encodeURIComponent(ad.id)}`));
+    page = await freshPage(page);
     await page.goto("/jobs");
     await ready(page);
     await expect(rows(page).first()).toHaveAttribute("data-job", ranked[0]!.id);
@@ -767,8 +797,10 @@ for (const mine of [
   });
 }
 
-test("a row says once how many skills it rests on", async ({ page }) => {
+test("a row says once how many skills it rests on", async ({ page: opened }) => {
+  let page = opened;
   for (const url of ["/jobs", "/jobs?sort=newest"]) {
+    page = await freshPage(page);
     await page.goto(url);
     await ready(page);
     const figures = await rows(page).locator("[data-figure]").allTextContents();
@@ -952,14 +984,15 @@ for (const width of [390, 768, 1440]) {
 }
 
 test("in the best order one divider marks the 70% line, across pages; other sorts have none", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.goto("/jobs");
   await ready(page);
   const over = Number(
     await page.locator('main [data-metric="jobs.count"]').first().getAttribute("data-value"),
   );
-  const divider = page.locator("[data-line-divider]");
+  let divider = page.locator("[data-line-divider]");
   await expect(async () => {
     if ((await divider.count()) === 0) {
       await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
@@ -986,9 +1019,11 @@ test("in the best order one divider marks the 70% line, across pages; other sort
     expect(await rows(page).count()).toBeGreaterThan(shown);
   }).toPass();
   await expect(divider).toHaveCount(1);
+  page = await freshPage(page);
   await page.goto("/jobs?sort=newest");
   await ready(page);
   await expect(rows(page).first()).toBeVisible();
+  divider = page.locator("[data-line-divider]");
   await expect(divider).toHaveCount(0);
 });
 
@@ -1031,7 +1066,8 @@ test("on a phone the percentage and the bar share a line", async ({ page }) => {
   expect(Math.max(...apart)).toBeLessThan(6);
 });
 
-test("at 1440 the longest titles and skill lists keep a row low", async ({ page }) => {
+test("at 1440 the longest titles and skill lists keep a row low", async ({ page: opened }) => {
+  let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   const ads = await liveAds(page.request);
   const longest = (of: (ad: (typeof ads)[number]) => number) =>
@@ -1040,6 +1076,7 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page 
       .filter((ad) => searchable(ad.title))
       .slice(0, 4);
   for (const ad of [...longest((a) => a.title.length), ...longest((a) => a.skills.length)]) {
+    page = await freshPage(page);
     await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad.title)}`);
     await ready(page);
     const row = page.locator(`li[data-job="${ad.id}"]`);
@@ -1057,8 +1094,9 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page 
 });
 
 test("the best order heads its full matches, which show their skills and no bar", async ({
-  page,
+  page: opened,
 }) => {
+  let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
   await ready(page);
@@ -1105,6 +1143,7 @@ test("the best order heads its full matches, which show their skills and no bar"
     expect(row.bar, row.words).toBe(true);
     expect(row.words).toContain("Missing");
   }
+  page = await freshPage(page);
   await page.goto("/jobs?sort=newest");
   await ready(page);
   await expect(rows(page).first()).toBeVisible();

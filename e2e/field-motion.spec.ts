@@ -23,7 +23,7 @@ import {
   pills,
   short,
 } from "./field-helpers";
-import { blockWebFont, wideFallback } from "./pages";
+import { blockWebFont, freshPage, wideFallback } from "./pages";
 
 const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
@@ -1198,9 +1198,11 @@ for (const [width, height] of [
   });
 }
 
-test("the words over the groups keep clear of each other on a phone", async ({ page }) => {
+test("the words over the groups keep clear of each other on a phone", async ({ page: opened }) => {
+  let page = opened;
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    page = await freshPage(page);
     await open(page);
     const boxes = await page.locator(".group-label:visible").evaluateAll((labels) =>
       labels.map((label) => {
