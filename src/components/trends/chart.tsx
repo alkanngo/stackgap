@@ -431,8 +431,12 @@ export function TrendChart({
                 <span
                   key={c.from}
                   data-panel-title
-                  className="absolute bottom-full flex -translate-x-1/2 flex-col items-center pb-1.5 leading-tight font-semibold whitespace-nowrap md:flex-row md:gap-[0.25em]"
-                  style={{ left: `calc(${c.left} + ${c.width} / 2)` }}
+                  className="absolute bottom-full flex flex-col items-center pb-1.5 leading-tight font-semibold whitespace-nowrap md:flex-row md:gap-[0.25em]"
+                  // Over its column, but never past the space after it, where today's head begins.
+                  style={{
+                    left: `calc(${c.left} + ${c.width} / 2)`,
+                    translate: "min(-50%, calc(var(--short) / 2 + var(--gap) - 100%))",
+                  }}
                 >
                   <span>{title.slice(0, -5)}</span> <span>{title.slice(-4)}</span>
                 </span>
