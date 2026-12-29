@@ -17,6 +17,7 @@ import {
   adLine,
   bestAds,
   closestSteps,
+  closestAds,
   type Closest,
   FEW,
   BEST_SHOWN,
@@ -525,6 +526,23 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       : ", changed";
 
   const params = { skills: shown.owned };
+  /** Nothing matches: the column past the line says what would, instead of a nought. */
+  const none = (model ? model.over.length : shown.over) === 0;
+  const hero =
+    none && !empty
+      ? view.rows.length > 0
+        ? { ...single(view.rows[0]!), verb: "brings" }
+        : pairs.length > 0
+          ? { ...pairs[0]!, verb: "bring" }
+          : undefined
+      : undefined;
+  const closest = useMemo(
+    () =>
+      payload && model && none && model.owned.length > 0
+        ? closestAds(payload, model, MATCHES_NAMED)
+        : [],
+    [payload, model, none],
+  );
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
   const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
@@ -598,20 +616,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     <main ref={main} data-own-line>
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>
-        <p className="field-lede">
-          Each dot is one real job ad: <Metric id="ads.live" value={shown.live} /> live on{" "}
-          <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
-          <span className="max-sm:sr-only">
-            , from{" "}
-            {SOURCE_NAMES.map(([source, name], i) => (
-              <span key={source}>
-                {i > 0 && ", "}
-                {name} (<Metric id={`ads.live.${source}`} value={shown.sources[source]} />)
-              </span>
-            ))}
-          </span>
-          .
-        </p>
+        <p className="field-lede">See which ads you match today, and which skill to learn next.</p>
         <section ref={stack} aria-labelledby="skills-heading" className="skills">
           <h2 id="skills-heading" className="text-xs font-bold sm:text-sm">
             {isExample ? "Example skills" : "My skills"}
@@ -625,13 +630,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               <Button variant="solid" className="skills-start" onClick={startWithMine}>
                 Start with mine
               </Button>
-              <Button
-                variant="quiet"
+              <button
+                type="button"
                 className="skills-keep"
                 onClick={() => dispatch(simulatorActions.keep())}
               >
-                Keep<span className="sr-only"> these as mine</span>
-              </Button>
+                Keep these skills
+              </button>
             </>
           )}
         </section>
@@ -712,19 +717,41 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               </p>
               <h2 className="sr-only">Ads you match</h2>
               <p
-                className="reach-total"
+                // said to a screen reader only where the eye has words instead of a nought
+                className={none ? "sr-only" : "reach-total"}
                 style={{ "--chars": formatCount(shown.over).length } as React.CSSProperties}
               >
                 <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
                   {(n) => <Metric id="stack.over" params={params} value={n ?? shown.over} />}
                 </Live>
               </p>
-              <p className="goal-name">{plural(shown.over, "ad you match", "ads you match")}</p>
+              <p className={none ? "sr-only" : "goal-name"}>
+                {plural(shown.over, "ad you match", "ads you match")}
+              </p>
+              {none && (
+                <>
+                  <p className="none-title">{empty ? "Add the skills you know" : "No match yet"}</p>
+                  {hero && (
+                    <p className="none-hero">
+                      {hero.name} {hero.verb} your first{" "}
+                      <span className="text-over">
+                        <Metric {...hero.metric} value={hero.count} />
+                      </span>
+                    </p>
+                  )}
+                </>
+              )}
               <div className="goal-said">
                 <p
                   role="status"
                   className={
-                    gained && adding ? "goal-news" : preview ? "goal-delta invisible" : "goal-delta"
+                    none
+                      ? "sr-only"
+                      : gained && adding
+                        ? "goal-news"
+                        : preview
+                          ? "goal-delta invisible"
+                          : "goal-delta"
                   }
                 >
                   {onlyNearer ? (
@@ -759,6 +786,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                     ))
                   )}
                 </p>
+                {none && !empty && oneAway > 0 && (
+                  <p className={preview ? "none-near invisible" : "none-near"}>
+                    <span data-number-source="/api/field" className="font-bold">
+                      {formatCount(oneAway)}
+                    </span>{" "}
+                    {plural(oneAway, "ad is", "ads are")} 1 skill away
+                  </p>
+                )}
                 <p data-testid="preview" className="goal-preview">
                   {preview && model && (
                     <>
@@ -803,6 +838,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             }
             steps={steps}
             done={done}
+            settled={landed}
             held={held !== null}
             onRelease={release}
             busy={flying}
@@ -815,7 +851,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   isExample
                     ? `This is an example${amended}.`
                     : skills.length === 0
-                      ? "Add the skills you know."
+                      ? ""
                       : "Saved in this browser."
                 }
                 actions={[
@@ -843,39 +879,62 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             }
           />
 
-          {/* a phone leaves it out until there is a match to name or to share */}
+          {/* the matches by name; until there are any, the ads that come nearest */}
           <section
             data-flow
-            data-none={view.over === 0 || undefined}
+            data-below
+            data-over={view.over}
+            hidden={none && empty}
             aria-labelledby="best-heading"
             className="result"
           >
             <h2 id="best-heading" className="result-head">
-              Best matches
+              {none ? "Closest ads" : "Best matches"}
             </h2>
-            {best.length > 0 && (
-              <ul aria-label="Best matches" className="best-list">
-                {best.slice(0, MATCHES_NAMED).map((ad, slot) => (
-                  <li
-                    key={ad.id}
-                    data-key={ad.id}
-                    data-slot={slot}
-                    className="border-b border-hairline"
-                  >
-                    <AdLink ad={ad} fresh={ad.fresh} best />
-                  </li>
-                ))}
-              </ul>
-            )}
+            {none
+              ? closest.length > 0 && (
+                  <ul aria-label="Closest ads" className="best-list">
+                    {closest.map(({ ad, missing }) => (
+                      <li key={ad} className="border-b border-hairline">
+                        <AdLink
+                          ad={adLine(payload!, model!, ad)}
+                          best
+                          note={
+                            <span className="result-missing">
+                              Missing{" "}
+                              <span data-number-source="skill names">
+                                {listFormat.format(
+                                  missing.map((skill) => payload!.skills[skill]!.name),
+                                )}
+                              </span>
+                            </span>
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )
+              : best.length > 0 && (
+                  <ul aria-label="Best matches" className="best-list">
+                    {best.slice(0, MATCHES_NAMED).map((ad, slot) => (
+                      <li
+                        key={ad.id}
+                        data-key={ad.id}
+                        data-slot={slot}
+                        className="border-b border-hairline"
+                      >
+                        <AdLink ad={ad} fresh={ad.fresh} best />
+                      </li>
+                    ))}
+                  </ul>
+                )}
             <div className="result-actions">
-              {shown.over > 0 ? (
+              {view.over > 0 && (
                 <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
                   <span>
                     See all <span data-number-source="stack">{formatCount(view.over)}</span>
                   </span>
                 </Button>
-              ) : (
-                <p className="text-sm text-ink-2">You match no ad yet.</p>
               )}
               <ShareButton skills={skills} className="share" />
             </div>
@@ -906,7 +965,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       </div>
 
       <div className="best">
-        {stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
+        <p className="field-source">
+          Each dot is one real job ad: <Metric id="ads.live" value={shown.live} /> live on{" "}
+          <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
+          <span className="max-sm:sr-only">
+            , from{" "}
+            {SOURCE_NAMES.map(([source, name], i) => (
+              <span key={source}>
+                {i > 0 && ", "}
+                {name} (<Metric id={`ads.live.${source}`} value={shown.sources[source]} />)
+              </span>
+            ))}
+          </span>
+          .
+        </p>
+        {!none && stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
           <div data-testid="next-steps" className="max-w-2xl pt-4">
             <p id="closest" className="text-sm text-ink-2">
               The closest ads, and what they still ask for:

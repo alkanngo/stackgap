@@ -31,6 +31,7 @@ export function LearnNext({
   steps,
   done,
   held,
+  settled,
   onRelease,
   busy,
   onTake,
@@ -43,8 +44,10 @@ export function LearnNext({
   steps: readonly Step[];
   /** The keys of the steps taken, which say so in their slots. */
   done: readonly string[];
-  /** True while the row is kept as it was: until the next action elsewhere. */
+  /** True while the row is kept as it was, with what was taken still in its slot. */
   held: boolean;
+  /** True once the dots of the last change have landed. */
+  settled: boolean;
   onRelease: () => void;
   /** True while dots are on their way. */
   busy: boolean;
@@ -64,6 +67,14 @@ export function LearnNext({
     moved.current = { order, at: moved.current.order ? performance.now() : -Infinity };
   }, [order]);
   const section = useRef<HTMLElement>(null);
+  /** True while a mouse is over the steps. */
+  const pointed = useRef(false);
+  // ranked anew once the dots are in, unless the pointer or the keyboard is still on the list
+  useEffect(() => {
+    if (!held || !settled || pointed.current) return;
+    if (section.current!.querySelector("ul :focus-visible")) return;
+    onRelease();
+  }, [held, settled, onRelease]);
   // a press or the focus anywhere else is the next action
   useEffect(() => {
     if (!held) return;
@@ -181,8 +192,13 @@ export function LearnNext({
       data-flow
       aria-labelledby="learn-next"
       className="next"
-      // a finger leaves as it lifts, so only a mouse's leaving means anything
-      onPointerLeave={(e) => e.pointerType === "mouse" && held && onRelease()}
+      // a finger leaves as it lifts, so only a mouse's comings and goings mean anything
+      onPointerEnter={(e) => e.pointerType === "mouse" && (pointed.current = true)}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "mouse") return;
+        pointed.current = false;
+        if (held) onRelease();
+      }}
     >
       <div className="next-title">
         <h2 id="learn-next" className="text-sm font-bold">

@@ -19,6 +19,7 @@ export function AdLink({
   replace = false,
   adding,
   reaches,
+  note,
 }: {
   ad: AdLine;
   /** In a list by missing skill: the match with that skill. */
@@ -33,6 +34,8 @@ export function AdLink({
   replace?: boolean;
   /** The skill that `ad.after` counts as added. */
   adding?: string;
+  /** A line under the company: what the ad still asks for. */
+  note?: React.ReactNode;
 }) {
   return (
     <Link
@@ -57,6 +60,7 @@ export function AdLink({
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
           {ad.company}
         </span>
+        {note}
         {ad.after !== undefined && (
           // what the match is now, and what adding the skill would make it
           <span className="block text-sm text-ink-2">

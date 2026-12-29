@@ -111,7 +111,7 @@ test("the first skill turns the most asked for into what moves ads, on a phone w
   await startWithMine(page);
   await landed(page);
   await expect(page.getByRole("heading", { name: "Most asked for" })).toBeVisible();
-  for (const gone of [matches, share, page.getByText("You match no ad yet.")]) {
+  for (const gone of [matches, share]) {
     await expect(gone).toBeHidden();
   }
 
@@ -129,6 +129,52 @@ test("the first skill turns the most asked for into what moves ads, on a phone w
   await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
   await expect(matches).toBeVisible();
   await expect(share).toBeVisible();
+});
+
+test("until something matches, the column past the line says what would", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await startWithMine(page);
+  await landed(page);
+  await expect(page.locator(".none-title")).toHaveText("Add the skills you know");
+  await search(page).fill("React");
+  await page.getByRole("option", { name: /^React(?! Native)/ }).click();
+  await landed(page);
+  await expect(page.locator(".none-title")).toHaveText("No match yet");
+  await expect(page.locator(".none-hero")).toHaveText(/ brings? your first [\d,]+$/);
+  await expect(page.locator(".none-near")).toHaveText(/^[\d,]+ ads? (is|are) 1 skill away$/);
+  // the nought is for a screen reader: nothing big says it
+  await expect(page.locator(".reach-total")).toHaveCount(0);
+  const closest = page.getByRole("list", { name: "Closest ads" });
+  await expect(closest.getByRole("link")).toHaveCount(3);
+  for (const ad of await closest.getByRole("link").all()) {
+    await expect(ad).toContainText(/Missing \S/);
+    await expect(ad).toContainText(/\d+%/);
+  }
+});
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true });
+
+  test("once the dots are in, the next steps are ranked anew, without the skill taken", async ({
+    page,
+  }) => {
+    await open(page);
+    const taken = (await rows(page).first().locator(".next-name").textContent())!;
+    await rows(page).first().tap();
+    await landed(page);
+    await expect(rows(page).filter({ hasText: taken })).toHaveCount(0);
+    const counts = () =>
+      page
+        .locator('.field-row [data-metric="stack.moved"]')
+        .evaluateAll((all) => all.map((e) => Number(e.getAttribute("data-value"))));
+    const shown = await counts();
+    expect(shown).toEqual([...shown].sort((a, b) => b - a));
+    // the same as the page says when it is loaded with that stack
+    await page.reload();
+    await landed(page);
+    expect(await counts()).toEqual(shown);
+  });
 });
 
 test("a flight can be interrupted", async ({ page }) => {
@@ -159,7 +205,7 @@ test("the sentence says what a dot is, how many there are, from where and when",
   page,
 }) => {
   await open(page);
-  const lede = page.locator(".field-lede");
+  const lede = page.locator(".field-source");
   await expect(lede).toHaveText(
     /^Each dot is one real job ad: [\d,]+ live on \d+ \w+ \d{4}, from Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\)\.$/,
   );
@@ -480,10 +526,12 @@ test.describe("on a phone", () => {
     await open(page);
     const at = (await pill(page, 0).boundingBox())!;
     expect(at.height).toBeGreaterThanOrEqual(44);
+    const taken = (await pill(page, 0).locator(".next-name").textContent())!;
     await pill(page, 0).tap();
     await landed(page);
+    // ranked anew under the finger, in the same place, without the skill taken
     expect((await pill(page, 0).boundingBox())!.y).toBeCloseTo(at.y, 0);
-    await expect(pill(page, 0)).toContainText("added");
+    await expect(pills(page).filter({ hasText: taken })).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     for (const part of [...(await firstScreen(page)), done(page), delta(page)]) {
       await expect(part).toBeInViewport({ ratio: 1 });
@@ -605,6 +653,7 @@ test.describe("on a phone, at its worst", () => {
             chip.getBoundingClientRect().left >= 0 &&
             chip.getBoundingClientRect().right <= innerWidth,
           height: chip.getBoundingClientRect().height,
+          top: chip.getBoundingClientRect().top,
           target: parseFloat(getComputedStyle(chip, "::after").height),
         })),
       );
@@ -614,9 +663,14 @@ test.describe("on a phone, at its worst", () => {
       ]);
       for (const chip of shown) {
         expect(chip.in).toBe(true);
-        expect(chip.height).toBeGreaterThanOrEqual(32);
-        expect(chip.height).toBeLessThanOrEqual(36);
-        expect(chip.target).toBeGreaterThanOrEqual(44);
+        expect(chip.height).toBeGreaterThanOrEqual(24);
+        expect(chip.height).toBeLessThanOrEqual(30);
+        expect(chip.target).toBeGreaterThanOrEqual(36);
+      }
+      // and no chip's target reaches into the row below
+      const rowTops = [...new Set(shown.map((chip) => chip.top))].sort((a, b) => a - b);
+      for (let i = 1; i < rowTops.length; i++) {
+        expect(rowTops[i]! - rowTops[i - 1]!).toBeGreaterThanOrEqual(shown[0]!.target);
       }
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       for (const part of [...(await firstScreen(page)), done(page)]) {
@@ -642,7 +696,7 @@ test.describe("the first five seconds", () => {
     await page.getByRole("button", { name: "Start with mine" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
-    await expect(note(page)).toHaveText("Add the skills you know.", { useInnerText: true });
+    await expect(page.locator(".none-title")).toHaveText("Add the skills you know");
   });
 });
 
@@ -1039,7 +1093,7 @@ test("the example is named as one, and starting with yours is the button that st
   const paint = (name: string) =>
     page.getByRole("button", { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await paint("Start with mine")).not.toBe("rgba(0, 0, 0, 0)");
-  expect(await paint("Keep these as mine")).toBe("rgba(0, 0, 0, 0)");
-  await page.getByRole("button", { name: "Keep these as mine" }).click();
+  expect(await paint("Keep these skills")).toBe("rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Keep these skills" }).click();
   await expect(page.getByRole("heading", { name: "My skills" })).toBeVisible();
 });
