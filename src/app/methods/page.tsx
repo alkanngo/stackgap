@@ -83,7 +83,7 @@ export default async function MethodsPage() {
         </p>
       </DocHeader>
 
-      <section id="picture" aria-label="The match rule, on one live ad" className="ruled pb-8">
+      <section id="picture" aria-label="The match rule, on one live ad" className="pb-8">
         {example ? (
           <MatchPicture {...example} stack={stack} names={names} />
         ) : (
@@ -226,8 +226,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             other technologies.
           </li>
           <li>
-            Whether a skill is required or preferred comes from the heading above it and the phrases
-            in its sentence, such as &quot;meriterande&quot; or &quot;must have&quot;.
+            Whether a skill is a must-have, a nice to have or not marked comes from the heading
+            above it and the phrases in its sentence, such as &quot;meriterande&quot; or &quot;must
+            have&quot;.
           </li>
           <li>
             Sentences that carry contact details, lists of customers and investors, and links are

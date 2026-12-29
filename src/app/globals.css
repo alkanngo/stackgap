@@ -1278,70 +1278,125 @@
   }
 }
 
-/* the same line and tint on a frozen report */
-@media (min-width: 1024px) {
-  .report-past {
-    border-left: 3px solid var(--ink);
-    background: var(--match-tint);
-    padding-right: 0.75rem;
-  }
+/* A frozen report, composed as the front page. Turned: the skills, the offers in one row, the
+   matches' band, the line across, the groups under it and then the matches by name. */
+.report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "next" "band" "mass" "matches" "actions" "notes";
 }
-/* turned: the next skills in one row, the matches in their band over the line */
-@media (max-width: 1023.98px) {
-  .report-next {
-    padding: 0.75rem 0 0.5rem;
+.report-title {
+  grid-area: title;
+}
+.report-next {
+  grid-area: next;
+  min-width: 0;
+}
+.report-band {
+  grid-area: band;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 5.5rem;
+  padding: 0.5rem;
+  background: var(--match-tint);
+}
+.report-figure {
+  flex: none;
+  max-width: 50%;
+}
+.report-pile {
+  flex: 1;
+  min-width: 0;
+}
+.report-total {
+  display: block;
+  font-size: 3.25rem;
+  font-weight: 850;
+  line-height: 0.95;
+}
+.report-mass {
+  grid-area: mass;
+  min-width: 0;
+  padding-top: 0.375rem;
+  border-top: 3px solid var(--ink);
+}
+.report-matches {
+  grid-area: matches;
+  min-width: 0;
+  padding-top: 1rem;
+}
+.report-actions {
+  grid-area: actions;
+}
+.report-notes {
+  grid-area: notes;
+  border-top: 1px solid var(--hairline);
+}
+.report-next h2 {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.report-next ul {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.375rem 0.625rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.report-next li {
+  /* holds what is for screen readers only, which would else widen the page */
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .report {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    /* the empty last row takes what the mass has more than the panel: no blank tint */
+    grid-template-rows: auto auto auto 1fr auto auto auto;
+    grid-template-areas:
+      "title title"
+      "mass band"
+      "mass matches"
+      "mass ."
+      "next next"
+      "actions actions"
+      "notes notes";
   }
-  .report-next h2 {
-    border: 0;
-    padding: 0;
-    font-size: var(--text-sm);
-  }
-  .report-next ul {
+  .report-mass {
     display: flex;
-    gap: 0.5rem;
-    padding-block: 0.375rem 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .report-next li {
-    /* holds what is for screen readers only, which would else widen the page */
-    position: relative;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
-    padding: 0.25rem 0.75rem;
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-control);
-    white-space: nowrap;
-  }
-  .report-next li span {
-    font-size: var(--text-sm);
-  }
-  .report-next p {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 0.75rem 0 0;
+    border-top: 0;
+    border-right: 3px solid var(--ink);
   }
   .report-band {
-    order: 1;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: 5.5rem;
-    padding: 0.5rem;
+    display: block;
+    padding: 0.5rem 0.75rem;
+  }
+  .report-total {
+    font-size: 6rem;
+  }
+  .report-matches {
+    padding: 0.5rem 0.75rem 0.75rem;
     background: var(--match-tint);
   }
-  .report-band > .over-side {
-    padding: 0;
+  .report-next {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hairline);
   }
-  .report-band > .report-head {
-    flex: none;
-  }
-  .report-band > .report-pile {
+  .report-next li {
     flex: 1;
+    justify-content: space-between;
   }
 }
 

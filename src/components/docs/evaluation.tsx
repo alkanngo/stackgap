@@ -83,7 +83,7 @@ export function Evaluation({ quality }: { quality: Quality }) {
               )
             }
           >
-            Required, preferred or not said: how often the class agrees with the reference.
+            Must-have, nice to have or not marked: how often the class agrees with the reference.
             <Fixed source={fromResults}>
               <Range range={results?.requirement.accuracyInterval ?? null} />
             </Fixed>

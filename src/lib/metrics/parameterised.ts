@@ -172,7 +172,7 @@ having count(*) >= 2`,
   metric(
     "job.weight",
     "Weight of one skill in an ad",
-    "Required weighs 2, unmarked 1.5, preferred 1.",
+    "A must-have weighs 2, a skill not marked 1.5, a nice to have 1.",
     z.object({ id, skill }),
     `select (${WEIGHT})::float8 / 2 as value
 from ad_skills k

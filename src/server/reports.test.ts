@@ -33,6 +33,16 @@ test("names the matching ads and next skills, and keeps them after a new ingest"
   expect(await findReport(id)).toEqual(before);
 });
 
+test("with no match at all it keeps the closest ads, and what each still asks for", async () => {
+  const none = await createReport(["css"]);
+  expect(none.payload.counts.over).toBe(0);
+  expect(none.named!.closest!.length).toBeGreaterThan(0);
+  expect(none.named!.closest![0]).toMatchObject({ held: 1, skills: 2, missing: ["React"] });
+  expect((await findReport(none.id))!.named).toEqual(none.named);
+  // with a match there is nothing to stand in for
+  expect((await createReport(["react", "css"])).named!.closest).toBeUndefined();
+});
+
 test("a report stored without names still opens and claims none", async () => {
   const { id, payload } = await createReport(["react"]);
   await getSql()`update reports set payload = payload - 'named' where id = ${id}`;

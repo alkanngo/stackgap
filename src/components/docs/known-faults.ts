@@ -86,7 +86,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     id: "requirement",
     area: "Reading ads",
-    title: "Required and preferred are read from headings and phrases",
+    title: "Must-haves and nice to haves are read from headings and phrases",
     detail:
       "An ad with an unusual layout or wording can have a skill in the wrong class, which changes " +
       "its weight and therefore its match.",

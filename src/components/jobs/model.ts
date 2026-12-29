@@ -122,13 +122,6 @@ export function skillLabel(skill: Pick<JobRowSkill, "name" | "requirement">): st
   return mark ? `${skill.name}\u00a0(${mark.replaceAll(" ", "\u00a0")})` : skill.name;
 }
 
-/** What an ad says of a skill, in English beside its name: the quote may be in Swedish. */
-export const REQUIREMENT_WORDS: Record<Requirement, string> = {
-  required: "Required",
-  unknown: "Named, not marked",
-  preferred: "Preferred",
-};
-
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
 
 export function countryName(code: string): string {

@@ -153,8 +153,9 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   const remove = page.getByRole("button", { name: "I don't have this: Java", exact: true });
   await add.click();
   await expect(remove).toBeFocused();
-  const held = page.getByRole("region", { name: "Your skills in this ad" });
-  await expect(held.getByRole("heading", { level: 3, name: "Java", exact: true })).toBeVisible();
+  const list = page.getByRole("region", { name: "What it asks for" });
+  const java = list.locator('[data-skill-row="held"]').filter({ has: remove });
+  await expect(java.getByRole("heading", { level: 3, name: "Java", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo skill change" }).click();
   await expect(add).toBeVisible();
 });
@@ -318,7 +319,7 @@ async function adWithMostSkills(page: Page) {
   return ads.reduce((most, ad) => (ad.skills.length > most.skills.length ? ad : most));
 }
 
-test("on a phone every skill of a long ad is named in full, clear of the line", async ({
+test("on a phone every skill of a long ad is named in full in the list under its bar", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -330,9 +331,8 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
   const bar = page.locator("[data-bar]");
   await expect(bar.locator("[data-block]")).toHaveCount(ad.skills.length);
-  // Each on a line of its own: no numbers to look up.
-  await expect(page.locator("[data-legend], [data-block-number]")).toHaveCount(0);
-  expect(await labelFaults(page)).toEqual([]);
+  await expect(page.locator("[data-skill-row]")).toHaveCount(ad.skills.length);
+  expect(await barFaults(page)).toEqual([]);
   await expect(bar.getByText("70%")).toBeVisible();
 });
 
@@ -418,48 +418,39 @@ test("every kind of row has one format: a score column, and a bar where there is
 });
 
 /**
- * Faults of the names on the ad's bar: cut, away from their part, or touched by the line's marks.
- * Every part is named, in its block where all names fit, else on a line of its own.
+ * Faults of the ad's bar and the list under it. One bar: every segment on one row, as wide as its
+ * weight, under one solid mark. A name stands in a segment only whole and clear of the mark. The
+ * list names every segment, in the bar's order and filled or outlined as it is, close under the bar.
  */
-function labelFaults(page: Page) {
+function barFaults(page: Page) {
   return page.locator("main").evaluate((main) => {
-    const marks = [...main.querySelectorAll("[data-bar] [data-mark]")].map((mark) =>
-      mark.getBoundingClientRect(),
-    );
-    const faults: string[] = marks.length === 2 ? [] : [`${marks.length} marks of the line`];
-    const names = [...main.querySelectorAll<HTMLElement>("[data-bar] [data-block-name]")];
-    const blocks = main.querySelectorAll("[data-bar] [data-block]").length;
-    if (names.length !== blocks) faults.push(`${names.length} names on ${blocks} blocks`);
-    // One way for the whole bar.
-    const inBlocks = names.map(
-      (e) => getComputedStyle(e.parentElement!.querySelector("[data-track]")!).display === "none",
-    );
-    if (new Set(inBlocks).size > 1) faults.push("two ways of naming");
-    names.forEach((e, i) => {
-      const box = e.getBoundingClientRect();
-      const block = e.parentElement!.getBoundingClientRect();
-      const touched = marks.some(
-        (mark) =>
-          box.left < mark.right &&
-          box.right > mark.left &&
-          box.top < mark.bottom &&
-          box.bottom > mark.top,
-      );
-      // In a block the name stands in its middle; on its own line, inside the line.
-      const off = inBlocks[i]
-        ? Math.abs(box.left + box.width / 2 - (block.left + block.width / 2)) > 1.5
-        : box.left < block.left - 1 || box.right > block.right + 1;
-      const small = parseFloat(getComputedStyle(e).fontSize) < 14;
-      if (!box.height || touched || off || small || e.scrollWidth > e.clientWidth + 1) {
-        faults.push(e.textContent!);
-      }
-    });
+    const faults: string[] = [];
+    const bar = main.querySelector("[data-bar]")!.getBoundingClientRect();
+    const marks = [...main.querySelectorAll("[data-bar] [data-mark]")];
+    if (marks.length !== 1) faults.push(`${marks.length} marks of the line`);
+    const mark = marks[0]!.getBoundingClientRect();
+    if (mark.top >= bar.top || mark.bottom <= bar.bottom) faults.push("mark is not through");
+    const blocks = [...main.querySelectorAll<HTMLElement>("[data-bar] [data-block]")];
+    const boxes = blocks.map((b) => b.getBoundingClientRect());
+    if (new Set(boxes.map((b) => Math.round(b.top))).size > 1) faults.push("not one bar");
+    const named = blocks.map((b) => b.textContent).join("");
+    if (named) faults.push(`names in the bar: ${named}`);
+    const rows = [...main.querySelectorAll<HTMLElement>("[data-skill-row]")];
+    const listed = rows.map((r) => r.dataset.skillRow);
+    const drawn = blocks.map((b) => b.dataset.block);
+    if (listed.join() !== drawn.join()) faults.push(`list ${listed} is not bar ${drawn}`);
+    const gap = rows[0]!.getBoundingClientRect().top - bar.bottom;
+    if (gap > 90) faults.push(`${gap} px of blank under the bar`);
+    for (const row of rows) {
+      const h3 = row.querySelector("h3")!;
+      if (h3.scrollWidth > h3.clientWidth + 1) faults.push(`cut ${h3.textContent}`);
+    }
     return faults;
   });
 }
 
 for (const width of [390, 768, 1440]) {
-  test(`at ${width} every part of a long ad's bar and a short one's is named, clear of the line`, async ({
+  test(`at ${width} a long ad and a short one have one bar and the list that names it`, async ({
     page: opened,
   }) => {
     let page = opened;
@@ -469,16 +460,40 @@ for (const width of [390, 768, 1440]) {
     const long = await adWithMostSkills(page);
     page = await freshPage(page);
     await page.goto(`/jobs/${encodeURIComponent(long.id)}`);
-    expect(await labelFaults(page)).toEqual([]);
+    expect(await barFaults(page)).toEqual([]);
     page = await freshPage(page);
     await page.goto("/jobs");
     await ready(page);
     await titles(page).first().getByRole("link").click();
     await page.waitForURL(/\/jobs\/./);
     await expect(page.locator("[data-bar]")).toBeVisible();
-    expect(await labelFaults(page)).toEqual([]);
+    expect(await barFaults(page)).toEqual([]);
   });
 }
+
+test("must-have, nice to have and not marked are the words, on the ad page and on methods", async ({
+  page,
+}) => {
+  await page.goto("/jobs");
+  await ready(page);
+  await titles(page).first().getByRole("link").click();
+  await page.waitForURL(/\/jobs\/./);
+  const ad = page.url();
+  for (const url of [ad, "/methods"]) {
+    await page.goto(url);
+    await expect(page.getByText(/A must-have weighs|a must-have weighs/i).first()).toBeAttached();
+    // the page's own words: not the ad's title or what is quoted from it
+    const own = await page.locator("main").evaluate((main) => {
+      const copy = main.cloneNode(true) as HTMLElement;
+      for (const quoted of copy.querySelectorAll(
+        "h1, blockquote, pre, code, [data-number-source^=ad]",
+      ))
+        quoted.remove();
+      return copy.textContent!;
+    });
+    expect(own.match(/(?<![\w-])(Required|Preferred|Named, not marked)(?![\w-])/g)).toBeNull();
+  }
+});
 
 test("on a phone the line ends below the bar and the caption has the full width", async ({
   page,
@@ -489,7 +504,7 @@ test("on a phone the line ends below the bar and the caption has the full width"
   await titles(page).first().getByRole("link").click();
   await page.waitForURL(/\/jobs\/./);
   const rule = (await page.locator("[data-bar] [data-rule]").boundingBox())!;
-  const caption = page.getByText(/^One block per skill/);
+  const caption = page.getByText(/^One segment per skill/);
   const text = (await caption.boundingBox())!;
   expect(rule.y + rule.height).toBeLessThan(text.y);
   expect(text.width).toBeGreaterThan(300);
@@ -560,7 +575,7 @@ for (const [query, side] of [
   ["sort=match", "over"],
   ["sort=newest", "short"],
 ] as const) {
-  test(`at 1440 an ad ${side} of the line has its match and bar by the title`, async ({ page }) => {
+  test(`at 1440 an ad ${side} of the line has its score right of the title`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/jobs?${query}`);
     await ready(page);
@@ -568,17 +583,32 @@ for (const [query, side] of [
       .filter({ hasText: side === "over" ? "match, you match" : "match, below the" })
       .first();
     await row.getByRole("heading", { level: 2 }).getByRole("link").click();
-    await expect(page.locator("[data-score]")).toBeVisible();
-    const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    await expectScoreBesideTitle(page);
     const score = (await page.locator("[data-score]").boundingBox())!;
     const bar = (await page.locator("[data-bar]").boundingBox())!;
-    // The figure begins beside or directly under the title, and the bar follows it closely.
-    expect(score.y - (title.y + title.height)).toBeLessThan(60);
     expect(bar.y - (score.y + score.height)).toBeLessThan(110);
-    const line = (await page.locator("[data-bar] [data-rule]").boundingBox())!.x;
-    expect(score.x > line).toBe(side === "over");
     await expect(page.getByText(/^Quoted from the ad(, in \w+)?\./)).toHaveCount(1);
   });
+}
+
+test("at 1440 an ad without a score says so in the same place", async ({ page: opened }) => {
+  let page = opened;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ad = (await liveAds(page.request)).find((a) => a.skills.length < 2)!;
+  page = await freshPage(page);
+  await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
+  await expectScoreBesideTitle(page);
+  await expect(page.locator("[data-score]")).toContainText("No score");
+  await expect(page.locator("[data-bar]")).toHaveCount(0);
+});
+
+/** The score's one place: the column right of the title, level with it. */
+async function expectScoreBesideTitle(page: Page) {
+  await expect(page.locator("[data-score]")).toBeVisible();
+  const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const score = (await page.locator("[data-score]").boundingBox())!;
+  expect(score.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(score.y).toBeLessThan(title.y + title.height);
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -1180,3 +1210,22 @@ test("only a nice-to-have carries a word, and the 70% group says why", async ({ 
   await expect(head).toContainText("Nice-to-haves count less.");
   await expect(head.getByRole("link")).toHaveAttribute("href", "/methods");
 });
+
+for (const width of [320, 390, 600]) {
+  test(`at ${width} the opened filters stand in two equal columns`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/jobs");
+    await ready(page);
+    await page.getByText("Filters and sorting").click();
+    const boxes = await page.locator("form[aria-label='Filter jobs'] select").evaluateAll((all) =>
+      all.map((e) => {
+        const box = e.getBoundingClientRect();
+        return [Math.round(box.left), Math.round(box.width)] as const;
+      }),
+    );
+    expect(boxes).toHaveLength(6);
+    expect(new Set(boxes.map(([left]) => left)).size, "two left edges").toBe(2);
+    const widths = boxes.map(([, w]) => w);
+    expect(Math.max(...widths) - Math.min(...widths), "one width").toBeLessThanOrEqual(1);
+  });
+}

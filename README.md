@@ -4,7 +4,7 @@ Which skills do developer job ads really ask for, and which one should you learn
 
 Stackgap reads live job ads, records which technologies each one asks for, and shows how your
 match changes if you learn one more. You match an ad when your skills cover at least 70% of what
-it asks for: the "70% line". Required skills weigh 2, preferred 1, and skills the ad names without
+it asks for: the "70% line". Must-haves weigh 2, nice to haves 1, and skills the ad names without
 saying which 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
@@ -123,7 +123,7 @@ was scored against the result:
 | --- | --- |
 | Precision: of the skills found, how many are right | 95.4% |
 | Recall: of the skills asked for, how many are found | 95.2% |
-| Requirement class (required, preferred or not said) | 86.5% |
+| Requirement class (must-have, nice to have or not marked) | 86.5% |
 | Agreement between the two labellers (F1) | 95.5% |
 
 Because both labellers are the same model, their agreement overstates how reliable the labels are,
@@ -154,7 +154,7 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Reuse terms are not fully stated by the sources.
 - An employer's internal names can be counted when they match a technology.
 - Some bare product names are missed, such as "Oracle" or "Elastic" outside a list.
-- Required and preferred are read from headings and phrases, and can be wrong.
+- Must-haves and nice to haves are read from headings and phrases, and can be wrong.
 - Removing contact names is a rule of thumb.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.

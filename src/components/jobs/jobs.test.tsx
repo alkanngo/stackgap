@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchFigure } from "./match-line";
-import { copiesIn, matchOf, placeOf, quotedFrom, skillLabel } from "./model";
+import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
 import { inBarOrder } from "./skill-bar";
@@ -160,19 +160,22 @@ describe("job page", () => {
     await screen.findByText("Below the", { exact: false, selector: "[data-score] span span" });
   });
 
-  it("lists what is missing first and held skills after it, and focus follows a change", () => {
+  it("lists the skills in the bar's order, held first, and focus follows a change", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
-    page(<JobDetail job={job} saved={[]} />);
+    const { container } = page(<JobDetail job={job} saved={[]} />);
     const names = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(names()).toEqual(["Go", "Python"]);
-    // what the ad says of each, in English, beside its name
-    for (const heading of screen.getAllByRole("heading", { level: 3 })) {
-      expect(heading.parentElement!.textContent).toMatch(/Required|Preferred|Named, not marked/);
+    expect(names()).toEqual(["Python", "Go"]);
+    const list = screen.getByRole("region", { name: "What it asks for" });
+    const rows = [...list.querySelectorAll("[data-skill-row]")];
+    expect(rows.map((r) => r.getAttribute("data-skill-row"))).toEqual(["held", "missing"]);
+    // only a nice to have is named as such; every row has its weight and its quote
+    for (const row of rows) {
+      expect(row.textContent).toMatch(/weight (2|1\.5|1)/);
+      expect(row.querySelector("blockquote")!.textContent).not.toBe("");
     }
-    const held = screen.getByRole("region", { name: "Your skills in this ad" });
-    const python = within(held).getByRole("button", { name: "I don't have this: Python" });
+    expect(container.textContent).not.toMatch(/Required|Preferred|Named, not marked/);
+    const python = within(list).getByRole("button", { name: "I don't have this: Python" });
     expect(python.textContent).toBe("I don't have this");
-    expect(held.querySelector("blockquote")!.textContent).not.toBe("");
 
     const go = screen.getByRole("button", { name: "I have this: Go" });
     go.focus();
@@ -191,13 +194,15 @@ describe("job page", () => {
     expect(quotedFrom("not a code")).toBe("Quoted from the ad.");
   });
 
-  it("names every part of the bar, and marks the skills the ad requires", () => {
+  it("draws one bar, its segments as wide as their weights, with no legend of its own", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
     const { container } = page(<JobDetail job={job} saved={[]} />);
-    const names = [...container.querySelectorAll("[data-bar] [data-block-name]")];
-    expect(names.map((e) => e.textContent)).toEqual(
-      inBarOrder(job.skills, new Set(["go"])).map(skillLabel),
+    const bar = container.querySelector("[data-bar]")!;
+    const blocks = [...bar.querySelectorAll<HTMLElement>("[data-block]")];
+    expect(blocks.map((b) => b.dataset.block)).toEqual(
+      inBarOrder(job.skills, new Set(["go"])).map((s) => (s.slug === "go" ? "held" : "missing")),
     );
+    expect(blocks.map((b) => b.textContent).join("")).toBe("");
     expect(container.querySelector("[data-legend]")).toBeNull();
   });
 

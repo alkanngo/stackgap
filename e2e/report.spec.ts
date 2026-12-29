@@ -1,3 +1,5 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 test("share as report: a frozen page with a copyable link that leads back", async ({ page }) => {
@@ -112,5 +114,83 @@ for (const [width, height] of [
       );
     const text = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
     expect(Math.abs(left - text.x)).toBeLessThanOrEqual(3);
+  });
+}
+
+/** A report made through the API, and how many ads it says match. */
+async function reportOf(request: APIRequestContext, skills: string[]) {
+  const response = await request.post("/api/graphql", {
+    data: {
+      query: "mutation($s: [String!]!) { createReport(skills: $s) { id } }",
+      variables: { s: skills },
+    },
+  });
+  const { data } = (await response.json()) as { data: { createReport: { id: string } } };
+  return `/r/${data.createReport.id}`;
+}
+
+const EXAMPLE = ["python", "linux", "java", "ci-cd", "agile", "test-automation"];
+// One skill matches nothing (an ad needs two to be scored, and one of two is under the line);
+// two cloud platforms match a handful.
+const STACKS = { many: EXAMPLE, few: ["aws", "azure"], none: ["python"] };
+
+for (const [name, skills] of Object.entries(STACKS)) {
+  test(`at 1440 the report of ${name} matches is the front page's picture, with no blank tint`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(await reportOf(request, skills));
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const [title, mass, band, matches, next, notes] = await Promise.all(
+      ["title", "mass", "band", "matches", "next", "notes"].map((part) => box(`.report-${part}`)),
+    );
+    // the headline and skills, then the field: the mass left of the line, the tint past it
+    expect(title!.y + title!.height).toBeLessThanOrEqual(mass!.y + 1);
+    expect(band!.x).toBeGreaterThan(mass!.x + mass!.width - 1);
+    expect(matches!.x).toBeCloseTo(band!.x, 0);
+    expect(matches!.y).toBeCloseTo(band!.y + band!.height, 0);
+    expect(next!.y).toBeGreaterThanOrEqual(mass!.y + mass!.height - 1);
+    expect(notes!.y).toBeGreaterThanOrEqual(next!.y + next!.height - 1);
+    // the tint ends with what it holds
+    const last = (await page.locator(".report-matches section > :last-child").boundingBox())!;
+    expect(matches!.y + matches!.height - (last.y + last.height)).toBeLessThan(16);
+    const heading = page.locator(".report-matches h2");
+    if (name === "none") {
+      await expect(heading).toHaveText("Closest ads");
+      await expect(page.locator(".report-matches li")).not.toHaveCount(0);
+      await expect(page.locator(".report-matches li").first()).toContainText("Missing ");
+      await expect(page.locator(".report-band")).toContainText("No match yet");
+    } else {
+      await expect(heading).toHaveText("Best matches");
+      const over = Number(
+        await page.locator('[data-metric="report.count"]').first().getAttribute("data-value"),
+      );
+      await expect(page.locator(".report-matches li")).toHaveCount(Math.min(4, over));
+    }
+  });
+
+  test(`at 390 the report of ${name} matches reads in the front page's order`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(await reportOf(request, skills));
+    const tops: number[] = [];
+    for (const part of ["title", "next", "band", "mass", "matches", "notes"])
+      tops.push((await page.locator(`.report-${part}`).boundingBox())!.y);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a report with no match passes axe, ${scheme}`, async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(await reportOf(request, STACKS.none));
+    const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+    const found = await new AxeBuilder(options).analyze();
+    const bad = found.violations.filter((v) => /serious|critical/.test(v.impact ?? ""));
+    expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   });
 }

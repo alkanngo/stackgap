@@ -4,7 +4,7 @@
  */
 import Link from "next/link";
 import type { JobRowSkill } from "@/components/jobs/model";
-import { BarLabels, inBarOrder, SkillBar } from "@/components/jobs/skill-bar";
+import { inBarOrder, SkillBar, SkillRow } from "@/components/jobs/skill-bar";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import { HALF_WEIGHTS, scoreAd, skillsShort } from "@/lib/match";
@@ -16,15 +16,19 @@ export function MatchPicture({
   stack,
   percent,
   names,
+  language,
+  quotes,
 }: {
   ad: LiveAd;
   stack: readonly string[];
   /** `job.match` of this ad and stack. */
   percent: number;
   names: ReadonlyMap<string, string>;
+  language: string | null;
+  quotes: ReadonlyMap<string, string>;
 }) {
   const mine = new Set(stack);
-  const { have, total, over } = scoreAd(ad.skills, mine);
+  const { total, over } = scoreAd(ad.skills, mine);
   const skills: JobRowSkill[] = ad.skills.map((s) => ({
     ...s,
     name: names.get(s.slug) ?? s.slug,
@@ -84,24 +88,37 @@ export function MatchPicture({
           </p>
         </div>
       </figcaption>
-      <BarLabels skills={skills} mine={mine} total={total}>
-        <div data-match data-bar-space className="pt-8 pb-11">
-          <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} />
+      <div data-match className="pt-8 pb-4">
+        <SkillBar skills={skills} mine={mine} over={over} />
+      </div>
+      <div className="split max-sm:block">
+        <div className="short-side max-sm:pr-0">
+          <ul data-match className="border-t border-ink">
+            {ordered.map((s) => (
+              <SkillRow
+                key={s.slug}
+                skill={s}
+                held={mine.has(s.slug)}
+                over={over}
+                weight={weight(s)}
+              >
+                <blockquote lang={language ?? undefined} className="text-sm break-words text-ink-2">
+                  {quotes.get(s.slug)}
+                </blockquote>
+              </SkillRow>
+            ))}
+          </ul>
+          <p className="max-w-prose pt-3 text-sm text-ink-2">
+            One segment per skill the ad names, filled if it is in the example stack (
+            <span data-number-source="skill names">
+              {stack.map((slug) => names.get(slug) ?? slug).join(", ")}
+            </span>
+            ). A must-have weighs <Weight of={4} />, a skill not marked <Weight of={3} />, a nice to
+            have <Weight of={2} />. At <Fixed source="match rule">70%</Fixed> or more the ad is a
+            match.
+          </p>
         </div>
-        <div className="split max-sm:block">
-          <div className="short-side max-sm:pr-0">
-            <p className="max-w-prose text-sm text-ink-2">
-              One block per skill the ad names, filled if it is in the example stack (
-              <span data-number-source="skill names">
-                {stack.map((slug) => names.get(slug) ?? slug).join(", ")}
-              </span>
-              ). A required skill weighs <Weight of={4} />, an unmarked one <Weight of={3} />, a
-              preferred one <Weight of={2} />. At <Fixed source="match rule">70%</Fixed> or more the
-              ad is a match.
-            </p>
-          </div>
-        </div>
-      </BarLabels>
+      </div>
     </figure>
   );
 }

@@ -65,7 +65,7 @@ test("methods explains the rule with a real ad and shows each query", async ({ p
   // the sum is the ad's own: the held weights over all of them is the match beside it
   const values = (id: string) =>
     picture
-      .locator(`[data-metric="${id}"]`)
+      .locator(`[data-sum] [data-metric="${id}"]`)
       .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-value"))));
   const held = (await values("job.weight")).reduce((a, b) => a + b, 0);
   const [total] = await values("job.weight.total");

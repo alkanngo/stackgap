@@ -27,14 +27,13 @@ export function ReportView({ report }: { report: Report }) {
   return (
     <main data-own-line className="[print-color-adjust:exact]">
       {/*
-       * One picture: the sentence and the mass short of the line, the total and the matching
-       * ads past it. Where the two do not fit side by side the picture is turned, as the field
-       * is: the next skills, the matches in their band, the line across and under it the groups.
+       * The front page's picture, frozen: the sentence and the skills, then the field with the
+       * mass short of the line and, past it on the tint, the matches. Where the two do not fit
+       * side by side the picture is turned, as the field is.
        */}
-      {/* the page draws its own line: one stroke, beside the tint, and as long as it */}
-      <div className="split grid-rows-[auto_auto_1fr] max-lg:flex max-lg:flex-col">
-        <header className="short-side col-start-1 row-start-1 pt-6 pb-8 max-lg:contents md:pt-10">
-          <h1 className="text-sm font-bold max-lg:pt-4">Stack report</h1>
+      <div className="report">
+        <header className="report-title pt-4 pb-4 md:pt-8">
+          <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
           </p>
@@ -59,23 +58,9 @@ export function ReportView({ report }: { report: Report }) {
               </>
             )}
           </p>
-          <p className="mt-2 max-w-3xl text-lg font-bold">
-            {next?.basis === "line" ? (
-              <>
-                Learning <span className="wrap-anywhere">{next.name}</span>{" "}
-                <span className="whitespace-nowrap">
-                  would add <Metric id="report.moved" params={{ id }} value={next.adsMoved} />.
-                </span>
-              </>
-            ) : next ? (
-              "No single skill moves another ad over the 70% line."
-            ) : (
-              "They cover everything the ads ask for."
-            )}
-          </p>
           <ul
             aria-label="Skills in this report, with the ads asking for each"
-            className="mt-4 flex flex-wrap gap-x-5 gap-y-1 max-lg:order-3"
+            className="mt-3 flex flex-wrap gap-x-5 gap-y-1"
           >
             {payload.skills.map((skill) => (
               <li key={skill.slug} className="wrap-anywhere">
@@ -91,14 +76,55 @@ export function ReportView({ report }: { report: Report }) {
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-wrap items-start gap-2 max-lg:order-3 print:hidden">
-            <LinkActions path={`/r/${id}`} />
-            {/* a full page load: that is when the skills in the address are read */}
-            <a href={retry} className={buttonClass("outline")}>
-              Try these skills now
-            </a>
-          </div>
         </header>
+
+        <div className="report-next">
+          <NextSkills report={report} />
+        </div>
+
+        <section aria-label="Ads that match" className="report-band">
+          <div className="report-figure">
+            <p className="text-xs font-bold text-ink-2" data-number-source="definition">
+              {formatPercent(70)} match line
+            </p>
+            {over === 0 ? (
+              <>
+                <p className="mt-1 text-lg font-bold">No match yet</p>
+                {named?.groups && named.groups.one > 0 && (
+                  <p className="text-sm">
+                    <Metric
+                      id="report.reach"
+                      params={{ id, group: "one" }}
+                      value={named.groups.one}
+                      className="font-bold"
+                    />{" "}
+                    {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-over">
+                <Metric {...count("over")} className="report-total" />
+                <span className="block text-sm font-bold text-ink lg:text-lg">
+                  {over === 1 ? "ad matches" : "ads match"}
+                </span>
+              </p>
+            )}
+          </div>
+          <div className="report-pile">
+            <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
+            {offered && (
+              <p className="ring-label">
+                <span aria-hidden="true" className="ring-mark" />
+                <span className="font-bold text-over">
+                  +
+                  <Metric {...offered.metric} value={offered.adsMoved} />
+                </span>{" "}
+                with {offered.name}
+              </p>
+            )}
+          </div>
+        </section>
 
         <section
           aria-label={
@@ -106,64 +132,42 @@ export function ReportView({ report }: { report: Report }) {
               ? "Ads short of the line, by how many skills away each is"
               : "Ads short of the line, by match"
           }
-          className="short-side col-start-1 row-start-2 pt-1 max-lg:order-2 max-lg:border-t-[3px] max-lg:border-ink max-lg:pr-0"
+          className="report-mass"
         >
           <Mass groups={groups} />
         </section>
-        {/* Wide: the figure and the pile from the headline's top, and under them the skills that
-            would grow it. */}
-        <div className="report-past max-lg:contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-[5.75rem]">
-          <div className="report-band lg:contents">
-            <p className="report-head over-side flex flex-col justify-end text-xs font-semibold lg:pb-2">
-              Ads that match
-              <span className="block font-normal text-ink-3" data-number-source="definition">
-                {formatPercent(70)} match line
-              </span>
-            </p>
-            <div className="report-pile over-side max-lg:flex max-lg:flex-col-reverse lg:pt-1">
-              <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
-              {offered && (
-                <p className="ring-label">
-                  <span aria-hidden="true" className="ring-mark" />
-                  <span className="font-bold text-over">
-                    +
-                    <Metric {...offered.metric} value={offered.adsMoved} />
-                  </span>{" "}
-                  with {offered.name}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="report-next over-side lg:pt-10">
-            <NextSkills report={report} />
-          </div>
-        </div>
-      </div>
 
-      {/* the matches by name and what the numbers are, in one column under the picture */}
-      <div className="split max-lg:block">
-        <div className="short-side pt-10 max-lg:pr-0 lg:pt-12">
+        <div className="report-matches">
           <Matches report={report} />
-          <div className="mt-8 space-y-2 text-sm text-ink-2">
-            <p className="max-w-prose">
-              These numbers do not change. The ads were read on{" "}
-              <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
-              when the skills cover at least{" "}
-              <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
-              {!named?.groups && " This report did not keep how many skills each ad was short."}
-            </p>
-            <p className="max-w-prose">
-              Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live
-              ads,{" "}
-              <Metric
-                id="report.count"
-                params={{ id, count: "scored" }}
-                value={payload.counts.scored}
-              />{" "}
-              could be scored. <Metric {...count("unscored")} /> named fewer than two technologies,
-              so they got no score.
-            </p>
-          </div>
+        </div>
+
+        <div className="report-actions flex flex-wrap items-start gap-2 py-4 print:hidden">
+          <LinkActions path={`/r/${id}`} />
+          {/* a full page load: that is when the skills in the address are read */}
+          <a href={retry} className={buttonClass("outline")}>
+            Try these skills now
+          </a>
+        </div>
+
+        <div className="report-notes space-y-2 pt-4 pb-6 text-sm text-ink-2">
+          {!next && <p>These skills cover everything the ads ask for.</p>}
+          <p className="max-w-prose">
+            These numbers do not change. The ads were read on{" "}
+            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
+            when the skills cover at least{" "}
+            <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
+            {!named?.groups && " This report did not keep how many skills each ad was short."}
+          </p>
+          <p className="max-w-prose">
+            Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
+            <Metric
+              id="report.count"
+              params={{ id, count: "scored" }}
+              value={payload.counts.scored}
+            />{" "}
+            could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so
+            they got no score.
+          </p>
         </div>
       </div>
     </main>
@@ -172,7 +176,7 @@ export function ReportView({ report }: { report: Report }) {
 
 function Heading({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="wide border-b border-ink pb-2 text-lg font-bold">
+    <h2 id={id} className="wide border-b border-ink pb-1 text-base font-bold">
       {children}
     </h2>
   );
@@ -182,27 +186,35 @@ function Note({ children }: { children: React.ReactNode }) {
   return <p className="pt-2 text-sm text-ink-3">{children}</p>;
 }
 
+/** How many matches the panel names: as the front page, about as high as the mass beside it. */
+const MATCHES_SHOWN = 4;
+
 function Matches({ report: { id, payload, named } }: { report: Report }) {
   const { over } = payload.counts;
+  const none = over === 0;
+  const ads: (NonNullable<typeof named>["matches"][number] & { missing?: string[] })[] =
+    (none ? named?.closest : named?.matches.slice(0, MATCHES_SHOWN)) ?? [];
   return (
     <section aria-labelledby="matches">
-      <Heading id="matches">Best matches</Heading>
-      {over === 0 ? (
-        <Note>No ad matched these skills.</Note>
-      ) : !named ? (
-        <Note>This report was made before reports kept the names of ads, so it lists none.</Note>
+      <Heading id="matches">{none ? "Closest ads" : "Best matches"}</Heading>
+      {ads.length === 0 ? (
+        <Note>
+          {none
+            ? "This report kept no closest ads."
+            : "This report was made before reports kept the names of ads, so it lists none."}
+        </Note>
       ) : (
         <>
           <ol>
-            {named.matches.map((ad) => (
-              <li key={ad.id} className="flex items-start gap-4 border-b border-hairline py-3">
+            {ads.map((ad) => (
+              <li key={ad.id} className="flex items-start gap-3 border-b border-hairline py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-base leading-snug font-bold wrap-anywhere sm:text-lg">
+                  <p className="text-sm leading-snug font-bold wrap-anywhere">
                     <Link
                       href={`/jobs/${encodeURIComponent(ad.id)}`}
                       prefetch={false}
                       data-number-source="ad title"
-                      className="underline-offset-4 hover:underline"
+                      className="inline-block py-1 underline-offset-4 hover:underline"
                     >
                       {ad.title}
                     </Link>
@@ -210,15 +222,29 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
                   <p className="text-sm text-ink-2 wrap-anywhere" data-number-source="ad">
                     {ad.company}
                   </p>
+                  {ad.missing && (
+                    <p className="text-sm text-ink-2">
+                      Missing <span data-number-source="skill names">{ad.missing.join(", ")}</span>
+                    </p>
+                  )}
                 </div>
-                <p className="text-right text-over">
-                  <Metric
-                    id="report.match.percent"
-                    params={{ id, ad: ad.id }}
-                    value={ad.percent}
-                    format={formatPercent}
-                    className="narrow block text-lg font-bold sm:text-xl"
-                  />
+                <p className={`text-right ${none ? "text-ink" : "text-over"}`}>
+                  {none ? (
+                    <span
+                      className="narrow block text-lg font-bold"
+                      data-number-source="frozen report"
+                    >
+                      {formatPercent(ad.percent)}
+                    </span>
+                  ) : (
+                    <Metric
+                      id="report.match.percent"
+                      params={{ id, ad: ad.id }}
+                      value={ad.percent}
+                      format={formatPercent}
+                      className="narrow block text-lg font-bold"
+                    />
+                  )}
                   <span
                     className="narrow block text-xs whitespace-nowrap text-ink-3"
                     data-number-source="frozen report"
@@ -230,7 +256,7 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
             ))}
           </ol>
           <Note>
-            {named.matches.length < over && "The best of the matching ads. "}
+            {!none && ads.length < over && "The best of the matching ads. "}
             Named as they were when the report was made.
           </Note>
         </>
@@ -256,27 +282,31 @@ function nextSkills({ id, payload, named }: Report) {
 
 function NextSkills({ report }: { report: Report }) {
   const skills = nextSkills(report);
-  if (skills.length === 0) return null;
+  if (skills.length === 0) {
+    return report.payload.nextBest ? (
+      <p className="py-3 text-sm font-semibold">
+        No single skill moves another ad over the{" "}
+        <span data-number-source="definition">{formatPercent(70)}</span> line.
+      </p>
+    ) : null;
+  }
   return (
     <section aria-labelledby="next">
-      <Heading id="next">One more skill</Heading>
+      <h2 id="next">One more skill</h2>
       <ul>
         {skills.map((skill) => (
-          <li
-            key={skill.slug}
-            className="flex items-baseline justify-between gap-4 border-b border-hairline py-3"
-          >
-            <span className="min-w-0 text-base font-bold wrap-anywhere sm:text-lg">
-              {skill.name}
-            </span>
-            <span className="narrow text-lg font-bold whitespace-nowrap text-over sm:text-xl">
+          <li key={skill.slug}>
+            <span className="min-w-0 text-sm font-bold lg:text-base">{skill.name}</span>
+            <span className="narrow font-bold text-over lg:text-lg">
               +<Metric {...skill.metric} value={skill.adsMoved} />
               <span className="sr-only"> more matching ads</span>
             </span>
           </li>
         ))}
       </ul>
-      <Note>More ads that would match. Each skill on its own: the gains do not add up.</Note>
+      <p className="sr-only">
+        More ads that would match. Each skill on its own: the gains do not add up.
+      </p>
     </section>
   );
 }
