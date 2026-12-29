@@ -149,29 +149,6 @@ export function TrendsView({
   const gaps = spans(months).filter((s) => s.status === "gap");
   const shown = spans(months, from, to);
   const damaged = shown.some((s) => s.status === "partial");
-  // Panels leave the lost periods out; with nothing complete in the period they are shaded.
-  const left = shown.some((s) => s.status !== "partial")
-    ? shown.filter((s) => s.status === "partial")
-    : [];
-  // From and To offer and show what is drawn: without minimums, the complete months.
-  const complete = left.length > 0 && !selection.minimums;
-  const choices = complete ? months.filter((m) => m.status !== "partial") : months;
-  const inPeriod = choices.filter(
-    (m) => m.month >= months[from]!.month && m.month <= months[to]!.month,
-  );
-  const chooseEnd = (end: "From" | "To", value: string) => {
-    // The first or last month on offer stands for that end of the history.
-    const chosen =
-      end === "From" && value === choices[0]!.month
-        ? first
-        : end === "To" && value === choices[choices.length - 1]!.month
-          ? last
-          : value;
-    const a = months[from]!.month;
-    const b = months[to]!.month;
-    if (end === "From") setPeriod(chosen, chosen > b ? chosen : b);
-    else setPeriod(chosen < a ? chosen : a, chosen);
-  };
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
@@ -292,19 +269,11 @@ export function TrendsView({
       ) : (
         <div className={styles.board}>
           <section aria-label="Chart" className={`${styles.plotted} min-w-0 md:pr-4`}>
-            {damaged && (selection.minimums || left.length === 0) && (
+            {damaged && selection.minimums && (
               <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
-                <span aria-hidden="true" className={styles.keyComplete} /> Complete months
-                {selection.minimums && (
-                  <>
-                    {" "}
-                    <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
-                    per year
-                  </>
-                )}{" "}
-                <span className="whitespace-nowrap">
-                  <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive lost text
-                </span>
+                <span aria-hidden="true" className={styles.keyComplete} /> Complete months{" "}
+                <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least, per
+                year
               </p>
             )}
             <TrendChart
@@ -316,6 +285,7 @@ export function TrendsView({
               still={still}
               picked={cursor === picked}
               minimums={selection.minimums}
+              readOn={data.readOn}
             />
           </section>
           <div className={`${styles.side} md:pl-5`}>
@@ -358,16 +328,34 @@ export function TrendsView({
                   </button>
                 ))}
               </div>
+              {damaged && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={selection.minimums}
+                  onClick={() => change({ ...selection, minimums: !selection.minimums })}
+                  className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
+                >
+                  <span aria-hidden="true" className={styles.switch} />
+                  Show minimums
+                </button>
+              )}
               <div className="flex gap-2">
                 {(["From", "To"] as const).map((end) => (
                   <label key={end} className="flex items-center gap-1.5 text-sm font-semibold">
                     {end}
                     <select
                       className={styles.select}
-                      value={inPeriod[end === "From" ? 0 : inPeriod.length - 1]?.month}
-                      onChange={(e) => chooseEnd(end, e.target.value)}
+                      value={months[end === "From" ? from : to]!.month}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const a = months[from]!.month;
+                        const b = months[to]!.month;
+                        if (end === "From") setPeriod(value, value > b ? value : b);
+                        else setPeriod(value < a ? value : a, value);
+                      }}
                     >
-                      {choices.map((m) => (
+                      {months.map((m) => (
                         <option key={m.month} value={m.month}>
                           {monthName(m.month)}
                         </option>
@@ -382,22 +370,9 @@ export function TrendsView({
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
                 <p className="text-sm text-ink-2">
-                  The public archive lost sentences from some ads. Those months can be drawn as
-                  minimums: the true share was at least that high.
+                  The public archive lost sentences in some months.
                 </p>
-                {damaged && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={selection.minimums}
-                    onClick={() => change({ ...selection, minimums: !selection.minimums })}
-                    className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
-                  >
-                    <span aria-hidden="true" className={styles.switch} />
-                    Show minimums
-                  </button>
-                )}
-                <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
+                <p data-testid="month-counts" className="text-sm text-ink-2">
                   <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
                   complete months,{" "}
                   <Metric
@@ -417,15 +392,14 @@ export function TrendsView({
                       without data
                     </>
                   )}
-                  , <Metric id="trends.ads" value={counts.ads} /> ads. Repeat copies count once a
-                  month.
+                  .{" "}
+                  <Link
+                    href="/methods"
+                    className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                  >
+                    How we checked
+                  </Link>
                 </p>
-                <Link
-                  href="/methods"
-                  className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
-                >
-                  How we checked this
-                </Link>
               </div>
             )}
             {gaps.length > 0 && (
