@@ -59,11 +59,11 @@ Visitor cookie `sg_visitor`: random uuid, httpOnly, SameSite=Lax, `Secure` when 
 `GET /api/field`: compact columnar payload of every live ad for the Field, ETag + CDN cache. `GET /trends.csv`.
 
 ## 7. Pages
-- **/** The Field. Every live ad is a dot; toggling a skill moves dots across the match line. Skill picker with search, counts, next best skill with preview, undo/redo (buttons, Ctrl/Cmd+Z, Shift), hover/tap/arrow keys on dots with ad detail, reset, share as report. Text alternative: live summary + table with the same facts. Starts with a clearly labelled example stack; the choice persists locally.
+- **/** The Field. Every live ad is a dot; toggling a skill moves dots across the match line. Skill picker with search, counts, next best skill with preview, undo/redo (buttons, Ctrl/Cmd+Z, Shift), hover/tap/arrow keys on dots with ad detail, reset, share as report. Text alternative: live summary + table with the same facts. Starts with a clearly labelled example stack ("Start with mine" or "Keep these skills"); the choice persists locally. Ads short of the line stand in groups "1 skill", "2 skills", "3 or more" away.
 - **/jobs** Filters in the URL, infinite list with a real button fallback, match against my skills, detail with evidence snippets by requirement, link to the original, save with optimistic update and rollback, saved view.
-- **/trends** Monthly share of Swedish IT ads per skill, 2016-01 to 2026-09, multi-skill compare, lost months as labelled breaks (a dotted connector, no value inside), table alternative, CSV.
-- **/r/[id]** Frozen report: skills, numbers, field snapshot, next best skill, data date; says plainly that it is frozen. OG metadata.
-- **/data** API docs, runnable example, limits. **/methods** definitions, SQL per number, precision/recall (AI-labelled), known faults.
+- **/trends** Monthly share of Swedish IT ads per skill, 2016-01 to 2026-09, multi-skill compare, one chart in one frame starting from the visitor's skills, the two lost periods as labelled breaks (a dotted connector, no value inside), table alternative, CSV.
+- **/r/[id]** Frozen report: one sentence (what the skills match), skills, numbers, field snapshot, next best skill, data date; says plainly that it is frozen. OG metadata.
+- **/data** a runnable example with its reply first, then API docs and limits. **/methods** the match rule on one live ad first, then definitions, SQL per number, precision/recall (AI-labelled), known faults.
 - Loading, empty, error and 404 states everywhere.
 
 ## 8. Design
@@ -74,7 +74,7 @@ Motion explains crossing the line, 300-700 ms, interruptible; with reduced motio
 
 ## 9. Quality gates
 Clean browser flows; 10+ Playwright flows in Chromium and WebKit, 0 skipped, 0 flaky; CI green on main; Platsbanken count within 2 % of API total; 0 duplicates on rerun; 0 emails/phones in any text column; axe 0 serious/critical; Lighthouse mobile perf >= 85, a11y >= 95 on every page; design >= 8/10 from 3 fresh reviewers; precision/recall on 60 blind-labelled ads.
-Commands: `npm run check` (lint, types, unit), `npm run e2e`, `npm run db:rebuild`, `npm run verify:data`, `npm run verify:numbers`, `npm run verify:lighthouse`.
+Commands: `npm run check` (lint, types, unit), `npm run e2e`, `npm run db:rebuild`, `npm run verify:data`, `npm run verify:numbers`, `npm run verify:lighthouse`, `npm run verify:axe`, `npm run verify:layout`, `npm run format:check`.
 
 ## 10. Working method
 Executors work in separate git worktrees under `/home/user/wt/`, each with its own database `stackgap_<name>` and port. Nobody edits another folder or `src/contract/`; ask the orchestrator. Logs go to `evidence/` (gitignored). Status lives in PROGRESS.md.

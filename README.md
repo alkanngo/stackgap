@@ -3,9 +3,14 @@
 Which skills do developer job ads really ask for, and which one should you learn next?
 
 Stackgap reads live job ads, records which technologies each one asks for, and shows how your
-match changes if you learn one more. An ad is "over the line" when your skills cover at least 70%
-of what it asks for. Required skills weigh 2, preferred 1, and skills the ad names without saying
-which 1.5. An ad with fewer than two tracked technologies gets no score.
+match changes if you learn one more. You match an ad when your skills cover at least 70% of what
+it asks for: the "70% line". Required skills weigh 2, preferred 1, and skills the ad names without
+saying which 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
+its heaviest missing ones first, would make it match. An ad with fewer than two tracked
+technologies gets no score.
+
+The best ads are ordered by whether you match, then the match, then how many of your skills they
+name, then newest.
 
 Skills are read from the ad text by rules (extractor version 6) against a list of 462 technologies,
 tools and certifications.
@@ -16,12 +21,12 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | "How far do your skills reach?": a dot per ad; ads you match, and 1, 2, 3 or more skills short |
-| `/jobs` | Ads with filters, your match, saved jobs, and each ad with its evidence |
-| `/trends` | What Swedish IT ads ask for then and now, and month by month since January 2016 |
-| `/r/[id]` | A frozen report to share: counts, best matching ads by name, next skills |
-| `/methods` | Definitions, the SQL behind each number, accuracy, known faults, privacy |
-| `/data` | The public API, its limits, sources and licences |
+| `/` | "How far do your skills reach?": a dot per ad; the ads you match, the others 1, 2, or 3 or more skills away, and what to learn next. Opens with example skills; "Start with mine" takes yours |
+| `/jobs` | Ads with filters and saved jobs, one bar per ad; best first, a "70% line" divider parts the ads you match from the rest |
+| `/trends` | Share of Swedish IT ads per skill since January 2016, starting from your skills: one chart, the two periods of lost ad text as labelled breaks, crossed by dotted lines |
+| `/r/[id]` | A frozen report to share: one sentence on what the skills match, what to learn next, best ads by name |
+| `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
+| `/data` | A query with its live reply, then the public API, its limits, sources and licences |
 
 ## Screenshots
 
@@ -48,9 +53,9 @@ history, reads the live ads from their sources and checks the result. It is safe
 | Command | What it does |
 | --- | --- |
 | `npm run build`, `npm start` | Production build and server |
-| `npm run check` | Lint, type check and unit tests (the tests use the database) |
+| `npm run check` | Lint, type check and 973 unit tests (the tests use the database) |
 | `npm run format:check` | Formatting |
-| `npm run e2e` | Playwright in Chromium and WebKit, against the production build |
+| `npm run e2e` | 252 Playwright tests in each of Chromium and WebKit, against the production build |
 | `npm run ingest` | Read the live ads again |
 | `npm run history -- download` | Fetch the historical ads (several gigabytes); then `aggregate`, `load` |
 | `npm run codegen` | Regenerate the typed GraphQL client |
@@ -154,9 +159,10 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
 - Playwright's WebKit can crash its own network process (libsoup, `page.goto: WebKit encountered
-  an internal error`) when a loaded page is navigated again, with or without blocked fonts: one
-  test showed it 9 times in 200 runs, and 0 times with a new page per load (`e2e/pages.ts`). Not a
-  fault of the site, and no retry hides it: `retries: 0`. Tests that navigate twice can still meet it.
+  an internal error`) when a page that has loaded is loaded again. The reload is the trigger, not
+  the web font: one test showed it 9 times in 200 runs, blocked fonts or not, and 0 times in 200
+  with a new page per load (`e2e/pages.ts`). Not a fault of the site, and no retry hides it
+  (`retries: 0`). A test that loads twice in one page can still meet it.
 
 ## How it was built
 
