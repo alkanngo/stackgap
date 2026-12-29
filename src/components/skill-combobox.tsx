@@ -83,7 +83,7 @@ export function SkillCombobox({
         ref={input}
         id={id}
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={open && found.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && found[current] ? `${id}-${found[current].slug}` : undefined}
@@ -119,7 +119,7 @@ export function SkillCombobox({
         id={listId}
         role="listbox"
         aria-label={label}
-        hidden={!open}
+        hidden={!open || found.length === 0}
         className="absolute left-0 top-full z-30 mt-1 max-h-96 w-max max-w-[calc(100vw-1rem)] min-w-[max(100%,17.5rem)] overflow-y-auto rounded-control border border-ink bg-raised py-1 shadow-lg"
       >
         {found.map((o, i) => (

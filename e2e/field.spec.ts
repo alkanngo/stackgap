@@ -20,7 +20,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   page,
 }) => {
   await open(page);
-  await expect(note(page)).toHaveText("This is an example.");
+  await expect(note(page)).toHaveText("This is an example.", { useInnerText: true });
   const before = await count(page);
   const were = await short(page);
   const gain = await promised(page);
@@ -31,7 +31,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect.poll(() => short(page)).toBe(were - gain);
   await expect(page.getByRole("status").filter({ hasText: /from / })).toBeAttached();
   // the rest of the stack is still the example's
-  await expect(note(page)).toHaveText(/an example, with .+ added\.$/);
+  await expect(note(page)).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
   // focus stays on the button that was pressed, which says what it did
   await expect(page.locator(".field-row .field-pill").first()).toBeFocused();
 
@@ -64,7 +64,9 @@ test("a searched skill is added and remembered", async ({ page }) => {
   await expect(chips(page)).toHaveCount(total + 1);
   await page.reload();
   await expect(chips(page)).toHaveCount(total + 1);
-  await expect(note(page)).toHaveText("This is an example, with Kubernetes added.");
+  await expect(note(page)).toHaveText("This is an example, with Kubernetes added.", {
+    useInnerText: true,
+  });
 });
 
 test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ page }) => {
@@ -90,7 +92,7 @@ test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ pag
 test("the ads over the line can be listed", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "List all" }).click();
-  const dialog = page.getByRole("dialog", { name: "Ads over the line" });
+  const dialog = page.getByRole("dialog", { name: "Ads you match" });
   await expect(dialog.getByRole("link").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -102,7 +104,7 @@ test("the table states the same counts", async ({ page }) => {
   await page.getByText("Read the field as a table").click();
   const table = page.getByRole("table", { name: "The groups of dots" });
   await expect(
-    table.getByRole("row", { name: /^Over the line/ }).locator("[data-metric]"),
+    table.getByRole("row", { name: /^Ads you match/ }).locator("[data-metric]"),
   ).toHaveAttribute("data-value", String(total));
 });
 
@@ -139,7 +141,7 @@ test.describe("by touch", () => {
     const box = (await label.boundingBox())!;
     // the dots of the group start under its words, which end where they do
     await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
-    const dialog = page.getByRole("dialog", { name: "Two skills missing" });
+    const dialog = page.getByRole("dialog", { name: "Two more skills needed" });
     await expect(dialog.getByRole("link").first()).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).tap();
     await expect(dialog).toBeHidden();

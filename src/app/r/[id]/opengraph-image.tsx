@@ -72,7 +72,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ fontSize: 30, color: INK }}>
           {counts.over === 1 ? "ad matches" : "ads match"}
         </div>
-        <div style={{ fontSize: 20, color: INK }}>70% match or more</div>
+        <div style={{ fontSize: 20, color: INK }}>70% line</div>
       </div>
       <div
         style={{ display: "flex", position: "absolute", left: 48, top: BOX.top - 80, fontSize: 18 }}

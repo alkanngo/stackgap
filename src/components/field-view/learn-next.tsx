@@ -17,7 +17,7 @@ export type Step = {
     | { id: "stack.moved"; params: { skills: string[]; skill: string } }
     | { id: "stack.pair"; params: { skills: string[]; first: string; second: string } }
     | { id: "skill.ads"; params: { skill: string } }
-    /** Ads brought to one skill short: a difference of two counts, not a metric of its own. */
+    /** Ads brought to need one skill: a difference of two counts, not a metric of its own. */
     | { id: "closer" };
 };
 
@@ -85,6 +85,14 @@ export function LearnNext({
   const pairAt = steps.findIndex((step) => step.metric.id === "stack.pair");
   const apart = pairAt > 0 ? pairAt : steps.length;
 
+  // the bars compare what each offer would bring over the line
+  const gain = (step: Step) =>
+    (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
+    !done.includes(step.key)
+      ? step.count
+      : 0;
+  const most = Math.max(1, ...steps.map(gain));
+
   const row = (step: Step, at: number) => {
     const taken = done.includes(step.key);
     return (
@@ -97,7 +105,7 @@ export function LearnNext({
       >
         <button
           type="button"
-          className="field-pill"
+          className={taken ? "field-pill next-done" : "field-pill"}
           aria-disabled={busy || taken ? true : undefined}
           onClick={(e) => {
             clicked.current = { x: e.clientX, y: e.clientY };
@@ -118,8 +126,9 @@ export function LearnNext({
           <span className="min-w-0 font-bold wrap-anywhere">
             <span className="sr-only">{taken ? "" : "Add "}</span>
             {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
-            <span className={taken ? undefined : "next-name"}>{step.name}</span>
-            {taken && " added"}
+            <span className={taken ? "next-taken" : "next-name"}>{step.name}</span>
+            {/* said, where the eye has the check mark */}
+            {taken && <span className="sr-only"> added</span>}
           </span>
           <span className="next-count">
             {step.metric.id === "closer" ? (
@@ -150,6 +159,14 @@ export function LearnNext({
               <span className="text-ink-3">none on its own</span>
             )}
           </span>
+          {gain(step) > 0 && (
+            <span
+              aria-hidden="true"
+              className="next-bar"
+              // one length for the largest gain in every box, however wide, so that bars compare
+              style={{ width: `${(4.5 * gain(step)) / most}rem` }}
+            />
+          )}
         </button>
       </li>
     );
@@ -181,7 +198,7 @@ export function LearnNext({
           </button>
         )}
       </div>
-      <ul aria-label="Skills that move ads over the line" className="next-list">
+      <ul aria-label="Skills that move ads over the 70% line" className="next-list">
         {steps.slice(0, apart).map(row)}
       </ul>
       {apart < steps.length && (

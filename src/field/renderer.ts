@@ -22,7 +22,8 @@ export type FieldColors = {
  */
 const HOT_MS = 150;
 const TRAVEL_MS = 450;
-const STAGGER_MS = 300;
+/** They leave one after another: a stream, which can be followed and counted. */
+const STAGGER_MS = 600;
 export const DURATION_MS = HOT_MS + STAGGER_MS + TRAVEL_MS;
 const SLIDE_MS = 350;
 /** The farthest a block slides, in grid steps. */
@@ -32,7 +33,7 @@ const SLIDE_STEPS = 6;
  * seen step by step: with the wall clock, one long frame would jump from the dots at rest to the
  * dots landed, past the lighting up, the flight and the count.
  */
-export const MAX_STEP_MS = 50;
+export const MAX_STEP_MS = 70;
 const BATCH = 250;
 const FIRST_PARTS = 4;
 /** After landing, newcomers stand out this long: larger, then as the rest. */
@@ -48,9 +49,16 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const KINDS = ["near", "two", "more", "over", "quiet"] as const;
 type Kind = (typeof KINDS)[number];
 
+/**
+ * What the dots on screen add up to while some are crossing: how many are over the line, how many
+ * stand in each group short of it (one skill, two, more), and how many of the crossing ones have
+ * passed it.
+ */
+export type Tally = { total: number; heads: [number, number, number]; crossed: number };
+
 export type Listeners = {
-  /** The share of the flying dots that have arrived, from 0 to 1. */
-  onProgress?: (share: number) => void;
+  /** While dots are crossing the line. */
+  onProgress?: (tally: Tally) => void;
   /** The dots are where they belong. */
   onLand?: () => void;
 };
@@ -76,6 +84,12 @@ type Move = {
   fromY: Float32Array;
   fromSize: Uint8Array;
   layers: Layer[];
+  /** Of each mover: whether it is bound over the line, and the group it left or goes back to. */
+  gaining: boolean[];
+  group: number[];
+  /** The dots over the line and in each group once all have landed, the movers not counted. */
+  over: number;
+  stay: [number, number, number];
   /** Dots of the pile that only shift within it. */
   drifters: number[];
   clock: Clock;
@@ -92,6 +106,7 @@ export class FieldRenderer {
   private zone: Uint8Array = new Uint8Array(0);
   private later = 0;
   private selected = -1;
+  private hovered = -1;
   private colors: FieldColors | null = null;
   private move: Move | null = null;
   private frame = 0;
@@ -241,6 +256,14 @@ export class FieldRenderer {
       layer.is = Math.max(layer.is, layout.x[i]!);
       if (was === is) layer.was = Math.max(layer.was, fromX[i]!);
     }
+    const crossing = new Set(movers);
+    let over = 0;
+    const stay: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < layout.x.length; i++) {
+      if (zone[i] === ZONE.over) over++;
+      else if (zone[i] === ZONE.short && layout.size[i] && !crossing.has(i))
+        stay[layout.far[i]!]!++;
+    }
     const changed = drifters.length > 0 || stayed.some((layer) => layer?.changed);
     const duration = movers.length ? DURATION_MS : changed ? SLIDE_MS : 0;
     if (!duration) {
@@ -261,6 +284,10 @@ export class FieldRenderer {
     });
     this.move = {
       movers,
+      gaining: movers.map((i) => zone[i] === ZONE.over),
+      group: movers.map((i) => (zone[i] === ZONE.over ? before.far[i]! : layout.far[i]!)),
+      over,
+      stay,
       drifters,
       fromX: fromX.slice(),
       fromY: fromY.slice(),
@@ -269,7 +296,6 @@ export class FieldRenderer {
       clock: clock(),
       duration,
     };
-    if (movers.length) this.listeners.onProgress?.(0);
     this.paint(0);
     this.frame = requestAnimationFrame(this.step);
   }
@@ -278,6 +304,13 @@ export class FieldRenderer {
     // every dot is drawn again, so only for a change
     if (i === this.selected) return;
     this.selected = i;
+    if (!this.move && !this.later) this.draw();
+  }
+
+  /** The dot under the pointer, marked more lightly than the chosen one, which keeps its ring. */
+  setHover(i: number) {
+    if (i === this.hovered) return;
+    this.hovered = i;
     if (!this.move && !this.later) this.draw();
   }
 
@@ -311,9 +344,8 @@ export class FieldRenderer {
     this.later = 0;
     this.frame = 0;
     this.move = null;
-    const { onProgress, onLand } = this.listeners;
+    const { onLand } = this.listeners;
     this.listeners = {};
-    onProgress?.(1);
     onLand?.();
   }
 
@@ -401,12 +433,23 @@ export class FieldRenderer {
         between(move.fromSize[i]!, layout.size[i]!, t),
       );
     }
-    let arrived = 0;
+    let crossed = 0;
+    const heads: [number, number, number] = [...move.stay];
+    let total = move.over;
     move.movers.forEach((i, k) => {
-      const raw = this.gone(elapsed, k);
-      const share = ease(raw);
-      if (raw === 1) arrived++;
+      const share = ease(this.gone(elapsed, k));
       const { x, y } = this.flown(i, share);
+      // counted as it passes the line, neither sooner nor later
+      const gaining = move.gaining[k]!;
+      const past = share > 0 && (gaining ? x >= layout.lineX : x <= layout.lineX);
+      if (past) crossed++;
+      if (gaining && !past) {
+        total--;
+        heads[move.group[k]!]!++;
+      } else if (!gaining) {
+        if (past) heads[move.group[k]!]!++;
+        else total++;
+      }
       const swell = 1 + SWELL[layout.mode] * Math.sin(Math.PI * share);
       add(i, x, y, between(move.fromSize[i]!, layout.size[i]!, share) * swell);
     });
@@ -414,7 +457,11 @@ export class FieldRenderer {
       ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
     }
-    if (move.movers.length) this.listeners.onProgress?.(arrived / move.movers.length);
+    if (move.movers.length) {
+      this.listeners.onProgress?.({ total, heads, crossed });
+      // for tests: written after the listener, so that the page has caught up when this is seen
+      this.canvas.dataset.crossed = String(crossed);
+    }
   }
 
   /** The first paint: the dots a quarter at a time, each in a task of its own, so none is long. */
@@ -511,28 +558,33 @@ export class FieldRenderer {
   }
 
   private drawRing() {
+    const { colors } = this;
+    if (this.hovered !== this.selected) {
+      this.circle(this.hovered, 3, [[1, colors!.ink]]);
+    }
+    this.circle(this.selected, 4, [
+      [5, colors!.surface],
+      [2, colors!.ink],
+    ]);
+  }
+
+  private circle(i: number, away: number, strokes: readonly (readonly [number, string])[]) {
     const { ctx } = this;
     const layout = this.layout!;
-    const colors = this.colors!;
     const { dpr } = layout;
-    if (this.selected >= 0 && this.selected < layout.x.length && layout.size[this.selected]) {
-      const dot = layout.size[this.selected]!;
-      for (const [width, color] of [
-        [5, colors.surface],
-        [2, colors.ink],
-      ] as const) {
-        ctx.beginPath();
-        ctx.arc(
-          layout.x[this.selected]! * dpr,
-          layout.y[this.selected]! * dpr,
-          dot / 2 + 4 * dpr,
-          0,
-          Math.PI * 2,
-        );
-        ctx.lineWidth = width * dpr;
-        ctx.strokeStyle = color;
-        ctx.stroke();
-      }
+    if (i < 0 || i >= layout.x.length || !layout.size[i]) return;
+    for (const [width, color] of strokes) {
+      ctx.beginPath();
+      ctx.arc(
+        layout.x[i]! * dpr,
+        layout.y[i]! * dpr,
+        layout.size[i]! / 2 + away * dpr,
+        0,
+        Math.PI * 2,
+      );
+      ctx.lineWidth = width * dpr;
+      ctx.strokeStyle = color;
+      ctx.stroke();
     }
   }
 }

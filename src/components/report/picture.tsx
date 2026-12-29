@@ -4,7 +4,7 @@
  */
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
-import { labelTracks, mass, pile, rows } from "@/lib/dot-grid";
+import { labelTracks, mass, pile } from "@/lib/dot-grid";
 import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -133,23 +133,6 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
         className={`block w-full ${show}`}
       >
         <Path d={dots.d} stroke="var(--over-dot)" />
-      </svg>
-    );
-  });
-}
-
-/** Ads with no score: counted, and drawn faintly across the whole width. */
-export function Unscored({ n }: { n: number }) {
-  return SHAPES.map(({ name, show }) => {
-    const dots = rows(n, name === "phone" ? 80 : 190);
-    return (
-      <svg
-        key={name}
-        aria-hidden="true"
-        viewBox={`0 0 ${dots.width} ${dots.height}`}
-        className={`mt-2 block w-full opacity-50 ${show}`}
-      >
-        <Path d={dots.d} stroke="var(--dot-quiet)" />
       </svg>
     );
   });

@@ -5,7 +5,7 @@ import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
-import { groupsOf, Mass, Pile, totalSize, Unscored } from "./picture";
+import { groupsOf, Mass, Pile, totalSize } from "./picture";
 import { longDate } from "./words";
 
 /**
@@ -16,7 +16,7 @@ export function ReportView({ report }: { report: Report }) {
   const { id, payload, createdAt, named } = report;
   const next = payload.nextBest;
   const retry = `/?skills=${payload.skills.map((s) => encodeURIComponent(s.slug)).join(",")}`;
-  const { over, unscored } = payload.counts;
+  const { over } = payload.counts;
   const groups = groupsOf(report);
   const count = (name: "over" | "unscored") => ({
     id: "report.count",
@@ -35,25 +35,20 @@ export function ReportView({ report }: { report: Report }) {
           <p className="text-sm text-ink-2">
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
           </p>
+          {/* the one number is the hero past the line; here, what would add to it */}
           <p className="wide mt-3 max-w-3xl text-xl font-extrabold">
-            <span className="block">
-              <Metric {...count("over")} className="text-over" />{" "}
-              {over === 1 ? "ad matches" : "ads match"} these skills.
-            </span>
-            <span className="block">
-              {next?.basis === "line" ? (
-                <>
-                  <span className="wrap-anywhere">{next.name}</span>{" "}
-                  <span className="whitespace-nowrap">
-                    would add <Metric id="report.moved" params={{ id }} value={next.adsMoved} />.
-                  </span>
-                </>
-              ) : next ? (
-                "No single skill moves another ad over the line."
-              ) : (
-                "They cover everything the ads ask for."
-              )}
-            </span>
+            {next?.basis === "line" ? (
+              <>
+                <span className="wrap-anywhere">{next.name}</span>{" "}
+                <span className="whitespace-nowrap">
+                  would add <Metric id="report.moved" params={{ id }} value={next.adsMoved} /> more.
+                </span>
+              </>
+            ) : next ? (
+              "No single skill moves another ad over the 70% line."
+            ) : (
+              "They cover everything the ads ask for."
+            )}
           </p>
           <ul
             aria-label="Skills in this report, with the ads asking for each"
@@ -91,10 +86,17 @@ export function ReportView({ report }: { report: Report }) {
             className="wide block text-[length:var(--total)] leading-none font-extrabold text-over"
           />
           <span className="block text-sm leading-tight font-semibold sm:text-lg">
-            {over === 1 ? "ad matches" : "ads match"}
+            {over === 1 ? "ad matches" : "ads match"}{" "}
+            {payload.skills.length === 1 ? (
+              "this skill"
+            ) : (
+              <>
+                these <span data-number-source="report">{payload.skills.length}</span> skills
+              </>
+            )}
           </span>
           <span className="block text-xs text-ink-3 sm:text-sm" data-number-source="definition">
-            {formatPercent(70)} match or more
+            {formatPercent(70)} line
           </span>
         </p>
 
@@ -143,10 +145,6 @@ export function ReportView({ report }: { report: Report }) {
             they got no score.
           </p>
         </div>
-      </div>
-
-      <div className="bg-surface pt-6 pb-8">
-        <Unscored n={unscored} />
       </div>
     </main>
   );
@@ -248,7 +246,7 @@ function NextSkills({ report: { id, payload, named } }: { report: Report }) {
             </span>
             <span className="narrow text-lg font-bold whitespace-nowrap text-over sm:text-xl">
               +<Metric {...skill.metric} value={skill.adsMoved} />
-              <span className="sr-only"> ads over the line</span>
+              <span className="sr-only"> more matching ads</span>
             </span>
           </li>
         ))}

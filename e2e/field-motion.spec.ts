@@ -168,65 +168,97 @@ test("with no skills, the most asked for stand as the next steps, one measure fo
 });
 
 /*
- * The staging: the dots of the skill take the accent where they stand, fly over the line with the
- * total counting each arrival, and only then does the mass close up and the words around it change.
+ * The crossing: the dots of the skill take the accent where they stand, then stream over the line,
+ * and the numbers move with them: each dot that passes adds one to the total and takes one off the
+ * head of the group it left. Only once they have landed does the mass close up.
  */
-test("the dots light up, cross, are counted, and only then does the mass close up", async ({
+type Sample = { crossed: number; total: number; heads: number; lit: number };
+
+/** Presses `button` and reads the page at every change of what has crossed, until it has landed. */
+const watch = (page: Page, button: string) =>
+  page.evaluate(
+    (selector) =>
+      new Promise<{ start: Sample; samples: Sample[]; end: Sample }>((finish) => {
+        const field = document.querySelector<HTMLElement>('[role="application"]')!;
+        const canvas = field.querySelector("canvas")!;
+        const number = (element: Element) => Number(element.textContent!.replaceAll(",", ""));
+        const read = (): Sample => {
+          const heads = [...document.querySelectorAll(".group-count")]
+            .filter((head) => head.checkVisibility())
+            .reduce((sum, head) => sum + number(head), 0);
+          const line = document.querySelector("[data-line]")!.getBoundingClientRect();
+          const mass = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
+          const from = canvas.getBoundingClientRect();
+          const scale = canvas.width / from.width;
+          const { data } = canvas
+            .getContext("2d")!
+            .getImageData(
+              (mass.left - from.left) * scale,
+              (mass.top - from.top) * scale,
+              (line.right - mass.left - 4) * scale,
+              mass.height * scale,
+            );
+          let lit = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3]! > 128 && data[i]! > 150 && data[i]! - data[i + 1]! > 60) lit++;
+          }
+          const total = number(document.querySelector('main p [data-metric="stack.over"]')!);
+          return { crossed: Number(canvas.dataset.crossed ?? 0), total, heads, lit };
+        };
+        const start = read();
+        delete canvas.dataset.crossed;
+        const samples: Sample[] = [];
+        const seen = new MutationObserver(() => {
+          if (canvas.dataset.crossed !== undefined) samples.push(read());
+        });
+        seen.observe(canvas, { attributeFilter: ["data-crossed"] });
+        let flown = false;
+        const look = () => {
+          flown ||= field.dataset.flight === "flying";
+          if (flown && field.dataset.flight === "landed") {
+            seen.disconnect();
+            // the mass has then to close up behind them
+            setTimeout(() => finish({ start, samples, end: read() }), 800);
+          } else requestAnimationFrame(look);
+        };
+        document.querySelector<HTMLButtonElement>(selector)!.click();
+        requestAnimationFrame(look);
+      }),
+    button,
+  );
+
+test("the numbers move with the dots: one for each that passes the line, either way", async ({
   page,
 }) => {
   await open(page);
   const before = await count(page);
   const added = await gain(page);
-  const frames = await page.evaluate(
-    () =>
-      new Promise<{ lit: number; total: number; groups: string }[]>((finish) => {
-        const field = document.querySelector<HTMLElement>('[role="application"]')!;
-        const canvas = field.querySelector("canvas")!;
-        const context = canvas.getContext("2d")!;
-        const line = document.querySelector("[data-line]")!.getBoundingClientRect();
-        const mass = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
-        const from = canvas.getBoundingClientRect();
-        const scale = canvas.width / from.width;
-        const seen: { lit: number; total: number; groups: string }[] = [];
-        // the page says when it flies and when it has landed: nothing here goes by the clock
-        let flown = false;
-        const look = () => {
-          const { data } = context.getImageData(
-            (mass.left - from.left) * scale,
-            (mass.top - from.top) * scale,
-            (line.right - mass.left - 4) * scale,
-            mass.height * scale,
-          );
-          let lit = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3]! > 128 && data[i]! > 150 && data[i]! - data[i + 1]! > 60) lit++;
-          }
-          const total = document.querySelector('main p [data-metric="stack.over"]')!.textContent!;
-          const groups = [...document.querySelectorAll<HTMLElement>(".group-count")]
-            .map((e) => e.textContent)
-            .join();
-          seen.push({ lit, total: Number(total.replaceAll(",", "")), groups });
-          flown ||= field.dataset.flight === "flying";
-          if (flown && field.dataset.flight === "landed") finish(seen);
-          else requestAnimationFrame(look);
-        };
-        document.querySelector<HTMLButtonElement>(".field-pill")!.click();
-        requestAnimationFrame(look);
-      }),
-  );
-  const words = frames[0]!.groups;
-  // lit in the mass while the total still stands, and before the first has crossed
-  expect(frames.filter((f) => f.lit > 0 && f.total === before).length).toBeGreaterThan(1);
-  // counted as they land, never past the sum
-  const totals = [...new Set(frames.map((f) => f.total))];
-  expect(totals.length).toBeGreaterThan(3);
-  expect(totals).toEqual([...totals].sort((a, b) => a - b));
-  expect(totals.at(-1)).toBe(before + added);
-  // the words over the mass change only once everything has arrived
-  const closed = frames.findIndex((f) => f.groups !== words);
-  expect(closed).toBeGreaterThan(0);
-  expect(frames[closed]!.total).toBe(before + added);
-  expect(frames.at(-1)!.lit).toBe(0);
+
+  const there = await watch(page, ".field-pill");
+  expect(there.start.total).toBe(before);
+  // lit in the mass while the total still stands, before the first has crossed
+  expect(there.samples.filter((f) => f.lit > 0 && f.crossed === 0).length).toBeGreaterThan(1);
+  for (const at of there.samples) {
+    expect(at.total).toBe(before + at.crossed);
+    expect(at.heads).toBe(there.start.heads - at.crossed);
+  }
+  // a stream: many stages, never going back
+  const stages = there.samples.map((f) => f.crossed);
+  expect(new Set(stages).size).toBeGreaterThan(5);
+  expect(stages).toEqual([...stages].sort((a, b) => a - b));
+  expect(there.end.total).toBe(before + added);
+  expect(there.end.heads).toBe(there.start.heads - added);
+  expect(there.end.lit).toBe(0);
+
+  const back = await watch(page, ".skills-history > button");
+  for (const at of back.samples) {
+    expect(at.total).toBe(before + added - at.crossed);
+    // the rest of the mass is already where it will be: only the crossing ones are still to come
+    expect(at.heads).toBe(there.start.heads - added + at.crossed);
+  }
+  expect(new Set(back.samples.map((f) => f.crossed)).size).toBeGreaterThan(5);
+  expect(back.end.total).toBe(before);
+  expect(back.end.heads).toBe(there.start.heads);
 });
 
 test("newcomers land as their own block under their label, until the next change", async ({
@@ -390,7 +422,7 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".line-label")).toHaveText("70% match or more");
+    await expect(page.locator(".line-label")).toHaveText("70% line");
     await expect(page.getByText(/^An ad matches when you have/)).toBeVisible();
   });
 }
@@ -512,22 +544,31 @@ test.describe("on a phone, at its worst", () => {
       await expect(dots(page)).toHaveAttribute("data-flight", "landed");
       await expect(delta(page)).toHaveText("+70");
 
-      // one row that scrolls sideways, with the newest in sight and the rest to be had
-      const tops = await chips(page).evaluateAll((all) =>
-        all.map((chip) => chip.getBoundingClientRect().top),
+      // every chip is in sight, on as many rows as it takes, in the order they were taken
+      const shown = await chips(page).evaluateAll((all) =>
+        all.map((chip) => ({
+          name: chip.textContent,
+          in:
+            chip.getBoundingClientRect().left >= 0 &&
+            chip.getBoundingClientRect().right <= innerWidth,
+          height: chip.getBoundingClientRect().height,
+          target: parseFloat(getComputedStyle(chip, "::after").height),
+        })),
       );
-      expect(tops).toHaveLength(7);
-      expect(new Set(tops).size).toBe(1);
-      await expect(chips(page).first()).toBeInViewport({ ratio: 1 });
-      await expect(chips(page).first()).toHaveText(/Python/);
-      await expect(page.locator(".chips")).toHaveAttribute("data-fade", "right");
+      expect(shown.map((chip) => chip.name)).toEqual([
+        ...SKILLS.slice(1).map(([, name]) => name),
+        "Python",
+      ]);
+      for (const chip of shown) {
+        expect(chip.in).toBe(true);
+        expect(chip.height).toBeGreaterThanOrEqual(32);
+        expect(chip.height).toBeLessThanOrEqual(36);
+        expect(chip.target).toBeGreaterThanOrEqual(44);
+      }
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       for (const part of [...(await firstScreen(page)), done(page)]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
-      // the keyboard reaches the oldest, and the row comes to it
-      await chips(page).last().focus();
-      await expect(chips(page).last()).toBeInViewport({ ratio: 1 });
       // a long title is not cut: all of it is drawn
       const title = page.locator('li.best-row[data-slot="0"]').getByText(LONG);
       expect(await title.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
@@ -544,11 +585,11 @@ test.describe("the first five seconds", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
     ).toBeVisible();
-    await expect(note(page)).toHaveText("This is an example.");
+    await expect(note(page)).toHaveText("This is an example.", { useInnerText: true });
     await page.getByRole("button", { name: "Start with mine" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
-    await expect(note(page)).toHaveText("Add the skills you know.");
+    await expect(note(page)).toHaveText("Add the skills you know.", { useInnerText: true });
   });
 });
 
@@ -557,7 +598,7 @@ test("a row adds its skill, and one link lists the ads each would move", async (
   const promised = await gain(page);
   const chipsBefore = await chips(page).count();
   await seeAds(page).click();
-  const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
+  const dialog = page.getByRole("dialog", { name: /moves over the 70% line$/ });
   await expect(dialog.getByRole("link").first()).toBeVisible();
   const more = dialog.getByRole("button", { name: "Show more" });
   while (await more.count()) await more.click();
@@ -612,7 +653,7 @@ test("the list behind a row says what each match is now and what the skill makes
 }) => {
   await open(page);
   await seeAds(page).click();
-  const links = page.getByRole("dialog", { name: /moves over the line$/ }).getByRole("link");
+  const links = page.getByRole("dialog", { name: /moves over the 70% line$/ }).getByRole("link");
   await expect(links.first()).toBeVisible();
   const pairs = (await links.allTextContents()).map((text) =>
     [...text.matchAll(/(\d+)%/g)].map((m) => Number(m[1])),
@@ -744,84 +785,71 @@ for (const [width, height] of [
   });
 }
 
-test("the card of one dot stands whole in the window at the top of its column", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page);
-  await dots(page).focus();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Enter");
-  const card = page.getByRole("region", { name: "Selected ad" });
-  const box = (await card.boundingBox())!;
-  const column = (await page.locator(".goal").boundingBox())!;
-  expect(box.x).toBeCloseTo(column.x, 0);
-  expect(box.y).toBeCloseTo(column.y, 0);
-  expect(box.y + box.height).toBeLessThanOrEqual(900);
-  expect(await card.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
-});
-
-/** Lines of text that the card covers in part only. */
-const cut = (page: Page) =>
-  page.getByRole("region", { name: "Selected ad" }).evaluate((card) => {
-    const over = card.getBoundingClientRect();
-    const walker = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
-    const found: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const words = node.textContent!.trim();
-      const host = node.parentElement!;
-      if (!words || card.contains(host) || host.closest(".sr-only")) continue;
-      if (getComputedStyle(host).visibility === "hidden") continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const line of range.getClientRects()) {
-        const meets =
-          line.left < over.right &&
-          line.right > over.left &&
-          line.top < over.bottom - 1 &&
-          line.bottom > over.top + 1;
-        const inside =
-          line.left >= over.left - 1 &&
-          line.right <= over.right + 1 &&
-          line.top >= over.top - 1 &&
-          line.bottom <= over.bottom + 1;
-        if (meets && !inside) found.push(words);
-      }
-    }
-    return found;
-  });
-
 for (const [width, height] of [
   [1024, 768],
   [1280, 720],
   [1440, 900],
   [1440, 1200],
 ] as const) {
-  test(`the card cuts no line of text and leaves its dot in sight, at ${width}x${height}`, async ({
+  test(`the card stands beside its dot, left of the line, at ${width}x${height}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
     await open(page);
-    // as it opens, with the words under the pile, and after an add
+    // a dot of the pile, one against the line and one far from it; as it opens and after an add
     for (const add of [false, true]) {
       if (add) {
         await rows(page).first().click();
         await landed(page);
       }
       const pile = (await page.locator('[data-dots="over"]').boundingBox())!;
-      const at = { x: pile.x + 10, y: pile.y + 10 };
-      await page.mouse.click(at.x, at.y);
-      const card = page.getByRole("region", { name: "Selected ad" });
-      const box = (await card.boundingBox())!;
-      expect(await cut(page)).toEqual([]);
-      expect(box.y + box.height <= at.y || box.y >= at.y).toBe(true);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(height);
-      await card.getByRole("button", { name: "Close" }).click();
-      await expect(card).toHaveCount(0);
+      const mass = (await page.locator('[data-dots="mass"]').boundingBox())!;
+      const line = (await page.locator("[data-line]").boundingBox())!;
+      for (const at of [
+        { x: pile.x + 10, y: pile.y + 10 },
+        { x: mass.x + mass.width - 4, y: mass.y + mass.height / 2 },
+        { x: mass.x + mass.width / 4, y: mass.y + 40 },
+      ]) {
+        await page.mouse.click(at.x, at.y);
+        const card = page.getByRole("region", { name: "Selected ad" });
+        const box = (await card.boundingBox())!;
+        // never over the right column, where what the card's buttons bring is shown
+        expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+        // whole, and its dot in sight beside it
+        expect(await card.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+        const beside = at.x < box.x || at.x > box.x + box.width;
+        expect(beside, `${at.x},${at.y} is under the card`).toBe(true);
+        await card.getByRole("button", { name: "Close" }).click();
+        await expect(card).toHaveCount(0);
+      }
     }
   });
 }
+
+test("the chosen dot keeps its ring while the pointer is elsewhere", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const mass = (await page.locator('[data-dots="mass"]').boundingBox())!;
+  const chosen = { x: mass.x + mass.width - 4, y: mass.y + mass.height / 2 };
+  /** Opaque ink just above the dot, where only its ring can be. */
+  const ring = () =>
+    dots(page).evaluate((field, at) => {
+      const canvas = field.querySelector("canvas")!;
+      const from = canvas.getBoundingClientRect();
+      const scale = canvas.width / from.width;
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData((at.x - from.left - 12) * scale, (at.y - from.top - 12) * scale, 24, 24);
+      return data.reduce((n, v, i) => (i % 4 === 3 && v > 200 ? n + 1 : n), 0);
+    }, chosen);
+  const bare = await ring();
+  await page.mouse.click(chosen.x, chosen.y);
+  await page.mouse.move(mass.x + 200, mass.y + 30);
+  await expect.poll(ring).toBeGreaterThan(bare);
+});
 
 test("a held step with nothing to bring says so", async ({ page }) => {
   await open(page);
@@ -899,7 +927,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
         const box = (await head.boundingBox())!;
         await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
       } else await head.getByRole("button").click();
-      const dialog = page.getByRole("dialog", { name: "One skill missing" });
+      const dialog = page.getByRole("dialog", { name: "One more skill needed" });
       // most ads first, so the first is the step the row under the field leads with
       const first = dialog.getByRole("region").first();
       await expect(first.getByRole("heading")).toContainText(`${added} ads`);
@@ -915,3 +943,50 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
     });
   });
 }
+
+test("a search without a hit shows its message alone", async ({ page }) => {
+  await open(page);
+  await search(page).fill("zzzz");
+  await expect(page.getByText(/^No skill matches “zzzz”/).last()).toBeVisible();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});
+
+test("a step taken reads as done, and each offer has a bar as long as its gain", async ({
+  page,
+}) => {
+  await open(page);
+  const measured = () =>
+    pills(page).evaluateAll((all) =>
+      all.map((pill) => ({
+        gain: Number(pill.querySelector("[data-metric]")?.getAttribute("data-value") ?? Number.NaN),
+        bar: pill.querySelector(".next-bar")?.getBoundingClientRect().width ?? 0,
+        done: pill.classList.contains("next-done"),
+        border: getComputedStyle(pill).borderTopColor,
+        mark: getComputedStyle(pill.querySelector(".next-taken") ?? pill, "::before").content,
+      })),
+    );
+  const offers = await measured();
+  const longest = offers.reduce((a, b) => (b.bar > a.bar ? b : a));
+  for (const offer of offers) {
+    expect(offer.bar / longest.bar).toBeCloseTo(offer.gain / longest.gain, 1);
+  }
+  await rows(page).first().click();
+  await landed(page);
+  const [taken] = (await measured()).filter((offer) => offer.done);
+  expect(taken!.bar).toBe(0);
+  expect(taken!.border).toBe("rgba(0, 0, 0, 0)");
+  expect(taken!.mark).toContain("✓");
+});
+
+test("the example is named as one, and starting with yours is the button that stands out", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.getByRole("heading", { name: "Example skills" })).toBeVisible();
+  const paint = (name: string) =>
+    page.getByRole("button", { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await paint("Start with mine")).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await paint("Keep these as mine")).toBe("rgba(0, 0, 0, 0)");
+  await page.getByRole("button", { name: "Keep these as mine" }).click();
+  await expect(page.getByRole("heading", { name: "My skills" })).toBeVisible();
+});
