@@ -53,3 +53,4 @@ Rounds used: 3.
 - 12-29 03:46 Merged band captions for any font (CI fault on d9a97f6) and the whole dot card (e2e 350/350). Reviewers 25-27 next.
 - 12-29 03:55 Reviewers 26, 27 on 11b43ee: 7, 7 (25 pending). Shared: dot size changes without explanation, payoff merges into the pile, rule in tiny text, order by skill count still reads as broken (decision: percent first, then count), grey void on /trends (decision: axis breaks). All three executors at work.
 - 12-29 04:28 Reviewer 25: 7. Merged axis breaks on /trends, order by match then skill count, two-column ad page. CI 370a253 red: one dot over words at 320 px without web font on / (351 passed); design has it in the running round.
+- 12-29 05:10 design d162730 (fixed dot sizes, newcomers as own block, rule in full, phone field at y 298; e2e 364) conflicts with the order change; sent back to merge and to close the holes between the groups. CI 7d8c5c8 red only on the known 320 px fault, fixed there.
