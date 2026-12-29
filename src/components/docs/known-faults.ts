@@ -101,6 +101,14 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "into a short evidence quote.",
   },
   {
+    id: "company-text",
+    area: "Reading ads",
+    title: "Skills in a company's own description are counted",
+    detail:
+      "A technology named only where an employer describes itself can be counted as asked for. " +
+      "This is a known kind of false positive.",
+  },
+  {
     id: "taxonomy",
     area: "Reading ads",
     title: "Only listed technologies are seen",
