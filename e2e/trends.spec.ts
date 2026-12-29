@@ -63,17 +63,17 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
 
 test("leaves the lines on the chart alone when one is added", async ({ page }) => {
   await open(page, "/trends?skills=java,python");
-  const path = (slug: string) => page.locator(`svg[data-line="${slug}"] path`).first();
+  const path = (slug: string) => page.locator(`[data-line="${slug}"] path`).first();
   const before = await path("java").getAttribute("d");
-  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("animation-name", "none");
+  await expect(page.locator('[data-line="java"]')).toHaveCSS("animation-name", "none");
   const box = page.getByRole("combobox", { name: "Add a skill" });
   await box.click();
   await box.pressSequentially("Docker");
   await page.getByRole("option", { name: /^Docker/ }).click();
-  await expect(page.locator('svg[data-line="docker"]')).not.toHaveCSS("animation-name", "none");
+  await expect(page.locator('[data-line="docker"]')).not.toHaveCSS("animation-name", "none");
   // The pointer now rests where the new chip appeared: nothing may dim or move for that.
-  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("opacity", "1");
-  await expect(page.locator('svg[data-line="java"]')).toHaveCSS("animation-name", "none");
+  await expect(page.locator('[data-line="java"]')).toHaveCSS("opacity", "1");
+  await expect(page.locator('[data-line="java"]')).toHaveCSS("animation-name", "none");
   expect(await path("java").getAttribute("d")).toBe(before);
 });
 
@@ -82,7 +82,7 @@ test("draws each incomplete period as one step line, joined to nothing, and name
 }) => {
   for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
     await page.goto(`/trends?skills=${skills}&min=1`);
-    const floors = page.locator('svg[data-line="java"] path[data-status="partial"]');
+    const floors = page.locator('[data-line="java"] path[data-status="partial"]');
     await expect(floors).toHaveCount(2);
     await expect(floors.first()).toHaveCSS("fill", "none");
     await expect(floors.first()).toHaveCSS("stroke-dasharray", "none");
@@ -91,7 +91,7 @@ test("draws each incomplete period as one step line, joined to nothing, and name
       expect(d).toMatch(/^M[\d.]+ [\d.]+H[\d.]+(V[\d.]+H[\d.]+){2,}$/);
     }
     // The stated rule: a floor never touches a complete line. Each path keeps to its own months.
-    const runs = await page.locator('svg[data-line="java"] path').evaluateAll((all) =>
+    const runs = await page.locator('[data-line="java"] path').evaluateAll((all) =>
       all
         .map((p) => (p as SVGPathElement).getBBox())
         .map((box) => [box.x, box.x + box.width])
@@ -133,7 +133,7 @@ test("names the shaded periods in any font, never past a band's edge", async ({ 
     }
   }
   // Where the bands are wide, they are named in place as well.
-  await page.goto("/trends");
+  await page.goto("/trends?min=1");
   await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
 });
 
@@ -147,24 +147,108 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("draws only complete months until minimums are asked for", async ({ page }) => {
+test("cuts the lost periods out of the axis until minimums are asked for", async ({ page }) => {
   await open(page);
   const floors = page.locator('path[data-status="partial"]');
+  const breaks = page.locator("[data-break]");
   const toggle = page.getByRole("switch", { name: "Show minimums" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(floors).toHaveCount(0);
-  await expect(page.locator("[data-band-label]")).toHaveCount(2);
-  await expect(page.locator("[data-band-label]").first()).toContainText("not comparable");
+  await expect(breaks).toHaveCount(2);
+  await expect(page.locator("[data-break-label]").first()).toContainText(
+    "Jan 2020–Jul 2022: archive lost text",
+  );
+  await expect(page.locator("[data-break-label]").nth(1)).toContainText("Jan 2023–Sep 2026");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "128");
-  const complete = await page.locator('path[data-status="ok"]').first().getAttribute("d");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const plot = (await slider(page).boundingBox())!;
+    const cuts = await breaks.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    for (const cut of cuts) {
+      expect(cut.width).toBeGreaterThanOrEqual(28);
+      expect(cut.width).toBeLessThanOrEqual(40);
+    }
+    // What the breaks leave is all drawn months.
+    const drawn = await page
+      .locator('[data-line="java"] svg')
+      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    const used = drawn.reduce((sum, box) => sum + box.width, 0);
+    expect(Math.abs(used + cuts[0]!.width + cuts[1]!.width - plot.width)).toBeLessThan(2);
+    // No line runs into a break.
+    const strokes = await page
+      .locator("[data-line] path")
+      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    for (const stroke of strokes) {
+      for (const cut of cuts) {
+        expect(stroke.right <= cut.left + 0.5 || stroke.left >= cut.right - 0.5).toBe(true);
+      }
+    }
+    // The words of the two breaks stand apart, inside the plot.
+    const words = await page
+      .locator("[data-break-label]")
+      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    expect(words[1]!.bottom).toBeLessThanOrEqual(words[0]!.top + 1);
+    for (const box of words) expect(box.left).toBeGreaterThanOrEqual(0);
+    const key = page.getByTestId("break-key");
+    if (width < 1024) await expect(key).toContainText("31 months lost: Jan 2020–Jul 2022");
+    else await expect(key).toBeHidden();
+  }
+});
+
+test("shows the whole axis with step lines when minimums are on", async ({ page }) => {
+  await open(page);
+  const toggle = page.getByRole("switch", { name: "Show minimums" });
   await toggle.click();
   await expect(page).toHaveURL(/\/trends\?min=1$/);
-  await expect(floors).toHaveCount(6);
+  await expect(page.locator('path[data-status="partial"]')).toHaveCount(6);
+  await expect(page.locator("[data-break]")).toHaveCount(0);
   await expect(page.locator("[data-band-label]").first()).toContainText("at least");
-  // The scale already allowed for them: nothing that was there moves.
-  expect(await page.locator('path[data-status="ok"]').first().getAttribute("d")).toBe(complete);
+  const plot = (await slider(page).boundingBox())!;
+  const drawn = (await page.locator('[data-line="java"] svg').boundingBox())!;
+  expect(Math.abs(drawn.width - plot.width)).toBeLessThan(1);
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+});
+
+test("reads every month, lost ones too, and says so in words", async ({ page }) => {
+  await open(page);
+  const heading = page.locator("#readout-title");
+  await slider(page).press("Home");
+  for (let i = 0; i < 4; i++) await slider(page).press("PageUp");
+  await expect(heading).toHaveText("Jan 2020");
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", /the archive lost ad text/);
+  await expect(page.getByTestId("month-status")).toContainText("Lost text");
+  await expect(page.locator("[data-cursor]")).toHaveCount(1);
+  // The pointer, in the middle of the first break: a month of that period.
+  const cut = (await page.locator("[data-break]").first().boundingBox())!;
+  const plot = (await slider(page).boundingBox())!;
+  await page.mouse.click(cut.x + cut.width / 2, plot.y + plot.height / 2);
+  await expect(heading).toHaveText(/^[A-Z][a-z]{2} 2021$/);
+  await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-07");
+  await expect(slider(page)).toHaveAttribute("aria-valuemax", "86");
+});
+
+test("names each line at today's mark on a phone, in any font", async ({ page }) => {
+  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/trends");
+    for (const [slug, name] of [
+      ["kubernetes", "Kubernetes"],
+      ["java", "Java"],
+      ["python", "Python"],
+    ]) {
+      const label = page.locator(`[data-end-label="${slug}"]`);
+      await expect(label).toHaveText(new RegExp(`${name}$`));
+      await expect(label.getByText(name!, { exact: true })).toBeVisible();
+      // Whole: not shortened.
+      expect(
+        await label
+          .getByText(name!, { exact: true })
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("puts the figures of the complete periods beside the chart", async ({ page }) => {
@@ -283,7 +367,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
   }
   // One skill alone: its largest figure comes close to the top of the scale.
   await page.goto("/trends?skills=kubernetes");
-  const plot = (await page.locator('svg[data-line="kubernetes"]').boundingBox())!;
+  const plot = (await page.locator('[data-line="kubernetes"]').boundingBox())!;
   const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
   expect((point.y + point.height / 2 - plot.y) / plot.height).toBeLessThan(0.2);
 });
