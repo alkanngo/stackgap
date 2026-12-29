@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Metric } from "@/components/metric";
+import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
 
 /** One button of the row under the field: a skill, or two that only count together. */
@@ -15,7 +16,9 @@ export type Step = {
   metric:
     | { id: "stack.moved"; params: { skills: string[]; skill: string } }
     | { id: "stack.pair"; params: { skills: string[]; first: string; second: string } }
-    | { id: "skill.ads"; params: { skill: string } };
+    | { id: "skill.ads"; params: { skill: string } }
+    /** Ads brought to one skill short: a difference of two counts, not a metric of its own. */
+    | { id: "closer" };
 };
 
 /**
@@ -73,7 +76,9 @@ export function LearnNext({
 
   /** The first skill on offer that has ads of its own to show. */
   const first = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && !done.includes(step.key) ? [step.metric.params.skill] : [],
+    step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
+      ? [step.metric.params.skill]
+      : [],
   )[0];
 
   // pairs have a row and a name of their own, unless there is nothing but pairs
@@ -83,7 +88,13 @@ export function LearnNext({
   const row = (step: Step, at: number) => {
     const taken = done.includes(step.key);
     return (
-      <li key={step.key} data-slot={at} className="field-row">
+      <li
+        key={step.key}
+        data-slot={at}
+        className="field-row"
+        // a longer name gets a wider slot; the name alone, so that no slot moves after an add
+        style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
+      >
         <button
           type="button"
           className="field-pill"
@@ -110,14 +121,27 @@ export function LearnNext({
             {taken && " added"}
           </span>
           <span className="next-count">
-            <span
-              // the accent is for what would cross the line only
-              className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
-            >
-              {step.metric.id !== "skill.ads" && "+"}
-              <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
-            </span>{" "}
-            <span className="text-ink-2 max-sm:sr-only">{plural(step.count, "ad", "ads")}</span>
+            {step.metric.id === "closer" ? (
+              step.count > 0 && (
+                <>
+                  <span data-number-source="difference" className="font-bold">
+                    {formatCount(step.count)}
+                  </span>{" "}
+                  <span className="text-ink-2">closer</span>
+                </>
+              )
+            ) : step.count > 0 ? (
+              <>
+                <span
+                  // the accent is for what would cross the line only
+                  className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
+                >
+                  {step.metric.id !== "skill.ads" && "+"}
+                  <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
+                </span>{" "}
+                <span className="text-ink-2 max-sm:sr-only">{plural(step.count, "ad", "ads")}</span>
+              </>
+            ) : null}
           </span>
         </button>
       </li>

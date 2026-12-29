@@ -12,7 +12,7 @@ import { FieldCanvas } from "@/field/field-canvas";
 import { MASS_SHAPES, type BoxKey, type GroupKey } from "@/field/layout";
 import { labelTracks, mass } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
-import { movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
+import { closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
   adLine,
   bestAds,
@@ -85,6 +85,19 @@ const SOURCE_NAMES: [Source, string][] = [
 /** The empty box of a group of dots: the canvas measures it and fills it. */
 function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
+}
+
+/** The ads that have just come to be one skill short, and how many are nearer at all. */
+function nearerBy(was: FieldModel, model: FieldModel) {
+  const oneAway: number[] = [];
+  let nearer = 0;
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] !== ZONE.short || was.zone[i] !== ZONE.short) continue;
+    if (model.need[i]! >= was.need[i]!) continue;
+    nearer++;
+    if (model.need[i] === 1) oneAway.push(i);
+  }
+  return { oneAway, nearer };
 }
 
 type Held = {
@@ -259,6 +272,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       removed,
       before: was.owned,
       fresh: model.over.filter((i) => !were.has(i)),
+      // what an add did when it took nothing over: the ads now one skill away, or nearer at all
+      ...nearerBy(was, model),
     };
   }, [model, track]);
 
@@ -354,8 +369,29 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       count: skill.ads,
       metric: { id: "skill.ads", params: { skill: skill.slug } },
     }));
-  // two that only count together stand apart from the single ones, and only after a first skill
-  const singles = view.rows.map(single);
+  // when no skill alone moves an ad over: which bring the most to one skill short
+  const near = useMemo(
+    () => (payload && placed && placed.owned.length > 0 ? closers(payload, placed) : null),
+    [payload, placed],
+  );
+  const closer = (slug: string, name: string, count: number): Step => ({
+    key: slug,
+    name,
+    added: [slug],
+    count,
+    metric: { id: "closer" },
+  });
+  const skillIndex = (slug: string) => payload!.skills.findIndex((skill) => skill.slug === slug);
+
+  // one measure in a row: ads over the line while any skill has some, else ads brought closer.
+  // Two that only count together stand apart, and only after a first skill
+  const singles =
+    view.rows.length > 0 || empty || !near
+      ? view.rows.map(single)
+      : [...near]
+          .map(([skill, ads]) => closer(slugOf(skill), nameOf(slugOf(skill)), ads.length))
+          .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : 1))
+          .slice(0, STEPS);
   const listedSteps = (
     empty
       ? starters
@@ -364,23 +400,27 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
   ).slice(0, STEPS);
 
-  /** A step as it stands in a held row: in its slot, counted against the stack as it now is. */
-  const recounted = (step: Step): Step => {
-    const count = movedBy(payload!, placed!, step.added).length;
-    const [first, second] = step.added;
-    return {
-      ...step,
-      count,
-      metric: second
-        ? { id: "stack.pair", params: { skills: view.owned, first: first!, second } }
-        : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
-    };
+  /** A held row: every step in its slot, counted against the stack as it now is. */
+  const recount = (row: Held): Step[] => {
+    const open = row.steps.filter((step) => !row.done.includes(step.key));
+    const over = new Map(open.map((s) => [s.key, movedBy(payload!, placed!, s.added).length]));
+    const gains = [...over.values()].some((count) => count > 0);
+    return row.steps.map((step) => {
+      if (row.done.includes(step.key)) return step;
+      const [first, second] = step.added;
+      if (!gains && !second) {
+        return closer(first!, step.name, near?.get(skillIndex(first!))?.length ?? 0);
+      }
+      return {
+        ...step,
+        count: over.get(step.key)!,
+        metric: second
+          ? { id: "stack.pair", params: { skills: view.owned, first: first!, second } }
+          : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
+      };
+    });
   };
-  const steps: Step[] = !held
-    ? listedSteps
-    : flying
-      ? held.steps
-      : held.steps.map((step) => (held.done.includes(step.key) ? step : recounted(step)));
+  const steps: Step[] = !held ? listedSteps : flying ? held.steps : recount(held);
   const done = held?.done ?? NO_KEYS;
   const take = (step: Step) => {
     if (model) {
@@ -438,7 +478,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && !done.includes(step.key)
+    step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
       ? [
           {
             key: step.key,
@@ -455,7 +495,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   );
   // said when the last dot is in, as the total is
   const gained = change && !flying;
-  const marked = gained ? change.fresh : NONE;
+  /** An add that took nothing over the line. */
+  const onlyNearer =
+    gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
+      ? change
+      : null;
+  const marked = !gained ? NONE : onlyNearer ? onlyNearer.oneAway : change.fresh;
 
   return (
     <main ref={main} data-own-line>
@@ -613,20 +658,40 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 of what they ask
               </p>
               <p role="status" className="goal-delta">
-                {gained && (
+                {onlyNearer ? (
                   <span data-testid="done">
-                    <span data-testid="delta" className="font-bold text-over">
-                      {change.delta < 0 ? "−" : "+"}
-                      <span data-number-source="difference">
-                        {formatCount(Math.abs(change.delta))}
+                    {onlyNearer.nearer > 0 ? (
+                      <span data-testid="nearer">
+                        <span data-number-source="difference" className="font-bold">
+                          {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
+                        </span>{" "}
+                        {onlyNearer.oneAway.length > 0
+                          ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
+                          : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
                       </span>
-                    </span>{" "}
-                    {change.added.length > 0 && change.removed.length === 0
-                      ? `from ${listFormat.format(change.added.map(nameOf))}`
-                      : change.removed.length === 1 && change.added.length === 0
-                        ? `without ${nameOf(change.removed[0]!)}`
-                        : ""}
+                    ) : (
+                      `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
+                    )}
                   </span>
+                ) : (
+                  gained &&
+                  (change.delta === 0 ? (
+                    <span data-testid="done">As many ads match as before</span>
+                  ) : (
+                    <span data-testid="done">
+                      <span data-testid="delta" className="font-bold text-over">
+                        {change.delta < 0 ? "−" : "+"}
+                        <span data-number-source="difference">
+                          {formatCount(Math.abs(change.delta))}
+                        </span>
+                      </span>{" "}
+                      {change.added.length > 0 && change.removed.length === 0
+                        ? `from ${listFormat.format(change.added.map(nameOf))}`
+                        : change.removed.length === 1 && change.added.length === 0
+                          ? `without ${nameOf(change.removed[0]!)}`
+                          : ""}
+                    </span>
+                  ))
                 )}
               </p>
               <p data-testid="preview" className="goal-preview">
@@ -651,7 +716,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   ? "Two together"
                   : "Learn next"
             }
-            hint={empty ? "" : "ads it moves over"}
+            hint={
+              empty
+                ? ""
+                : steps.some((step) => step.metric.id === "closer")
+                  ? "ads brought 1 skill away"
+                  : "ads it moves over"
+            }
             steps={steps}
             done={done}
             held={held !== null}

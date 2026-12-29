@@ -389,9 +389,12 @@ export class FieldRenderer {
   private drawRange(from: number, to: number, faded = false, newcomers = new Set<number>()) {
     const layout = this.layout!;
     const ads = Array.from({ length: to - from }, (_, k) => from + k);
+    // newcomers over the line, or (when an add moved none over) newly one skill short of it
+    const crossed = [...newcomers].some((i) => this.zone[i] === ZONE.over);
     const kindOf = (i: number): Kind => {
+      if (newcomers.has(i)) return "over";
       const kind = this.kind(layout, this.zone, i);
-      return kind === "over" && newcomers.size > 0 && !newcomers.has(i) ? "earlier" : kind;
+      return kind === "over" && crossed ? "earlier" : kind;
     };
     this.drawDots(this.ctx, ads, layout, kindOf, faded);
   }
