@@ -41,3 +41,4 @@ Rounds used: 3.
 - 12-28 22:39 Merged: month chart with one encoding, clean quotes (13 of 26,991 had markup), report /r in the picture of prototype A (src/lib/dot-grid.ts, src/lib/match/short.ts). Unit 901. In work: design builds A as /, p-trends arrow tips, docs2 /data reply and README. Next: merge design, reviewers 19-21, README pictures, round 4.
 - 12-28 22:52 CI red on 40f1282: one intermittent e2e (Back after Escape on /, run 52399663434); p-jobs looks for the cause in use-sheet-history.ts.
 - 12-28 23:46 Merged bc6d0aa: / rebuilt as one picture (prototype A). CI red there: 2 old headings in tests, 1 overlap at 1024 without the web font; design has them plus six finishing points.
+- 12-29 00:08 Merged the finished front page and the history fix (cause: the dialog closed before history.back() landed; old 20/20 fail, new 300/300). Executor checks: unit 932, e2e 298/298, layout 0. Reviewers 19-21 next.
