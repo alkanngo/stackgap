@@ -156,7 +156,7 @@ test("a list of ads never reads as closed while its step is still in history", a
         document.body.dataset.stray = "true";
     }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["open"] });
   });
-  const see = row(page, 0).getByRole("button", { name: /^See the / });
+  const see = seeAds(page);
   const dialog = page.getByRole("dialog", { name: /moves over the line$/ });
   for (const way of ["Escape", "Escape twice", "Close twice"]) {
     await see.click();
