@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldLayout } from "./layout";
 import { ZONE } from "./model";
-import { DURATION_MS, FieldRenderer, MAX_STEP_MS, type FieldColors } from "./renderer";
+import { DURATION_MS, FADE_MS, FieldRenderer, MAX_STEP_MS, type FieldColors } from "./renderer";
 
 /** One dot as painted: where, and how opaque. */
 type Dot = { x: number; y: number; alpha: number };
@@ -52,6 +52,7 @@ const layout = (places: [number, number, number][]): FieldLayout => ({
   pile: [],
   rings: [],
   ringSize: 0,
+  near: { x: 280, y: 40, n: 4 },
   of: {} as FieldLayout["of"],
   x: Float32Array.from(places, (p) => p[0]),
   y: Float32Array.from(places, (p) => p[1]),
@@ -85,7 +86,7 @@ describe("a change on the canvas", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("draws every dot once and solid in every frame, also as the pile re-packs", () => {
+  it("draws every dot once and solid: added up in the fade, and one of each after it", () => {
     const screen = canvas();
     const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
     field.setColors(colors);
@@ -118,8 +119,12 @@ describe("a change on the canvas", () => {
     );
     let frames = 0;
     for (now = 0; next && now <= DURATION_MS + 50; now += 10, frames++) {
-      expect(screen.dots).toHaveLength(5);
-      expect(screen.dots.every((d) => d.alpha === 1)).toBe(true);
+      // the two pictures of the fade make one field between them
+      expect(screen.dots.reduce((sum, d) => sum + d.alpha, 0)).toBeCloseTo(5);
+      if (now > FADE_MS + 10) {
+        expect(screen.dots).toHaveLength(5);
+        expect(screen.dots.every((d) => d.alpha === 1)).toBe(true);
+      }
       const run: (time: number) => void = next;
       next = null;
       run(now);
@@ -176,28 +181,59 @@ describe("a change on the canvas", () => {
       true,
       {
         onProgress: (tally) => {
-          // what has not crossed is still counted short of the line
+          // those waiting to cross are not counted over it
           expect(tally.total).toBe(tally.crossed);
-          expect(tally.heads[0] + tally.heads[1] + tally.heads[2]).toBe(20 - tally.crossed);
           crossed.push(tally.crossed);
         },
       },
     );
     // half a second between frames, as on a machine that can hardly keep up
-    const atRest: number[] = [];
+    const there: number[] = [];
     let frames = 0;
     for (now = 0; next; now += 500, frames++) {
       const run: (time: number) => void = next;
       next = null;
       run(now);
-      atRest.push(screen.dots.filter((d) => d.y === 40).length);
+      there.push(screen.dots.filter((d) => d.y === 200).length);
     }
     expect(frames).toBeGreaterThanOrEqual(DURATION_MS / MAX_STEP_MS);
-    // lit where they stand, before the first of them flies
-    expect(atRest.slice(0, 3)).toEqual([20, 20, 20]);
+    // together at the line first, lit, before the first of them flies
+    expect(there.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(crossed.slice(0, 3)).toEqual([0, 0, 0]);
     // counted a few at a time
     expect(new Set(crossed).size).toBeGreaterThan(5);
     expect(crossed).toEqual([...crossed].sort((a, b) => a - b));
     expect(crossed.at(-1)).toBe(20);
+  });
+
+  it("sends those leaving back over the line before the page follows", () => {
+    const screen = canvas();
+    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
+    field.setColors(colors);
+    const made = layout([
+      [300, 120, 12],
+      [320, 120, 12],
+      [260, 40, 5],
+    ]);
+    made.pile.push(0, 1);
+    field.setLayout(made, Uint8Array.from([ZONE.over, ZONE.over, ZONE.short]), false);
+    const totals: number[] = [];
+    let left = 0;
+    expect(
+      field.leave([1], {
+        onProgress: (tally) => totals.push(tally.total),
+        onLeft: () => left++,
+      }),
+    ).toBe(true);
+    for (now = 0; next; now += 50) {
+      expect(screen.dots).toHaveLength(3);
+      const run: (time: number) => void = next;
+      next = null;
+      run(now);
+    }
+    expect(left).toBe(1);
+    expect([totals[0], totals.at(-1)]).toEqual([2, 1]);
+    // against the line again, where the nearest group stands
+    expect(screen.dots.filter((d) => d.x < made.lineX)).toHaveLength(2);
   });
 });

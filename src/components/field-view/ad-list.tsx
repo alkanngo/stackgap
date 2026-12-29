@@ -53,7 +53,8 @@ export function AdLink({
         <span
           className={`block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm ${
             // one line each among the matches by name, so that the list keeps its height
-            best ? "sm:truncate" : "sm:line-clamp-1"
+            // on a phone two lines, used or not
+            best ? "max-sm:min-h-[2lh] sm:truncate" : "sm:line-clamp-1"
           }`}
         >
           {ad.title}

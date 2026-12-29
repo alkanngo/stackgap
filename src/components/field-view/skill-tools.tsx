@@ -9,13 +9,16 @@ export function SkillTools({
   note,
   actions,
   onAction,
+  back,
 }: {
   note: string;
   actions: readonly Action[];
   onAction: (action: () => UnknownAction) => void;
+  /** With no skills, on a phone: the one way back to the example, in place of the three. */
+  back?: () => UnknownAction;
 }) {
   return (
-    <div className="tools">
+    <div className="tools" data-back={back ? "" : undefined}>
       <p className="tools-note">{note}</p>
       {/* always all three, in their places: nothing moves when one of them can be used */}
       <div className="skills-history">
@@ -43,6 +46,11 @@ export function SkillTools({
           </Button>
         ))}
       </div>
+      {back && (
+        <Button variant="quiet" className="tools-back" onClick={() => onAction(back)}>
+          Back to the example
+        </Button>
+      )}
     </div>
   );
 }

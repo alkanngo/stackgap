@@ -118,6 +118,12 @@ function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
 }
 
+/** The groups under the line, far to near, the ads without a score the farthest. */
+const GROUPS = [
+  ["unscored", "no score:", "they name fewer than two skills"],
+  ...SHORT_GROUPS,
+] as const;
+
 /**
  * The columns of the heads, each ending where its dots do: the layout's own grid, in fractions, so
  * that they stand right before the dots are drawn. Words wider than a group's columns run on into
@@ -142,9 +148,6 @@ function massAspect(counts: readonly number[], total: number) {
   return cols / rows;
 }
 
-/** Where the layout counts each group: nearest the line first. */
-const FAR = { one: 0, two: 1, more: 2 };
-
 /** The ads that have just come to be one skill short, and how many are nearer at all. */
 function nearerBy(was: FieldModel, model: FieldModel) {
   const oneAway: number[] = [];
@@ -159,8 +162,8 @@ function nearerBy(was: FieldModel, model: FieldModel) {
 }
 
 type Held = {
-  /** The row as it was when the step was taken, shown until the dots are in. */
-  steps: Step[];
+  /** The stack has changed since: the slot lets go once the ads that left are back. */
+  ended?: boolean;
   /** The step taken, which says so in its slot. */
   taken: Step;
   at: number;
@@ -216,31 +219,43 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
    */
   const [held, setHeld] = useState<Held | null>(null);
   /**
-   * The change in steps. While ads are only gained, the page stays laid out as before (`held`)
-   * until they have landed, so the mass closes up after the flight, not under it.
+   * The change in steps. While ads only leave, the page stays as it was (`held`) until they have
+   * gone back over the line; else it is laid out anew at once, and they cross into it.
    */
   const [track, setTrack] = useState<{
     model: FieldModel | null;
     was: FieldModel | null;
     held: FieldModel | null;
   }>({ model, was: null, held: null });
-  /** The model whose dots have landed. */
+  /** The model whose dots have landed, and the one for which those leaving have left. */
   const [landedOn, setLandedOn] = useState<FieldModel | null>(null);
+  const [leftFor, setLeftFor] = useState<FieldModel | null>(null);
   if (model && track.model !== model) {
     const was = track.model;
-    const gain =
+    // a departure still on its way is cut short: the field goes on to where things now are
+    const cut = track.held !== null && leftFor !== was;
+    // emptying the stack is a fresh start: nothing goes back
+    const loss =
+      !cut &&
       was !== null &&
+      model.owned.length > 0 &&
       was.n === model.n &&
-      model.over.length > was.over.length &&
-      was.over.every((i) => model.zone[i] === ZONE.over);
-    const before = track.held && landedOn !== was ? track.held : was;
-    setTrack({ model, was, held: gain ? before : null });
-    // any other change ends it, and nothing brings it back
-    if (held && held.owned !== model.owned.join()) setHeld(null);
+      model.over.length < was.over.length &&
+      model.over.every((i) => was.zone[i] === ZONE.over);
+    setTrack({ model, was, held: loss ? was : null });
+    // any other change ends the hold of a slot, and nothing brings it back
+    if (held && held.owned !== model.owned.join()) {
+      setHeld(loss ? { ...held, ended: true } : null);
+    }
     setLandedOn(null);
+    setLeftFor(null);
   }
-  const placed = model && track.held && landedOn !== model ? track.held : model;
-  const flying = placed !== model;
+  const placed = model && track.held && leftFor !== model ? track.held : model;
+  /** True while ads are on their way back over the line, before the page follows. */
+  const leaving = placed !== model;
+  /** True from a change until its dots are where they belong. */
+  const busy = track.was !== null && landedOn !== model;
+  if (held?.ended && track.model === model && !leaving) setHeld(null);
 
   const [selected, setSelected] = useState(-1);
   const [opened, setOpened] = useState(-1);
@@ -309,7 +324,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     });
   };
 
-  // the total and the heads move with the dots, one for each that passes the line
+  // the total moves with the dots, one for each that passes the line
   const onProgress = useCallback(
     (to: FieldModel, tally: Tally | null) => {
       if (tally) tallies.set(to, tally);
@@ -372,17 +387,17 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
 
   const best = useMemo(() => {
     if (!payload || !placed) return shown.best.map((ad) => ({ ...ad, fresh: false, openings: 1 }));
-    const isNew = new Set(flying ? NONE : change?.fresh);
+    const isNew = new Set(leaving ? NONE : change?.fresh);
     return bestAds(payload, placed, BEST_SHOWN).map((i) => ({
       ...adLine(payload, placed, i),
       fresh: isNew.has(i),
       openings: openings(payload, placed, i),
     }));
-  }, [payload, placed, flying, change, shown]);
-  // while dots are on their way, everything written around them is as it was before the change
+  }, [payload, placed, leaving, change, shown]);
+  // while ads are leaving, everything written around the dots is as it was before the change
   const view = useMemo(
-    () => (payload && placed && flying ? summarize(payload, placed) : shown),
-    [payload, placed, flying, shown],
+    () => (payload && placed && leaving ? summarize(payload, placed) : shown),
+    [payload, placed, leaving, shown],
   );
 
   // when no single skill moves an ad, the nearest step that does
@@ -453,14 +468,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const others = held ? listedSteps.filter((step) => step.key !== held.taken.key) : listedSteps;
   const steps: Step[] = !held
     ? listedSteps
-    : flying
-      ? held.steps
-      : [...others.slice(0, held.at), held.taken, ...others.slice(held.at, STEPS - 1)];
+    : [...others.slice(0, held.at), held.taken, ...others.slice(held.at, STEPS - 1)];
   const done = held ? [held.taken.key] : NO_KEYS;
   const take = (step: Step) => {
     if (model) {
       setHeld({
-        steps,
         taken: step,
         at: steps.indexOf(step),
         owned: [...model.owned, ...step.added].join(),
@@ -476,7 +488,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   /** The skill under the pointer or the keyboard. */
   const [pointed, setPointed] = useState<Step | null>(null);
   const preview =
-    !flying && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
+    !busy && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
       ? movedBy(payload!, model!, pointed.added)
       : null;
   // the rings are of the skill pointed at, and else of the best one on offer
@@ -484,17 +496,15 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
     step.count > 0 &&
     !done.includes(step.key) &&
-    !step.added.some((slug) => model?.owned.includes(slug));
-  const offered =
-    flying || !model
-      ? undefined
-      : pointed && brings(pointed)
-        ? pointed
-        : [...steps].filter(brings).sort((a, b) => b.count - a.count)[0];
+    !step.added.some((slug) => placed?.owned.includes(slug));
+  const offered = !model
+    ? undefined
+    : pointed && brings(pointed)
+      ? pointed
+      : [...steps].filter(brings).sort((a, b) => b.count - a.count)[0];
   const ghost = offered?.count ?? 0;
-  // room for the largest offer, so that pointing at another moves nothing; while dots fly the
-  // room stands as it was (-1)
-  const reserve = flying ? -1 : Math.max(0, ...steps.filter(brings).map((step) => step.count));
+  // room for the largest offer, so that pointing at another moves nothing
+  const reserve = Math.max(0, ...steps.filter(brings).map((step) => step.count));
 
   // behind the ads one skill away: which skill, and what each ad would then be
   const sections = useMemo(() => {
@@ -551,11 +561,9 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       ? `, with ${listFormat.format(extra.map(nameOf))} added`
       : ", changed";
 
-  const params = { skills: shown.owned };
+  const params = { skills: view.owned };
   /** Nothing matches: the column past the line says what would, instead of a nought. */
-  const none = (model ? model.over.length : shown.over) === 0;
-  // the list of ads changes with the landing: while dots fly it stands as it was read, so that
-  // nothing under it moves a second time
+  const none = (placed ? placed.over.length : shown.over) === 0;
   const unmatched = (placed ? placed.over.length : shown.over) === 0;
   // where there are fewer matches than rows for them, the ads that come nearest take the rest
   const spare = MATCHES_NAMED - Math.min(MATCHES_NAMED, unmatched ? 0 : best.length);
@@ -568,9 +576,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   );
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
-  const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
-  // the heads stand over the groups as they will be, and slide there as the groups do
-  const now = SHORT_GROUPS.map(([key]) => shown.rest[key]);
+  const counts = GROUPS.map(([key]) => (key === "unscored" ? view.unscored : view.rest[key]));
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
     step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
@@ -590,7 +596,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   );
   // said when the last dot is in, as the total is
   const landed = landedOn === model;
-  const gained = change && !flying && landed;
+  const gained = change && landed;
   /** An add that took nothing over the line. */
   const onlyNearer =
     gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
@@ -599,24 +605,18 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   // the newly near stand out for a moment; newcomers over the line stand as their own block
   const marked = onlyNearer ? onlyNearer.oneAway : NONE;
 
-  /** A group's head: how many ads it holds, as the dots stand, and how far they are. */
-  const head = (key: (typeof SHORT_GROUPS)[number][0], words: readonly string[], count: number) => (
+  /** A group's head: how many ads it holds, and how far they are. */
+  const head = (key: (typeof GROUPS)[number][0], words: readonly string[], count: number) => (
     <>
-      <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.heads[FAR[key]]!}>
-        {(moving) => (
-          <span className="group-count">
-            {key === "one" ? (
-              <Metric
-                id="stack.reach.one"
-                params={{ skills: view.owned }}
-                value={moving ?? oneAway}
-              />
-            ) : (
-              <span data-number-source="/api/field">{formatCount(moving ?? count)}</span>
-            )}
-          </span>
+      <span className="group-count">
+        {key === "one" ? (
+          <Metric id="stack.reach.one" params={{ skills: view.owned }} value={oneAway} />
+        ) : key === "unscored" ? (
+          <Metric id="ads.unscored" value={count} />
+        ) : (
+          <span data-number-source="/api/field">{formatCount(count)}</span>
         )}
-      </Live>{" "}
+      </span>{" "}
       {/* broken between the two only, where the column is narrow */}
       <span data-number-source="definition" className="group-words">
         <span>{words[0]}</span> <span>{words[1]}</span>
@@ -635,7 +635,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           : "",
   });
   /** The head of a group; of those one skill away, the way to their list without a finger. */
-  const openable = (key: (typeof SHORT_GROUPS)[number][0], words: string[], count: number) =>
+  const openable = (key: (typeof GROUPS)[number][0], words: string[], count: number) =>
     key === "one" && model && oneAway > 0 ? (
       // the pointer's and the keyboard's way to what a finger gets from the dots
       <button type="button" className="group-open" onClick={() => openList("one")}>
@@ -662,6 +662,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     <main
       ref={main}
       data-own-line
+      data-empty={empty || undefined}
       // a stack of one's own, and only the example's figures to show until the dots are in
       data-waiting={
         (hydrated && !model && skills.length > 0 && !sameSkills(skills, example)) || undefined
@@ -716,10 +717,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           )}
         </section>
         {empty && !roomy && starter}
-        <p className="field-rule">
-          <span data-number-source="definition">{formatPercent(70)}</span> of an ad&apos;s skills is
-          a match. Must-haves weigh most.
-        </p>
       </div>
 
       <div className="stage">
@@ -728,6 +725,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <FieldCanvas
             model={model}
             placed={placed}
+            onLeft={setLeftFor}
             marked={marked}
             preview={preview ?? NONE}
             ghost={ghost}
@@ -754,9 +752,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             }
             steps={empty ? [] : steps}
             done={done}
-            busy={flying}
+            busy={busy}
             onTake={take}
-            onUndo={() => dispatch(simulatorActions.undo())}
             onSee={(skill) => openList(`skill:${skill}`)}
             onPoint={setPointed}
             ringed={offered?.key}
@@ -790,6 +787,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   ],
                 ]}
                 onAction={(action) => dispatch(action())}
+                back={empty ? simulatorActions.reset : undefined}
               />
             }
           />
@@ -801,13 +799,18 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   <ul
                     className="group-labels"
                     style={{
-                      gridTemplateColumns: headTracks(now, shown.live - shown.unscored),
+                      gridTemplateColumns: headTracks(counts, view.live),
                     }}
                   >
-                    {SHORT_GROUPS.map(([key, ...words], at) => ({ key, words, at }))
-                      .filter(({ at }) => now[at]! > 0)
+                    {GROUPS.map(([key, ...words], at) => ({ key, words, at }))
+                      .filter(({ at }) => counts[at]! > 0)
                       .map(({ key, words, at }, k) => (
-                        <li key={key} className="group-label" style={{ gridColumn: 1 + k }}>
+                        <li
+                          key={key}
+                          data-group={key}
+                          className="group-label"
+                          style={{ gridColumn: 1 + k }}
+                        >
                           {openable(key, words, counts[at]!)}
                         </li>
                       ))}
@@ -817,23 +820,30 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   aria-hidden="true"
                   data-dots="mass"
                   className="dots dots-mass"
-                  style={{ aspectRatio: massAspect(now, shown.live - shown.unscored) }}
+                  style={{ aspectRatio: massAspect(counts, view.live) }}
                 />
               </div>
               {/* on a phone: the nearest group first, under the line that lies across */}
               <ul className="mass-rows">
-                {SHORT_GROUPS.map(([key, ...words], at) => ({ key, words, at }))
-                  .filter(({ at }) => now[at]! > 0)
+                {GROUPS.map(([key, ...words], at) => ({ key, words, at }))
                   .reverse()
                   .map(({ key, words, at }) => (
-                    <li key={key} className="group-label">
+                    // an empty group keeps its place, unseen: no step moves what follows
+                    <li
+                      key={key}
+                      data-group={key}
+                      data-none={counts[at] === 0 || undefined}
+                      className="group-label"
+                    >
                       {openable(key, words, counts[at]!)}
                       <div
                         aria-hidden="true"
                         data-dots={key}
                         className="dots"
                         // until the dots are drawn, about as high as they will be
-                        style={{ height: `var(--h-${key}, ${Math.ceil(now[at]! / 48) * 7.5}px)` }}
+                        style={{
+                          height: `var(--h-${key}, ${Math.ceil(counts[at]! / 48) * 7.5}px)`,
+                        }}
                       />
                     </li>
                   ))}
@@ -849,22 +859,48 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               data-empty={empty || undefined}
               className="goal"
             >
+              {/* the line's name and what it means, together: at its head, or over its band */}
               <p className="line-label">
-                <span data-number-source="definition">{formatPercent(70)}</span> match line
+                <strong>
+                  <span data-number-source="definition">{formatPercent(70)}</span> match line
+                </strong>{" "}
+                <span className="line-rule">
+                  <span data-number-source="definition">{formatPercent(70)}</span> of an ad&apos;s
+                  skills is a match. Must-haves weigh most.
+                </span>
               </p>
               <h2 className="sr-only">Ads you match</h2>
               <p
                 // said to a screen reader only where the eye has words instead of a nought
                 className={none ? "sr-only" : "reach-total"}
-                style={{ "--chars": formatCount(shown.over).length } as React.CSSProperties}
+                style={{ "--chars": formatCount(view.over).length } as React.CSSProperties}
               >
                 <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
-                  {(n) => <Metric id="stack.over" params={params} value={n ?? shown.over} />}
+                  {(n) => <Metric id="stack.over" params={params} value={n ?? view.over} />}
                 </Live>
               </p>
               <p className={none ? "sr-only" : "goal-name"}>
-                {plural(shown.over, "ad you match", "ads you match")}
+                {plural(view.over, "ad you match", "ads you match")}
               </p>
+              {/* on a phone the list is far below: the way to it stands by the number too */}
+              {!empty && (
+                // kept in its place with nothing to see, so that the band is as high either way
+                <button
+                  style={view.over ? undefined : { visibility: "hidden" }}
+                  type="button"
+                  className="field-see goal-see"
+                  onClick={() => openList("over")}
+                >
+                  <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
+                    {(n) => (
+                      <>
+                        See all{" "}
+                        <span data-number-source="stack">{formatCount(n ?? view.over)}</span>
+                      </>
+                    )}
+                  </Live>
+                </button>
+              )}
               {empty && roomy && starter}
               {none && !empty && <p className="none-title">No match yet</p>}
               <div className="goal-said">
@@ -916,7 +952,12 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               <div className="over-slot">
                 <Dots group="over" />
                 {/* the skill on offer, named at the places its ads would take */}
-                <p data-testid="preview" className="ring-label">
+                <p
+                  data-testid="preview"
+                  className="ring-label"
+                  // it names the rings, which are not drawn while ads are crossing
+                  style={busy ? { visibility: "hidden" } : undefined}
+                >
                   {offered && (
                     <>
                       <span aria-hidden="true" className="ring-mark" />
@@ -1000,22 +1041,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </div>
             </section>
           </div>
-
-          <section data-flow aria-labelledby="noscore" className="noscore">
-            <h2 id="noscore" className="sr-only">
-              No score
-            </h2>
-            <p className="text-xs text-ink-2">
-              <Metric id="ads.unscored" value={shown.unscored} className="font-bold text-ink" />{" "}
-              more {plural(shown.unscored, "ad names", "ads name")} fewer than two skills
-              {/* one line on a phone */}
-              <span className="max-sm:hidden">
-                , so {plural(shown.unscored, "it has", "they have")}
-              </span>
-              <span className="sm:hidden">:</span> no score.
-            </p>
-            <Dots group="unscored" />
-          </section>
         </div>
 
         {failed && (

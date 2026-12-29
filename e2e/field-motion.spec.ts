@@ -230,11 +230,11 @@ test("every number changes with the dots: the total, the link to all and the mat
   );
   const total = seen.at(-1)!.total;
   expect(seen.length).toBeGreaterThan(2);
-  for (const state of seen) {
-    expect(state.all).toBe(state.total);
-    // the new matches are named when the last dot is in, not before
-    if (state.total !== total) expect(state.names).toBe(before);
-  }
+  for (const state of seen) expect(state.all).toBe(state.total);
+  // the matches are named anew once, at the start, while the total still counts up
+  const names = [before, ...seen.map((state) => state.names)];
+  expect(names.filter((name, i) => i > 0 && name !== names[i - 1])).toHaveLength(1);
+  expect(seen.find((state) => state.names !== before)!.total).not.toBe(total);
 });
 
 test("a flight can be interrupted", async ({ page }) => {
@@ -334,9 +334,9 @@ for (const [width, height] of [
 }
 
 /*
- * The crossing: the dots of the skill take the accent where they stand, then stream over the line,
- * and the numbers move with them: each dot that passes adds one to the total and takes one off the
- * head of the group it left. Only once they have landed does the mass close up.
+ * The crossing: the field fades once to its new picture, the dots of the skill standing together at
+ * the line in the accent; then they stream over it, and each that lands adds one to the total. The
+ * heads count the new picture from the start: none of those waiting is one skill away.
  */
 type Sample = { crossed: number; total: number; heads: number; lit: number };
 
@@ -402,12 +402,13 @@ test("the numbers move with the dots: one for each that passes the line, either 
 
   const there = await watch(page, ".field-pill");
   expect(there.start.total).toBe(before);
-  // no dot takes the accent before it passes the line
   for (const at of there.samples) {
-    expect(at.lit).toBe(0);
     expect(at.total).toBe(before + at.crossed);
-    expect(at.heads).toBe(there.start.heads - at.crossed);
+    expect(at.heads).toBe(there.start.heads - added);
   }
+  // short of the line the accent is that of those waiting, and none is left there
+  expect(there.start.lit).toBe(0);
+  expect(there.samples.some((at) => at.lit > 0 && at.crossed < added)).toBe(true);
   // a stream: many stages, never going back
   const stages = there.samples.map((f) => f.crossed);
   expect(new Set(stages).size).toBeGreaterThan(5);
@@ -419,8 +420,9 @@ test("the numbers move with the dots: one for each that passes the line, either 
   const back = await watch(page, ".skills-history > button");
   for (const at of back.samples) {
     expect(at.total).toBe(before + added - at.crossed);
-    // the rest of the mass is already where it will be: only the crossing ones are still to come
-    expect(at.heads).toBe(there.start.heads - added + at.crossed);
+    // the heads change once, when the last is back; over the line a dot gives up the accent
+    expect(at.heads).toBe(there.end.heads);
+    expect(at.lit).toBe(0);
   }
   expect(new Set(back.samples.map((f) => f.crossed)).size).toBeGreaterThan(5);
   expect(back.end.total).toBe(before);
@@ -494,10 +496,9 @@ for (const [width, height] of [
     await landed(page);
     await expect(delta(page)).toBeVisible();
     // the slot under the finger says what it did: nothing there adds a skill
-    await expect(pill(page, 1)).toContainText(`${before[1]} added Undo`);
-    const undo = pill(page, 1).getByRole("button");
-    await expect(undo).toHaveCount(1);
-    await expect(undo).toHaveAccessibleName(`Undo adding ${before[1]}`);
+    await expect(pill(page, 1)).toContainText(`${before[1]} added`);
+    await expect(pill(page, 1).getByRole("button")).toHaveCount(0);
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
     const after = (await pill(page, 1).boundingBox())!;
     expect(after.x).toBeCloseTo(place.x, 0);
     expect(after.y).toBeCloseTo(place.y, 0);
@@ -555,7 +556,7 @@ test("the rings are of the step pointed at, only once the pointer has moved", as
   await expect(preview).toHaveText(next);
 
   // the keyboard asks too
-  await pill(page, 0).getByRole("button").focus();
+  await page.getByRole("button", { name: "Reset" }).focus();
   // the pressed button has no list of its own, so the next stop is the next step
   await page.keyboard.press("Tab");
   await expect(pill(page, 1)).toBeFocused();
@@ -580,8 +581,10 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".line-label")).toHaveText("70% match line");
-    await expect(page.locator(".field-rule")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".line-label strong")).toHaveText("70% match line");
+    await expect(page.locator(".line-rule")).toHaveText(
+      "70% of an ad's skills is a match. Must-haves weigh most.",
+    );
   });
 }
 
@@ -622,7 +625,12 @@ async function firstScreen(page: Page) {
     page.getByRole("heading", { level: 1 }),
     page.getByRole("list", { name: "Skills counted as yours" }),
     // each group's count and words; a turned group's dots are told apart below
-    ...(await page.locator(".group-count:visible, .group-words:visible").all()),
+    ...(await page
+      // those without a score come last, and on a narrow screen far below
+      .locator(
+        `.group-label${wide ? "" : ':not([data-group="unscored"])'} :is(.group-count, .group-words):visible`,
+      )
+      .all()),
     over(page),
     page.locator('[data-dots="over"]'),
     // stacked on a narrow screen: the two nearest groups are whole, the farthest runs on below
@@ -631,7 +639,7 @@ async function firstScreen(page: Page) {
     ...(await page.locator(".field-row .field-pill").all()).slice(0, wide ? undefined : 2),
     ...(wide
       ? [
-          page.locator(".noscore p"),
+          page.locator('.group-labels [data-group="unscored"]'),
           page.getByRole("list", { name: "Best matches" }).locator("li").last(),
         ]
       : []),
@@ -866,25 +874,31 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
 
 const RULE = "70% of an ad's skills is a match. Must-haves weigh most.";
 
-for (const [width, sentence] of [
-  [1280, RULE],
-  [390, RULE],
-] as const) {
-  test(`one sentence over the field says what a match is, at ${width}`, async ({ page }) => {
+for (const width of [1280, 390]) {
+  test(`one sentence at the line says what a match is, at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
-    const rule = page.locator(".field-rule");
-    await expect(rule).toHaveText(sentence, { useInnerText: true });
-    const field = (await dots(page).boundingBox())!;
-    const above = (await rule.boundingBox())!;
-    expect(above.y + above.height).toBeLessThanOrEqual(field.y + 1);
-    if (width < 640) {
-      const line = await rule.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
-      expect(Math.round(above.height / line)).toBe(1);
+    const rule = page.locator(".line-rule");
+    await expect(rule).toHaveText(RULE, { useInnerText: true });
+    const [said, total, line] = await Promise.all(
+      [".line-label", ".reach-total", "[data-line]"].map(
+        async (part) => (await page.locator(part).boundingBox())!,
+      ),
+    );
+    // at the head of the matches' panel, from the line on; on a phone over their band
+    expect(said!.y + said!.height).toBeLessThanOrEqual(total!.y + 1);
+    if (width >= 1024) {
+      expect(said!.x).toBeGreaterThanOrEqual(line!.x + line!.width);
+      expect(said!.x - (line!.x + line!.width)).toBeLessThanOrEqual(16);
+    } else {
+      // one line under the line's name
+      const height = await rule.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+      expect((await rule.boundingBox())!.height).toBeLessThanOrEqual(height + 1);
+      expect(said!.height).toBeLessThanOrEqual(2 * height + 8);
     }
     await rows(page).first().click();
     await landed(page);
-    await expect(rule).toHaveText(sentence, { useInnerText: true });
+    await expect(rule).toHaveText(RULE, { useInnerText: true });
   });
 }
 
@@ -1222,7 +1236,7 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
         };
       }),
     );
-    expect(boxes).toHaveLength(3);
+    expect(boxes).toHaveLength(4);
     const dotted = await Promise.all(
       (await short(page).all()).map(async (e) => (await e.boundingBox())!),
     );
@@ -1239,7 +1253,7 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
           a.top - b.bottom,
           b.top - a.bottom,
         );
-        expect(air, `at ${width}: head ${i} and ${j}`).toBeGreaterThanOrEqual(j < 3 ? 2 : 0);
+        expect(air, `at ${width}: head ${i} and ${j}`).toBeGreaterThanOrEqual(j < 4 ? 2 : 0);
       }
     }
   }

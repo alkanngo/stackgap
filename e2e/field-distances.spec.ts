@@ -26,6 +26,7 @@ test("three groups, the nearest against the line, and the total past it", async 
   const words = page.locator(".group-label:visible");
   // one row: each column says how many ads it holds and how far away they are
   await expect(words).toHaveText([
+    /^[\d,]+\s*no score: they name fewer than two skills$/,
     /^[\d,]+\s*3 or more away$/,
     /^[\d,]+\s*2 skills away$/,
     /^[\d,]+\s*1 skill away/,
@@ -35,7 +36,8 @@ test("three groups, the nearest against the line, and the total past it", async 
   const total = (await over(page).boundingBox())!;
   expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
   expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
-  expect(line.x + line.width - (boxes[2]!.x + boxes[2]!.width)).toBeLessThanOrEqual(14);
+  expect(boxes[2]!.x).toBeLessThan(boxes[3]!.x);
+  expect(line.x + line.width - (boxes[3]!.x + boxes[3]!.width)).toBeLessThanOrEqual(14);
   expect(total.x).toBeGreaterThan(line.x + line.width);
   // the total is by far the largest figure
   const size = (selector: string) =>
@@ -51,7 +53,7 @@ test("three groups, the nearest against the line, and the total past it", async 
 test("the groups, the total and the ads without a score are all the live ads", async ({ page }) => {
   await open(page);
   const read = async (id: string) =>
-    Number(await page.locator(`main p [data-metric="${id}"]`).first().getAttribute("data-value"));
+    Number(await page.locator(`main [data-metric="${id}"]`).first().getAttribute("data-value"));
   const whole = async () => {
     const short = (await groups(page)).reduce((sum, n) => sum + n, 0);
     expect(short + (await read("stack.over")) + (await read("ads.unscored"))).toBe(
@@ -370,7 +372,7 @@ for (const [width, height] of [[1440, 900]] as const) {
         await pill(page, 0).click();
         await landed(page);
       }
-      await expect.poll(ends, { message: step }).toEqual(Array(3).fill("true false"));
+      await expect.poll(ends, { message: step }).toEqual(Array(4).fill("true false"));
     }
   });
 }

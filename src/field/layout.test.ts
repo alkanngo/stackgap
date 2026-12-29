@@ -6,11 +6,12 @@ import {
   flightPoint,
   layoutField,
   MASS_SHAPE,
+  ROW_PITCH,
   type Box,
   type Frame,
   type Mode,
 } from "./layout";
-import { closers, restGroups } from "./model";
+import { closers, restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
@@ -65,7 +66,8 @@ const screens: { name: string; width: number; dpr: number; mode: Mode }[] = [
 
 /**
  * The boxes a page would measure. Beside the line: the mass with the pile past it. On a phone: the
- * pile over the line, under it a block for each group, the nearest first. The unscored under all.
+ * pile over the line, under it a block for each group, the nearest first, those without a score
+ * last.
  */
 function boxes(model: ReturnType<typeof fieldModel>, width: number, mode: Mode): Box[] {
   if (mode === "phone") {
@@ -80,7 +82,6 @@ function boxes(model: ReturnType<typeof fieldModel>, width: number, mode: Mode):
     return [
       { key: "over", left: width * 0.35, top: 20, width: width * 0.65, height: 96 },
       ...blocks,
-      { key: "unscored", left: 0, top: top + 20, width, height: 56 },
     ];
   }
   const mass = width * 0.7 - 10;
@@ -88,7 +89,6 @@ function boxes(model: ReturnType<typeof fieldModel>, width: number, mode: Mode):
   const measured: Box[] = [
     { key: "mass", left: 0, top: 40, width: mass, height },
     { key: "over", left: width * 0.7, top: 40, width: width * 0.3, height: 0 },
-    { key: "unscored", left: 0, top: height + 80, width, height: 64 },
   ];
   // as high as the pile it holds
   measured[1]!.height = blockHeights(model, frameOf(width, 1, mode), measured).over!;
@@ -125,7 +125,7 @@ describe.each(screens)("layout at $name", (screen) => {
     for (const { model, measured, layout } of layouts) {
       const seen = new Set<string>();
       for (const group of layout.groups) {
-        const own = screen.mode === "phone" || group.key === "over" || group.key === "unscored";
+        const own = screen.mode === "phone" || group.key === "over";
         const key = own ? group.key : "mass";
         for (const i of group.ads) {
           inside(
@@ -169,6 +169,7 @@ describe.each(screens)("layout at $name", (screen) => {
     if (screen.mode === "phone") {
       expect(Math.max(...ys(rest.one))).toBeLessThan(Math.min(...ys(rest.two)));
       expect(Math.max(...ys(rest.two))).toBeLessThan(Math.min(...ys(rest.more)));
+      expect(Math.max(...ys(rest.more))).toBeLessThan(Math.min(...ys(rest.unscored)));
       // under the line, every block from edge to edge, on dots that can be told apart
       expect(Math.min(...ys(rest.one))).toBeGreaterThan(layout.lineY!);
       expect(Math.min(...xs(rest.more))).toBeLessThan(layout.step);
@@ -182,7 +183,8 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(Math.max(...xs(rest.two))).toBeLessThan(Math.min(...xs(rest.one)));
     expect(layout.lineX - Math.max(...xs(rest.one))).toBeLessThan(10 + layout.step);
     // no indent: the farthest starts at the box's edge
-    expect(Math.min(...xs(rest.more)) - mass.left).toBeLessThan(layout.step);
+    expect(Math.max(...xs(rest.unscored))).toBeLessThan(Math.min(...xs(rest.more)));
+    expect(Math.min(...xs(rest.unscored)) - mass.left).toBeLessThan(layout.step);
   });
 
   it("repacks the ads over the line after every change, from the top and without a hole", () => {
@@ -326,6 +328,57 @@ describe.each(screens)("sizes and newcomers at $name", (screen) => {
       }
     }
     expect([...seen]).toHaveLength(1);
+  });
+});
+
+describe.each(screens.filter((s) => s.mode === "phone"))("the blocks at $name", (screen) => {
+  // whatever a step or a reset does to the split, what stands under the field stays where it is
+  it("take the same height however the ads are split over them", () => {
+    const blocks: Box[] = BLOCKS.map((key) => ({
+      key,
+      left: 0,
+      top: 0,
+      width: screen.width,
+      height: 0,
+    }));
+    const model = fieldModel(data, ["a"]);
+    const cols = Math.floor(screen.width / ROW_PITCH);
+    const tall = new Set<string>();
+    const splits = new Set<string>();
+    // skills from none to all, and the same ads dealt out by hand: each way ragged differently
+    for (const stack of [...stacks, ["b"], ["c", "d"], ["a", "b", "c", "d", "e"]]) {
+      const split = fieldModel(data, stack);
+      const heights = blockHeights(split, frameOf(screen.width, 1, "phone"), blocks);
+      splits.add(BLOCKS.map((key) => restGroups(split)[key].length).join());
+      tall.add(
+        [...BLOCKS, "slack" as const].reduce((sum, key) => sum + heights[key]!, 0).toFixed(3),
+      );
+      expect(heights.slack).toBeGreaterThanOrEqual(0);
+    }
+    for (const rest of [0, 1, cols - 1]) {
+      // one ad over a full row in every block: the most rows a split can need
+      const need = model.need.slice();
+      const zone = model.zone.slice();
+      let at = 0;
+      for (const [k, count] of [cols + 1, cols + 1, cols + 1].entries()) {
+        for (let n = 0; n < count + rest; n++, at++) {
+          zone[at] = ZONE.short;
+          need[at] = k + 1;
+        }
+      }
+      for (; at < model.n; at++) zone[at] = ZONE.unscored;
+      const heights = blockHeights(
+        { ...model, need, zone },
+        frameOf(screen.width, 1, "phone"),
+        blocks,
+      );
+      tall.add(
+        [...BLOCKS, "slack" as const].reduce((sum, key) => sum + heights[key]!, 0).toFixed(3),
+      );
+      expect(heights.slack).toBeGreaterThanOrEqual(0);
+    }
+    expect(splits.size).toBeGreaterThan(4);
+    expect([...tall]).toHaveLength(1);
   });
 });
 

@@ -22,7 +22,9 @@ const written = async (page: Page) => [
 const name = async (page: Page, slot: number) =>
   (await pill(page, slot).locator(".next-name").textContent())!;
 
-test("what is written stays as it was read until the last dot has landed", async ({ page }) => {
+test("what is written changes once: at once for a gain, when they have left for a loss", async ({
+  page,
+}) => {
   await open(page);
   const before = await written(page);
   const skill = await name(page, 0);
@@ -30,19 +32,28 @@ test("what is written stays as it was read until the last dot has landed", async
   const promised = Number(await pill(page, 0).locator("[data-metric]").getAttribute("data-value"));
   await pill(page, 0).click();
   await expect(pill(page, 0)).toContainText(`${skill} added`);
-  // as before but for the slot taken, which offers nothing now
+  // counted anew at once, while the dots are still on their way, and then left alone
+  await expect(dots(page)).toHaveAttribute("data-flight", "flying");
   const offered = (all: readonly unknown[]) => all.filter((t) => !String(t).startsWith("See"));
-  expect(offered(await written(page))).toEqual(offered(before).slice(1));
+  const anew = offered(await written(page));
+  expect(anew).not.toEqual(offered(before).slice(1));
   // the difference comes with the landing, not ahead of the total
   await expect(delta(page)).toHaveCount(0);
   // another step cannot be taken meanwhile
   await pill(page, 1).dispatchEvent("click");
   await expect(delta(page)).toHaveText(`+${promised}`);
   expect(await count(page)).toBe(total + promised);
-  // then the others are counted anew, one skill more than before and no other
-  expect(await written(page)).not.toEqual(before);
+  // nothing more changes with the landing
+  expect(offered(await written(page))).toEqual(anew);
   await expect(chips(page)).toHaveCount(7);
   await expect(pill(page, 0)).toContainText(`${skill} added`);
+  // backwards: all stays as it was read while the ads go back over the line
+  const after = offered(await written(page));
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(dots(page)).toHaveAttribute("data-flight", "flying");
+  expect(offered(await written(page))).toEqual(after);
+  await expect(dots(page)).toHaveAttribute("data-flight", "landed");
+  await expect.poll(async () => offered(await written(page))).toEqual(offered(before));
 });
 
 test("with reduced motion the new steps are there at once", async ({ page }) => {
@@ -77,11 +88,15 @@ test("an example with a skill added is still the example, until kept", async ({ 
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("ads without a score stand apart, under a rule", async ({ page }) => {
+  test("ads without a score are the farthest group, and say why", async ({ page }) => {
     await open(page);
-    const none = page.getByRole("region", { name: "No score" });
+    const none = page.locator('.group-labels [data-group="unscored"]');
     await expect(none.locator('[data-metric="ads.unscored"]')).toBeVisible();
-    await expect(none).toHaveCSS("border-top-width", "1px");
+    await expect(none).toContainText("no score: they name fewer than two skills");
+    const [own, next] = await Promise.all(
+      [none, page.locator('.group-labels [data-group="more"]')].map((e) => e.boundingBox()),
+    );
+    expect(own!.x).toBeLessThan(next!.x);
   });
 
   test("tabbing to the dots rings them from outside and leaves the page where it is", async ({
@@ -148,7 +163,8 @@ test("focus stays after a step taken with the keyboard: on the way to take it ba
   await open(page);
   await pill(page, 0).focus();
   await page.keyboard.press("Enter");
-  const undo = pill(page, 0).getByRole("button", { name: /^Undo adding / });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(pill(page, 0).getByRole("button")).toHaveCount(0);
   await expect(undo).toBeFocused();
   // still there when the dots are in and the row is ranked anew
   await expect(delta(page)).toBeVisible();
