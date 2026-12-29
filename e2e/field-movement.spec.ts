@@ -68,8 +68,6 @@ function faults(samples: Sample[]) {
   const found: string[] = [];
   const ads = first.x.map((_, i) => i).filter((i) => first.x[i]! >= 0 && last.x[i]! >= 0);
   const movers = ads.filter((i) => first.group[i] !== last.group[i]);
-  const changed = (s: Sample, i: number) =>
-    !same(s.x[i]!, first.x[i]!) || !same(s.y[i]!, first.y[i]!);
 
   for (const group of new Set(ads.map((i) => last.group[i]!))) {
     const stayers = ads.filter((i) => first.group[i] === group && last.group[i] === group);

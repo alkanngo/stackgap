@@ -149,43 +149,38 @@ export function LearnNext({
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && onPoint(step)}
       onBlur={() => onPoint(null)}
     >
-      <span className="min-w-0 font-bold wrap-anywhere">
-        <span className="sr-only">Add </span>
-        {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
-        <span className="next-name">{step.name}</span>
+      <span className="next-head">
+        <span className="min-w-0 font-bold wrap-anywhere">
+          <span className="sr-only">Add </span>
+          {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
+          <span className="next-name">{step.name}</span>
+        </span>{" "}
+        {at === 0 && gain(step) > 0 && <span className="next-best">Best next</span>}
       </span>
-      <span className="next-line">
-        <span className="next-count">
-          {step.metric.id === "closer" ? (
-            step.count > 0 ? (
-              <>
-                <span data-number-source="difference" className="font-bold">
-                  {formatCount(step.count)}
-                </span>{" "}
-                <span className="text-ink-2">closer</span>
-              </>
-            ) : (
-              <span className="text-ink-3">none on its own</span>
-            )
-          ) : step.count > 0 ? (
+      <span className="next-count">
+        {step.metric.id === "closer" ? (
+          step.count > 0 ? (
             <>
-              <span
-                // the accent is for what would cross the line only
-                className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
-              >
-                <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
+              <span data-number-source="difference" className="font-bold">
+                {formatCount(step.count)}
               </span>{" "}
-              <span className="text-ink-2">more {plural(step.count, "ad", "ads")}</span>
+              <span className="text-ink-2">closer</span>
             </>
           ) : (
             <span className="text-ink-3">none on its own</span>
-          )}
-        </span>
-        {at === 0 && gain(step) > 0 && (
+          )
+        ) : step.count > 0 ? (
           <>
-            {" "}
-            <span className="next-best">Best next</span>
+            <span
+              // the accent is for what would cross the line only
+              className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
+            >
+              <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
+            </span>{" "}
+            <span className="text-ink-2">more {plural(step.count, "ad", "ads")}</span>
           </>
+        ) : (
+          <span className="text-ink-3">none on its own</span>
         )}
       </span>
       {gain(step) > 0 && (
@@ -204,12 +199,7 @@ export function LearnNext({
       <div className="next-title">
         {title && (
           <h2 id="learn-next" className="text-sm font-bold">
-            {title.split(": ").map((part, at, all) => (
-              <span key={part}>
-                {part}
-                {at < all.length - 1 && ": "}
-              </span>
-            ))}
+            {title}
           </h2>
         )}
         {first && (

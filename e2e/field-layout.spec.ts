@@ -173,3 +173,60 @@ for (const dpr of [1, 2]) {
     });
   });
 }
+
+/*
+ * The day's numbers change, and with them how wide a head or the total is: the widest that the
+ * stock of ads could give must keep the page whole, in the fallback font too.
+ */
+for (const [name, skills] of Object.entries(STACKS)) {
+  for (const font of ["its own font", "the font blocked"]) {
+    test(`four-digit numbers keep their places, with ${name} and ${font}`, async ({ page }) => {
+      if (font === "the font blocked") await blockWebFont(page);
+      if (skills) {
+        await page.addInitScript(
+          (s) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: s })),
+          skills,
+        );
+      }
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/");
+        await page.locator('[data-flight="landed"]').waitFor();
+        await page.evaluate(() => {
+          const write = (selector: string, numbers: string[]) =>
+            document.querySelectorAll(selector).forEach((e, i) => {
+              const figure = e.querySelector("[data-metric], [data-number-source]") ?? e;
+              figure.textContent = numbers[i % numbers.length]!;
+            });
+          write(".group-count", ["4,888", "4,888", "1,888"]);
+          // the total's size follows its length, as the page sets it
+          document.querySelector<HTMLElement>(".reach-total")?.style.setProperty("--chars", "5");
+          write(".reach-total [data-metric]", ["4,888"]);
+        });
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const found: string[] = [];
+              const wide = document.documentElement.scrollWidth - window.innerWidth;
+              if (wide > 0) found.push(`${wide}px sideways`);
+              const words = [...document.querySelectorAll(".group-label")]
+                .filter((e) => e.checkVisibility())
+                .map((label) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(label);
+                  return [...range.getClientRects()].filter((r) => r.width > 0);
+                });
+              for (let i = 1; i < words.length; i++) {
+                const air =
+                  Math.min(...words[i]!.map((r) => r.left)) -
+                  Math.max(...words[i - 1]!.map((r) => r.right));
+                if (air < 2) found.push(`heads ${air.toFixed(1)}px apart`);
+              }
+              return found;
+            }),
+          )
+          .toEqual([]);
+      }
+    });
+  }
+}
