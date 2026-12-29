@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { MatchBar, MatchFigure } from "./match-line";
-import { formatDate, jobPath, placeOf, SOURCE_NAMES, type JobRow } from "./model";
+import { MatchFigure } from "./match-line";
+import { formatDate, jobPath, matchOf, placeOf, SOURCE_NAMES, type JobRow } from "./model";
 import { rememberPlace } from "./place";
+import { namedBar, RowBar } from "./row-bar";
 import { SaveButton } from "./save-button";
 
 /** The ad's skills: the ones you have in ink, the rest quieter and named as missing. */
@@ -13,7 +14,12 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
     return <p className="text-sm text-ink-3">No tracked skill named.</p>;
   }
   return (
-    <p data-match className="line-clamp-2 text-sm lg:line-clamp-1" data-number-source="skill names">
+    <p
+      data-match
+      data-skill-line
+      className="line-clamp-2 text-sm lg:line-clamp-1"
+      data-number-source="skill names"
+    >
       {have.length > 0 && (
         <span className="mr-2 font-semibold">
           <span className="font-normal text-ink-3">You have </span>
@@ -43,10 +49,16 @@ export function JobRowItem({
   copy?: boolean;
 }) {
   const headingId = `job-${job.id}`;
+  const named = namedBar(job.skills, matchOf(job.skills, mine).scored);
   return (
     // Below `sm` the row takes the full width: it covers the page's rule and draws its own.
     <li data-job={job.id} className="border-b border-hairline pb-2 max-sm:bg-surface">
-      <article aria-labelledby={headingId}>
+      {named && (
+        <style href={named.id} precedence="bar">
+          {named.css}
+        </style>
+      )}
+      <article aria-labelledby={headingId} className={`@container/row ${named?.id ?? ""}`}>
         <div className="split max-sm:relative max-sm:block">
           {/* The whole block opens the ad: the title's link is stretched over it. */}
           <div className="short-side group relative pt-2 pb-0.5 max-sm:pr-0">
@@ -94,7 +106,7 @@ export function JobRowItem({
             </div>
           </div>
         </div>
-        <MatchBar mine={mine} skills={job.skills} />
+        <RowBar skills={job.skills} mine={mine} />
       </article>
     </li>
   );

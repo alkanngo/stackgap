@@ -13,7 +13,7 @@ async function firstCompany(page: Page) {
 
 /** Waits until the page is interactive: a skill stored in the browser would be read by now. */
 async function ready(page: Page) {
-  await expect(page.getByRole("status").filter({ hasText: /ads match|ad matches/ })).toBeAttached();
+  await expect(page.getByRole("status").filter({ hasText: /ads pass|ad passes/ })).toBeAttached();
 }
 
 test.describe("without JavaScript", () => {
@@ -65,9 +65,9 @@ test("a visitor's own skills decide the numbers", async ({ page }) => {
   await expect(page.getByText(/^Your skills: /)).toContainText("Kubernetes");
   await ready(page);
   await expect(page).toHaveURL(/\/jobs$/);
-  await page.getByRole("checkbox", { name: /Over.*only/ }).check();
-  await expect(rows(page).first()).toContainText("over the line");
-  await expect(rows(page).filter({ hasText: "short of the line" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Only ads I match" }).check();
+  await expect(rows(page).first()).toContainText("you match this ad");
+  await expect(rows(page).filter({ hasText: "below the 70% line" })).toHaveCount(0);
 });
 
 /** Loads a second page of the list and opens an ad from it; returns the way to check the place. */
@@ -211,7 +211,18 @@ function struckThrough(row: Locator, wholeRow: boolean) {
       if (!node.textContent!.trim() || parent.getBoundingClientRect().width <= 1) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
+      // A name in a row's bar sits on its block, which covers the line: only the marks count.
+      const inBlock = parent.closest("[data-block-name]");
+      const marks = [...li.querySelectorAll("[data-mark]")].map((m) => m.getBoundingClientRect());
       for (const box of range.getClientRects()) {
+        if (inBlock) {
+          const marked = marks.some(
+            (m) =>
+              box.left < m.right && box.right > m.left && box.top < m.bottom && box.bottom > m.top,
+          );
+          if (marked) struck.push(node.textContent!);
+          continue;
+        }
         const crosses = box.left < x && box.right > x;
         const onTick = crosses && box.top < tick.bottom && box.bottom > tick.top;
         if (onTick || (crosses && (wholeRow || parent.closest("[data-figure]")))) {
@@ -248,8 +259,8 @@ test("with only the ads over the line, the number of the others still shows", as
   await ready(page);
   const short = page.locator('main [data-metric="jobs.count"]').first();
   const all = await short.getAttribute("data-value");
-  await page.getByRole("checkbox", { name: /Over.*only/ }).check();
-  await expect(page.getByText("short ones hidden")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Only ads I match" }).check();
+  await expect(page.getByText("line, hidden")).toBeVisible();
   await expect(short).toHaveAttribute("data-value", all!);
   await page.reload();
   await expect(short).toHaveAttribute("data-value", all!);
@@ -297,7 +308,7 @@ test("one ad is an ad, not ads", async ({ page }) => {
   await ready(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByRole("status").filter({ hasText: "filters" })).toContainText(
-    "1 ad matches the filters",
+    "1 ad passes the filters",
   );
   await expect(page.getByRole("main")).not.toContainText(/(^|[^\d,])1 ads/);
 });
@@ -327,7 +338,7 @@ for (const [width, height, atLeast] of [
     const save = (await first.getByRole("button", { name: /^Saved?:/ }).boundingBox())!;
     expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
     const bar = (await page.locator("[data-testid=job-list] [data-bar]").first().boundingBox())!;
-    expect(bar.height).toBeLessThanOrEqual(6);
+    expect(bar.height).toBeLessThanOrEqual(width >= 1024 ? 24 : 6);
   });
 }
 
@@ -389,7 +400,7 @@ test("every row has one format and a bar, full when nothing is missing", async (
   const x = await at(full);
   await page.goto("/jobs?sort=newest");
   await ready(page);
-  const short = rows(page).filter({ hasText: "match, short of the line" }).first();
+  const short = rows(page).filter({ hasText: "match, below the 70% line" }).first();
   await expect(short.locator("[data-bar]")).toHaveCount(1);
   expect(await at(short)).toBeCloseTo(x, 0);
 });
@@ -512,7 +523,7 @@ test("on a phone the over-the-line switch is one line, and an empty list has no 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/jobs");
   await ready(page);
-  const label = page.getByText("Over the line only", { exact: true });
+  const label = page.getByText("Only ads I match", { exact: true });
   expect((await label.boundingBox())!.height).toBeLessThan(30);
   for (const path of ["/jobs?q=zzqqxx-no-such-ad", "/jobs?view=saved"]) {
     await page.goto(path);
@@ -533,7 +544,7 @@ for (const [query, side] of [
     await page.goto(`/jobs?${query}`);
     await ready(page);
     const row = rows(page)
-      .filter({ hasText: `match, ${side} ` })
+      .filter({ hasText: side === "over" ? "match, you match" : "match, below the" })
       .first();
     await row.getByRole("heading", { level: 2 }).getByRole("link").click();
     await expect(page.locator("[data-score]")).toBeVisible();
@@ -609,7 +620,7 @@ test("on a phone the list starts high and its controls end at one edge", async (
   const box = async (of: Locator) => (await of.boundingBox())!;
   const field = await box(page.getByRole("searchbox", { name: "Title or company" }));
   const search = await box(page.getByRole("button", { name: "Search" }));
-  const over = await box(page.locator("label").filter({ hasText: "Over the line only" }));
+  const over = await box(page.locator("label").filter({ hasText: "Only ads I match" }));
   const filters = await box(page.locator("label[for=more-filters]"));
   expect(search.y).toBe(field.y);
   expect(filters.y).toBe(over.y);
@@ -827,3 +838,41 @@ for (const width of [390, 1440]) {
     expect(percents).toEqual([...percents].sort((a, b) => b - a));
   });
 }
+
+test("a wide row names its skills in the bar, in place of the text line", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  await expect(rows(page).locator("[data-block-name]:visible").first()).toBeVisible();
+  const faults = await rows(page).evaluateAll((all) =>
+    all.flatMap((li) => {
+      const names = [...li.querySelectorAll<HTMLElement>("[data-block-name]")];
+      if (names.length === 0) return [];
+      const named = names.filter((n) => getComputedStyle(n).display !== "none").length;
+      const line = li.querySelector("[data-skill-line]")!.getBoundingClientRect();
+      // All names and no line to see, or the line and no names: never both, never half.
+      const inBar = named === names.length && line.width <= 1;
+      const inLine = named === 0 && line.width > 1;
+      const cut = names.filter((n) => named > 0 && n.scrollWidth > n.clientWidth);
+      return [
+        ...(inBar || inLine ? [] : [`${named} of ${names.length} names, line ${line.width}`]),
+        ...cut.map((n) => `cut: ${n.textContent}`),
+      ];
+    }),
+  );
+  expect(faults).toEqual([]);
+});
+
+test("on a phone a row keeps the text line, and a full match has no bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  await expect(rows(page).first().locator("[data-skill-line]")).toBeVisible();
+  await expect(rows(page).locator("[data-block-name]:visible")).toHaveCount(0);
+  const full = rows(page).filter({ has: page.locator('[data-figure] data[data-value="100"]') });
+  await expect(full.first().locator("[data-bar]")).toBeHidden();
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  const short = rows(page).filter({ hasText: "match, below the 70% line" }).first();
+  await expect(short.locator("[data-bar]")).toBeVisible();
+});

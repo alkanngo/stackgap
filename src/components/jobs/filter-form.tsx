@@ -138,7 +138,7 @@ export function FilterForm({
               onChange={(e) => set("over", e.target.checked ? "1" : "")}
               className="size-5 shrink-0 accent-(--over)"
             />
-            <span>Over the line only</span>
+            <span>Only ads I match</span>
           </label>
           <label
             htmlFor="more-filters"

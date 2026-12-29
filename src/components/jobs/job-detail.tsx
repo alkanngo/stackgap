@@ -14,6 +14,7 @@ import {
 } from "@/simulator";
 import { BackLink } from "./back-link";
 import { Basis } from "./basis";
+import { LineName } from "./line-words";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import {
@@ -21,7 +22,7 @@ import {
   matchOf,
   placeOf,
   quotedFrom,
-  REQUIREMENT_HEADINGS,
+  REQUIREMENT_WORDS,
   SOURCE_NAMES,
   type JobRow,
 } from "./model";
@@ -73,6 +74,12 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
     dispatch(simulatorActions[action](slug));
   };
   const held = job.skills.filter((s) => mine.has(s.slug));
+  const missing = ORDER.flatMap((requirement) =>
+    job.skills.filter((s) => s.requirement === requirement && !mine.has(s.slug)),
+  );
+  const requirementOf = (s: (typeof job.skills)[number]) => (
+    <span className="text-sm text-ink-2">{REQUIREMENT_WORDS[s.requirement]}</span>
+  );
 
   const quote = (s: (typeof job.skills)[number], className: string) => (
     <blockquote lang={job.language ?? undefined} className={`text-sm break-words ${className}`}>
@@ -101,7 +108,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
       />
       <span>
         <span className="block text-sm font-semibold sm:text-lg">
-          {match.over ? "over the line" : "short of the line"}
+          {match.over ? "You match" : <LineName lead="Below the" />}
         </span>
         <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
           {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
@@ -199,7 +206,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">
-                      One skill would take it over the line:{" "}
+                      With one more skill you would match it:{" "}
                       <span data-number-source="skill names">
                         {single.map((s) => s.name).join(" or ")}
                       </span>
@@ -226,48 +233,41 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 {quotedFrom(job.language)} Contact details are removed.
               </p>
             )}
-            {ORDER.map((requirement) => {
-              const group = job.skills.filter(
-                (s) => s.requirement === requirement && !mine.has(s.slug),
-              );
-              if (group.length === 0) return null;
-              return (
-                <section key={requirement} aria-labelledby={`req-${requirement}`} className="pt-4">
-                  <h2
-                    id={`req-${requirement}`}
-                    className="wide border-b border-ink py-2 text-base font-bold"
-                  >
-                    {REQUIREMENT_HEADINGS[requirement]}
-                  </h2>
-                  <ul>
-                    {group.map((s) => (
-                      <li key={s.slug} className="border-b border-hairline py-3">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {missing.length > 0 && (
+              <section aria-labelledby="asked-skills" className="pt-4">
+                <h2 id="asked-skills" className="wide border-b border-ink py-2 text-base font-bold">
+                  {held.length > 0 ? "It also asks for" : "Skills the ad names"}
+                </h2>
+                <ul>
+                  {missing.map((s) => (
+                    <li key={s.slug} className="border-b border-hairline py-3">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
                           <h3 className="font-semibold">{s.name}</h3>
-                          <span data-match>
-                            <Button
-                              variant="outline"
-                              data-skill={s.slug}
-                              className="needs-js whitespace-nowrap"
-                              aria-label={`Add to my skills: ${s.name}`}
-                              onClick={() => change("add", s.slug)}
-                            >
-                              <span aria-hidden="true">+</span>
-                              Add to my skills
-                            </Button>
-                          </span>
+                          {requirementOf(s)}
                         </div>
-                        {quote(s, "mt-1 text-ink-2")}
-                        <p data-match className="mt-1 text-sm font-semibold empty:hidden">
-                          {crosses(s.slug, s.requirement) &&
-                            "Adding it takes this ad over the line."}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
+                        <span data-match>
+                          <Button
+                            variant="outline"
+                            data-skill={s.slug}
+                            className="needs-js whitespace-nowrap"
+                            aria-label={`Add to my skills: ${s.name}`}
+                            onClick={() => change("add", s.slug)}
+                          >
+                            <span aria-hidden="true">+</span>
+                            Add to my skills
+                          </Button>
+                        </span>
+                      </div>
+                      {quote(s, "mt-1 text-ink-2")}
+                      <p data-match className="mt-1 text-sm font-semibold empty:hidden">
+                        {crosses(s.slug, s.requirement) && "Adding it makes this an ad you match."}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {held.length > 0 && (
               <section data-match aria-labelledby="held-skills" className="pt-4">
                 <h2 id="held-skills" className="wide border-b border-ink py-2 text-base font-bold">
@@ -278,6 +278,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                     <li key={s.slug} className="border-b border-hairline pb-2">
                       <div className="flex flex-wrap items-center gap-x-2">
                         <h3 className="text-sm font-semibold">{s.name}</h3>
+                        {requirementOf(s)}
                         <Button
                           variant="quiet"
                           data-skill={s.slug}

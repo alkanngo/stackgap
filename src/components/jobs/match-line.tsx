@@ -2,7 +2,7 @@ import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import { namesFew } from "@/lib/match";
 import { matchOf, type JobRowSkill } from "./model";
-import { SkillBar } from "./skill-bar";
+import { LineName } from "./line-words";
 
 /**
  * A row's figure, in a fixed place past the line so that a list can be scanned top to bottom:
@@ -48,7 +48,9 @@ export function MatchFigure({
         className="narrow min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
       />
       <span className="sr-only">
-        {over ? " match, over the line, " : " match, short of the line, "}
+        {" match, "}
+        {over ? "you match this ad" : <LineName />}
+        {", "}
       </span>
       <span
         className="text-sm font-semibold whitespace-nowrap text-ink-2"
@@ -58,25 +60,5 @@ export function MatchFigure({
         {namesFew(skills.length) && <span className="font-normal text-ink-3"> · names few</span>}
       </span>
     </p>
-  );
-}
-
-/**
- * The ad's bar taken apart, across the whole content width, so that its 70 % is the page's rule.
- * Every row with a score has one, a full match too.
- */
-export function MatchBar({
-  mine,
-  skills,
-}: {
-  mine: ReadonlySet<string>;
-  skills: readonly JobRowSkill[];
-}) {
-  const { percent, over, have, total } = matchOf(skills, mine);
-  if (percent === null) return null;
-  return (
-    <div data-match className="py-1">
-      <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} compact />
-    </div>
   );
 }
