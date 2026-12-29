@@ -7,7 +7,7 @@ import { expect, test } from "./fixtures";
 import { freshPage } from "./pages";
 import { crowdedButtons, misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "./stacks";
 
-const PARTS = 9;
+const PARTS = 12;
 
 for (const width of SWEEP_WIDTHS) {
   for (let part = 0; part < PARTS; part++) {

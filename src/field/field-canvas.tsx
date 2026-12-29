@@ -169,8 +169,10 @@ export function FieldCanvas({
       drawn = signature;
       const before = field.current;
       const next = layoutField(model, page.frame, page.boxes, before);
+      // only a change of the ads is a movement: a box that moved takes its dots with it at once,
+      // as it takes its words
       const animate =
-        (changed || element.dataset.flight === "flying") &&
+        ((changed && before?.of !== model) || element.dataset.flight === "flying") &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const landed = () => {
         element.dataset.flight = "landed";

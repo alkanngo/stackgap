@@ -127,10 +127,63 @@ for (const dpr of [1, 2]) {
   test.describe(`at ${dpr} device pixels per pixel`, () => {
     test.use({ deviceScaleFactor: dpr });
 
-    test("each group of dots ends where its words do, and the mass at the line", async ({
-      page,
-    }) => {
-      for (const width of [390, 768, 1440]) {
+    test("each group of dots keeps to its words, and the nearest to the line", async ({ page }) => {
+      // turned: each group starts where its words do, its rows run the width of the line
+      for (const width of [390, 768]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/");
+        await page.locator('[data-flight="landed"]').waitFor();
+        const found = await page.evaluate(() => {
+          const canvas = document.querySelector<HTMLCanvasElement>(".stage canvas")!;
+          const origin = canvas.getBoundingClientRect();
+          const scale = canvas.width / origin.width;
+          const line = document.querySelector("[data-line]")!.getBoundingClientRect();
+          const heads = [...document.querySelectorAll<HTMLElement>(".group-count")]
+            .filter((e) => e.checkVisibility())
+            .map((e) => e.getBoundingClientRect());
+          return ["one", "two", "more"].map((key) => {
+            const box = document.querySelector(`[data-dots="${key}"]`)!.getBoundingClientRect();
+            const w = Math.round(box.width * scale);
+            const h = Math.round(box.height * scale);
+            const { data } = canvas
+              .getContext("2d")!
+              .getImageData(
+                Math.round((box.left - origin.left) * scale),
+                Math.round((box.top - origin.top) * scale),
+                w,
+                h,
+              );
+            let [left, right, top] = [w, 0, h];
+            for (let i = 3; i < data.length; i += 4) {
+              if (data[i]! <= 60) continue;
+              const at = (i - 3) / 4;
+              left = Math.min(left, at % w);
+              right = Math.max(right, at % w);
+              top = Math.min(top, Math.floor(at / w));
+            }
+            const head = heads.filter((e) => e.bottom <= box.top + 1).at(-1)!;
+            return {
+              left: box.left + left / scale - head.left,
+              right: line.right - (box.left + (right + 1) / scale),
+              under: box.top + top / scale - head.bottom,
+              fromLine: head.top - line.top,
+            };
+          });
+        });
+        for (const [at, group] of found.entries()) {
+          const where = `${width}: ${JSON.stringify(found)}`;
+          expect(Math.abs(group.left), where).toBeLessThanOrEqual(4);
+          expect(Math.abs(group.right), where).toBeLessThanOrEqual(14);
+          expect(group.under, where).toBeGreaterThanOrEqual(0);
+          expect(group.under, where).toBeLessThanOrEqual(8);
+          // the nearest group stands against the line
+          if (at === 0) {
+            expect(group.fromLine, where).toBeGreaterThanOrEqual(0);
+            expect(group.fromLine, where).toBeLessThanOrEqual(16);
+          }
+        }
+      }
+      for (const width of [1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/");
         await page.locator('[data-flight="landed"]').waitFor();
@@ -217,9 +270,18 @@ for (const [name, skills] of Object.entries(STACKS)) {
                   return [...range.getClientRects()].filter((r) => r.width > 0);
                 });
               for (let i = 1; i < words.length; i++) {
-                const air =
-                  Math.min(...words[i]!.map((r) => r.left)) -
-                  Math.max(...words[i - 1]!.map((r) => r.right));
+                // side by side, or one under the other on a narrow screen
+                const [a, b] = [words[i - 1]!, words[i]!];
+                const edge = (of: DOMRect[], side: "left" | "right" | "top" | "bottom") =>
+                  (side === "left" || side === "top" ? Math.min : Math.max)(
+                    ...of.map((r) => r[side]),
+                  );
+                const air = Math.max(
+                  edge(b, "left") - edge(a, "right"),
+                  edge(a, "left") - edge(b, "right"),
+                  edge(b, "top") - edge(a, "bottom"),
+                  edge(a, "top") - edge(b, "bottom"),
+                );
                 if (air < 2) found.push(`heads ${air.toFixed(1)}px apart`);
               }
               return found;

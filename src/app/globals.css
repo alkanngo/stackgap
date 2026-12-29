@@ -773,9 +773,13 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
+      /* the room a step's dots and words take, so that taking it moves nothing under the field */
+      min-height: 37rem;
     }
+    /* its steps stay at its top, whatever the side column grows by */
     .next {
       width: auto;
+      align-content: flex-start;
     }
     /* one line of heading and tools, whatever the note says: it takes a second line of its own
        beside the buttons, so that nothing under it moves */
@@ -829,7 +833,7 @@
        every row has its height, so that the groups under the line stand still */
     .goal {
       display: grid;
-      grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr);
+      grid-template-columns: minmax(min(6.5rem, 34vw), max-content) minmax(0, 1fr);
       grid-template-rows: auto auto 1fr minmax(1.75rem, auto);
       column-gap: 0.75rem;
       padding: 0.25rem 0.5rem 0;
@@ -845,7 +849,8 @@
     .goal .goal-name,
     .goal .none-title {
       grid-row: 2;
-      max-width: 7.5rem;
+      /* with very large text the words break, and the pile keeps its room */
+      max-width: min(7.5rem, 38vw);
     }
     .goal .over-slot {
       grid-area: 1 / 2 / 4 / 3;
@@ -855,6 +860,12 @@
     }
     .goal .dots-over {
       height: var(--h-over, 3.75rem);
+    }
+    /* very large text on a narrow screen: the pile under the number, as wide as the field */
+    @container (max-width: 12em) {
+      .goal .over-slot {
+        grid-area: 3 / 1 / 4 / 3;
+      }
     }
     /* with no skills there is nothing to pile */
     .goal[data-empty] .over-slot {
@@ -868,7 +879,7 @@
       align-self: end;
       align-content: end;
       min-height: 0;
-      margin-right: 7.5rem;
+      margin-right: min(7.5rem, 30vw);
       padding-bottom: 0.125rem;
       font-size: var(--text-sm);
       line-height: 1.25rem;
@@ -971,6 +982,8 @@
     }
     .next-scroll .field-pill {
       flex-direction: row;
+      justify-content: center;
+      min-width: 7.5rem;
       align-items: center;
       gap: 0.5rem;
       min-height: 2.75rem;
@@ -1153,8 +1166,9 @@
     background: var(--match-tint);
   }
   /* right under the pile, and the tint down to where the next steps end */
+  /* from nothing, so that WebKit does not carry a stretched height over to the next state */
   .stage .side > .result {
-    flex: 1 0 auto;
+    flex: 1 0 0px;
   }
   .stage .side:has(> .result[hidden]) > .goal {
     flex: 1 0 auto;
@@ -1290,6 +1304,8 @@
     scrollbar-width: none;
   }
   .report-next li {
+    /* holds what is for screen readers only, which would else widen the page */
+    position: relative;
     flex: none;
     align-items: center;
     gap: 0.5rem;
@@ -1591,7 +1607,8 @@ li.group-label.report-head {
 /* while a slot says "added" the row keeps its widths, and a name that is longer than the one it
    took the place of breaks */
 .next li.field-row[data-held] {
-  flex: 0 0 var(--held);
+  /* a pixel under, then grown back: widths that add up to a hair more than the row would wrap it */
+  flex: 1 1 calc(var(--held) - 1px);
   min-width: 0;
 }
 .next li.field-row[data-held] .next-name {
@@ -1599,8 +1616,29 @@ li.group-label.report-head {
 }
 /* in the row that scrolls the slot taken is as wide as its words, and no narrower than it was */
 @media (max-width: 1023.98px) {
-  .next li.field-row[data-held]:has(.next-done) {
-    flex-basis: auto;
+  /* one height for every slot, whatever it says, so that nothing under the row moves */
+  .next .next-scroll .field-pill {
+    height: 3.25rem;
+  }
+  /* what stands before the slot taken keeps its width, a longer name over its number; the slot
+     itself and those after it are as wide as their words */
+  .next li.field-row[data-held]:has(.next-done),
+  .next li.field-row[data-held]:has(.next-done) ~ li.field-row[data-held] {
+    flex: none;
     min-width: var(--held);
+  }
+  .next li.field-row[data-held]:has(~ li .next-done) .field-pill {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0.375rem;
+    line-height: 1.1;
+  }
+  .next li.field-row[data-held]:has(~ li .next-done) .next-name {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }
