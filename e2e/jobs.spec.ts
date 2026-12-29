@@ -495,7 +495,7 @@ test("an ad says whose skills it is matched against, and starting with yours lan
   await page.getByRole("button", { name: "Start with mine" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("section[aria-labelledby=skills-heading] input")).toBeFocused();
-  await expect(page.getByRole("heading", { level: 2, name: "Your skills" })).toBeVisible();
+  await expect(page.getByText("Add the skills you know.")).toBeVisible();
 });
 
 test("on a phone the over-the-line switch is one line, and an empty list has no line beside it", async ({

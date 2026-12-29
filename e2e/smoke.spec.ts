@@ -5,7 +5,7 @@ test("home page renders with security headers", async ({ page }) => {
   expect(response?.status()).toBe(200);
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   await expect(
-    page.getByRole("heading", { level: 1, name: /Ads you match move over the line/ }),
+    page.getByRole("heading", { level: 1, name: /How far do your skills reach/ }),
   ).toBeVisible();
 });
 

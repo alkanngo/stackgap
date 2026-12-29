@@ -63,6 +63,26 @@ export function AdLink({
   );
 }
 
+function Ads({ total, ad, adding }: { total: number; ad: (n: number) => AdLine; adding?: string }) {
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <>
+      <ul className="divide-y divide-hairline">
+        {Array.from({ length: Math.min(shown, total) }, (_, n) => (
+          <li key={n}>
+            <AdLink ad={ad(n)} adding={adding} replace />
+          </li>
+        ))}
+      </ul>
+      {shown < total && (
+        <Button className="mt-3 w-full" onClick={() => setShown(shown + PAGE)}>
+          Show more
+        </Button>
+      )}
+    </>
+  );
+}
+
 /** The ads of one group of dots. Mount it anew for another group. */
 export function AdList({
   title,
@@ -70,9 +90,12 @@ export function AdList({
   ad,
   adding,
   panel,
+  tabs,
   onClose,
 }: {
   title: string;
+  /** Other lists of the same kind, to change to without closing. */
+  tabs?: { key: string; label: React.ReactNode; selected: boolean; onSelect: () => void }[];
   total: number;
   /** The n-th ad of the group. */
   ad: (n: number) => AdLine;
@@ -81,7 +104,6 @@ export function AdList({
   panel?: { left: number; width: number };
   onClose: () => void;
 }) {
-  const [shown, setShown] = useState(PAGE);
   return (
     <Dialog
       open
@@ -96,18 +118,23 @@ export function AdList({
         } as React.CSSProperties)
       }
     >
-      <ul className="divide-y divide-hairline">
-        {Array.from({ length: Math.min(shown, total) }, (_, n) => (
-          <li key={n}>
-            <AdLink ad={ad(n)} adding={adding} replace />
-          </li>
-        ))}
-      </ul>
-      {shown < total && (
-        <Button className="mt-3 w-full" onClick={() => setShown(shown + PAGE)}>
-          Show more
-        </Button>
+      {tabs && tabs.length > 1 && (
+        <div role="group" aria-label="Skill" className="mb-2 flex flex-wrap gap-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={tab.selected}
+              onClick={tab.onSelect}
+              className="min-h-11 cursor-pointer rounded-control border border-edge px-2.5 text-sm font-medium aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       )}
+      {/* a list of its own for each title, from the top */}
+      <Ads key={title} total={total} ad={ad} adding={adding} />
     </Dialog>
   );
 }

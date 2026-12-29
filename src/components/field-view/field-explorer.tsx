@@ -383,20 +383,34 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const extra = skills.filter((slug) => !example.includes(slug));
   const dropped = example.some((slug) => !skills.includes(slug));
   const changed = extra.length > 0 || dropped;
-  const whose = !isExample
-    ? skills.length === 0
-      ? "(none yet)"
-      : ""
-    : !changed
-      ? "(an example)"
-      : !dropped && extra.length <= 2
-        ? `(an example, with ${listFormat.format(extra.map(nameOf))} added)`
-        : "(an example, changed)";
+  /** What was added to or taken from the example, where that can be said in a few words. */
+  const amended = !changed
+    ? ""
+    : !dropped && extra.length <= 2
+      ? `, with ${listFormat.format(extra.map(nameOf))} added`
+      : ", changed";
 
   const params = { skills: shown.owned };
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
   const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
+  // the lists of the row's skills, one tab each
+  const tabs = steps.flatMap((step) =>
+    step.metric.id === "stack.moved" && step.key !== pressed?.steps[pressed.at]!.key
+      ? [
+          {
+            key: step.key,
+            selected: list === `skill:${step.key}`,
+            onSelect: () => setList(`skill:${step.key}`),
+            label: (
+              <>
+                {step.name} +<Metric {...step.metric} value={step.count} />
+              </>
+            ),
+          },
+        ]
+      : [],
+  );
   const gained = change && !flying;
   const marked = gained ? change.fresh : NONE;
 
@@ -417,33 +431,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           .
         </p>
         <section ref={stack} aria-labelledby="skills-heading" className="skills">
-          <h2 id="skills-heading" className="text-sm leading-tight font-bold">
-            My skills <span className="font-normal text-ink-2">{whose}</span>
+          <h2 id="skills-heading" className="text-sm font-bold">
+            My skills
           </h2>
-          <ShareButton skills={skills} className="share" />
           <SkillChips skills={skills} nameOf={nameOf} onRemove={removeSkill} />
           <div className="skills-input">
             <SkillCombobox label="Add a skill" options={options} owned={owned} onAdd={addSkill} />
-          </div>
-          <div className="skills-whose">
-            {isExample && (
-              <Button
-                variant="quiet"
-                className="underline underline-offset-4"
-                onClick={startWithMine}
-              >
-                Start with mine
-              </Button>
-            )}
-            {isExample && changed && (
-              <Button
-                variant="quiet"
-                className="underline underline-offset-4"
-                onClick={() => dispatch(simulatorActions.keep())}
-              >
-                Keep these as mine
-              </Button>
-            )}
           </div>
           <div className="skills-history">
             {(
@@ -472,6 +465,35 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 ),
             )}
           </div>
+          <div className="skills-note">
+            <p>
+              {isExample ? (
+                <>
+                  This is an example<span className="max-sm:sr-only">{amended}</span>.
+                </>
+              ) : skills.length === 0 ? (
+                "Add the skills you know."
+              ) : (
+                "Saved in this browser."
+              )}
+            </p>
+            {isExample && (
+              <>
+                <button type="button" className="skills-link" onClick={startWithMine}>
+                  Start with mine
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  className="skills-link"
+                  onClick={() => dispatch(simulatorActions.keep())}
+                >
+                  Keep these as mine
+                </button>
+              </>
+            )}
+          </div>
+          <ShareButton skills={skills} className="share" />
         </section>
       </div>
 
@@ -501,7 +523,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   key={name}
                   className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
                   style={{
-                    gridTemplateColumns: labelTracks(mass(counts, aspect, gap, minRows), gap),
+                    gridTemplateColumns: labelTracks(mass(counts, aspect, gap, minRows, true)),
                   }}
                 >
                   {SHORT_GROUPS.map(([key, long, brief], at) => ({ key, long, brief, at }))
@@ -680,7 +702,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
 
       {list && model && (
         <AdList
-          key={list}
+          key={list.startsWith("skill:") ? "skill" : list}
+          tabs={list.startsWith("skill:") ? tabs : undefined}
           title={groupTitle(list)}
           total={sorted.length}
           ad={listLine}

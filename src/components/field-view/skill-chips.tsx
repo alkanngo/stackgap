@@ -3,8 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Chip } from "@/components/chip";
 
-/** The rows of chips shown before one button says how many more there are. */
-const ROWS = 2;
+/** The rows of chips shown before one button says how many more: one, where the label is beside. */
+const rows = () => (window.matchMedia("(min-width: 1024px)").matches ? 1 : 2);
 
 /** The skills counted as the visitor's, each one a button that takes it away. */
 export function SkillChips({
@@ -20,7 +20,7 @@ export function SkillChips({
   const [all, setAll] = useState(false);
   const names = skills.map(nameOf).join();
 
-  // two rows are kept for the chips, so that taking a skill never moves what is under them
+  // a fixed number of rows is kept for the chips, so that taking a skill never moves what is under them
   useLayoutEffect(() => {
     const ul = list.current!;
     const fit = () => {
@@ -36,7 +36,7 @@ export function SkillChips({
       const tops = () =>
         new Set([...chips, more].filter((li) => !li.hidden).map((li) => li.offsetTop)).size;
       let n = chips.length;
-      while (n > 1 && tops() > ROWS) show(--n);
+      while (n > 1 && tops() > rows()) show(--n);
     };
     fit();
     const observer = new ResizeObserver(fit);

@@ -80,7 +80,7 @@ export function Mass({ groups }: { groups: Group[] }) {
     );
     return (
       <div key={name} className={show}>
-        <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout, gap) }}>
+        <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout) }}>
           {shown.map((g, k) => (
             <li key={g.key} className="text-right leading-tight" style={{ gridColumn: 2 + 2 * k }}>
               <Metric
