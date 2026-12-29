@@ -61,11 +61,12 @@ export type JobCountsQueryVariables = Exact<{
   filter: JobFilter;
   overFilter: JobFilter;
   shortFilter: JobFilter;
+  fullFilter: JobFilter;
   mySkills: Array<string> | string;
 }>;
 
 
-export type JobCountsQuery = { all: { totalCount: number }, over: { totalCount: number }, short: { totalCount: number } };
+export type JobCountsQuery = { all: { totalCount: number }, over: { totalCount: number }, short: { totalCount: number }, full: { totalCount: number } };
 
 export type StatsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -174,7 +175,7 @@ export const JobCardFragmentDoc = new TypedDocumentString(`
 }
     `, {"fragmentName":"JobCard"}) as unknown as TypedDocumentString<JobCardFragment, unknown>;
 export const JobCountsDocument = new TypedDocumentString(`
-    query JobCounts($filter: JobFilter!, $overFilter: JobFilter!, $shortFilter: JobFilter!, $mySkills: [String!]!) {
+    query JobCounts($filter: JobFilter!, $overFilter: JobFilter!, $shortFilter: JobFilter!, $fullFilter: JobFilter!, $mySkills: [String!]!) {
   all: jobs(filter: $filter, mySkills: $mySkills, first: 0) {
     totalCount
   }
@@ -182,6 +183,9 @@ export const JobCountsDocument = new TypedDocumentString(`
     totalCount
   }
   short: jobs(filter: $shortFilter, mySkills: $mySkills, first: 0) {
+    totalCount
+  }
+  full: jobs(filter: $fullFilter, mySkills: $mySkills, first: 0) {
     totalCount
   }
 }

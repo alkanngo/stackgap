@@ -250,11 +250,10 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                             variant="outline"
                             data-skill={s.slug}
                             className="needs-js whitespace-nowrap"
-                            aria-label={`Add to my skills: ${s.name}`}
+                            aria-label={`I have this: ${s.name}`}
                             onClick={() => change("add", s.slug)}
                           >
-                            <span aria-hidden="true">+</span>
-                            Add to my skills
+                            <span aria-hidden="true">+</span>I have this
                           </Button>
                         </span>
                       </div>
@@ -282,10 +281,10 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                           variant="quiet"
                           data-skill={s.slug}
                           className="needs-js px-2! underline underline-offset-4"
-                          aria-label={`Remove ${s.name} from my skills`}
+                          aria-label={`I don't have this: ${s.name}`}
                           onClick={() => change("remove", s.slug)}
                         >
-                          Remove
+                          I don&apos;t have this
                         </Button>
                       </div>
                       {quote(s, "text-ink-3")}

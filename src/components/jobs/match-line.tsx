@@ -14,11 +14,14 @@ export function MatchFigure({
   mine,
   skills,
   bar,
+  every = false,
 }: {
   id: string;
   mine: ReadonlySet<string>;
   skills: readonly JobRowSkill[];
   bar?: ReactNode;
+  /** Every skill is yours and the list's head says so: the count alone, strong. */
+  every?: boolean;
 }) {
   const { percent, over } = matchOf(skills, mine);
   const layout = "flex flex-wrap items-center gap-x-2 md:items-baseline";
@@ -31,6 +34,26 @@ export function MatchFigure({
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
+  if (every) {
+    return (
+      <div data-match data-figure className="text-over">
+        <Metric
+          id="job.match"
+          params={{ id, skills: [...mine].sort() }}
+          value={percent}
+          format={formatPercent}
+          className="sr-only"
+        />
+        <span className="sr-only"> match, you match this ad, </span>
+        <span
+          className="text-base font-bold whitespace-nowrap"
+          data-number-source="this ad's skills"
+        >
+          {held} of {skills.length} skills
+        </span>
+      </div>
+    );
+  }
   return (
     <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
       {/* Nothing matched is said by the count, quietly; the figure is only read out. */}

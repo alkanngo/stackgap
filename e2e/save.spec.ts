@@ -13,7 +13,7 @@ async function firstRow(page: Page) {
   await expect(page.getByRole("status").filter({ hasText: /ads pass|ad passes/ })).toBeAttached();
   const row = rows(page).first();
   return {
-    title: await row.getByRole("heading", { level: 2 }).innerText(),
+    title: await row.locator("article h2").innerText(),
     button: row.getByRole("button", { name: /^Saved?:/ }),
   };
 }
