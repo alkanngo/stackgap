@@ -15,6 +15,7 @@ import {
   periodName,
   pickMovers,
   points,
+  shortPeriodName,
   scaleTop,
 } from "./model";
 import styles from "./trends.module.css";
@@ -99,7 +100,11 @@ export function Compare({
     const title = (className: string) => (
       <span className="min-w-0 leading-tight">
         <span className={`block ${className}`}>{name}</span>
-        {own && <span className="block text-xs leading-none font-normal text-ink-3">yours</span>}
+        {own && (
+          <span className="block text-xs lg:text-sm leading-none font-normal text-ink-3">
+            yours
+          </span>
+        )}
       </span>
     );
     return (
@@ -126,7 +131,7 @@ export function Compare({
             {title("")}
             <a
               href="#timeline"
-              className="inline-flex min-h-11 shrink-0 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2 max-[359px]:hidden"
+              className="inline-flex min-h-11 shrink-0 items-center text-xs lg:text-sm font-normal whitespace-nowrap underline underline-offset-2 max-[359px]:hidden"
             >
               In chart
             </a>
@@ -242,7 +247,7 @@ export function Compare({
             its {past} share
           </p>
         )}
-        <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-ink-2">
+        <p className="mt-1 flex flex-wrap gap-x-4 text-xs lg:text-sm text-ink-2">
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyStart} /> {past}
           </span>
@@ -260,7 +265,7 @@ export function Compare({
             ))}
           </span>
           <span className={styles.then}>{past}</span>
-          <span className={styles.mid}>{between}</span>
+          <span className={styles.mid}>{shortPeriodName(after)}</span>
           <span className={styles.now}>Open today</span>
           <span className={styles.change}>Points</span>
         </div>
@@ -275,7 +280,7 @@ export function Compare({
             <ul>{list.map(row)}</ul>
           </div>
         ))}
-        <div className="mt-2 max-w-prose text-xs text-ink-3">
+        <div className="mt-2 max-w-prose text-xs lg:text-sm text-ink-3">
           {lead && (
             <p data-testid="lead-rule">
               * The largest multiple among skills in at least{" "}

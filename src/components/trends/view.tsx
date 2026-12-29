@@ -121,8 +121,17 @@ export function TrendsView({
   }
 
   const [from, to] = periodRange(months, selection.from, selection.to);
+  const broken = spans(months).filter((s) => s.status === "partial");
+  // With no period chosen and not all months asked for, only the complete ones are drawn.
+  const canComplete = broken.length > 0 && months.some((m) => m.status === "ok");
+  const complete = canComplete && !selection.all && !selection.from && !selection.to;
+  const shown = Array.from({ length: to - from + 1 }, (_, i) => from + i).filter(
+    (i) => !complete || months[i]!.status !== "partial",
+  );
   const cursor =
-    picked !== null && picked >= from && picked <= to ? picked : defaultCursor(months, from, to);
+    picked !== null && shown.includes(picked)
+      ? picked
+      : defaultCursor(months, from, shown[shown.length - 1]!);
   const lines: Line[] = selection.skills.flatMap((slug, i) => {
     const series = queries[i]?.data;
     return series ? [{ series, slot: slots.get(slug) ?? i, live: data.live[slug] ?? 0 }] : [];
@@ -133,22 +142,35 @@ export function TrendsView({
   const first = months[0]!.month;
   const last = months[months.length - 1]!.month;
   const setPeriod = (a: string, b: string) =>
-    change({ ...selection, from: a === first ? null : a, to: b === last ? null : b });
+    change({
+      ...selection,
+      from: a === first ? null : a,
+      to: b === last ? null : b,
+      all: true,
+    });
+  const whole = !selection.from && !selection.to;
   const presets = [
-    { label: "All months", a: first, b: last },
-    // The other two are the complete periods: nothing else is mostly drawable.
+    ...(canComplete
+      ? [
+          {
+            label: "Complete months",
+            pressed: complete,
+            choose: () =>
+              change({ ...selection, from: null, to: null, all: false, minimums: false }),
+          },
+        ]
+      : []),
+    { label: "All months", pressed: !complete && whole, choose: () => setPeriod(first, last) },
     ...(comparison
       ? [comparison.before, comparison.after].map((p) => ({
           label: shortPeriodName(p),
-          a: p.from,
-          b: p.to,
+          pressed: months[from]!.month === p.from && months[to]!.month === p.to,
+          choose: () => setPeriod(p.from, p.to),
         }))
       : []),
   ];
-  const broken = spans(months).filter((s) => s.status === "partial");
   const gaps = spans(months).filter((s) => s.status === "gap");
-  const shown = spans(months, from, to);
-  const damaged = shown.some((s) => s.status === "partial");
+  const damaged = spans(months, from, to).some((s) => s.status === "partial");
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
@@ -286,7 +308,29 @@ export function TrendsView({
               picked={cursor === picked}
               minimums={selection.minimums}
               readOn={data.readOn}
+              complete={complete}
+              shown={shown}
             />
+            {complete && (
+              <p data-testid="not-shown" className="pt-1 text-sm text-ink-2">
+                Ad text was lost in{" "}
+                {broken
+                  .map((s) =>
+                    s.to > s.from
+                      ? `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`
+                      : monthName(months[s.from]!.month),
+                  )
+                  .join(" and ")}
+                , so those months are left out.{" "}
+                <button
+                  type="button"
+                  onClick={() => setPeriod(first, last)}
+                  className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                >
+                  Show all months
+                </button>
+              </p>
+            )}
           </section>
           <div className={`${styles.side} md:pl-5`}>
             <div className={`${styles.reading} mt-4 md:mt-0`}>
@@ -294,7 +338,7 @@ export function TrendsView({
               {cursor === picked ? (
                 <Readout
                   months={months}
-                  range={[from, to]}
+                  shown={shown}
                   lines={lines}
                   cursor={cursor}
                   onCursor={setPicked}
@@ -320,20 +364,20 @@ export function TrendsView({
                   <button
                     key={p.label}
                     type="button"
-                    aria-pressed={months[from]!.month === p.a && months[to]!.month === p.b}
-                    onClick={() => setPeriod(p.a, p.b)}
+                    aria-pressed={p.pressed}
+                    onClick={p.choose}
                     className="min-h-11 rounded-control border border-edge px-3 text-sm text-ink-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
                   >
                     {p.label}
                   </button>
                 ))}
               </div>
-              {damaged && (
+              {damaged && !complete && (
                 <button
                   type="button"
                   role="switch"
                   aria-checked={selection.minimums}
-                  onClick={() => change({ ...selection, minimums: !selection.minimums })}
+                  onClick={() => change({ ...selection, all: true, minimums: !selection.minimums })}
                   className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
                 >
                   <span aria-hidden="true" className={styles.switch} />
@@ -346,11 +390,11 @@ export function TrendsView({
                     {end}
                     <select
                       className={styles.select}
-                      value={months[end === "From" ? from : to]!.month}
+                      value={months[shown[end === "From" ? 0 : shown.length - 1]!]!.month}
                       onChange={(e) => {
                         const value = e.target.value;
-                        const a = months[from]!.month;
-                        const b = months[to]!.month;
+                        const a = months[shown[0]!]!.month;
+                        const b = months[shown[shown.length - 1]!]!.month;
                         if (end === "From") setPeriod(value, value > b ? value : b);
                         else setPeriod(value < a ? value : a, value);
                       }}
@@ -367,7 +411,7 @@ export function TrendsView({
             </div>
           </div>
           <div className={`${styles.details} mt-4 min-w-0 pb-2 md:pr-6`}>
-            {broken.length > 0 && (
+            {!complete && broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
                 <p className="text-sm text-ink-2">
                   The public archive lost sentences in some months.

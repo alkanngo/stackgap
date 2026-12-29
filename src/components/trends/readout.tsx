@@ -9,24 +9,26 @@ import { monthName, percent, shareAt, type Month } from "./model";
 /** The figures of one month, next to the same skills in the ads that are open today. */
 export function Readout({
   months,
-  range: [from, to],
+  shown,
   lines,
   cursor,
   onCursor,
   liveAds,
 }: {
   months: readonly Month[];
-  range: [number, number];
+  /** The months that have a place on the chart, which the buttons step through. */
+  shown: readonly number[];
   lines: readonly Line[];
   cursor: number;
   onCursor: (index: number) => void;
   liveAds: number;
 }) {
   const month = months[cursor]!;
+  const position = shown.indexOf(cursor);
   return (
     <section aria-labelledby="readout-title" className="text-sm">
       {/* Said before the name, so that a month of the history is not taken for today. */}
-      <p data-testid="month-role" className="text-xs text-ink-2">
+      <p data-testid="month-role" className="text-xs lg:text-sm text-ink-2">
         A month of the history
       </p>
       <div className="flex items-center justify-between gap-2">
@@ -37,16 +39,16 @@ export function Readout({
           <Button
             variant="quiet"
             aria-label="Previous month"
-            disabled={cursor <= from}
-            onClick={() => onCursor(cursor - 1)}
+            disabled={position <= 0}
+            onClick={() => onCursor(shown[position - 1]!)}
           >
             <Arrow d="M8 2L4 6l4 4" />
           </Button>
           <Button
             variant="quiet"
             aria-label="Next month"
-            disabled={cursor >= to}
-            onClick={() => onCursor(cursor + 1)}
+            disabled={position >= shown.length - 1}
+            onClick={() => onCursor(shown[position + 1]!)}
           >
             <Arrow d="M4 2l4 4-4 4" />
           </Button>
@@ -58,7 +60,7 @@ export function Readout({
         {month.status === "ok" ? (
           <div className="border-t-4 border-ink pt-1.5">
             <p className="font-semibold">Complete texts</p>
-            <p className="mt-0.5 text-xs text-ink-2">
+            <p className="mt-0.5 text-xs lg:text-sm text-ink-2">
               Comparable with other complete months and today.
             </p>
           </div>
@@ -68,7 +70,10 @@ export function Readout({
               {month.status === "gap" ? "No data" : "Lost text: shares are minimums"}
             </p>
             {month.reason && (
-              <p data-number-source="trend_totals.reason" className="mt-0.5 text-xs text-ink-2">
+              <p
+                data-number-source="trend_totals.reason"
+                className="mt-0.5 text-xs lg:text-sm text-ink-2"
+              >
                 In this month {month.reason}.
               </p>
             )}
@@ -79,7 +84,7 @@ export function Readout({
       <table className="mt-2 w-full border-collapse">
         <caption className="sr-only">Share of ads naming each skill</caption>
         <thead>
-          <tr className="border-b border-ink text-xs">
+          <tr className="border-b border-ink text-xs lg:text-sm">
             <th scope="col" className="py-1.5 text-left font-semibold">
               Skill
             </th>
@@ -122,7 +127,7 @@ export function Readout({
                           format={percent}
                         />
                       </span>
-                      <span className="block text-xs whitespace-nowrap text-ink-3">
+                      <span className="block text-xs lg:text-sm whitespace-nowrap text-ink-3">
                         <Metric id="trend.month.ads" params={params} value={adsAt} />{" "}
                         {adsAt === 1 ? "ad" : "ads"}
                       </span>
@@ -142,7 +147,7 @@ export function Readout({
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-ink-3">
+      <p className="mt-2 text-xs lg:text-sm text-ink-3">
         {month.total !== null && (
           <>
             Of <Metric id="trend.month.total" params={{ month: month.month }} value={month.total} />{" "}

@@ -27,7 +27,7 @@ export function Periods({
     <table data-testid="periods" className="w-full table-fixed text-right text-sm">
       <caption className="pb-1 text-left font-bold">Where the archive is complete</caption>
       <thead>
-        <tr className="border-b border-ink text-xs text-ink-3">
+        <tr className="border-b border-ink text-xs lg:text-sm text-ink-3">
           {columns.map((c) => (
             <th key={c.label} scope="col" className="pb-1 align-bottom font-normal">
               {c.label}
