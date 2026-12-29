@@ -75,3 +75,4 @@ Rounds used: 3.
 - 12-29 17:40 Reviewers 43-45 on 612abca: 7, 7, 7 (idea 8, motion 8, phone 6-7). Decisions: phone field turned (horizontal line, full-width groups, pitch 7-8), hollow rings for the next skill's gain, /trends complete months by default with all months one click away, must-haves named on /jobs.
 - 12-29 18:04 Merged /trends 557b0ca (complete periods by default). design b882004 approved on frames (phone turned, rings), tests being adapted. CI 612abca red: 7 of 554 (wide fallback font at 320, slot width, WebKit 'Start with mine'): design and p-jobs have them.
 - 12-29 19:47 Merged p-jobs 940ea7c (weights named, 'Start with mine' safe in WebKit 60/60). design: 541/560, 19 WebKit timeouts at 1024/1440 under three suites at once; rerun on a quiet machine.
+- 12-29 20:34 Merged the turned phone field with rings (design 0deff3e, e2e 591/592 there), quiet weights and the stack guard (p-jobs 7274b1e); unit 974. Reviewers 46-48 on 22fcfdd.
