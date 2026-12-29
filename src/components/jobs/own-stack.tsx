@@ -11,6 +11,9 @@ import { STORAGE_KEY, selectHydrated, useAppSelector } from "@/simulator";
 const SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(STORAGE_KEY)})||/[?&]skills=/.test(location.search))document.currentScript.parentElement.setAttribute("data-own-stack","")}catch(e){}`;
 const CSS =
   "[data-own-stack] [data-match]{visibility:hidden}" +
+  // the field: the same before its stack is read, and its counts until they are worked out
+  "[data-own-stack] .field-top>:is(.skills,.field-rule),[data-own-stack] main :is(.stage,.best)," +
+  "[data-waiting] :is(.stage,.best){visibility:hidden}[data-waiting] .field-failed{visibility:visible}" +
   "@media (scripting:none){.needs-js{display:none!important}}";
 
 export function OwnStackGuard({ children }: { children: React.ReactNode }) {

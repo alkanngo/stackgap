@@ -110,6 +110,9 @@ const useRoomy = () =>
     () => false,
   );
 
+const sameSkills = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((slug) => b.includes(slug));
+
 /** The empty box of a group of dots: the canvas measures it and fills it. */
 function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
@@ -645,7 +648,14 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   );
 
   return (
-    <main ref={main} data-own-line>
+    <main
+      ref={main}
+      data-own-line
+      // a stack of one's own, and only the example's figures to show until the dots are in
+      data-waiting={
+        (hydrated && !model && skills.length > 0 && !sameSkills(skills, example)) || undefined
+      }
+    >
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>
         <p className="field-lede">

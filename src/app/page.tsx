@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OwnStackGuard } from "@/components/jobs/own-stack";
 import { EmptyState } from "@/components/states";
 import { fieldModel, summarize } from "@/field/summary";
 import { getFieldPayload } from "@/server/field";
@@ -30,5 +31,10 @@ export default async function HomePage() {
   // for a visitor whose stack is empty, until the dots are in: not the example's figures
   const bare = summarize(payload, fieldModel(payload, []));
   const names = payload.skills.map(({ slug, name }) => ({ slug, name }));
-  return <FieldData initial={initial} bare={bare} names={names} />;
+  return (
+    // the figures above are the example's: they are not painted for a visitor with a stack
+    <OwnStackGuard>
+      <FieldData initial={initial} bare={bare} names={names} />
+    </OwnStackGuard>
+  );
 }
