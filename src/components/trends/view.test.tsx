@@ -95,18 +95,14 @@ describe("incomplete months", () => {
         p.getAttribute("data-status"),
       ),
     ).toEqual(["ok"]);
-    // What is complete has its stretch, and the break says what is not there.
-    expect(
-      [...container.querySelectorAll("[data-panel]")].map((p) => p.getAttribute("data-panel")),
-    ).toEqual(["2020-01", "today"]);
-    expect(screen.getByTestId("not-shown").textContent).toBe(
-      "Shaded: lost ad text, Apr 2020 to May 2020.",
+    // What is missing has its band, which says so; the whole period stays on the axis.
+    expect(container.querySelectorAll('[data-band="partial"]')).toHaveLength(1);
+    const label = container.querySelector("[data-band-label]")!.textContent;
+    expect(label).toContain("Lost ad textApr 2020–May 2020");
+    expect(screen.getByTestId("not-shown").textContent).toBe("Lost ad text: Apr 2020 to May 2020.");
+    expect([...container.querySelectorAll("select")][1]!.value).toBe(
+      data.months[data.months.length - 1]!.month,
     );
-    expect([...container.querySelectorAll("[data-break-label]")].map((l) => l.textContent)).toEqual(
-      ["lost ad textApr 2020–May 2020"],
-    );
-    // From and To name what is drawn.
-    expect([...container.querySelectorAll("select")][1]!.value).toBe("2020-03");
     expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
       "false",
     );
@@ -122,9 +118,7 @@ describe("incomplete months", () => {
     address = "skills=go&min=1";
     const { container } = view();
     expect(container.querySelector('[data-line="go"] path[data-status="partial"]')).not.toBeNull();
-    expect(container.querySelector("[data-panel]")).toBeNull();
-    expect(screen.queryByTestId("not-shown")).toBeNull();
-    expect(container.querySelector("[data-band-label]")!.textContent).toContain("at least");
+    expect(screen.getByTestId("chart-key").textContent).toContain("At least, per year");
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 });

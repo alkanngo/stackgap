@@ -121,9 +121,7 @@ test("draws each incomplete period as one step line, joined to nothing, and name
     await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
     await expect(page.locator("[data-band-label]")).toHaveCount(2);
   }
-  await expect(page.locator("[data-band-label]").first()).toContainText(
-    "Archive lost text: at least this much",
-  );
+  await expect(page.getByTestId("chart-key")).toContainText("At least, per year");
 });
 
 // One test a width: each loads three pages, which a loaded machine does not do five times over in
@@ -139,20 +137,15 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
       page = await freshPage(page);
       await page.goto(path);
-      if (path.includes("min")) {
-        await expect(page.getByTestId("chart-key")).toContainText("lost text");
-      } else {
-        // What the breaks mean is said under the axis where there is room, else under the chart.
-        const under = page.locator("[data-break-label]:visible");
-        const line = page.getByTestId("not-shown");
-        await expect(line).toContainText("Shaded: lost ad text");
-        const beside = await under.evaluateAll((all) =>
-          all.map((el) => el.getBoundingClientRect()).sort((a, b) => a.left - b.left),
+      // Each band says what it is, in as many words as it has room for.
+      const labels = page.locator("[data-band-label]:visible");
+      // Zoomed to the last years, the first band is too narrow for a word.
+      await expect(labels).not.toHaveCount(0);
+      if (path === "/trends") await expect(labels).toHaveCount(2);
+      for (const label of await labels.all()) {
+        expect(await label.innerText(), `${path} at ${width}`).toMatch(
+          /^Lost\s+(ad\s+)?text\s+(Jan )?20\d\d/,
         );
-        if (beside.length === 0) await expect(line).toBeVisible();
-        for (const [i, box] of beside.slice(1).entries()) {
-          expect(box.left, `${path} at ${width}`).toBeGreaterThan(beside[i]!.right + 4);
-        }
       }
       const spilled = await page.locator("[data-band-label]").evaluateAll((all) =>
         all
@@ -172,14 +165,13 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   });
 }
 
-test("names the bands in place where they are wide", async ({ page: opened }) => {
-  let page = opened;
-  await blockWebFont(page.context());
+test("names the months of a wide band in full", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Where the bands are wide, they are named in place as well.
-  page = await freshPage(page);
-  await page.goto("/trends?min=1");
-  await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
+  await page.goto("/trends");
+  await expect(page.locator("[data-band-label]")).toHaveText(
+    [/^Lost ad text\s+Jan 2020–Jul 2022$/, /^Lost ad text\s+Jan 2023–Sep 2026$/],
+    { useInnerText: true },
+  );
 });
 
 test("names each line's share today beside its name on a phone", async ({ page }) => {
@@ -192,7 +184,7 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("draws one chart: one scale through, two equal breaks, lines that stop at them", async ({
+test("draws time to scale: every month as wide, the lost ones as bands, today at the end", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -203,47 +195,37 @@ test("draws one chart: one scale through, two equal breaks, lines that stop at t
     await page.goto("/trends");
     const rects = (selector: string) =>
       page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    await expect(page.locator("[data-frame]")).toHaveCount(1);
-    await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
-    await expect(page.locator("[data-band]")).toHaveCount(0);
-    await expect(page.locator("[data-panel-title]")).toHaveText([/Aug–Dec\s?2022/]);
-    await expect(page.locator("[data-today]")).toHaveText("Today");
     const [frame] = await rects("[data-frame]");
-    const breaks = await rects("[data-break]");
-    expect(Math.abs(breaks[0]!.width - breaks[1]!.width), `at ${width}`).toBeLessThan(1);
-    expect(breaks[0]!.width).toBeLessThanOrEqual(32);
-    for (const box of breaks) {
-      expect(box.left).toBeGreaterThan(frame!.left);
-      expect(box.right).toBeLessThan(frame!.right);
+    const [first, second] = await rects('[data-band="partial"]');
+    // 31 months and 45 months, on an axis that starts in January 2016.
+    const [start] = await rects('[data-tick="2016-01"]');
+    const [next] = await rects('[data-tick="2020-01"]');
+    const month = (next!.left - start!.left) / 48;
+    expect(Math.abs(first!.width - 31 * month), `at ${width}`).toBeLessThan(2);
+    expect(Math.abs(second!.width - 45 * month), `at ${width}`).toBeLessThan(2);
+    expect(Math.abs(first!.left - start!.left - 48 * month)).toBeLessThan(2);
+    // The years, evenly: each as far from the one before.
+    const ticks = await rects("[data-tick]:visible");
+    for (const [i, tick] of ticks.slice(1).entries()) {
+      expect(tick.left - ticks[i]!.left).toBeCloseTo(ticks[1]!.left - ticks[0]!.left, 0);
+      expect(tick.left, `at ${width}`).toBeGreaterThan(ticks[i]!.right);
     }
-    // Each gridline runs from one side of the frame to the other, breaks included.
-    for (const line of await rects("[data-gridline]")) {
-      expect(Math.abs(line.right - frame!.right)).toBeLessThanOrEqual(1.5);
-      expect(line.left).toBeLessThan(breaks[0]!.left);
-    }
-    // Nothing is written in a break, and no line reaches into one or is drawn across it.
-    await expect(page.locator("[data-break]")).toHaveText(["", ""]);
+    // Lines stop at the bands: none reaches into one.
     for (const stroke of await rects("[data-line] path")) {
-      for (const box of breaks) {
+      for (const box of [first!, second!]) {
         expect(stroke.right <= box.left + 0.5 || stroke.left >= box.right - 0.5).toBe(true);
       }
     }
     await expect(page.locator("[data-line] path")).toHaveCount(6);
+    // Today's marks stand where the axis ends, after the last band.
+    for (const mark of await rects("[data-point]")) {
+      expect(mark.left).toBeGreaterThanOrEqual(second!.right - 0.5);
+      expect(mark.left - second!.right, `at ${width}`).toBeLessThan(20);
+      expect(mark.right).toBeLessThan(frame!.right);
+    }
+    await expect(page.locator("[data-today]")).toHaveText("Today");
   }
-  await expect(page.locator("[data-break-label]")).toHaveText([
-    /lost ad text\s*Jan 2020–Jul 2022/,
-    /lost ad text\s*Jan 2023–Sep 2026/,
-  ]);
-  await expect(page.locator("[data-break-label]").first()).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("[data-break-label]").first()).toBeHidden();
-  await expect(page.getByTestId("not-shown")).toHaveText(
-    "Shaded: lost ad text, Jan 2020 to Jul 2022 and Jan 2023 to Sep 2026.",
-  );
-  // From and To name the months drawn, not the last month of the history.
-  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2022-12");
-  await expect(page.getByRole("combobox", { name: "From", exact: true })).toHaveValue("2016-01");
-  await expect(page.locator('option[value="2021-03"]')).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2026-09");
 });
 
 test("keeps today's marks and names apart when two shares are all but equal", async ({
@@ -303,8 +285,7 @@ test("shows the whole axis with step lines when minimums are on", async ({ page 
   await toggle.click();
   await expect(page).toHaveURL(/\/trends\?min=1$/);
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(6);
-  await expect(page.locator("[data-panel]")).toHaveCount(0);
-  await expect(page.locator("[data-band-label]").first()).toContainText("at least");
+  await expect(page.getByTestId("chart-key")).toContainText("At least, per year");
   const plot = (await slider(page).boundingBox())!;
   const drawn = (await page.locator('[data-line="java"] svg').boundingBox())!;
   expect(Math.abs(drawn.width - plot.width)).toBeLessThan(1);
@@ -320,14 +301,11 @@ test("reads every month, lost ones too, and says so in words", async ({ page }) 
   await expect(heading).toHaveText("Jan 2020");
   await expect(slider(page)).toHaveAttribute("aria-valuetext", /the archive lost ad text/);
   await expect(page.getByTestId("month-status")).toContainText("Lost text");
-  // It has no place on the panels: no mark, the readout says it.
-  await expect(page.locator("[data-cursor]")).toHaveCount(0);
-  // The pointer, in the space between the first two panels: a month of that period.
-  const [one, two] = await page
-    .locator("[data-panel]")
-    .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-  const plot = (await slider(page).boundingBox())!;
-  await page.mouse.click((one!.right + two!.left) / 2, plot.y + plot.height / 2);
+  // Its place is marked in its band, with no point of a line there.
+  await expect(page.locator("[data-cursor]")).toHaveCount(1);
+  // The pointer, in the middle of the first band: a month of that period, where it is in time.
+  const band = (await page.locator('[data-band="partial"]').first().boundingBox())!;
+  await page.mouse.click(band.x + band.width / 2, band.y + band.height / 2);
   await expect(heading).toHaveText(/^[A-Z][a-z]{2} 2021$/);
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-07");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "86");
