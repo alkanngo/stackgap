@@ -23,7 +23,9 @@ import styles from "./trends.module.css";
 export type Line = { series: Series; slot: number; live: number };
 
 /** Smallest distance between two labels of today's shares, as a share of the plot height. */
-const LABEL_GAP = 0.066;
+const LABEL_GAP = 0.086;
+/** The height of a mark on the plot, in percent of it, a little to spare. */
+const MARK = 4.2;
 
 /**
  * One run of incomplete months as a single step line: level through each year, upright between
@@ -78,7 +80,7 @@ export function TrendChart({
   const scale = axis(Math.max(0, ...all));
   const runs = spans(months, from, to);
   // Without minimums there is nothing to draw in a lost period: the complete ones stand apart.
-  const { panels, lost, stretches, at, monthAt } = timeScale(runs, !minimums);
+  const { panels, lost, stretches, at, monthAt, middleOf } = timeScale(runs, !minimums);
   const notDrawn = (index: number) => lost.some((s) => index >= s.from && index <= s.to);
   /** The width between two boundaries, counted in months from the start. */
   const between = (a: number, b: number) => (panels ? `calc(${at(b)} - ${at(a)})` : "100%");
@@ -93,47 +95,26 @@ export function TrendChart({
     ...line,
     segments: segments(line.series, months, from, to),
   }));
-  /**
-   * The dotted joints across the breaks, from the last point before one to the first after it, and
-   * on to today when the period runs to the end of the history. They carry no values.
-   */
-  const joints = (line: Line) => {
-    if (!panels) return [];
-    const at_ = (index: number) => shareAt(line.series, months, index);
-    return stretches.flatMap((stretch, i) => {
-      const start = at_(stretch.to);
-      if (start === null || !notDrawn(stretch.to + 1)) return [];
-      const next = stretches[i + 1];
-      if (next) {
-        const end = at_(next.from);
-        const width = `calc(${middle(next.from)} - ${middle(stretch.to)})`;
-        return end === null ? [] : [{ from: stretch.to, width, start, end }];
-      }
-      if (to !== months.length - 1) return [];
-      const width = `calc(100% + 0.25rem - ${middle(stretch.to)})`;
-      return [{ from: stretch.to, width, start, end: line.live }];
-    });
-  };
-  /** Where a break's words stand: at the top, the foot or the middle, under the fewest joints. */
-  const place = (afterMonth: number) => {
-    const crossing = drawn.flatMap((line) => joints(line).filter((j) => j.from === afterMonth));
-    const under = ([low, high]: readonly [number, number]) =>
-      crossing.filter(
-        (j) => Math.min(y(j.start), y(j.end)) < high && Math.max(y(j.start), y(j.end)) > low,
-      ).length;
-    const places = [
-      ["items-start", [0, 52]],
-      ["items-end", [48, 100]],
-      ["items-center", [24, 76]],
-    ] as const;
-    return places.reduce((best, next) => (under(next[1]) < under(best[1]) ? next : best))[0];
-  };
   const labelY = spread(
     lines.map((l) => y(l.live) / 100),
     LABEL_GAP,
     0.02,
     0.98,
   );
+  // Each mark stands at its true height; marks that would cover each other stand side by side.
+  const column = new Map<string, number>();
+  const lowest: number[] = [];
+  for (const line of [...lines].sort((a, b) => y(a.live) - y(b.live))) {
+    const free = lowest.findIndex((last) => y(line.live) - last >= MARK);
+    const col = free < 0 ? lowest.length : free;
+    lowest[col] = y(line.live);
+    column.set(line.series.slug, col);
+  }
+  /** The breaks, in words. */
+  const span = (s: { from: number; to: number }, dash: string) =>
+    s.to > s.from
+      ? `${monthName(months[s.from]!.month)}${dash}${monthName(months[s.to]!.month)}`
+      : monthName(months[s.from]!.month);
 
   const move = (clientX: number, box: DOMRect) => {
     onCursor(monthAt(clientX - box.left, box.width));
@@ -203,6 +184,22 @@ export function TrendChart({
 
         {/* One frame and one scale: its gridlines run through the breaks to today. */}
         <div aria-hidden="true" data-frame className={styles.frame} />
+        {panels && (
+          <div aria-hidden="true" className={styles.plot}>
+            {lost.map((s) => (
+              <div
+                key={s.from}
+                data-break
+                className="absolute inset-y-0"
+                style={{
+                  left: at(s.from - from),
+                  width: between(s.from - from, s.to - from + 1),
+                  background: "var(--band)",
+                }}
+              />
+            ))}
+          </div>
+        )}
         <div
           aria-hidden="true"
           data-number-source="axis scale"
@@ -240,75 +237,56 @@ export function TrendChart({
         )}
 
         <div aria-hidden="true" className={styles.plot}>
-          {drawn.map(({ segments: parts, ...line }) => {
-            const { series, slot } = line;
-            return (
-              // One layer per line, so that a new one can be revealed without touching the rest.
-              <div
-                key={series.slug}
-                className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
-                data-line={series.slug}
-              >
-                {/* One drawing per stretch of the axis: no line can reach across a break. */}
-                {stretches.map((stretch) => {
-                  const length = stretch.to - stretch.from + 1;
-                  const x = (index: number) => ((index - stretch.from + 0.5) / length) * 100;
-                  return (
-                    <svg
-                      key={stretch.from}
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none"
-                      className={styles.svg}
-                      style={{
-                        left: at(stretch.from - from),
-                        width: between(stretch.from - from, stretch.to - from + 1),
-                      }}
-                    >
-                      {parts
-                        .filter((part) => minimums || part.status === "ok")
-                        .filter((part) => {
-                          const first = part.points[0]!.index;
-                          return first >= stretch.from && first <= stretch.to;
-                        })
-                        .map((part) => (
-                          <path
-                            key={part.points[0]!.index}
-                            className={part.status === "ok" ? styles.line : styles.floor}
-                            data-status={part.status}
-                            stroke={`var(--s${slot})`}
-                            d={
-                              part.status === "partial"
-                                ? steps(yearlyFloors(part.points, months), x, y)
-                                : part.points
-                                    .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                                    .join("")
-                                    // A single month has no length: a zero-length stroke is a dot.
-                                    .concat(part.points.length === 1 ? "h0.01" : "")
-                            }
-                          />
-                        ))}
-                    </svg>
-                  );
-                })}
-                {joints(line).map((joint) => (
+          {drawn.map(({ series, slot, segments: parts }) => (
+            // One layer per line, so that a new one can be revealed without touching the rest.
+            <div
+              key={series.slug}
+              className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
+              data-line={series.slug}
+            >
+              {/* One drawing per stretch of the axis: no line can reach across a break. */}
+              {stretches.map((stretch) => {
+                const length = stretch.to - stretch.from + 1;
+                const x = (index: number) => ((index - stretch.from + 0.5) / length) * 100;
+                return (
                   <svg
-                    key={joint.from}
+                    key={stretch.from}
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
                     className={styles.svg}
-                    style={{ left: middle(joint.from), width: joint.width }}
+                    style={{
+                      left: at(stretch.from - from),
+                      width: between(stretch.from - from, stretch.to - from + 1),
+                    }}
                   >
-                    <path
-                      data-joint
-                      className={styles.joint}
-                      stroke={`var(--s${slot})`}
-                      d={`M0 ${y(joint.start)}L100 ${y(joint.end)}`}
-                    />
+                    {parts
+                      .filter((part) => minimums || part.status === "ok")
+                      .filter((part) => {
+                        const first = part.points[0]!.index;
+                        return first >= stretch.from && first <= stretch.to;
+                      })
+                      .map((part) => (
+                        <path
+                          key={part.points[0]!.index}
+                          className={part.status === "ok" ? styles.line : styles.floor}
+                          data-status={part.status}
+                          stroke={`var(--s${slot})`}
+                          d={
+                            part.status === "partial"
+                              ? steps(yearlyFloors(part.points, months), x, y)
+                              : part.points
+                                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                                  .join("")
+                                  // A single month has no length: a zero-length stroke is a dot.
+                                  .concat(part.points.length === 1 ? "h0.01" : "")
+                          }
+                        />
+                      ))}
                   </svg>
-                ))}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ))}
           {/* A month between the panels has no place on them: the readout says it. */}
           {marked && !notDrawn(cursor) && (
             <>
@@ -333,29 +311,6 @@ export function TrendChart({
           )}
         </div>
 
-        {/* Over the lines, so that no dotted joint runs through the words. */}
-        {panels && (
-          <div aria-hidden="true" className={styles.plot}>
-            {/* The breaks, all as narrow, each saying upright what is missing from it. */}
-            {lost.map((s) => (
-              <div
-                key={s.from}
-                data-break
-                className={`absolute inset-y-0 flex justify-center ${place(s.from - 1)}`}
-                style={{ left: at(s.from - from), width: between(s.from - from, s.to - from + 1) }}
-              >
-                <span
-                  data-break-label
-                  className="narrow rotate-180 my-px bg-surface px-1 leading-none whitespace-nowrap text-ink-3 [writing-mode:vertical-rl]"
-                >
-                  lost ad text, {monthName(months[s.from]!.month)}
-                  {s.to > s.from && ` to ${monthName(months[s.to]!.month)}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
         {/* Where the lines lead: each skill's share of the ads open now, at its true height on the
           left, and led to its mark and name, which keep apart. */}
         <div
@@ -364,41 +319,42 @@ export function TrendChart({
           data-panel={panels ? "today" : undefined}
           className={styles.gutter}
         >
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.leaders}>
-            {lines.map(({ series, slot, live }, i) => (
-              <line
+          {lines.map(({ series, slot, live }, i) => {
+            const left = `${0.5 + column.get(series.slug)! * 0.6875}rem`;
+            return (
+              <svg
                 key={series.slug}
-                x1={0}
-                y1={y(live)}
-                x2={100}
-                y2={labelY[i]! * 100}
-                stroke={`var(--s${slot})`}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className={styles.leaders}
+                style={{ left, width: `calc(1.875rem - ${left})` }}
+              >
+                <line
+                  x1={0}
+                  y1={y(live)}
+                  x2={100}
+                  y2={labelY[i]! * 100}
+                  stroke={`var(--s${slot})`}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            );
+          })}
           {lines.map(({ series, slot, live }, i) => (
             <Fragment key={series.slug}>
               <span
                 data-point={series.slug}
-                className="absolute left-1 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                style={{ top: top(live), background: `var(--s${slot})` }}
-              />
-              <span
-                data-mark={series.slug}
-                className="absolute left-3 flex -translate-y-1/2"
-                style={{ top: `${labelY[i]! * 100}%` }}
+                className="absolute flex -translate-x-1/2 -translate-y-1/2"
+                style={{ top: top(live), left: `${0.5 + column.get(series.slug)! * 0.6875}rem` }}
               >
                 <Mark slot={slot} size={11} />
               </span>
-              {/* The name stands against its mark; the figure too where there is room for both,
-                else it is in the skill's chip. */}
               <span
                 data-end-label={series.slug}
-                className="absolute right-0 left-7 flex -translate-y-1/2 items-baseline gap-1"
+                className="absolute right-0 left-8 flex -translate-y-1/2 items-baseline gap-1 whitespace-nowrap @max-[23rem]:flex-col @max-[23rem]:items-start @max-[23rem]:gap-0 @max-[23rem]:leading-none"
                 style={{ top: `${labelY[i]! * 100}%` }}
               >
-                <span className="narrow shrink-0 font-bold max-md:hidden">
+                <span className="narrow shrink-0 font-bold">
                   <Metric
                     id="trend.live.share"
                     params={{ skill: series.slug }}
@@ -406,7 +362,7 @@ export function TrendChart({
                     format={percent}
                   />
                 </span>
-                <span className="narrow truncate max-md:font-semibold">{series.name}</span>
+                <span className="narrow truncate">{series.name}</span>
               </span>
             </Fragment>
           ))}
@@ -462,6 +418,22 @@ export function TrendChart({
             );
           })}
         </div>
+        {lost.map((s) => (
+          <span
+            key={s.from}
+            aria-hidden="true"
+            data-break-label
+            className="narrow absolute bottom-0 hidden -translate-x-1/2 text-center leading-tight whitespace-nowrap text-ink-3 @min-[44rem]:block"
+            style={{
+              // The middle of the break, counted from the chart's own edge.
+              left: `calc(var(--y) + (100% - var(--y) - var(--labels) - var(--after)) * ${middleOf(s).share} + ${middleOf(s).px}px)`,
+            }}
+          >
+            lost ad text
+            <br />
+            {span(s, "–")}
+          </span>
+        ))}
         <span
           aria-hidden="true"
           data-today
@@ -514,6 +486,11 @@ export function TrendChart({
           />
         </div>
       </div>
+      {lost.length > 0 && (
+        <p data-testid="not-shown" className="pt-1 text-sm text-ink-2 @min-[44rem]:sr-only">
+          Shaded: lost ad text, {lost.map((s) => span(s, " to ")).join(" and ")}.
+        </p>
+      )}
     </div>
   );
 }

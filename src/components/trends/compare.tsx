@@ -92,7 +92,6 @@ export function Compare({
 
   const row = (m: Mover) => {
     const up = m.change > 0;
-    const isLead = m.slug === lead?.slug;
     const name = nameOf(m.slug);
     const slot = slots.get(m.slug);
     const own = mine.has(m.slug);
@@ -104,12 +103,7 @@ export function Compare({
       </span>
     );
     return (
-      <li
-        key={m.slug}
-        data-mover={m.slug}
-        data-lead={isLead || undefined}
-        className={`${styles.row} ${isLead ? styles.leadRow : ""}`}
-      >
+      <li key={m.slug} data-mover={m.slug} className={styles.row}>
         {slot === undefined ? (
           <button
             type="button"
@@ -132,7 +126,7 @@ export function Compare({
             {title("")}
             <a
               href="#timeline"
-              className="inline-flex min-h-11 shrink-0 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2"
+              className="inline-flex min-h-11 shrink-0 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2 max-[359px]:hidden"
             >
               In chart
             </a>
@@ -236,6 +230,18 @@ export function Compare({
         <h2 id="movers-title" className="text-base font-bold">
           What rose and what fell
         </h2>
+        {lead && (
+          <p data-lead className="mt-2 border-y border-edge py-2 text-sm">
+            <span className="font-bold">Fastest growing:</span> {nameOf(lead.slug)},{" "}
+            <Metric
+              id="trend.growth.top"
+              params={{ from: before.from, to: before.to }}
+              value={lead.multiple}
+              format={fold}
+            />{" "}
+            its {past} share
+          </p>
+        )}
         <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-ink-2">
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyStart} /> {past}

@@ -55,6 +55,22 @@ export function timeScale(runs: readonly Span[], apart: boolean) {
       : `${(weight / whole) * 100}%`;
   };
 
+  /** The middle of a run, as a share of the free width and the pixels of the breaks before it. */
+  const middleOf = (run: { from: number; to: number }) => {
+    let weight = 0;
+    let px = 0;
+    for (const p of parts) {
+      if (p.from < run.from) {
+        weight += p.weight;
+        px += p.px;
+      } else if (p.from === run.from) {
+        weight += p.weight / 2;
+        px += p.px / 2;
+      }
+    }
+    return { share: weight / whole, px: px - fixed * (weight / whole) };
+  };
+
   /** The month under a point `x` pixels into a plot `width` pixels wide. */
   const monthAt = (x: number, width: number): number => {
     let left = 0;
@@ -68,5 +84,5 @@ export function timeScale(runs: readonly Span[], apart: boolean) {
     return Math.min(to, Math.max(from, index));
   };
 
-  return { panels, lost, stretches, at, monthAt };
+  return { panels, lost, stretches, at, monthAt, middleOf };
 }
