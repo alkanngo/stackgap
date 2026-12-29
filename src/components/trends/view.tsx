@@ -20,6 +20,7 @@ import {
   MAX_SKILLS,
   monthName,
   parseSelection,
+  percent,
   periodRange,
   spans,
   toSearch,
@@ -159,18 +160,29 @@ export function TrendsView({
           <div className="flex flex-wrap items-center gap-2">
             <ul aria-label="Skills on the chart" className="contents">
               {selection.skills.map((slug) => (
-                <li key={slug}>
+                <li
+                  key={slug}
+                  className="flex min-h-11 items-center gap-2 rounded-control border border-edge bg-raised pl-3 text-sm font-semibold"
+                >
+                  <Mark slot={slots.get(slug) ?? 0} />
+                  {names.get(slug)}
+                  {/* A narrow chart has no room for names at today's marks: the chip has both. */}
+                  <span className="font-normal whitespace-nowrap text-ink-2 md:hidden">
+                    <Metric
+                      id="trend.live.share"
+                      params={{ skill: slug }}
+                      value={data.live[slug] ?? 0}
+                      format={percent}
+                    />{" "}
+                    today
+                  </span>
                   <button
                     type="button"
                     onClick={() => remove(slug)}
                     aria-label={`Remove ${names.get(slug)}`}
-                    className="flex min-h-11 items-center gap-2 rounded-control border border-edge bg-raised px-3 text-sm font-semibold hover:border-ink"
+                    className="-ml-2 flex size-11 items-center justify-center rounded-control text-base font-normal text-ink-2 hover:text-ink"
                   >
-                    <Mark slot={slots.get(slug) ?? 0} />
-                    {names.get(slug)}
-                    <span aria-hidden="true" className="text-ink-3">
-                      ×
-                    </span>
+                    <span aria-hidden="true">×</span>
                   </button>
                 </li>
               ))}
