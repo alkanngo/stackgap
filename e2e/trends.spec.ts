@@ -77,7 +77,7 @@ test("leaves the lines on the chart alone when one is added", async ({ page }) =
   expect(await path("java").getAttribute("d")).toBe(before);
 });
 
-test("draws incomplete months the same way for one skill or many, and says so once", async ({
+test("draws each incomplete period as one step line, joined to nothing, and names its band", async ({
   page,
 }) => {
   for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
@@ -85,16 +85,40 @@ test("draws incomplete months the same way for one skill or many, and says so on
     const floors = page.locator('svg[data-line="java"] path[data-status="partial"]');
     await expect(floors).toHaveCount(2);
     await expect(floors.first()).toHaveCSS("fill", "none");
-    await expect(floors.first()).toHaveCSS("stroke-dasharray", "2px, 3px");
-    // Level strokes, one a year and apart from each other.
+    await expect(floors.first()).toHaveCSS("stroke-dasharray", "none");
+    // One pen stroke with no break: a level run a year, upright from one year to the next.
     for (const d of await floors.evaluateAll((all) => all.map((p) => p.getAttribute("d")!))) {
-      const strokes = [...d.matchAll(/M[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)/g)];
-      expect(strokes.length).toBeGreaterThanOrEqual(3);
-      expect(strokes.every(([, a, b]) => a === b)).toBe(true);
+      expect(d).toMatch(/^M[\d.]+ [\d.]+H[\d.]+(V[\d.]+H[\d.]+){2,}$/);
     }
-    await expect(page.locator("[data-at-least]")).toHaveText("at least");
-    await expect(page.locator("[data-at-least]")).toHaveCount(1);
+    // The stated rule: a floor never touches a complete line. Each path keeps to its own months.
+    const runs = await page.locator('svg[data-line="java"] path').evaluateAll((all) =>
+      all
+        .map((p) => (p as SVGPathElement).getBBox())
+        .map((box) => [box.x, box.x + box.width])
+        .sort((a, b) => a[0]! - b[0]!),
+    );
+    for (const [i, [start]] of runs.slice(1).entries()) {
+      expect(start).toBeGreaterThan(runs[i]![1]! + 0.3);
+    }
+    await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
+    await expect(page.locator("[data-at-least]")).toHaveCount(2);
   }
+  const label = page.locator("[data-at-least]").first();
+  await expect(label).toContainText("Archive lost text: at least this much", {
+    useInnerText: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(label).toHaveText("at least", { useInnerText: true });
+});
+
+test("names each line's share today beside its name on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/trends");
+  const list = page.getByRole("list", { name: "Skills on the chart" });
+  for (const chip of await list.getByRole("listitem").all()) {
+    await expect(chip.locator('[data-metric="trend.live.share"]')).toBeVisible();
+  }
+  await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
 test("compares what moved with today", async ({ page }) => {
