@@ -12,3 +12,13 @@ export function LineName({ lead = "below the" }: { lead?: string }) {
     </>
   );
 }
+
+/** The match rule in words, the same wherever it is said. */
+export function MatchRule() {
+  return (
+    <>
+      You match an ad when you cover{" "}
+      <span data-number-source="match rule">{formatPercent(70)}</span> of it. Must-haves weigh most.
+    </>
+  );
+}

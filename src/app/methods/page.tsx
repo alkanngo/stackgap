@@ -1,3 +1,4 @@
+import { MatchRule } from "@/components/jobs/line-words";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Evaluation } from "@/components/docs/evaluation";
@@ -68,8 +69,8 @@ export default async function MethodsPage() {
     <main data-own-line>
       <DocHeader title="Methods">
         <p>
-          What is counted, how a match is computed, where it can be wrong, and the query behind
-          every number on this site.
+          <MatchRule /> What is counted, how a match is computed, where it can be wrong, and the
+          query behind every number on this site.
           {data.sources[0]?.last && (
             <>
               {" "}

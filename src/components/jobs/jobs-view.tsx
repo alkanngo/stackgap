@@ -24,7 +24,7 @@ import {
 import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
-import { LineName } from "./line-words";
+import { LineName, MatchRule } from "./line-words";
 import { Metric } from "@/components/metric";
 import {
   copiesIn,
@@ -115,15 +115,14 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
             apply={apply}
             noSkills={none}
           />
-          {none ? (
-            <div className="pt-2" />
-          ) : (
-            <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
-              <div className="short-side max-sm:pr-0">
-                <Basis />
-              </div>
+          <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
+            <div className="short-side flex flex-wrap items-center justify-between gap-x-6 max-sm:pr-0">
+              {!none && <Basis />}
+              <p className="text-sm text-ink-2 sm:py-1">
+                <MatchRule />
+              </p>
             </div>
-          )}
+          </div>
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
       )}
