@@ -17,7 +17,7 @@ import {
   type Month,
   type Series,
 } from "./model";
-import { timeScale } from "./scale";
+import { GAP, timeScale } from "./scale";
 import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
@@ -40,16 +40,6 @@ function steps(
       return `${start}H${x(i === floors.length - 1 ? f.last : f.last + 0.5)}`;
     })
     .join("");
-}
-
-function Gridlines({ scale }: { scale: ReturnType<typeof axis> }) {
-  return scale.ticks.map((t) => (
-    <span
-      key={t}
-      className={`absolute inset-x-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
-      style={{ top: `${(1 - t / scale.max) * 100}%` }}
-    />
-  ));
 }
 
 /**
@@ -92,7 +82,7 @@ export function TrendChart({
   const notDrawn = (index: number) => lost.some((s) => index >= s.from && index <= s.to);
   /** The width between two boundaries, counted in months from the start. */
   const between = (a: number, b: number) => (panels ? `calc(${at(b)} - ${at(a)})` : "100%");
-  // A lost period at the end is itself the space before today's panel.
+  // A lost period at the end is itself the break before today's column.
   const endsLost = panels && notDrawn(to);
   /** The middle of a month, on the axis of the whole plot. */
   const middle = (index: number) => at(index - from + 0.5);
@@ -103,6 +93,41 @@ export function TrendChart({
     ...line,
     segments: segments(line.series, months, from, to),
   }));
+  /**
+   * The dotted joints across the breaks, from the last point before one to the first after it, and
+   * on to today when the period runs to the end of the history. They carry no values.
+   */
+  const joints = (line: Line) => {
+    if (!panels) return [];
+    const at_ = (index: number) => shareAt(line.series, months, index);
+    return stretches.flatMap((stretch, i) => {
+      const start = at_(stretch.to);
+      if (start === null || !notDrawn(stretch.to + 1)) return [];
+      const next = stretches[i + 1];
+      if (next) {
+        const end = at_(next.from);
+        const width = `calc(${middle(next.from)} - ${middle(stretch.to)})`;
+        return end === null ? [] : [{ from: stretch.to, width, start, end }];
+      }
+      if (to !== months.length - 1) return [];
+      const width = `calc(100% + 0.25rem - ${middle(stretch.to)})`;
+      return [{ from: stretch.to, width, start, end: line.live }];
+    });
+  };
+  /** Where a break's words stand: at the top, the foot or the middle, under the fewest joints. */
+  const place = (afterMonth: number) => {
+    const crossing = drawn.flatMap((line) => joints(line).filter((j) => j.from === afterMonth));
+    const under = ([low, high]: readonly [number, number]) =>
+      crossing.filter(
+        (j) => Math.min(y(j.start), y(j.end)) < high && Math.max(y(j.start), y(j.end)) > low,
+      ).length;
+    const places = [
+      ["items-start", [0, 52]],
+      ["items-end", [48, 100]],
+      ["items-center", [24, 76]],
+    ] as const;
+    return places.reduce((best, next) => (under(next[1]) < under(best[1]) ? next : best))[0];
+  };
   const labelY = spread(
     lines.map((l) => y(l.live) / 100),
     LABEL_GAP,
@@ -129,7 +154,7 @@ export function TrendChart({
         ? "the archive lost ad text, shares are minimums"
         : "no data";
 
-  /** The labels of the time axis: Januaries, and the first and last month of a short panel. */
+  /** The labels of the time axis: Januaries, or the name of a period shorter than a year. */
   const years = stretches.flatMap((stretch) => {
     const length = stretch.to - stretch.from + 1;
     if (panels && length < 12) return [];
@@ -144,7 +169,7 @@ export function TrendChart({
       <div
         className={styles.chart}
         data-panels={panels || undefined}
-        style={{ "--after": endsLost ? "0px" : "1.5rem" } as React.CSSProperties}
+        style={{ "--after": endsLost ? "0px" : `${GAP}px` } as React.CSSProperties}
       >
         {/* The periods the archive damaged, shaded up to the top of the chart and named there, out
           of the lines' way. A gap is shaded without a word: the list below gives its reason. */}
@@ -176,10 +201,8 @@ export function TrendChart({
           )}
         </div>
 
-        {/* Today's own column, apart from the months: same scale, so the heights compare. */}
-        {!panels && <div aria-hidden="true" className={`${styles.gutter} ${styles.column}`} />}
-
-        {/* The scale's figures, once for all panels. */}
+        {/* One frame and one scale: its gridlines run through the breaks to today. */}
+        <div aria-hidden="true" data-frame className={styles.frame} />
         <div
           aria-hidden="true"
           data-number-source="axis scale"
@@ -194,119 +217,98 @@ export function TrendChart({
               >
                 {formatPercent(Math.round(t * 100))}
               </span>
-              {!panels && (
-                <span
-                  className={`absolute right-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
-                  style={{ left: "var(--y)" }}
-                />
-              )}
+              <span
+                data-gridline
+                className={`absolute right-0 h-px ${t === 0 ? "bg-edge" : "bg-hairline"}`}
+                style={{ left: "var(--y)" }}
+              />
             </div>
           ))}
         </div>
 
-        {/* In panels, each has its own gridlines and axis, so that nothing crosses the space
-            between them, and its name above. */}
         {panels && (
-          <>
-            <div aria-hidden="true" className={styles.plot}>
-              {stretches.map((s) => (
-                <div
-                  key={s.from}
-                  data-panel={months[s.from]!.month}
-                  className="absolute inset-y-0"
-                  style={{
-                    left: at(s.from - from),
-                    width: between(s.from - from, s.to - from + 1),
-                  }}
-                >
-                  <Gridlines scale={scale} />
-                </div>
-              ))}
-            </div>
-            <div aria-hidden="true" data-panel="today" className={styles.gutter}>
-              <Gridlines scale={scale} />
-              <span className="narrow absolute inset-x-0 top-full block pt-1.5 text-center text-ink-3">
-                open ads
-              </span>
-            </div>
-            <div aria-hidden="true" className={`${styles.plot} @container`}>
-              {stretches.map((s) => {
-                const [first, last] = [months[s.from]!.month, months[s.to]!.month];
-                const title = shortPeriodName({ from: first, to: last });
-                const year = title.slice(-4);
-                return (
-                  <span
-                    key={s.from}
-                    data-panel-title
-                    className="narrow absolute bottom-full flex -translate-x-1/2 flex-col items-center pb-2.5 leading-tight font-semibold whitespace-nowrap @min-[30rem]:flex-row @min-[30rem]:gap-[0.25em]"
-                    style={{ left: at((s.from + s.to + 1) / 2 - from) }}
-                  >
-                    {/* Two lines where a narrow panel's name would reach its neighbour's. */}
-                    {title.includes("–") ? (
-                      <>
-                        <span>{title.slice(0, -5)}</span> <span>{year}</span>
-                      </>
-                    ) : (
-                      title
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          </>
+          <div aria-hidden="true" className={styles.plot}>
+            {stretches.map((s) => (
+              <div
+                key={s.from}
+                data-panel={months[s.from]!.month}
+                className="absolute inset-y-0"
+                style={{ left: at(s.from - from), width: between(s.from - from, s.to - from + 1) }}
+              />
+            ))}
+          </div>
         )}
 
         <div aria-hidden="true" className={styles.plot}>
-          {drawn.map(({ series, slot, segments: parts }) => (
-            // One layer per line, so that a new one can be revealed without touching the rest.
-            <div
-              key={series.slug}
-              className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
-              data-line={series.slug}
-            >
-              {/* One drawing per stretch of the axis: no line can reach across a break. */}
-              {stretches.map((stretch) => {
-                const length = stretch.to - stretch.from + 1;
-                const x = (index: number) => ((index - stretch.from + 0.5) / length) * 100;
-                return (
+          {drawn.map(({ segments: parts, ...line }) => {
+            const { series, slot } = line;
+            return (
+              // One layer per line, so that a new one can be revealed without touching the rest.
+              <div
+                key={series.slug}
+                className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
+                data-line={series.slug}
+              >
+                {/* One drawing per stretch of the axis: no line can reach across a break. */}
+                {stretches.map((stretch) => {
+                  const length = stretch.to - stretch.from + 1;
+                  const x = (index: number) => ((index - stretch.from + 0.5) / length) * 100;
+                  return (
+                    <svg
+                      key={stretch.from}
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      className={styles.svg}
+                      style={{
+                        left: at(stretch.from - from),
+                        width: between(stretch.from - from, stretch.to - from + 1),
+                      }}
+                    >
+                      {parts
+                        .filter((part) => minimums || part.status === "ok")
+                        .filter((part) => {
+                          const first = part.points[0]!.index;
+                          return first >= stretch.from && first <= stretch.to;
+                        })
+                        .map((part) => (
+                          <path
+                            key={part.points[0]!.index}
+                            className={part.status === "ok" ? styles.line : styles.floor}
+                            data-status={part.status}
+                            stroke={`var(--s${slot})`}
+                            d={
+                              part.status === "partial"
+                                ? steps(yearlyFloors(part.points, months), x, y)
+                                : part.points
+                                    .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                                    .join("")
+                                    // A single month has no length: a zero-length stroke is a dot.
+                                    .concat(part.points.length === 1 ? "h0.01" : "")
+                            }
+                          />
+                        ))}
+                    </svg>
+                  );
+                })}
+                {joints(line).map((joint) => (
                   <svg
-                    key={stretch.from}
+                    key={joint.from}
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
                     className={styles.svg}
-                    style={{
-                      left: at(stretch.from - from),
-                      width: between(stretch.from - from, stretch.to - from + 1),
-                    }}
+                    style={{ left: middle(joint.from), width: joint.width }}
                   >
-                    {parts
-                      .filter((part) => minimums || part.status === "ok")
-                      .filter((part) => {
-                        const first = part.points[0]!.index;
-                        return first >= stretch.from && first <= stretch.to;
-                      })
-                      .map((part) => (
-                        <path
-                          key={part.points[0]!.index}
-                          className={part.status === "ok" ? styles.line : styles.floor}
-                          data-status={part.status}
-                          stroke={`var(--s${slot})`}
-                          d={
-                            part.status === "partial"
-                              ? steps(yearlyFloors(part.points, months), x, y)
-                              : part.points
-                                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                                  .join("")
-                                  // A single month has no length: a zero-length stroke is a dot.
-                                  .concat(part.points.length === 1 ? "h0.01" : "")
-                          }
-                        />
-                      ))}
+                    <path
+                      data-joint
+                      className={styles.joint}
+                      stroke={`var(--s${slot})`}
+                      d={`M0 ${y(joint.start)}L100 ${y(joint.end)}`}
+                    />
                   </svg>
-                );
-              })}
-            </div>
-          ))}
+                ))}
+              </div>
+            );
+          })}
           {/* A month between the panels has no place on them: the readout says it. */}
           {marked && !notDrawn(cursor) && (
             <>
@@ -331,14 +333,37 @@ export function TrendChart({
           )}
         </div>
 
-        {/* Where the lines lead: each skill's share of the ads open now. */}
-        <div aria-hidden="true" data-live className={styles.gutter}>
-          <span
-            className="narrow absolute inset-x-0 block text-center font-semibold whitespace-nowrap"
-            style={{ bottom: "calc(100% + 0.625rem)" }}
-          >
-            Today
-          </span>
+        {/* Over the lines, so that no dotted joint runs through the words. */}
+        {panels && (
+          <div aria-hidden="true" className={styles.plot}>
+            {/* The breaks, all as narrow, each saying upright what is missing from it. */}
+            {lost.map((s) => (
+              <div
+                key={s.from}
+                data-break
+                className={`absolute inset-y-0 flex justify-center ${place(s.from - 1)}`}
+                style={{ left: at(s.from - from), width: between(s.from - from, s.to - from + 1) }}
+              >
+                <span
+                  data-break-label
+                  className="narrow rotate-180 my-px bg-surface px-1 leading-none whitespace-nowrap text-ink-3 [writing-mode:vertical-rl]"
+                >
+                  lost ad text, {monthName(months[s.from]!.month)}
+                  {s.to > s.from && ` to ${monthName(months[s.to]!.month)}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Where the lines lead: each skill's share of the ads open now, at its true height on the
+          left, and led to its mark and name, which keep apart. */}
+        <div
+          aria-hidden="true"
+          data-live
+          data-panel={panels ? "today" : undefined}
+          className={styles.gutter}
+        >
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.leaders}>
             {lines.map(({ series, slot, live }, i) => (
               <line
@@ -356,16 +381,21 @@ export function TrendChart({
             <Fragment key={series.slug}>
               <span
                 data-point={series.slug}
-                className="absolute left-1 flex -translate-y-1/2"
-                style={{ top: top(live) }}
+                className="absolute left-1 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ top: top(live), background: `var(--s${slot})` }}
+              />
+              <span
+                data-mark={series.slug}
+                className="absolute left-3 flex -translate-y-1/2"
+                style={{ top: `${labelY[i]! * 100}%` }}
               >
-                <Mark slot={slot} size={13} />
+                <Mark slot={slot} size={11} />
               </span>
-              {/* The name stands against its point; the figure too where there is room for both,
+              {/* The name stands against its mark; the figure too where there is room for both,
                 else it is in the skill's chip. */}
               <span
                 data-end-label={series.slug}
-                className="absolute right-0 left-6 flex -translate-y-1/2 items-baseline gap-1"
+                className="absolute right-0 left-7 flex -translate-y-1/2 items-baseline gap-1"
                 style={{ top: `${labelY[i]! * 100}%` }}
               >
                 <span className="narrow shrink-0 font-bold max-md:hidden">
@@ -392,11 +422,15 @@ export function TrendChart({
             const label = n > 30 ? month.slice(0, 4) : monthName(month);
             // By the width of the plot: every year, every second one, or every fourth.
             const room =
-              n <= 60 || k % 4 === 0 || (panels && k % 2 === 0)
+              n <= 60 || k % 4 === 0
                 ? ""
                 : k % 2
-                  ? "hidden @min-[23rem]:block"
-                  : "hidden @min-[11rem]:block";
+                  ? panels
+                    ? "hidden @min-[12rem]:block"
+                    : "hidden @min-[23rem]:block"
+                  : panels
+                    ? ""
+                    : "hidden @min-[11rem]:block";
             return (
               <span
                 key={index}
@@ -407,17 +441,39 @@ export function TrendChart({
               </span>
             );
           })}
-          {short.map((s) => (
-            <span
-              key={s.from}
-              className="absolute top-1.5 hidden justify-between text-ink-3 @min-[30rem]:flex"
-              style={{ left: at(s.from - from), width: between(s.from - from, s.to - from + 1) }}
-            >
-              <span>{monthName(months[s.from]!.month).slice(0, 3)}</span>
-              {s.to > s.from && <span>{monthName(months[s.to]!.month).slice(0, 3)}</span>}
-            </span>
-          ))}
+          {short.map((s) => {
+            const title = shortPeriodName({ from: months[s.from]!.month, to: months[s.to]!.month });
+            return (
+              <span
+                key={s.from}
+                data-panel-title
+                className="absolute top-1.5 flex -translate-x-1/2 flex-col items-center leading-tight whitespace-nowrap text-ink-3 @min-[30rem]:flex-row @min-[30rem]:gap-[0.25em]"
+                style={{ left: at((s.from + s.to + 1) / 2 - from) }}
+              >
+                {/* Two lines where a narrow period's name would reach into the breaks. */}
+                {title.includes("–") ? (
+                  <>
+                    <span>{title.slice(0, -5)}</span> <span>{title.slice(-4)}</span>
+                  </>
+                ) : (
+                  title
+                )}
+              </span>
+            );
+          })}
         </div>
+        <span
+          aria-hidden="true"
+          data-today
+          className="absolute font-semibold"
+          style={{
+            left: "calc(100% - var(--labels))",
+            bottom: 0,
+            height: "calc(var(--bottom) - 0.375rem)",
+          }}
+        >
+          Today
+        </span>
 
         <div className={styles.plot}>
           <div

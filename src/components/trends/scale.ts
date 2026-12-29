@@ -5,7 +5,7 @@
 import type { Span } from "./model";
 
 /** The space between two panels, in pixels. */
-export const GAP = 28;
+export const GAP = 24;
 /** A panel is never narrower than one of this many months, so that a short one can be read. */
 const NARROWEST = 12;
 

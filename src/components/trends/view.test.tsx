@@ -95,13 +95,18 @@ describe("incomplete months", () => {
         p.getAttribute("data-status"),
       ),
     ).toEqual(["ok"]);
-    // Panels for what is complete, and a sentence for what is not there.
+    // What is complete has its stretch, and the break says what is not there.
     expect(
       [...container.querySelectorAll("[data-panel]")].map((p) => p.getAttribute("data-panel")),
     ).toEqual(["2020-01", "today"]);
     expect(screen.getByTestId("not-shown").textContent).toBe(
-      "Not shown: Apr 2020–May 2020, when the archive lost ad text. Show minimums draws them.",
+      "Dotted: no comparable data in between. The archive lost ad text Apr 2020 to May 2020.",
     );
+    expect([...container.querySelectorAll("[data-break-label]")].map((l) => l.textContent)).toEqual(
+      ["lost ad text, Apr 2020 to May 2020"],
+    );
+    // From and To name what is drawn.
+    expect([...container.querySelectorAll("select")][1]!.value).toBe("2020-03");
     expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
       "false",
     );

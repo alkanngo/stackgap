@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
@@ -74,7 +74,6 @@ export function TrendsView({
   const selection = parseSelection(Object.fromEntries(searchParams), names, start);
   const yours = mine.size > 0 && selection.skills.join() === start.join();
   const [picked, setPicked] = useState<number | null>(null);
-  const minimumsSwitch = useRef<HTMLButtonElement>(null);
   // Lines that were there from the start; any other draws itself in when it arrives.
   const [still, setStill] = useState(() => new Set(selection.skills));
   // The list of the combobox is only filled once someone goes to it.
@@ -154,6 +153,25 @@ export function TrendsView({
   const left = shown.some((s) => s.status !== "partial")
     ? shown.filter((s) => s.status === "partial")
     : [];
+  // From and To offer and show what is drawn: without minimums, the complete months.
+  const complete = left.length > 0 && !selection.minimums;
+  const choices = complete ? months.filter((m) => m.status !== "partial") : months;
+  const inPeriod = choices.filter(
+    (m) => m.month >= months[from]!.month && m.month <= months[to]!.month,
+  );
+  const chooseEnd = (end: "From" | "To", value: string) => {
+    // The first or last month on offer stands for that end of the history.
+    const chosen =
+      end === "From" && value === choices[0]!.month
+        ? first
+        : end === "To" && value === choices[choices.length - 1]!.month
+          ? last
+          : value;
+    const a = months[from]!.month;
+    const b = months[to]!.month;
+    if (end === "From") setPeriod(chosen, chosen > b ? chosen : b);
+    else setPeriod(chosen < a ? chosen : a, chosen);
+  };
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
@@ -202,7 +220,7 @@ export function TrendsView({
               {selection.skills.map((slug) => (
                 <li
                   key={slug}
-                  className="flex min-h-11 items-center gap-2 rounded-control border border-edge bg-raised pl-3 text-sm font-semibold"
+                  className="flex min-h-11 items-center gap-1.5 rounded-control border border-edge bg-raised pl-2.5 text-sm font-semibold md:gap-2 md:pl-3"
                 >
                   <Mark slot={slots.get(slug) ?? 0} />
                   {names.get(slug)}
@@ -213,14 +231,14 @@ export function TrendsView({
                       params={{ skill: slug }}
                       value={data.live[slug] ?? 0}
                       format={percent}
-                    />{" "}
-                    today
+                    />
+                    <span className="sr-only"> today</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => remove(slug)}
                     aria-label={`Remove ${names.get(slug)}`}
-                    className="-ml-2 flex size-11 items-center justify-center rounded-control text-base font-normal text-ink-2 hover:text-ink"
+                    className="-ml-2 flex h-11 w-9 items-center justify-center md:-ml-2 md:w-11 rounded-control text-base font-normal text-ink-2 hover:text-ink"
                   >
                     <span aria-hidden="true">×</span>
                   </button>
@@ -228,7 +246,7 @@ export function TrendsView({
               ))}
             </ul>
             <div
-              className="w-full sm:w-56"
+              className="min-w-36 flex-1 sm:w-56 sm:flex-none"
               onFocus={() => setSearching(true)}
               onPointerEnter={() => setSearching(true)}
             >
@@ -274,39 +292,20 @@ export function TrendsView({
       ) : (
         <div className={styles.board}>
           <section aria-label="Chart" className={`${styles.plotted} min-w-0 md:pr-4`}>
-            {damaged && (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 pb-2">
-                <p data-testid="chart-key" className="text-sm text-ink-2">
-                  <span aria-hidden="true" className={styles.keyComplete} /> Complete months
-                  {selection.minimums && (
-                    <>
-                      {" "}
-                      <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
-                      per year
-                    </>
-                  )}
-                  {(selection.minimums || left.length === 0) && (
-                    <>
-                      {" "}
-                      <span className="whitespace-nowrap">
-                        <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive
-                        lost text
-                      </span>
-                    </>
-                  )}
-                </p>
-                <button
-                  ref={minimumsSwitch}
-                  type="button"
-                  role="switch"
-                  aria-checked={selection.minimums}
-                  onClick={() => change({ ...selection, minimums: !selection.minimums })}
-                  className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
-                >
-                  <span aria-hidden="true" className={styles.switch} />
-                  Show minimums
-                </button>
-              </div>
+            {damaged && (selection.minimums || left.length === 0) && (
+              <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
+                <span aria-hidden="true" className={styles.keyComplete} /> Complete months
+                {selection.minimums && (
+                  <>
+                    {" "}
+                    <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
+                    per year
+                  </>
+                )}{" "}
+                <span className="whitespace-nowrap">
+                  <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive lost text
+                </span>
+              </p>
             )}
             <TrendChart
               months={months}
@@ -320,27 +319,19 @@ export function TrendsView({
             />
             {!selection.minimums && left.length > 0 && (
               <p data-testid="not-shown" className="pt-1 text-sm text-ink-2">
-                Not shown:{" "}
-                {left
-                  .map((s) =>
-                    s.to > s.from
-                      ? `${monthName(months[s.from]!.month)}–${monthName(months[s.to]!.month)}`
-                      : monthName(months[s.from]!.month),
-                  )
-                  .join(" and ")}
-                , when the archive lost ad text.{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    change({ ...selection, minimums: true });
-                    // This sentence leaves: focus goes to the switch that now holds the choice.
-                    minimumsSwitch.current?.focus({ preventScroll: true });
-                  }}
-                  className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
-                >
-                  Show minimums
-                </button>{" "}
-                draws them.
+                Dotted: no comparable data in between.
+                <span className="sr-only">
+                  {" "}
+                  The archive lost ad text{" "}
+                  {left
+                    .map((s) =>
+                      s.to > s.from
+                        ? `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`
+                        : monthName(months[s.from]!.month),
+                    )
+                    .join(" and ")}
+                  .
+                </span>
               </p>
             )}
           </section>
@@ -390,16 +381,10 @@ export function TrendsView({
                     {end}
                     <select
                       className={styles.select}
-                      value={months[end === "From" ? from : to]!.month}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        const a = months[from]!.month;
-                        const b = months[to]!.month;
-                        if (end === "From") setPeriod(value, value > b ? value : b);
-                        else setPeriod(value < a ? value : a, value);
-                      }}
+                      value={inPeriod[end === "From" ? 0 : inPeriod.length - 1]?.month}
+                      onChange={(e) => chooseEnd(end, e.target.value)}
                     >
-                      {months.map((m) => (
+                      {choices.map((m) => (
                         <option key={m.month} value={m.month}>
                           {monthName(m.month)}
                         </option>
@@ -414,8 +399,21 @@ export function TrendsView({
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
                 <p className="text-sm text-ink-2">
-                  The public archive lost sentences from some ads. Those months are minimums.
+                  The public archive lost sentences from some ads. Those months can be drawn as
+                  minimums: the true share was at least that high.
                 </p>
+                {damaged && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={selection.minimums}
+                    onClick={() => change({ ...selection, minimums: !selection.minimums })}
+                    className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
+                  >
+                    <span aria-hidden="true" className={styles.switch} />
+                    Show minimums
+                  </button>
+                )}
                 <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
                   <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
                   complete months,{" "}

@@ -115,18 +115,40 @@ test("draws each incomplete period as one step line, joined to nothing, and name
   );
 });
 
-test("names the shaded periods in any font, never past a band's edge", async ({ page: opened }) => {
-  let page = opened;
-  // The fallback font is wider: the case that once covered a caption.
-  await blockWebFont(page.context());
-  for (const width of [320, 390, 768, 1024, 1440]) {
+// One test a width: each loads three pages, which a loaded machine does not do five times over in
+// one test's time.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`names the shaded periods at ${width} in any font, never past a band's edge`, async ({
+    page: opened,
+  }) => {
+    let page = opened;
+    // The fallback font is wider: the case that once covered a caption.
+    await blockWebFont(page.context());
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
       page = await freshPage(page);
       await page.goto(path);
-      await expect(
-        page.getByTestId(path.includes("min") ? "chart-key" : "not-shown"),
-      ).toContainText(/lost (ad )?text/);
+      if (path.includes("min")) {
+        await expect(page.getByTestId("chart-key")).toContainText("lost text");
+      } else {
+        await expect(page.locator("[data-break-label]").first()).toContainText("lost ad text");
+        // Upright in its break, never wider than it nor past the plot.
+        const spilt = await page.locator("[data-break-label]").evaluateAll((all) =>
+          all
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              const around = el.parentElement!.getBoundingClientRect();
+              return (
+                box.left < around.left - 0.5 ||
+                box.right > around.right + 0.5 ||
+                box.top < around.top - 0.5 ||
+                box.bottom > around.bottom + 0.5
+              );
+            })
+            .map((el) => el.textContent),
+        );
+        expect(spilt, `${path} at ${width}`).toEqual([]);
+      }
       const spilled = await page.locator("[data-band-label]").evaluateAll((all) =>
         all
           .filter((el) => el.checkVisibility())
@@ -142,7 +164,13 @@ test("names the shaded periods in any font, never past a band's edge", async ({ 
       );
       expect(spilled, `${path} at ${width}`).toEqual([]);
     }
-  }
+  });
+}
+
+test("names the bands in place where they are wide", async ({ page: opened }) => {
+  let page = opened;
+  await blockWebFont(page.context());
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Where the bands are wide, they are named in place as well.
   page = await freshPage(page);
   await page.goto("/trends?min=1");
@@ -159,7 +187,7 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("shows the complete periods as panels of their own, with space between", async ({
+test("draws one chart: one scale through, two equal breaks, lines dotted across them", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -168,50 +196,77 @@ test("shows the complete periods as panels of their own, with space between", as
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
     await page.goto("/trends");
-    const panels = page.locator("[data-panel]");
-    await expect(panels).toHaveCount(3);
+    const rects = (selector: string) =>
+      page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    await expect(page.locator("[data-frame]")).toHaveCount(1);
     await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
     await expect(page.locator("[data-band]")).toHaveCount(0);
-    await expect(page.locator("[data-panel-title]")).toHaveText(["2016 to 2019", /Aug–Dec\s?2022/]);
-    const boxes = await panels.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    for (const [i, box] of boxes.slice(1).entries()) {
-      const space = box.left - boxes[i]!.right;
-      expect(space, `at ${width}`).toBeGreaterThanOrEqual(24);
-      expect(space, `at ${width}`).toBeLessThanOrEqual(32);
+    await expect(page.locator("[data-break-label]")).toHaveText([
+      "lost ad text, Jan 2020 to Jul 2022",
+      "lost ad text, Jan 2023 to Sep 2026",
+    ]);
+    await expect(page.locator("[data-panel-title]")).toHaveText([/Aug–Dec\s?2022/]);
+    await expect(page.locator("[data-today]")).toHaveText("Today");
+    const [frame] = await rects("[data-frame]");
+    const breaks = await rects("[data-break]");
+    expect(Math.abs(breaks[0]!.width - breaks[1]!.width), `at ${width}`).toBeLessThan(1);
+    expect(breaks[0]!.width).toBeLessThanOrEqual(32);
+    for (const box of breaks) {
+      expect(box.left).toBeGreaterThan(frame!.left);
+      expect(box.right).toBeLessThan(frame!.right);
     }
-    expect(boxes[0]!.width).toBeGreaterThan(boxes[1]!.width * 2);
-    // Nothing that is drawn crosses a space: no gridline, no line of a skill.
-    const drawn = await page
-      .locator("[data-panel] span.h-px, [data-line] path")
-      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    for (const [i, box] of boxes.slice(1).entries()) {
-      for (const stroke of drawn) {
-        expect(stroke.right <= boxes[i]!.right + 0.5 || stroke.left >= box.left - 0.5).toBe(true);
+    // Each gridline runs from one side of the frame to the other, breaks included.
+    for (const line of await rects("[data-gridline]")) {
+      expect(Math.abs(line.right - frame!.right)).toBeLessThanOrEqual(1.5);
+      expect(line.left).toBeLessThan(breaks[0]!.left);
+    }
+    // No solid line reaches into a break; each line crosses each one dotted.
+    for (const stroke of await rects('[data-line] path[data-status="ok"]')) {
+      for (const box of breaks) {
+        expect(stroke.right <= box.left + 0.5 || stroke.left >= box.right - 0.5).toBe(true);
       }
     }
-    // The names stand over their own panels, inside the chart, apart from each other.
-    const titles = await page
-      .locator("[data-panel-title]")
-      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
-    expect(titles[1]!.left).toBeGreaterThan(titles[0]!.right);
-    expect(titles[0]!.left).toBeGreaterThanOrEqual(0);
-    const key = (await page.getByTestId("chart-key").locator("..").boundingBox())!;
-    for (const [i, title] of titles.entries()) {
-      expect(title.top, `at ${width}`).toBeGreaterThanOrEqual(key.y + key.height);
-      expect(title.bottom, `at ${width}`).toBeLessThanOrEqual(boxes[i]!.top);
+    const joints = page.locator("[data-joint]");
+    await expect(joints).toHaveCount(6);
+    await expect(joints.first()).not.toHaveCSS("stroke-dasharray", "none");
+    await expect(page.getByTestId("not-shown")).toContainText(
+      "Dotted: no comparable data in between.",
+    );
+  }
+  // From and To name the months drawn, not the last month of the history.
+  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2022-12");
+  await expect(page.getByRole("combobox", { name: "From", exact: true })).toHaveValue("2016-01");
+  await expect(page.locator('option[value="2021-03"]')).toHaveCount(0);
+});
+
+test("keeps today's marks and names apart when two shares are all but equal", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await blockWebFont(page.context());
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    page = await freshPage(page);
+    await page.goto("/trends?skills=kubernetes,java,python,aws,react");
+    for (const selector of ["[data-mark]", "[data-end-label]"]) {
+      const boxes = await page
+        .locator(selector)
+        .evaluateAll((all) =>
+          all.map((el) => el.getBoundingClientRect()).sort((a, b) => a.top - b.top),
+        );
+      expect(boxes).toHaveLength(5);
+      for (const [i, box] of boxes.slice(1).entries()) {
+        expect(box.top, `${selector} at ${width}`).toBeGreaterThanOrEqual(boxes[i]!.bottom - 0.5);
+      }
     }
   }
-  const note = page.getByTestId("not-shown");
-  await expect(note).toHaveText(
-    "Not shown: Jan 2020–Jul 2022 and Jan 2023–Sep 2026, when the archive lost ad text. " +
-      "Show minimums draws them.",
-  );
-  await expect(async () => {
-    await note.getByRole("button", { name: "Show minimums" }).click({ timeout: 500 });
-    await expect(page).toHaveURL(/min=1/, { timeout: 500 });
-  }).toPass();
-  await expect(page.getByRole("switch", { name: "Show minimums" })).toBeFocused();
-  await expect(note).toHaveCount(0);
+});
+
+test("shows the chart on a phone's first screen under its heading", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/trends?skills=kubernetes,java,python,aws,react");
+  await page.locator("#timeline").evaluate((el) => el.scrollIntoView());
+  await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 1 });
 });
 
 test("puts the month being read directly under the chart on a phone", async ({ page }) => {
@@ -235,6 +290,7 @@ test("shows the whole axis with step lines when minimums are on", async ({ page 
   await expect(page).toHaveURL(/\/trends\?min=1$/);
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(6);
   await expect(page.locator("[data-panel]")).toHaveCount(0);
+  await expect(page.locator("[data-joint]")).toHaveCount(0);
   await expect(page.locator("[data-band-label]").first()).toContainText("at least");
   const plot = (await slider(page).boundingBox())!;
   const drawn = (await page.locator('[data-line="java"] svg').boundingBox())!;
