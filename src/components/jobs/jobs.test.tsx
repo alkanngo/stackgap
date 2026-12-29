@@ -153,7 +153,7 @@ describe("job page", () => {
     expect(
       screen.getByText("Below the", { exact: false, selector: "[data-score] span span" }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add to my skills: Go" }));
+    fireEvent.click(screen.getByRole("button", { name: "I have this: Go" }));
     await screen.findByText("You match");
     fireEvent.click(screen.getByRole("button", { name: "Undo skill change" }));
     await screen.findByText("Below the", { exact: false, selector: "[data-score] span span" });
@@ -169,19 +169,17 @@ describe("job page", () => {
       expect(heading.parentElement!.textContent).toMatch(/Required|Preferred|Named, not marked/);
     }
     const held = screen.getByRole("region", { name: "Your skills in this ad" });
-    const python = within(held).getByRole("button", { name: "Remove Python from my skills" });
-    expect(python.textContent).toBe("Remove");
+    const python = within(held).getByRole("button", { name: "I don't have this: Python" });
+    expect(python.textContent).toBe("I don't have this");
     expect(held.querySelector("blockquote")!.textContent).not.toBe("");
 
-    const go = screen.getByRole("button", { name: "Add to my skills: Go" });
+    const go = screen.getByRole("button", { name: "I have this: Go" });
     go.focus();
     fireEvent.click(go);
-    const remove = screen.getByRole("button", { name: "Remove Go from my skills" });
+    const remove = screen.getByRole("button", { name: "I don't have this: Go" });
     expect(document.activeElement).toBe(remove);
     fireEvent.click(remove);
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Add to my skills: Go" }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "I have this: Go" }));
   });
 
   it("says in which language the evidence is quoted, and does not guess", () => {

@@ -5,7 +5,9 @@ import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
-const titles = (page: Page) => rows(page).getByRole("heading", { level: 2 });
+/** The rows that draw a bar: those with a score, but for the best order's full matches. */
+const barred = (page: Page) => rows(page).filter({ has: page.locator("[data-bar]") });
+const titles = (page: Page) => rows(page).locator("article h2");
 
 /** The company of the first row: a search that is sure to find something. */
 async function firstCompany(page: Page) {
@@ -146,8 +148,8 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   );
   await expect(page.getByRole("heading", { level: 2, name: "About this ad" })).toBeVisible();
 
-  const add = page.getByRole("button", { name: "Add to my skills: Java", exact: true });
-  const remove = page.getByRole("button", { name: "Remove Java from my skills", exact: true });
+  const add = page.getByRole("button", { name: "I have this: Java", exact: true });
+  const remove = page.getByRole("button", { name: "I don't have this: Java", exact: true });
   await add.click();
   await expect(remove).toBeFocused();
   const held = page.getByRole("region", { name: "Your skills in this ad" });
@@ -679,9 +681,14 @@ test("an ad has its rule at the bar alone, not down the page", async ({ page }) 
 test("a row gives the count beside the percentage", async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/jobs");
+    // Newest first, where every scored row has its share: the best order's full matches do not.
+    await page.goto("/jobs?sort=newest");
     await ready(page);
-    const figure = rows(page).first().locator("[data-figure]");
+    // A row with a share to show: a match of zero is told by its count alone.
+    const figure = barred(page)
+      .filter({ has: page.locator('data[data-metric="job.match"]:not([data-value="0"])') })
+      .first()
+      .locator("[data-figure]");
     const percent = (await figure.locator(":scope > :first-child").boundingBox())!;
     const count = (await figure.getByText(/^\d+ of \d+ skills$/).boundingBox())!;
     // Side by side from `md`; on a phone the bar runs between the two.
@@ -893,7 +900,11 @@ test("in the best order the percentages only fall, page after page", async ({ pa
   const full = figures.slice(0, percents.lastIndexOf(100) + 1).map((f) => f.matched);
   expect(full.length).toBeGreaterThan(1);
   expect(full).toEqual([...full].sort((a, b) => b - a));
-  await expect(page.locator("[data-group-heading]")).toHaveCount(0);
+  // Two heads at most, in this order, however many pages were read.
+  await expect(page.locator("[data-group-heading] h2")).toHaveText([
+    "You have every skill they name",
+    "70% or more",
+  ]);
 });
 
 for (const width of [390, 1440]) {
@@ -918,13 +929,13 @@ for (const width of [390, 1440]) {
 }
 
 for (const width of [390, 768, 1440]) {
-  test(`at ${width} every scored row has one thin unlabelled bar and names as text`, async ({
+  test(`at ${width} every row with a bar has one thin unlabelled one and names as text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/jobs");
+    await page.goto("/jobs?sort=newest");
     await ready(page);
-    const all = await rows(page).evaluateAll((items) =>
+    const all = await barred(page).evaluateAll((items) =>
       items.map((li) => {
         const bar = li.querySelector<HTMLElement>("[data-bar]")!;
         const percent = Number(li.querySelector("[data-figure] data")!.getAttribute("data-value"));
@@ -991,9 +1002,9 @@ test("in the best order one divider marks the 70% line, across pages; other sort
 for (const width of [768, 1024, 1440, 1920]) {
   test(`at ${width} the bars form one column, the ticks above each other`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/jobs");
+    await page.goto("/jobs?sort=newest");
     await ready(page);
-    const placed = await rows(page).evaluateAll((items) =>
+    const placed = await barred(page).evaluateAll((items) =>
       items.map((li) => {
         const box = (selector: string) => li.querySelector(selector)!.getBoundingClientRect();
         const [bar, tick] = [box("[data-bar]"), box("[data-bar] [data-rule]")];
@@ -1013,9 +1024,9 @@ for (const width of [768, 1024, 1440, 1920]) {
 
 test("on a phone the percentage and the bar share a line", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/jobs");
+  await page.goto("/jobs?sort=newest");
   await ready(page);
-  const apart = await rows(page).evaluateAll((items) =>
+  const apart = await barred(page).evaluateAll((items) =>
     items.map((li) => {
       const middle = (selector: string) => {
         const box = li.querySelector(selector)!.getBoundingClientRect();
@@ -1050,4 +1061,59 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page 
     expect((await row.boundingBox())!.height, ad.title).toBeLessThanOrEqual(104 + (note ? 20 : 0));
     await expect(row.getByRole("heading").getByRole("link")).toHaveAttribute("title", ad.title);
   }
+});
+
+test("the best order heads its full matches, which show their skills and no bar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await ready(page);
+  const count = async (locator: string) =>
+    Number(await page.locator(locator).first().getAttribute("data-value"));
+  const over = await count('main [data-metric="jobs.count"]');
+  const heading = page.locator("[data-group-heading]").first();
+  await expect(heading).toContainText("You have every skill they name");
+  const full = await count('[data-group-heading] [data-metric="jobs.count"]');
+  // The head's count is of every such ad, not of the rows read so far.
+  expect(full).toBeGreaterThan(0);
+  expect(full).toBeLessThanOrEqual(over);
+  const divider = page.locator("[data-line-divider]");
+  await expect(async () => {
+    if ((await divider.count()) === 0) {
+      await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+    }
+    await expect(divider).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
+  const all = await rows(page).evaluateAll((items) =>
+    items.map((li) => ({
+      openings: Number(li.getAttribute("data-openings")),
+      share: Number(li.querySelector("[data-figure] data")?.getAttribute("data-value")),
+      bar: !!li.querySelector("[data-bar]"),
+      text: li.querySelector("[data-figure]")?.textContent ?? "",
+      words: li.querySelector("[data-skill-line]")!.textContent!,
+    })),
+  );
+  const every = all.filter((row) => row.share === 100);
+  expect(every.reduce((sum, row) => sum + row.openings, 0)).toBe(full);
+  for (const row of every) {
+    expect(row.bar, row.words).toBe(false);
+    expect(row.text).toMatch(/(\d+) of \1 skills/);
+    expect(row.words).not.toContain("Missing");
+  }
+  const rest = all.filter((row) => row.share >= 70 && row.share < 100);
+  expect(rest.reduce((sum, row) => sum + row.openings, 0)).toBe(over - full);
+  if (rest.length) {
+    await expect(page.locator("[data-group-heading]").nth(1)).toContainText(
+      `70% or more${(over - full).toLocaleString("en-US")} ad`,
+    );
+  }
+  for (const row of rest) {
+    expect(row.bar, row.words).toBe(true);
+    expect(row.words).toContain("Missing");
+  }
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.locator("[data-group-heading]")).toHaveCount(0);
 });

@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -142,6 +143,7 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
           filter,
           overFilter: { ...filter, over: true },
           shortFilter: { ...filter, over: false },
+          fullFilter: { ...filter, minMatch: 100 },
           mySkills: mine,
         },
         { signal },
@@ -150,6 +152,7 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
         all: data.all.totalCount,
         over: data.over.totalCount,
         short: data.short.totalCount,
+        full: data.full.totalCount,
         mine,
         params,
       };
@@ -318,8 +321,44 @@ function Header({
   );
 }
 
+type CountsData = NonNullable<ReturnType<typeof useCounts>["data"]>;
+
+const GROUP = "flex flex-wrap items-baseline gap-x-3 border-b border-ink pt-1.5 pb-1 sm:pt-3";
+
+/** The head of the ads of which you have every skill: their rows need no share and no bar. */
+function FullHeading({ counts }: { counts: CountsData }) {
+  return (
+    <div data-group-heading className={GROUP}>
+      <h2 className="text-base font-bold">You have every skill they name</h2>
+      <p className="text-sm text-ink-2">
+        <Metric
+          id="jobs.count"
+          params={{ ...toFilter(counts.params), minMatch: 100, mySkills: counts.mine }}
+          value={counts.full}
+        />{" "}
+        {plural(counts.full, "ad", "ads")}
+      </p>
+    </div>
+  );
+}
+
+/** The head of the other ads that you match. */
+function RestHeading({ counts }: { counts: CountsData }) {
+  const rest = counts.over - counts.full;
+  return (
+    <div data-group-heading className={GROUP}>
+      <h2 className="text-base font-bold">
+        <span data-number-source="match rule">{formatPercent(70)}</span> or more
+      </h2>
+      <p className="text-sm text-ink-2">
+        <span data-number-source="difference">{formatCount(rest)}</span> {plural(rest, "ad", "ads")}
+      </p>
+    </div>
+  );
+}
+
 /** The 70 % line, across the list between the last ad you match and the first below it. */
-function LineDivider({ counts }: { counts: NonNullable<ReturnType<typeof useCounts>["data"]> }) {
+function LineDivider({ counts }: { counts: CountsData }) {
   const count = (over: boolean, value: number) => (
     <Metric
       id="jobs.count"
@@ -406,11 +445,20 @@ function List({
   const copies = useMemo(() => copiesIn(openings.map((ads) => ads[0]!)), [openings]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
-  // In the best order, the first ad you do not match: once, however many pages are read.
-  const cut =
-    params.sort === "match" && !isPlaceholderData
-      ? openings.findIndex((ads) => !matchOf(ads[0]!.skills, mineSet).over)
-      : -1;
+  // In the best order the list reads in groups: every skill, the rest you match, the line, the
+  // others. Each head stands once, however many pages are read.
+  const grouped = params.sort === "match" && mine.length > 0 && !isPlaceholderData;
+  const matches = grouped ? openings.map((ads) => matchOf(ads[0]!.skills, mineSet)) : [];
+  const rest = matches.findIndex((m) => m.over && m.percent !== 100);
+  const cut = matches.findIndex((m) => !m.over);
+  const shown = counts?.mine.join() === mine.join() ? counts : undefined;
+  const above = (i: number) => {
+    if (!grouped || !shown) return undefined;
+    if (i === 0 && matches[0]!.percent === 100) return <FullHeading counts={shown} />;
+    if (i === rest) return <RestHeading counts={shown} />;
+    if (i > 0 && i === cut) return <LineDivider counts={shown} />;
+    return undefined;
+  };
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = sentinel.current;
@@ -471,11 +519,8 @@ function List({
             mine={mineSet}
             saved={saved}
             copy={copies.has(ads[0]!.id)}
-            divider={
-              i > 0 && i === cut && counts?.mine.join() === mine.join() ? (
-                <LineDivider counts={counts} />
-              ) : undefined
-            }
+            above={above(i)}
+            every={grouped && matches[i]!.percent === 100}
           />
         ))}
       </ol>
