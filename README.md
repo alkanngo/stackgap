@@ -4,8 +4,8 @@ Which skills do developer job ads really ask for, and which one should you learn
 
 Stackgap reads live job ads, records which technologies each one asks for, and shows how your
 match changes if you learn one more. You match an ad when your skills cover at least 70% of what
-it asks for: the "70% line". Must-haves weigh 2, nice to haves 1, and skills the ad names without
-saying which 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
+it asks for: the "70% line". A must-have weighs 2, a nice to have 1, and a skill not marked
+either way 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
 
@@ -21,10 +21,10 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | "How far do your skills reach?": a dot per ad; the ads you match, the others 1, 2, or 3 or more skills away, and what to learn next. Opens with example skills; "Start with mine" takes yours |
-| `/jobs` | Ads with filters and saved jobs, one bar per ad; best first, a "70% line" divider parts the ads you match from the rest |
-| `/trends` | Share of Swedish IT ads per skill since January 2016, starting from your skills: one chart, the two periods of lost ad text as labelled breaks, crossed by dotted lines |
-| `/r/[id]` | A frozen report to share: one sentence on what the skills match, what to learn next, best ads by name |
+| `/` | "How far do your skills reach?": one dot per ad, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, rings for what the best next skill would add. Turned on narrow screens. Opens with example skills; "Enter my skills" takes yours |
+| `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more", then the "70% line". No scores until you add skills |
+| `/trends` | Share of Swedish IT ads per skill since January 2016: complete periods in columns with axis breaks, or all months on one linear axis with bands for the lost text |
+| `/r/[id]` | The front page's picture, frozen, to share: what the skills match, one more skill, best ads by name |
 | `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
 | `/data` | A query with its live reply, then the public API, its limits, sources and licences |
 
@@ -53,9 +53,9 @@ history, reads the live ads from their sources and checks the result. It is safe
 | Command | What it does |
 | --- | --- |
 | `npm run build`, `npm start` | Production build and server |
-| `npm run check` | Lint, type check and 973 unit tests (the tests use the database) |
+| `npm run check` | Lint, type check and 975 unit tests (the tests use the database) |
 | `npm run format:check` | Formatting |
-| `npm run e2e` | 252 Playwright tests in each of Chromium and WebKit, against the production build |
+| `npm run e2e` | 313 Playwright tests in each of Chromium and WebKit, against the production build |
 | `npm run ingest` | Read the live ads again |
 | `npm run history -- download` | Fetch the historical ads (several gigabytes); then `aggregate`, `load` |
 | `npm run codegen` | Regenerate the typed GraphQL client |
@@ -140,6 +140,12 @@ The API takes no key. Outside callers get 60 requests a minute per address, the 
 A rate limited request gets HTTP 429 with `Retry-After`. Addresses are only told apart behind a
 proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 
+What the figures and checks do not cover:
+
+- Skills named only in a company's description of itself can be counted as asked for, a known kind
+  of false positive.
+- All design reviews and all extractor labels were done by AI models, none by people.
+
 ## Known faults
 
 - Many ads get no score: they name fewer than two tracked technologies. The current count is on
@@ -156,15 +162,15 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Some bare product names are missed, such as "Oracle" or "Elastic" outside a list.
 - Must-haves and nice to haves are read from headings and phrases, and can be wrong.
 - Removing contact names is a rule of thumb.
+- Skills in a company's own description are counted: a skill named only there counts as asked
+  for.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
-- Playwright's WebKit can crash its own network process (libsoup, `page.goto: WebKit encountered
-  an internal error`) when one browser context loads page after page. In 300 runs of a three-load
-  test it left a core dump once with a new page per load, twice with the old pages left open, once
-  when the old page's requests had finished first, and not once (in 484 runs) with a new context
-  per load, which `e2e/pages.ts` now does. So rare a fault is not proven gone. Not a fault of the
-  site, and no retry hides it (`retries: 0`). Tests that go back, reload or keep what a visitor
-  stored still load twice in one context and can meet it.
+- Playwright's WebKit test browser can crash on its own (libsoup, `page.goto: WebKit encountered
+  an internal error`): about 1 in 300 page loads when several loads shared a browser context, and 0
+  of 484 with a fresh context each, which `e2e/pages.ts` now uses. That is suggestive, not proof.
+  Not a fault of the site, and no retry hides it (`retries: 0`). Tests that go back or reload can
+  still meet it.
 
 ## How it was built
 
