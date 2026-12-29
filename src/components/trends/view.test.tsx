@@ -100,10 +100,10 @@ describe("incomplete months", () => {
       [...container.querySelectorAll("[data-panel]")].map((p) => p.getAttribute("data-panel")),
     ).toEqual(["2020-01", "today"]);
     expect(screen.getByTestId("not-shown").textContent).toBe(
-      "Dotted: no comparable data in between. The archive lost ad text Apr 2020 to May 2020.",
+      "Shaded: lost ad text, Apr 2020 to May 2020.",
     );
     expect([...container.querySelectorAll("[data-break-label]")].map((l) => l.textContent)).toEqual(
-      ["lost ad text, Apr 2020 to May 2020"],
+      ["lost ad textApr 2020–May 2020"],
     );
     // From and To name what is drawn.
     expect([...container.querySelectorAll("select")][1]!.value).toBe("2020-03");
@@ -155,7 +155,9 @@ describe("the head of the page and the month shown", () => {
       "The largest multiple among skills in at least 1% of ads then",
     );
     const row = document.querySelector("#movers [data-lead]")!;
-    expect([...row.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
+    expect(row.textContent).toBe("Fastest growing: Go, 1.2-fold its Jan 2020 to Jan 2020 share");
+    const own = document.querySelector('#movers [data-mover="go"]')!;
+    expect([...own.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
       "10.0%",
       "11.0%",
       "12.0%",

@@ -166,7 +166,7 @@ describe("the finding the page opens with", () => {
     const m = (slug: string, change: number) => ({ slug, change });
     const movers = [m("python", 0.12), m("kubernetes", 0.09), m("java", -0.06), m("css", -0.07)];
     const { rose, fell } = pickMovers(movers, "kubernetes");
-    expect(rose.map((r) => r.slug)).toEqual(["kubernetes", "python"]);
+    expect(rose.map((r) => r.slug)).toEqual(["python", "kubernetes"]);
     expect(fell.map((r) => r.slug)).toEqual(["css", "java"]);
   });
 

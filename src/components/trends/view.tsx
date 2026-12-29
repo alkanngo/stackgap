@@ -317,23 +317,6 @@ export function TrendsView({
               picked={cursor === picked}
               minimums={selection.minimums}
             />
-            {!selection.minimums && left.length > 0 && (
-              <p data-testid="not-shown" className="pt-1 text-sm text-ink-2">
-                Dotted: no comparable data in between.
-                <span className="sr-only">
-                  {" "}
-                  The archive lost ad text{" "}
-                  {left
-                    .map((s) =>
-                      s.to > s.from
-                        ? `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`
-                        : monthName(months[s.from]!.month),
-                    )
-                    .join(" and ")}
-                  .
-                </span>
-              </p>
-            )}
           </section>
           <div className={`${styles.side} md:pl-5`}>
             <div className={`${styles.reading} mt-4 md:mt-0`}>

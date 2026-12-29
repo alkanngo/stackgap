@@ -14,8 +14,8 @@ export function defaultSkills(lead: string | null): string[] {
 export const SHOWN = 6;
 
 /**
- * What the comparison lists: the skills that gained and lost the most points, with the
- * headline's skill first among those that rose.
+ * What the comparison lists: the skills that gained and lost the most points, each list strictly
+ * in that order. The headline's skill is always among those that rose, in its own place.
  */
 export function pickMovers<T extends { slug: string; change: number }>(
   movers: readonly T[],
@@ -23,9 +23,12 @@ export function pickMovers<T extends { slug: string; change: number }>(
 ): { rose: T[]; fell: T[] } {
   const byChange = [...movers].sort((a, b) => b.change - a.change || a.slug.localeCompare(b.slug));
   const up = byChange.filter((m) => m.change > 0);
-  const first = up.filter((m) => m.slug === lead);
+  const rose = up.slice(0, SHOWN);
+  // Were it not among the most points, it takes the last place, which keeps the order.
+  const headline = up.slice(SHOWN).find((m) => m.slug === lead);
+  if (headline) rose[rose.length - 1] = headline;
   return {
-    rose: [...first, ...up.filter((m) => m.slug !== lead)].slice(0, SHOWN),
+    rose,
     fell: byChange
       .filter((m) => m.change < 0)
       .reverse()
