@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { APIResponse, Locator, Page } from "@playwright/test";
+import type { Requirement } from "../src/contract";
+import { headingsFor, scoreAd } from "../src/lib/match";
 import { expect, test } from "./fixtures";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
@@ -148,7 +150,8 @@ test("an ad shows its skills, evidence, source and original", async ({ page }) =
   const remove = page.getByRole("button", { name: "Remove Java from my skills", exact: true });
   await add.click();
   await expect(remove).toBeFocused();
-  await expect(remove.locator("..")).toContainText("You have it");
+  const held = page.getByRole("region", { name: "Your skills in this ad" });
+  await expect(held.getByRole("heading", { level: 3, name: "Java", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo skill change" }).click();
   await expect(add).toBeVisible();
 });
@@ -372,7 +375,7 @@ test("on a phone every skill of a long ad is named in full, clear of the line", 
   await expect(bar.getByText("70%")).toBeVisible();
 });
 
-test("every row has one format, and only one that misses something has a bar", async ({ page }) => {
+test("every row has one format and a bar, full when nothing is missing", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
   await ready(page);
@@ -381,7 +384,8 @@ test("every row has one format, and only one that misses something has a bar", a
     .first();
   await expect(full.locator("[data-figure] > :first-child")).toHaveText("100%");
   await expect(full.locator("[data-figure]")).toContainText(/(\d+) of \1 skills/);
-  await expect(full.locator("[data-bar]")).toHaveCount(0);
+  await expect(full.locator("[data-bar]")).toHaveCount(1);
+  await expect(full.locator('[data-bar] [data-block="missing"]')).toHaveCount(0);
   const at = async (row: Locator) =>
     (await row.locator("[data-figure] > :first-child").boundingBox())!.x;
   const x = await at(full);
@@ -770,4 +774,68 @@ test("the saved view's rule ends with its last row", async ({ page }) => {
     }));
     expect(drawn).toEqual({ page: "none", list: "1.5px" });
   }
+});
+
+test("the best order is visible: a heading for each count of my skills, once", async ({
+  page,
+  request,
+}) => {
+  const mine = ["agile", "ci-cd", "java", "linux", "python", "test-automation"];
+  // The same list from the database, far enough to pass the end of the ads over the line.
+  const nodes: { id: string; skills: { slug: string; requirement: Requirement }[] }[] = [];
+  let after: string | null = null;
+  do {
+    const response: APIResponse = await request.post("/api/graphql", {
+      data: {
+        query:
+          "query($m:[String!],$a:String){jobs(sort:MATCH,mySkills:$m,first:50,after:$a){pageInfo{endCursor hasNextPage} edges{node{id skills{slug requirement}}}}}",
+        variables: { m: mine, a: after },
+      },
+    });
+    const { jobs } = (await response.json()).data;
+    nodes.push(...jobs.edges.map((e: { node: (typeof nodes)[number] }) => e.node));
+    after = jobs.pageInfo.hasNextPage ? jobs.pageInfo.endCursor : null;
+  } while (after && nodes.length < 100);
+  const expected = headingsFor(
+    nodes.map((job) => ({
+      // GraphQL names a requirement in capitals.
+      ...scoreAd(
+        job.skills.map((s) => ({ ...s, requirement: s.requirement.toLowerCase() as Requirement })),
+        new Set(mine),
+      ),
+      matched: job.skills.filter((s) => mine.includes(s.slug)).length,
+    })),
+  );
+
+  await page.goto(`/jobs?skills=${mine.join(",")}`);
+  await ready(page);
+  const list = page.getByTestId("job-list");
+  // Past the first page of 25 and the second.
+  for (let shown = 25; shown < nodes.length; shown += 25) {
+    // The list may load by itself on the way to the button.
+    await expect(async () => {
+      if ((await rows(page).count()) <= shown) {
+        await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+      }
+      expect(await rows(page).count()).toBeGreaterThan(shown);
+    }).toPass();
+  }
+  const shown = await rows(page).evaluateAll((all) =>
+    all.map((li) => ({
+      id: li.getAttribute("data-job")!,
+      headings: [...li.querySelectorAll("[data-group-heading]")].map((h) => h.textContent),
+    })),
+  );
+  const count = Math.min(shown.length, nodes.length);
+  expect(count).toBeGreaterThanOrEqual(75);
+  expect(shown.slice(0, count)).toEqual(
+    nodes.slice(0, count).map((job, i) => ({ id: job.id, headings: expected[i] })),
+  );
+  const all = shown.flatMap((row) => row.headings);
+  expect(all.filter((h) => h === "Short of the line").length).toBeLessThanOrEqual(1);
+
+  await page.goto(`/jobs?sort=newest&skills=${mine.join(",")}`);
+  await ready(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(list.locator("[data-group-heading]")).toHaveCount(0);
 });

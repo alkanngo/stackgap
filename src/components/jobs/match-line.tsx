@@ -63,7 +63,7 @@ export function MatchFigure({
 
 /**
  * The ad's bar taken apart, across the whole content width, so that its 70 % is the page's rule.
- * It shows what is missing: a full match has none.
+ * Every row with a score has one, a full match too.
  */
 export function MatchBar({
   mine,
@@ -73,7 +73,7 @@ export function MatchBar({
   skills: readonly JobRowSkill[];
 }) {
   const { percent, over, have, total } = matchOf(skills, mine);
-  if (percent === null || percent === 100) return null;
+  if (percent === null) return null;
   return (
     <div data-match className="py-1">
       <SkillBar skills={skills} mine={mine} have={have} total={total} over={over} compact />

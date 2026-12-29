@@ -27,6 +27,7 @@ import {
 } from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
+import { useLayoutEffect, useRef } from "react";
 import { BarLabels, inBarOrder, SkillBar } from "./skill-bar";
 import { SkillLegend } from "./skill-legend";
 
@@ -59,6 +60,25 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
     !mine.has(slug) &&
     isOver(match.have + WEIGHT[requirement], match.total);
   const single = job.skills.filter((s) => crosses(s.slug, s.requirement));
+
+  // A skill moves to the other list when it changes, so its button is a new one: focus follows.
+  const acted = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!acted.current) return;
+    document.querySelector<HTMLElement>(`[data-skill="${CSS.escape(acted.current)}"]`)?.focus();
+    acted.current = null;
+  }, [stack]);
+  const change = (action: "add" | "remove", slug: string) => {
+    acted.current = slug;
+    dispatch(simulatorActions[action](slug));
+  };
+  const held = job.skills.filter((s) => mine.has(s.slug));
+
+  const quote = (s: (typeof job.skills)[number], className: string) => (
+    <blockquote lang={job.language ?? undefined} className={`text-sm break-words ${className}`}>
+      {s.snippet}
+    </blockquote>
+  );
 
   // The number stands on the side of the line that the ad is on: under the title when short,
   // past the line when over.
@@ -207,7 +227,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         )}
 
         {ORDER.map((requirement) => {
-          const group = job.skills.filter((s) => s.requirement === requirement);
+          const group = job.skills.filter(
+            (s) => s.requirement === requirement && !mine.has(s.slug),
+          );
           if (group.length === 0) return null;
           return (
             <section
@@ -221,54 +243,66 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                 </h2>
               </div>
               <ul>
-                {group.map((s) => {
-                  const have = mine.has(s.slug);
-                  return (
-                    <li key={s.slug} className="split border-b border-hairline max-sm:block">
-                      <div className="short-side py-3 max-sm:pr-0 max-sm:pb-2">
-                        <h3 className="font-semibold">{s.name}</h3>
-                        <blockquote
-                          lang={job.language ?? undefined}
-                          className="mt-1 text-sm break-words text-ink-2"
-                        >
-                          {s.snippet}
-                        </blockquote>
-                        <p data-match className="mt-1 text-sm font-semibold empty:hidden">
-                          {crosses(s.slug, s.requirement) &&
-                            "Adding it takes this ad over the line."}
-                        </p>
-                      </div>
-                      <div
-                        data-match
-                        className="over-side flex flex-wrap content-start items-center gap-x-3 py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
+                {group.map((s) => (
+                  <li key={s.slug} className="split border-b border-hairline max-sm:block">
+                    <div className="short-side py-3 max-sm:pr-0 max-sm:pb-2">
+                      <h3 className="font-semibold">{s.name}</h3>
+                      {quote(s, "mt-1 text-ink-2")}
+                      <p data-match className="mt-1 text-sm font-semibold empty:hidden">
+                        {crosses(s.slug, s.requirement) && "Adding it takes this ad over the line."}
+                      </p>
+                    </div>
+                    <div
+                      data-match
+                      className="over-side flex flex-wrap content-start items-center py-2 max-sm:pt-0 max-sm:pb-3 max-sm:pl-0"
+                    >
+                      <Button
+                        variant="outline"
+                        data-skill={s.slug}
+                        className="needs-js whitespace-nowrap"
+                        aria-label={`Add to my skills: ${s.name}`}
+                        onClick={() => change("add", s.slug)}
                       >
-                        {have && (
-                          <span className="flex min-h-11 items-center gap-1.5 text-sm font-semibold">
-                            <span aria-hidden="true">✓</span>You have it
-                          </span>
-                        )}
-                        {/* One button in both states, so that focus stays on it. */}
-                        <Button
-                          variant={have ? "quiet" : "outline"}
-                          className={`needs-js whitespace-nowrap ${have ? "px-2! underline underline-offset-4" : ""}`}
-                          aria-label={
-                            have ? `Remove ${s.name} from my skills` : `Add to my skills: ${s.name}`
-                          }
-                          onClick={() =>
-                            dispatch(simulatorActions[have ? "remove" : "add"](s.slug))
-                          }
-                        >
-                          {!have && <span aria-hidden="true">+</span>}
-                          {have ? "Remove" : "Add to my skills"}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
+                        <span aria-hidden="true">+</span>
+                        Add to my skills
+                      </Button>
+                    </div>
+                  </li>
+                ))}
               </ul>
             </section>
           );
         })}
+        {held.length > 0 && (
+          <section data-match aria-labelledby="held-skills" className="pt-4 max-sm:bg-surface">
+            <div className="split border-b border-ink">
+              <h2 id="held-skills" className="wide short-side py-2 text-base font-bold">
+                Your skills in this ad
+              </h2>
+            </div>
+            <ul>
+              {held.map((s) => (
+                <li key={s.slug} className="split border-b border-hairline">
+                  <div className="short-side py-2 max-sm:pr-0">
+                    <h3 className="text-sm font-semibold">{s.name}</h3>
+                    {quote(s, "text-ink-3")}
+                  </div>
+                  <div className="over-side flex content-start items-start py-1">
+                    <Button
+                      variant="quiet"
+                      data-skill={s.slug}
+                      className="needs-js px-2! underline underline-offset-4"
+                      aria-label={`Remove ${s.name} from my skills`}
+                      onClick={() => change("remove", s.slug)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {canUndo && (
           <div className="split needs-js max-sm:bg-surface">
             <div className="short-side py-3">

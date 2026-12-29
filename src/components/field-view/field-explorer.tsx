@@ -40,6 +40,7 @@ import {
   useAppSelector,
   useUndoRedoShortcuts,
 } from "@/simulator";
+import { groupName } from "@/lib/match";
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet } from "./ad-sheet";
 import { FieldTable } from "./field-table";
@@ -764,8 +765,18 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 key={ad.id}
                 data-key={ad.id}
                 data-slot={slot}
-                className="best-row border-b border-hairline"
+                // room above every row for a group's heading, so that a new order shifts nothing
+                className="best-row relative border-b border-hairline pt-4"
               >
+                {ad.skills && ad.skills.matched !== best[slot - 1]?.skills?.matched && (
+                  <p
+                    data-group-heading
+                    data-number-source="your skills"
+                    className="absolute top-1 left-0 text-xs leading-none font-bold text-ink-2"
+                  >
+                    {groupName(ad.skills.matched)}
+                  </p>
+                )}
                 <AdLink ad={ad} fresh={ad.fresh} even />
               </li>
             ))}
@@ -824,6 +835,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           ad={listLine}
           adding={list.startsWith("skill:") ? nameOf(list.slice(6)) : undefined}
           panel={panel}
+          grouped={list === "over"}
           onClose={closeList}
         />
       )}
