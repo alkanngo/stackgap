@@ -3,7 +3,7 @@
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { type Requirement } from "@/contract";
-import { FEW_WORDS, isOver, namesFew } from "@/lib/match";
+import { isOver } from "@/lib/match";
 import {
   selectCanUndo,
   selectSkills,
@@ -112,7 +112,6 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         </span>
         <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
           {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
-          {namesFew(job.skills.length) && ` · ${FEW_WORDS}`}
         </span>
       </span>
     </p>

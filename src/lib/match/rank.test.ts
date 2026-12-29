@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareBest, namesFew, type Standing } from "./rank";
+import { compareBest, type Standing } from "./rank";
 
 const ad = (matched: number, have: number, total: number, scored = true): Standing => ({
   matched,
@@ -23,9 +23,5 @@ describe("the order of the best ads", () => {
 
   it("leaves equal ads to their age", () => {
     expect(compareBest(ad(2, 6, 8), ad(2, 9, 12))).toBe(0);
-  });
-
-  it("calls two skills few, and no other number", () => {
-    expect([1, 2, 3].map(namesFew)).toEqual([false, true, false]);
   });
 });

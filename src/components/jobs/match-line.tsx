@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
-import { FEW_WORDS, namesFew } from "@/lib/match";
 import { matchOf, type JobRowSkill } from "./model";
 import { LineName } from "./line-words";
 
@@ -34,13 +33,21 @@ export function MatchFigure({
   const held = skills.filter((s) => mine.has(s.slug)).length;
   return (
     <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
+      {/* Nothing matched is said by the count, quietly; the figure is only read out. */}
+      {percent === 0 && (
+        <span aria-hidden="true" className="order-1 min-w-[4ch] text-lg sm:text-xl md:hidden" />
+      )}
       <Metric
         id="job.match"
         params={{ id, skills: [...mine].sort() }}
         value={percent}
         format={formatPercent}
         // One width for every percentage, so that what follows starts at one place.
-        className="narrow order-1 min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
+        className={
+          percent === 0
+            ? "sr-only"
+            : "narrow order-1 min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
+        }
       />
       <span className="sr-only">
         {" match, "}
@@ -49,20 +56,13 @@ export function MatchFigure({
       </span>
       <span
         // On a phone one width, so that every bar ends at one place.
-        className="order-3 text-sm font-semibold whitespace-nowrap text-ink-2 max-md:w-[6.75rem] max-md:text-right md:order-2"
+        className={`order-3 text-sm whitespace-nowrap max-md:w-[6.75rem] max-md:text-right md:order-2 ${
+          percent === 0 ? "text-ink-3" : "font-semibold text-ink-2"
+        }`}
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
       </span>
-      {namesFew(skills.length) && (
-        <span
-          className="order-4 text-xs text-ink-3 max-md:basis-full max-md:text-right md:order-3"
-          data-number-source="this ad's skills"
-        >
-          <span className="sr-only">, </span>
-          {FEW_WORDS}
-        </span>
-      )}
       <div className="order-2 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
     </div>
   );

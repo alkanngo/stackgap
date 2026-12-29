@@ -12,13 +12,28 @@ import type { Skill } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
 import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
 import { JobsQuery } from "@/graphql/operations";
-import { selectHydrated, selectSkills, useAppSelector, useUndoRedoShortcuts } from "@/simulator";
+import {
+  selectHydrated,
+  selectSkills,
+  simulatorActions,
+  useAppDispatch,
+  useAppSelector,
+  useUndoRedoShortcuts,
+} from "@/simulator";
 import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { LineName } from "./line-words";
 import { Metric } from "@/components/metric";
-import { copiesIn, fromGraphQL, matchOf, type Counts, type JobRow, type JobsPage } from "./model";
+import {
+  copiesIn,
+  fromGraphQL,
+  matchOf,
+  openingsOf,
+  type Counts,
+  type JobRow,
+  type JobsPage,
+} from "./model";
 import { useRestorePlace } from "./place";
 import {
   dependsOnSkills,
@@ -64,9 +79,15 @@ function apply(next: JobsParams) {
 export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
   useUndoRedoShortcuts();
   const search = useSearchParams();
-  const params = useMemo(() => parseParams(new URLSearchParams(search)), [search]);
+  const address = useMemo(() => parseParams(new URLSearchParams(search)), [search]);
   const stack = useAppSelector(selectSkills);
   const hydrated = useAppSelector(selectHydrated);
+  // Without skills nothing is matched: newest first, and nothing that asks for a match.
+  const none = hydrated && stack.length === 0;
+  const params = useMemo<JobsParams>(
+    () => (none ? { ...address, sort: "newest", min: null, over: false } : address),
+    [address, none],
+  );
   const mine = useMemo(() => sorted(stack), [stack]);
   const mineSet = useMemo(() => new Set(mine), [mine]);
   const savedRows = useSavedJobs(saved).data;
@@ -86,12 +107,22 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
         <SavedList initial={saved} mine={mineSet} />
       ) : (
         <>
-          <FilterForm params={params} skills={skills} countries={countries} apply={apply} />
-          <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
-            <div className="short-side max-sm:pr-0">
-              <Basis />
+          <FilterForm
+            params={params}
+            skills={skills}
+            countries={countries}
+            apply={apply}
+            noSkills={none}
+          />
+          {none ? (
+            <div className="pt-2" />
+          ) : (
+            <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
+              <div className="short-side max-sm:pr-0">
+                <Basis />
+              </div>
             </div>
-          </div>
+          )}
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
       )}
@@ -143,6 +174,8 @@ function Header({
   hydrated: boolean;
 }) {
   const counts = useCounts(params, initial, mine);
+  const dispatch = useAppDispatch();
+  const none = hydrated && mine.length === 0;
   // Numbers for another stack are not shown, not even dimmed.
   const data = counts.data?.mine.join() === mine.join() ? counts.data : undefined;
   const countParams = (over?: boolean) => {
@@ -192,7 +225,18 @@ function Header({
           </ul>
         </nav>
       </div>
-      {params.view === "all" && (
+      {none && (
+        <div data-match className="flex flex-wrap items-center gap-x-4">
+          <Link
+            href="/"
+            className="flex min-h-11 items-center font-bold underline underline-offset-4"
+          >
+            Add your skills to see your match
+          </Link>
+          <Button onClick={() => dispatch(simulatorActions.reset())}>Use the example</Button>
+        </div>
+      )}
+      {!none && params.view === "all" && (
         <div data-match className="flex flex-wrap items-baseline gap-x-4">
           <p className={`${figure} text-over`}>
             {data ? (
@@ -230,7 +274,7 @@ function Header({
           </p>
         </div>
       )}
-      {params.view === "saved" && savedCount > 0 && (
+      {!none && params.view === "saved" && savedCount > 0 && (
         <div data-match className="flex flex-wrap items-baseline gap-x-4">
           <p className={`${figure} text-over`}>
             <span className={label}>You match</span>
@@ -260,8 +304,13 @@ function Header({
         {hydrated && data && params.view === "all" && (
           <>
             <Metric id="jobs.count" params={countParams()} value={data.all} />{" "}
-            {plural(data.all, "ad passes", "ads pass")} the filters. You match{" "}
-            <Metric id="jobs.count" params={countParams(true)} value={data.over} />.
+            {plural(data.all, "ad passes", "ads pass")} the filters.
+            {!none && (
+              <>
+                {" "}
+                You match <Metric id="jobs.count" params={countParams(true)} value={data.over} />.
+              </>
+            )}
           </>
         )}
       </p>
@@ -353,13 +402,14 @@ function List({
     }
     return [...byId.values()];
   }, [query.data]);
-  const copies = useMemo(() => copiesIn(jobs), [jobs]);
+  const openings = useMemo(() => openingsOf(jobs), [jobs]);
+  const copies = useMemo(() => copiesIn(openings.map((ads) => ads[0]!)), [openings]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
   // In the best order, the first ad you do not match: once, however many pages are read.
   const cut =
     params.sort === "match" && !isPlaceholderData
-      ? jobs.findIndex((job) => !matchOf(job.skills, mineSet).over)
+      ? openings.findIndex((ads) => !matchOf(ads[0]!.skills, mineSet).over)
       : -1;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -413,13 +463,14 @@ function List({
         className={`border-t border-ink ${isPlaceholderData ? "border-dashed" : ""}`}
         data-testid="job-list"
       >
-        {jobs.map((job, i) => (
+        {openings.map((ads, i) => (
           <JobRowItem
-            key={job.id}
-            job={job}
+            key={ads[0]!.id}
+            job={ads[0]!}
+            openings={ads}
             mine={mineSet}
             saved={saved}
-            copy={copies.has(job.id)}
+            copy={copies.has(ads[0]!.id)}
             divider={
               i > 0 && i === cut && counts?.mine.join() === mine.join() ? (
                 <LineDivider counts={counts} />
