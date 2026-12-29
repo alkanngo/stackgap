@@ -32,13 +32,8 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect(page.getByRole("status").filter({ hasText: /from / })).toBeAttached();
   // the rest of the stack is still the example's
   await expect(note(page)).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
-  // the focus stays in the slot of the step, on the way back from it
-  await expect(
-    page
-      .locator(".field-row .field-pill")
-      .first()
-      .getByRole("button", { name: /^Undo adding/ }),
-  ).toBeFocused();
+  // the focus goes to the way back from it, which is the tools'
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeFocused();
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(over(page)).toHaveAttribute("data-value", String(before));

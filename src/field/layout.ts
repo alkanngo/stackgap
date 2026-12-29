@@ -26,12 +26,17 @@ export const MASS_SHAPE = { aspect: 2.2, gap: 4, min: 9 } as const;
  * the rows end at both edges.
  */
 export const ROW_PITCH = 7.4;
-/** The groups of a phone's blocks, from the line downwards. */
-export const BLOCKS = ["one", "two", "more"] as const;
+/** The groups of a phone's blocks, from the line downwards; those without a score come last. */
+export const BLOCKS = ["one", "two", "more", "unscored"] as const;
+/**
+ * The share of a phone's row, from its right end, where the ads about to cross stand: the words
+ * over the block are on the left, and the stream passes beside them.
+ */
+export const GATE_SHARE = 0.55;
 
 /**
  * The mass in grid units, for groups of `counts` ads, far to near: as few rows as hold `total`,
- * which is every ad with a score, so that the pitch is one in every state. `used` is each group's
+ * which is every ad, so that the pitch is one in every state. `used` is each group's
  * columns of dots and `spans` the columns it takes: the same gap, `between`, lies before each but
  * the first, and a group of a few ads takes more only where its head needs the room.
  */
@@ -42,9 +47,9 @@ export function massGrid(
 ) {
   let rows = 1;
   let cols = Math.floor(aspect);
-  // room for each group's part column, the two gaps, and the head of the nearest group, which
-  // may hold only a few ads
-  while (cols < Math.ceil(total / rows) + 3 + gap + min) {
+  // room for each group's part column, the gaps, and the head of the nearest group, which may
+  // hold only a few ads
+  while (cols < Math.ceil(total / rows) + counts.length + (gap * (counts.length - 1)) / 2 + min) {
     rows++;
     cols = Math.floor(rows * aspect);
   }
@@ -128,6 +133,11 @@ export type FieldLayout = Frame & {
   slot: Int32Array;
   /** The grid step of the farthest group, in CSS pixels. */
   step: number;
+  /**
+   * Where the group nearest the line begins: its end at the line, or on a phone its top left
+   * corner; `n` rows to a column, or columns to a row.
+   */
+  near: { x: number; y: number; n: number } | null;
   /** Between these, right of the line, there are no words: where a flight may cross. */
   clear: number;
   floor?: number;
@@ -140,9 +150,6 @@ export type FieldLayout = Frame & {
   /** The model this was laid out for. */
   of: FieldModel;
 };
-
-/** The share of its way a dot has gone when it comes to a line that lies across. */
-const AT_LINE = 0.75;
 
 /** Under the words by this much: a dot's radius and a little air. */
 const CLEARANCE = 12;
@@ -171,21 +178,41 @@ export function flightPoint(
       ? (from.x - lineX) * (to.x - lineX) >= 0
       : (from.y - lineY) * (to.y - lineY) >= 0;
   if (straight) return along(from, to, share);
-  // where the line lies across, a dot is at it late in its flight, so that the count runs on for
-  // as long as the dots do
-  if (lineY !== undefined) {
-    const crossing = (lineY - from.y) / (to.y - from.y);
-    const via = { x: from.x + (to.x - from.x) * crossing, y: lineY };
-    return share < AT_LINE
-      ? along(from, via, share / AT_LINE)
-      : along(via, to, (share - AT_LINE) / (1 - AT_LINE));
-  }
-  const mass = from.x < lineX ? from : to;
-  const via = { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) };
+  // where the line lies across, straight up to it beside the words under it, or down from it
+  const mass = (lineY === undefined ? from.x < lineX : from.y > lineY) ? from : to;
+  const via =
+    lineY === undefined
+      ? { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) }
+      : { x: mass.x, y: lineY };
   const first = Math.hypot(via.x - from.x, via.y - from.y);
   const second = Math.hypot(to.x - via.x, to.y - via.y);
   const gone = share * (first + second);
   return gone < first ? along(from, via, gone / first) : along(via, to, (gone - first) / second);
+}
+
+/**
+ * Where `count` ads stand before they cross the line, or once they have come back: in the columns
+ * of the nearest group that are against the line, or on a phone at the right of its top rows. `dx`
+ * and `dy` are how far what stood there gives way.
+ */
+export function gate(layout: FieldLayout, count: number) {
+  const { near, step, mode } = layout;
+  const places: { x: number; y: number }[] = [];
+  if (!near || count === 0) return { places, dx: 0, dy: 0 };
+  const across = mode === "phone" ? Math.max(1, Math.floor(near.n * GATE_SHARE)) : near.n;
+  for (let k = 0; k < count; k++) {
+    if (mode === "phone") {
+      places.push({
+        x: near.x + (near.n - (k % across) - 0.5) * step,
+        y: near.y + (Math.floor(k / across) + 0.5) * step,
+      });
+    } else {
+      const [x, row] = columnCell(near.x, { rows: near.n, pitch: step }, k);
+      places.push({ x, y: near.y + row });
+    }
+  }
+  const gap = Math.ceil(count / across) * step;
+  return { places, dx: mode === "phone" ? 0 : -gap, dy: mode === "phone" ? gap : 0 };
 }
 
 /**
@@ -261,8 +288,8 @@ function stepOf(model: FieldModel, mode: Mode, boxes: readonly Box[]) {
   const mass = boxes.find((box) => box.key === "mass");
   if (!mass) return 0;
   const grid = massGrid(
-    [rest.more.length, rest.two.length, rest.one.length],
-    model.n - rest.unscored.length,
+    [rest.unscored.length, rest.more.length, rest.two.length, rest.one.length],
+    model.n,
     MASS_SHAPE,
   );
   return Math.min(mass.width / grid.cols, mass.height / grid.rows);
@@ -274,14 +301,20 @@ function stepOf(model: FieldModel, mode: Mode, boxes: readonly Box[]) {
  * setting them changes nothing this is worked out from.
  */
 export function blockHeights(model: FieldModel, frame: Frame, boxes: readonly Box[]) {
-  const heights: Partial<Record<BoxKey, number>> = {};
+  const heights: Partial<Record<BoxKey | "slack", number>> = {};
   const step = stepOf(model, frame.mode, boxes);
   if (step <= 0) return heights;
   const rest = restGroups(model);
   for (const box of boxes) {
     if (frame.mode === "phone" && (BLOCKS as readonly string[]).includes(box.key)) {
       const key = box.key as (typeof BLOCKS)[number];
-      heights[key] = Math.ceil(rest[key].length / Math.floor(box.width / ROW_PITCH)) * step;
+      const cols = Math.floor(box.width / ROW_PITCH);
+      const rows = Math.ceil(rest[key].length / cols);
+      heights[key] = rows * step;
+      // no split of the ads over the blocks needs more rows than all of them in a row each, and
+      // one part row for every block but one: the rows this split spares are kept under the last
+      heights.slack ??= (Math.ceil(model.n / cols) + BLOCKS.length - 1) * step;
+      heights.slack -= rows * step;
     } else if (box.key === "over") {
       const count = model.over.length + (frame.reserve ?? 0);
       const mass = boxes.find((other) => other.key === "mass");
@@ -322,8 +355,10 @@ export function layoutField(
   const groups: Group[] = [];
   const dotOf = (step: number) => Math.max(2, Math.round(step * DOT * dpr));
 
-  const short = [rest.more, rest.two, rest.one];
+  /** The groups short of the line, far to near. */
+  const short = [rest.unscored, rest.more, rest.two, rest.one];
   const step = stepOf(model, mode, boxes);
+  let near: FieldLayout["near"] = null;
   const known = before && before.x.length === model.n ? before : null;
 
   const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) =>
@@ -346,7 +381,7 @@ export function layoutField(
   if (mode === "phone") {
     for (const box of boxes) {
       const at = (BLOCKS as readonly string[]).indexOf(box.key);
-      const ads = at < 0 ? [] : short[2 - at]!;
+      const ads = at < 0 ? [] : short[3 - at]!;
       if (!ads.length || step <= 0) continue;
       const cols = Math.floor(box.width / ROW_PITCH);
       const own = places(ads, at, known);
@@ -355,12 +390,14 @@ export function layoutField(
         put(i, own[k]!, box.left + column * step, box.top + row * step);
         far[i] = at;
       });
+      // the first block there is stands against the line
+      if (!near || box.top < near.y) near = { x: box.left, y: box.top, n: cols };
       group(box.key as GroupKey, ads, box.left, box.top, box.width, box.height);
     }
   } else if (massBox && step > 0) {
     const grid = massGrid(
       short.map((ads) => ads.length),
-      model.n - rest.unscored.length,
+      model.n,
       MASS_SHAPE,
     );
     const filled = grid.spans.filter((span) => span > 0).length;
@@ -369,18 +406,19 @@ export function layoutField(
     const between = filled > 1 ? (massBox.width - taken * step) / (filled - 1) : 0;
     // the first stands against the line
     let edge = massBox.left + massBox.width;
-    for (const at of [2, 1, 0]) {
+    near = { x: edge, y: massBox.top, n: grid.rows };
+    for (const at of [3, 2, 1, 0]) {
       const ads = short[at]!;
       if (!ads.length) continue;
-      const own = places(ads, 2 - at, known);
+      const own = places(ads, 3 - at, known);
       ads.forEach((i, k) => {
         const [column, row] = columnCell(edge, { rows: grid.rows, pitch: step }, own[k]!);
         put(i, own[k]!, column, massBox.top + row);
-        far[i] = 2 - at;
+        far[i] = 3 - at;
       });
       const width = grid.used[at]! * step;
       group(
-        (["more", "two", "one"] as const)[at]!,
+        (["unscored", "more", "two", "one"] as const)[at]!,
         ads,
         edge - width,
         massBox.top,
@@ -400,11 +438,14 @@ export function layoutField(
       const cap = mode === "phone" ? PHONE_PILE.most : (massBox?.height ?? box.height) * PILE_CAP;
       const cell = pileCell(count, box.width, cap, mode, step);
       const { cols } = pileGrid(count, box.width, cell);
+      // on whole device pixels, so that small dots keep a pixel of ground between them
+      const half = (dotOf(cell) % 2) / 2;
+      const crisp = (at: number) => (Math.round(at * dpr - half) + half) / dpr;
       const place = (k: number) => {
         const [column, row] = rowCell(k, cols);
         return {
-          x: box.left + (column + Math.floor((column - 0.5) / TEN) * TEN_APART) * cell,
-          y: box.top + row * cell,
+          x: crisp(box.left + (column + Math.floor((column - 0.5) / TEN) * TEN_APART) * cell),
+          y: crisp(box.top + row * cell),
         };
       };
       heap.forEach((i, k) => {
@@ -416,18 +457,6 @@ export function layoutField(
       for (let k = 0; k < (frame.ghost ?? 0); k++) rings.push(place(heap.length + k));
       ringSize = dotOf(cell);
       if (heap.length) group("over", model.over, box.left, box.top, box.width, box.height);
-    } else if (box.key === "unscored" && rest.unscored.length && step > 0) {
-      let own = step;
-      const across = () => Math.max(1, Math.floor(box.width / own));
-      while (own > 1 && Math.ceil(rest.unscored.length / across()) * own > box.height) own -= 0.25;
-      const cols = across();
-      rest.unscored.forEach((i, k) => {
-        const [column, row] = rowCell(k, cols);
-        x[i] = box.left + column * own;
-        y[i] = box.top + row * own;
-        size[i] = dotOf(own);
-      });
-      group("unscored", rest.unscored, box.left, box.top, box.width, box.height);
     }
   }
   const pileBox = boxes.find((box) => box.key === "over");
@@ -441,6 +470,7 @@ export function layoutField(
     far,
     slot,
     step,
+    near,
     clear,
     floor,
     groups,

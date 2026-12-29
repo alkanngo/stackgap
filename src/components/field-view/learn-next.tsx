@@ -22,14 +22,13 @@ export type Step = {
 };
 
 /**
- * The row of next steps. A pressed button keeps its place, saying what it did and offering to
- * undo it; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
+ * The row of next steps. A pressed button keeps its place, saying what it did; the way back is
+ * the tools' Undo; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
  */
 export function LearnNext({
   title,
   steps,
   done,
-  onUndo,
   busy,
   onTake,
   onSee,
@@ -42,7 +41,6 @@ export function LearnNext({
   steps: readonly Step[];
   /** The key of the step taken, which says so in its slot. */
   done: readonly string[];
-  onUndo: () => void;
   /** True while dots are on their way. */
   busy: boolean;
   onTake: (step: Step) => void;
@@ -53,13 +51,15 @@ export function LearnNext({
   /** What undoes and redoes, at the far end of the heading's line. */
   tools: React.ReactNode;
 }) {
-  /** The way back from the step taken: the focus goes there from the step that was pressed. */
-  const undo = useRef<HTMLButtonElement>(null);
+  /** After a step is pressed the focus goes to the way back: the Undo of the tools. */
+  const section = useRef<HTMLElement>(null);
   const pressed = useRef(false);
   useLayoutEffect(() => {
-    if (!pressed.current || !undo.current) return;
+    if (!pressed.current || done.length === 0) return;
     pressed.current = false;
-    undo.current.focus({ preventScroll: true });
+    section.current
+      ?.querySelector<HTMLButtonElement>(".skills-history button[title=Undo]")
+      ?.focus({ preventScroll: true });
   });
   /** Where the last click was: a pointer that has not moved since is not asking anything. */
   const clicked = useRef<{ x: number; y: number } | null>(null);
@@ -123,23 +123,12 @@ export function LearnNext({
         }
       >
         {taken ? (
-          // nothing here adds anything: what was under the finger can only be taken back
+          // nothing here adds anything, or takes anything back: it only says what was done
           <div className="field-pill next-done">
             <span className="min-w-0 font-bold wrap-anywhere">
               <span className="next-taken">{step.name}</span>
             </span>{" "}
-            <span className="next-done-line">
-              <span>added</span>{" "}
-              <button
-                ref={undo}
-                type="button"
-                className="next-undo"
-                aria-label={`Undo adding ${step.name}`}
-                onClick={(e) => !tooSoon(e) && onUndo()}
-              >
-                Undo
-              </button>
-            </span>
+            <span className="next-done-line">added</span>
           </div>
         ) : (
           offer(step, at)
@@ -225,7 +214,12 @@ export function LearnNext({
   );
 
   return (
-    <section data-flow aria-labelledby={title ? "learn-next" : undefined} className="next">
+    <section
+      ref={section}
+      data-flow
+      aria-labelledby={title ? "learn-next" : undefined}
+      className="next"
+    >
       <div className="next-title">
         {title && (
           <h2 id="learn-next" className="text-sm font-bold">

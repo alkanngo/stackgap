@@ -29,7 +29,10 @@ const record = (page: Page) =>
       return {
         ...canvas.snapshot(),
         total: number(document.querySelector('main p [data-metric="stack.over"]')),
-        heads: [...list.querySelectorAll(".group-count")].map(number),
+        // those without a score are in no number beside the line
+        heads: [
+          ...list.querySelectorAll('.group-label:not([data-group="unscored"]) .group-count'),
+        ].map(number),
       };
     };
     const w = window as unknown as { samples: Sample[]; stop: boolean };
@@ -100,15 +103,17 @@ function faults(samples: Sample[]) {
   // those without a score lie apart, and are in no number
   const scored = ads.filter((i) => last.group[i] !== -2);
   for (const [at, s] of samples.entries()) {
+    // one on its way, or waiting to cross, is counted on neither side
+    const standing = scored.filter((i) => s.group[i] !== -3);
     // a dot astride the line may be counted on either side: no dot is wider than twice ten
-    const beyond = scored.filter((i) => s.x[i]! >= s.lineX + 10).length;
-    const touching = scored.filter((i) => s.x[i]! > s.lineX - 10).length;
+    const beyond = standing.filter((i) => s.x[i]! >= s.lineX + 10).length;
+    const touching = standing.filter((i) => s.x[i]! > s.lineX - 10).length;
     if (s.total < beyond || s.total > touching) {
       found.push(`sample ${at}: ${s.total} said, ${beyond} to ${touching} drawn over the line`);
     }
     const sum = s.total + s.heads.reduce((a, b) => a + b, 0);
-    if (sum !== scored.length)
-      found.push(`sample ${at}: the numbers add to ${sum}, the dots to ${scored.length}`);
+    if (sum !== standing.length)
+      found.push(`sample ${at}: the numbers add to ${sum}, the dots to ${standing.length}`);
   }
   return found.slice(0, 6);
 }

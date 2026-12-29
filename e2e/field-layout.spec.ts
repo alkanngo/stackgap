@@ -141,7 +141,7 @@ for (const dpr of [1, 2]) {
           const heads = [...document.querySelectorAll<HTMLElement>(".group-count")]
             .filter((e) => e.checkVisibility())
             .map((e) => e.getBoundingClientRect());
-          return ["one", "two", "more"].map((key) => {
+          return ["one", "two", "more", "unscored"].map((key) => {
             const box = document.querySelector(`[data-dots="${key}"]`)!.getBoundingClientRect();
             const w = Math.round(box.width * scale);
             const h = Math.round(box.height * scale);
@@ -216,7 +216,7 @@ for (const dpr of [1, 2]) {
             line: document.querySelector("[data-line]")!.getBoundingClientRect().right - at.at(-1)!,
           };
         });
-        expect(found.gaps).toHaveLength(3);
+        expect(found.gaps).toHaveLength(4);
         for (const gap of found.gaps) {
           expect(Math.abs(gap), `${width}: ${JSON.stringify(found)}`).toBeLessThanOrEqual(4);
         }

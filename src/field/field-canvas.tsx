@@ -14,7 +14,7 @@ import {
   type GroupKey,
   type Mode,
 } from "./layout";
-import { restGroups, type FieldModel } from "./model";
+import { restGroups, ZONE, type FieldModel } from "./model";
 import { FieldRenderer, type FieldColors, type Tally } from "./renderer";
 
 const KEYS: Record<string, Direction> = {
@@ -97,8 +97,12 @@ export type FieldCanvasProps = {
   onOpen: (ad: number, at?: { x: number; y: number }) => void;
   /** A finger on a group of dots, which are too small to pick one by one. */
   onGroup: (key: GroupKey) => void;
-  /** The model the page is laid out for: when it follows `model`, the boxes are measured again. */
+  /**
+   * The model the page is laid out for. While it is not `model`, ads are leaving: they go back
+   * over the line on the picture as it is, and `onLeft` says when the page may follow.
+   */
   placed: FieldModel;
+  onLeft: (model: FieldModel) => void;
   /** The ads that crossed with the latest change, set apart until the next. */
   marked: readonly number[];
   /** The ads a skill under the pointer would move. */
@@ -122,6 +126,7 @@ export function FieldCanvas({
   onOpen,
   onGroup,
   placed,
+  onLeft,
   marked: ringed,
   preview,
   ghost,
@@ -140,7 +145,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, onProgress, ghost, reserve });
+  const latest = useRef({ model, placed, onLeft, onProgress, ghost, reserve });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -150,16 +155,43 @@ export function FieldCanvas({
     field.setColors(readColors());
     let drawn = "";
     let timer = 0;
+    /** The model whose leaving ads are on their way. */
+    let departing: FieldModel | null = null;
+    const main = stage.closest("main")!;
+    // while the field gives way to those crossing, the words under them give way with it
+    const onShift = (pixels: number) =>
+      pixels
+        ? main.style.setProperty("--shift", `${pixels}px`)
+        : main.style.removeProperty("--shift");
+    const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const draw = (changed: boolean) => {
-      const { model, onProgress, ghost, reserve } = latest.current;
+      const { model, placed, onLeft, onProgress, ghost, reserve } = latest.current;
+      if (placed !== model) {
+        if (departing === model) return;
+        departing = model;
+        element.dataset.flight = "flying";
+        const leaving = placed.over.filter((i) => model.zone[i] !== ZONE.over);
+        const left = () => onLeft(model);
+        const flies =
+          !still() &&
+          field.leave(leaving, {
+            onProgress: (tally) => onProgress(model, tally),
+            onShift,
+            onLeft: left,
+          });
+        if (!flies) left();
+        return;
+      }
+      departing = null;
+      // the boxes are where the page puts them, not where a crossing has pushed them
+      main.style.removeProperty("--shift");
       let page = measure(stage);
       if (!page) return;
       // the boxes that are as high as what they hold, and then the page as it stands with them
       for (const [key, height] of Object.entries(
         blockHeights(model, { ...page.frame, reserve }, page.boxes),
       )) {
-        if (key === "over" && reserve < 0) continue;
         stage.style.setProperty(`--h-${key}`, `${height}px`);
       }
       page = measure(stage)!;
@@ -172,8 +204,7 @@ export function FieldCanvas({
       // only a change of the ads is a movement: a box that moved takes its dots with it at once,
       // as it takes its words
       const animate =
-        ((changed && before?.of !== model) || element.dataset.flight === "flying") &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        ((changed && before?.of !== model) || element.dataset.flight === "flying") && !still();
       const landed = () => {
         element.dataset.flight = "landed";
         onProgress(model, null);
@@ -189,6 +220,7 @@ export function FieldCanvas({
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
         onProgress: (tally) => onProgress(model, tally),
+        onShift,
         // on the first paint the words follow in a task of their own
         onLand: before ? landed : () => (timer = window.setTimeout(landed)),
       });
@@ -250,9 +282,9 @@ export function FieldCanvas({
     // the offer and its room change the layout and are no movement; all in one step with the model
     const changed = [model, placed, onProgress].some((now, k) => now !== seen.current[k]);
     seen.current = [model, placed, onProgress];
-    latest.current = { model, onProgress, ghost, reserve };
+    latest.current = { model, placed, onLeft, onProgress, ghost, reserve };
     redraw.current(changed);
-  }, [model, placed, onProgress, ghost, reserve]);
+  }, [model, placed, onLeft, onProgress, ghost, reserve]);
   useEffect(() => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.current?.setMarked(ringed, !still);

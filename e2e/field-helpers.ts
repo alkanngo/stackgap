@@ -47,7 +47,8 @@ export const promised = async (page: Page, slot = 0) =>
 /** The numbers over the groups short of the line, far to near. */
 export const groups = (page: Page) =>
   page
-    .locator(".group-count:visible")
+    // the groups short of the line: those without a score are no distance from it
+    .locator('.group-label:not([data-group="unscored"]) .group-count:visible')
     .allTextContents()
     .then((all) => all.map((text) => Number(text.replaceAll(",", ""))));
 
@@ -178,5 +179,7 @@ export const standOut = (button: Locator, box: "mass" | "over") =>
  */
 export const short = (page: Page) =>
   page.locator(
-    ["mass", "one", "two", "more"].map((key) => `[data-dots="${key}"]:visible`).join(", "),
+    ["mass", "one", "two", "more", "unscored"]
+      .map((key) => `[data-dots="${key}"]:visible`)
+      .join(", "),
   );
