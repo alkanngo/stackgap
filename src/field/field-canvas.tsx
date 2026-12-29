@@ -51,13 +51,18 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
     };
     return [box];
   });
+  const lineX = stage.querySelector("[data-line]")!.getBoundingClientRect().right - at.left;
+  // words that stand under the pile, past the line, which no flight may cross
+  const below = stage.querySelector("[data-below]")?.getBoundingClientRect();
+  const floor = below && below.width > 0 && below.left - at.left >= lineX - 2;
   return {
     // the words that will stand between the pile and its newcomers, as they are set just now
     frame: {
       newsHeight: stage.querySelector<HTMLElement>("[data-news-size]")?.offsetHeight ?? 0,
       width: at.width,
       height: at.height,
-      lineX: stage.querySelector("[data-line]")!.getBoundingClientRect().right - at.left,
+      lineX,
+      floor: floor ? below.top - at.top : undefined,
       dpr: Math.min(3, Math.max(1, window.devicePixelRatio || 1)),
       mode: mode(),
     },

@@ -79,6 +79,8 @@ export type Frame = {
   lineX: number;
   dpr: number;
   mode: Mode;
+  /** The top of the words under the pile, where some stand past the line. */
+  floor?: number;
   /** How high the words for the newcomers are set, as measured; 0 when there are none. */
   newsHeight?: number;
 };
@@ -102,8 +104,9 @@ export type FieldLayout = Frame & {
   far: Uint8Array;
   /** The grid step of the farthest group, in CSS pixels. */
   step: number;
-  /** Below this, right of the line, there are no words: where a flight may cross. */
+  /** Between these, right of the line, there are no words: where a flight may cross. */
   clear: number;
+  floor?: number;
   groups: Group[];
   /** The ads over the line in the order they are piled. */
   pile: number[];
@@ -122,8 +125,8 @@ const CLEARANCE = 12;
 
 /**
  * Where a dot on its way is, `share` of the way from one place to the other. A straight line,
- * unless that would cross the line of the page among the words beside it: then the dot goes to
- * where the words end, on the near side of the line, and settles from there.
+ * unless that would cross the line of the page among the words beside it, over the pile or under
+ * it: then the dot goes by way of the line, where the words end, and settles from there.
  */
 export function flightPoint(
   from: { x: number; y: number },
@@ -131,6 +134,7 @@ export function flightPoint(
   lineX: number,
   clear: number,
   share: number,
+  floor = Infinity,
 ): { x: number; y: number } {
   const along = (a: typeof from, b: typeof from, t: number) => ({
     x: a.x + (b.x - a.x) * t,
@@ -138,8 +142,8 @@ export function flightPoint(
   });
   const crosses = (from.x - lineX) * (to.x - lineX) < 0;
   const at = crosses ? along(from, to, (lineX - from.x) / (to.x - from.x)).y : clear;
-  if (at >= clear) return along(from, to, share);
-  const via = { x: lineX, y: clear };
+  if (at >= clear && at <= floor) return along(from, to, share);
+  const via = { x: lineX, y: Math.min(floor, Math.max(clear, at)) };
   const first = Math.hypot(via.x - from.x, via.y - from.y);
   const second = Math.hypot(to.x - via.x, to.y - via.y);
   const gone = share * (first + second);
@@ -213,7 +217,10 @@ export function layoutField(
       const block = blocks[at]!;
       const ads = short[at]!;
       if (!block.n) continue;
-      const pitch = block.pitch * step;
+      // the farthest dots are tiny and many: on a fine screen they stand whole device pixels
+      // apart, or their rows beat against the screen's and the tone ripples
+      const fine = at === 0 && dpr >= 2 && block.pitch * step * dpr >= 2;
+      const pitch = fine ? Math.floor(block.pitch * step * dpr) / dpr : block.pitch * step;
       const dot = dotOf(pitch);
       ads.forEach((i, k) => {
         const [column, row] = columnCell(edge, { rows: block.rows, pitch }, k);
@@ -274,5 +281,20 @@ export function layoutField(
   }
   const pileBox = boxes.find((box) => box.key === "over");
   const clear = pileBox ? pileBox.top + CLEARANCE : 0;
-  return { ...frame, x, y, size, far, step, clear, groups, pile: heap, news, newsTop, of: model };
+  const floor = (frame.floor ?? Infinity) - CLEARANCE;
+  return {
+    ...frame,
+    x,
+    y,
+    size,
+    far,
+    step,
+    clear,
+    floor,
+    groups,
+    pile: heap,
+    news,
+    newsTop,
+    of: model,
+  };
 }

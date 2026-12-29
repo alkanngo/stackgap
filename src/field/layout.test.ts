@@ -225,6 +225,14 @@ describe("a flight", () => {
     expect(path.at(-1)!.y).toBeCloseTo(to.y);
   });
 
+  it("never crosses the words under the pile either", () => {
+    const path = Array.from({ length: 101 }, (_, k) =>
+      flightPoint({ x: 650, y: 800 }, { x: 900, y: 500 }, line, clear, k / 100, 600),
+    );
+    for (const at of path) if (at.x > line + 0.01) expect(at.y).toBeLessThanOrEqual(600);
+    expect(path.at(-1)!.y).toBeCloseTo(500);
+  });
+
   it("is straight where no words are in the way", () => {
     const path = along({ x: 600, y: 450 }, { x: 800, y: 500 });
     expect(path[50]).toEqual({ x: 700, y: 475 });
