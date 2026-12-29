@@ -19,6 +19,7 @@ export function AdLink({
   adding,
   reaches,
   note,
+  openings = 1,
 }: {
   ad: AdLine;
   /** In a list by missing skill: the match with that skill. */
@@ -35,6 +36,8 @@ export function AdLink({
   adding?: string;
   /** A line under the company: what the ad still asks for. */
   note?: React.ReactNode;
+  /** How many ads of this title and company the row stands for. */
+  openings?: number;
 }) {
   return (
     <Link
@@ -58,6 +61,12 @@ export function AdLink({
         <span className="block truncate text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
           {ad.company}
+          {openings > 1 && (
+            <>
+              {" · "}
+              <span data-number-source="ad">{openings}</span> openings
+            </>
+          )}
         </span>
         {note}
         {ad.after !== undefined && (
@@ -100,18 +109,32 @@ export function AdLink({
   );
 }
 
+/** One row for each title of a company: where it stands first, and how many ads it stands for. */
+function collapse(total: number, ad: (n: number) => AdLine) {
+  const rows = new Map<string, { n: number; openings: number }>();
+  for (let n = 0; n < total; n++) {
+    const { title, company } = ad(n);
+    const key = `${company}\n${title}`;
+    const row = rows.get(key);
+    if (row) row.openings++;
+    else rows.set(key, { n, openings: 1 });
+  }
+  return [...rows.values()];
+}
+
 function Ads({ total, ad, adding }: { total: number; ad: (n: number) => AdLine; adding?: string }) {
   const [shown, setShown] = useState(PAGE);
+  const rows = collapse(total, ad);
   return (
     <>
       <ul className="divide-y divide-hairline">
-        {Array.from({ length: Math.min(shown, total) }, (_, n) => (
+        {rows.slice(0, shown).map(({ n, openings }) => (
           <li key={n}>
-            <AdLink ad={ad(n)} adding={adding} replace />
+            <AdLink ad={ad(n)} adding={adding} openings={openings} replace />
           </li>
         ))}
       </ul>
-      {shown < total && (
+      {shown < rows.length && (
         <Button className="mt-3 w-full" onClick={() => setShown(shown + PAGE)}>
           Show more
         </Button>
@@ -134,7 +157,8 @@ const FIRST = 3;
 
 function Missing({ section }: { section: Section }) {
   const [all, setAll] = useState(false);
-  const shown = all ? section.total : Math.min(FIRST, section.total);
+  const rows = collapse(section.total, (n) => section.ad(n).line);
+  const shown = rows.slice(0, all ? rows.length : FIRST);
   return (
     <section aria-label={section.name} className="border-b border-edge pb-2">
       <h3>
@@ -151,16 +175,16 @@ function Missing({ section }: { section: Section }) {
         </button>
       </h3>
       <ul className="divide-y divide-hairline">
-        {Array.from({ length: shown }, (_, n) => {
+        {shown.map(({ n, openings }) => {
           const { line, reaches } = section.ad(n);
           return (
             <li key={n}>
-              <AdLink ad={line} reaches={reaches} replace />
+              <AdLink ad={line} reaches={reaches} openings={openings} replace />
             </li>
           );
         })}
       </ul>
-      {shown < section.total && (
+      {shown.length < rows.length && (
         <Button variant="quiet" className="-ml-3.5" onClick={() => setAll(true)}>
           Show all {section.total} with {section.name}
         </Button>

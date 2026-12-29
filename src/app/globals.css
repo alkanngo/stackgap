@@ -15,12 +15,13 @@
   --edge: #80888e;
   --line: #121517;
   --over: #bd3806; /* text and controls, AA on surface and raised */
+  --match-tint: #fff7f3;
   --over-dot: #e2480c;
   --dot-faint: #c3c9cd; /* no score: all there, and quiet */
   --dot-short: #7b848b;
   --dot-near: #121517; /* one skill short */
   --dot-quiet: #aab1b6;
-  --dot-far: #c8cdd1; /* more than one change from the line: calmer */
+  --dot-far: #bcc4ca; /* more than one change from the line: calmer */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,12 +35,13 @@
     --edge: #6b747a;
     --line: #7d868c; /* a near-white rule glares on the dark surface */
     --over: #ff7e47;
+    --match-tint: #221a17;
     --over-dot: #ff6a2b;
     --dot-faint: #3d4348;
     --dot-short: #8a939b;
     --dot-near: #c0c8ce; /* under the orange, which stays the strongest */
     --dot-quiet: #6c747b;
-    --dot-far: #59616a;
+    --dot-far: #59636d;
   }
 }
 
@@ -266,9 +268,9 @@
     inset: 0;
   }
   /* over the dots, and out of the pointer's way but for what can be pressed */
+  /* no z-index: the tint past the line has to get under the dots */
   .on-field {
     position: relative;
-    z-index: 1;
     pointer-events: none;
   }
   .on-field :is(button, a) {
@@ -291,14 +293,12 @@
   .mass {
     grid-area: mass;
     container-type: inline-size;
-    --group-gap: 11px;
-    --group-min: 48px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     min-width: 0;
     padding-right: var(--gap);
-    border-right: 1.5px solid var(--line);
+    border-right: 3px solid var(--ink);
   }
   /* each group's words end where its dots do: the columns come from the geometry, packed towards
      the line */
@@ -307,6 +307,7 @@
     justify-content: flex-end;
   }
   .group-labels {
+    width: 100%;
     display: grid;
     justify-content: end;
     justify-items: end;
@@ -734,10 +735,6 @@
     .dots-mass {
       aspect-ratio: var(--wide);
     }
-    .mass {
-      --group-gap: 18px;
-      --group-min: 58px;
-    }
     .line-label {
       font-size: var(--text-xs);
     }
@@ -769,7 +766,7 @@
       width: 70%;
       gap: 0.25rem 0.5rem;
       padding-right: var(--gap);
-      border-right: 1.5px solid var(--line);
+      border-right: 3px solid var(--ink);
     }
     .next-apart {
       flex: 1 1 100%;
@@ -1045,8 +1042,227 @@
 }
 
 @media (min-width: 1180px) {
+}
+
+/* the side of the line where the matches are */
+.stage .goal,
+.stage .result {
+  padding-right: var(--gap);
+}
+/* behind the canvas, or it would cover the dots that match */
+.stage .goal,
+.stage .result {
+  position: relative;
+}
+.stage .goal::before,
+.stage .result::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.stage .goal::before {
+  background: var(--match-tint);
+}
+@media (min-width: 1280px) {
+  .stage .result {
+    padding-left: var(--gap);
+  }
+  .stage .result::before {
+    background: var(--match-tint);
+  }
+  /* down to where the next steps end, the matches at the foot; with none, right under the words */
+  .stage .result:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-self: stretch;
+  }
+  .stage .result[data-over="0"] {
+    justify-content: flex-start;
+  }
+  .on-field:has(> .result[hidden]) .goal {
+    grid-row: 1 / span 3;
+  }
+}
+
+/* one row says whose the skills are and what to do about it; the chips and the field follow */
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+.skills[data-example] > h2 {
+  order: 1;
+}
+.skills[data-example] > .skills-start {
+  order: 2;
+}
+.skills[data-example] > .skills-keep {
+  order: 3;
+  margin: 0;
+  min-height: 2.75rem;
+}
+.skills[data-example]::after {
+  content: "";
+  order: 4;
+  flex-basis: 100%;
+  margin-top: -0.375rem;
+}
+.skills[data-example] > .chips {
+  order: 5;
+}
+.skills[data-example] > .skills-input {
+  order: 6;
+}
+.skills > .chips {
+  flex: 0 1 auto;
+}
+.skills > .skills-input {
+  flex: 0 0 11rem;
+}
+@media (max-width: 639px) {
+  .skills > .skills-input {
+    flex-basis: 100%;
+  }
+  /* out to the edges by what its own padding takes */
+  .skills > .chips {
+    flex-basis: calc(100% + 0.5rem);
+  }
+  .skills {
+    column-gap: 0.5rem;
+  }
+  /* drawn lower than a finger's height, and as high to one */
+  .skills[data-example] > .skills-start,
+  .skills[data-example] > .skills-keep {
+    position: relative;
+    min-height: 2.25rem;
+  }
+  .skills[data-example] > .skills-start::after,
+  .skills[data-example] > .skills-keep::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+}
+/* with the width for it: one row, and a second only where the chips wrap */
+@media (min-width: 1280px) {
+  .skills,
+  .skills[data-example] {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) 9rem auto auto;
+    grid-template-areas: "head chips input start keep";
+    justify-content: start;
+    column-gap: 0.5rem;
+  }
+  .skills[data-example]::after {
+    content: none;
+  }
+  .skills[data-example] > * {
+    order: 0;
+  }
+}
+
+/* the best step leads, the others follow: bars on one scale */
+.next .field-row[data-first] {
+  flex-grow: 22;
+}
+.next .field-row[data-first] > .field-pill {
+  border: 2px solid var(--ink);
+}
+/* taken, it keeps its size and loses only the colour */
+.next .field-row[data-first] > .field-pill.next-done {
+  border-color: transparent;
+}
+/* a name keeps to one line, and its bar lies under all the words */
+.next .field-pill {
+  padding-block: 0.25rem 0.625rem;
+}
+@media (max-width: 639px) {
+  .next .field-pill {
+    padding-block: 0.25rem 0.5rem;
+  }
+}
+.next .next-name,
+.next .next-taken {
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  .next .field-row {
+    min-width: min-content;
+    flex-basis: 7.5rem;
+  }
+}
+@media (max-width: 639px) {
+  /* a long name has the whole row */
+  .next .field-row[data-long] {
+    grid-column: 1 / -1;
+  }
+}
+.next .next-bar {
+  height: 4px;
+}
+
+/* the line is drawn heavier: its gutter gives way by as much, and the near dots stay at it */
+@media (min-width: 640px) {
   .stage .mass {
-    --group-gap: 28px;
-    --group-min: 88px;
+    padding-right: calc(var(--gap) - 2px);
+  }
+}
+
+/* from the width of the line to the width of one row, five steps must fit beside each other */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .next .field-pill {
+    padding-inline: 0.375rem;
+    font-size: var(--text-xs);
+  }
+  .next .next-list {
+    gap: 0.25rem;
+  }
+}
+/* over its own dots' end; on a phone its words take two lines */
+.group-label {
+  justify-self: end;
+  width: min-content;
+  min-width: 100%;
+}
+@media (min-width: 1280px) {
+  .group-label {
+    width: max-content;
+  }
+}
+
+/* close set on one row, so that one chip more still fits it */
+@media (min-width: 1280px) {
+  .skills > .chips {
+    column-gap: 0.125rem;
+  }
+  .skills > .chips button {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
+}
+
+/* the same line and tint on a frozen report */
+.report-past {
+  border-left: 3px solid var(--ink);
+  background: var(--match-tint);
+}
+@media (max-width: 1023px) {
+  .report-past {
+    border: 0;
+    background: none;
+  }
+  .report-past > :is(.report-head, .report-pile) {
+    border-left: 3px solid var(--ink);
+    background: var(--match-tint);
+    align-self: stretch;
+  }
+}
+@media (max-width: 639px) {
+  .stage .goal-name {
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
 }

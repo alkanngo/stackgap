@@ -34,6 +34,28 @@ export async function sweptStacks(base: string): Promise<string[][]> {
   ];
 }
 
+/** Names under the field on more than one line, and bars that run into words. */
+export async function crowdedButtons(page: Page): Promise<string[]> {
+  return page.locator(".field-pill").evaluateAll((pills) =>
+    pills.flatMap((pill) => {
+      const name = pill.querySelector(".next-name, .next-taken")!;
+      const bar = pill.querySelector(".next-bar")?.getBoundingClientRect();
+      const words = [...pill.querySelectorAll(":scope > span:not(.next-bar)")].map((span) =>
+        span.getBoundingClientRect(),
+      );
+      return [
+        // the drawn plus may be a box of its own: it is the tops that tell the lines
+        ...(new Set([...name.getClientRects()].map((box) => Math.round(box.top / 4))).size > 1
+          ? [`name on two lines: ${pill.textContent}`]
+          : []),
+        ...(bar && words.some((box) => box.bottom > bar.top + 0.5)
+          ? [`bar on words: ${pill.textContent}`]
+          : []),
+      ];
+    }),
+  );
+}
+
 /** The buttons under the field that are too narrow or too high, with what they say. */
 export async function misshapenButtons(page: Page): Promise<string[]> {
   return page.locator(".field-pill").evaluateAll(

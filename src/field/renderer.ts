@@ -15,19 +15,16 @@ export type FieldColors = {
 };
 
 /*
- * A change of layout in readable steps. The ads that cross the line first take the accent where
- * they stand, then fly to their new places, growing on the way. Each group of the mass moves as
- * one: its new picture slides a short way into place. No dot of the mass travels on its own, so
- * nothing scatters, and every dot is drawn once and solid in every frame.
+ * A change of layout in readable steps. Each ad that crosses the line goes level to it in its own
+ * tone, takes the accent as it passes and drops into its slot. The others keep their places until
+ * most have left, then the groups close their gaps. Every dot is drawn once and solid.
  */
 const HOT_MS = 150;
-const TRAVEL_MS = 450;
+const TRAVEL_MS = 400;
 /** They leave one after another: a stream, which can be followed and counted. */
-const STAGGER_MS = 600;
+const STAGGER_MS = 700;
 export const DURATION_MS = HOT_MS + STAGGER_MS + TRAVEL_MS;
 const SLIDE_MS = 350;
-/** The farthest a block slides, in grid steps. */
-const SLIDE_STEPS = 6;
 /**
  * The most one frame moves the animation on. On a slow machine a change takes longer and is still
  * seen step by step: with the wall clock, one long frame would jump from the dots at rest to the
@@ -40,14 +37,11 @@ const FIRST_PARTS = 4;
 export const PULSE_MS = 1500;
 const PULSE_EDGE_MS = 250;
 const PULSE = 0.3;
-/** How much larger a dot is at the middle of its way. */
-const SWELL = { phone: 0.7, tablet: 0.4, wide: 0.3 };
 
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 
-const KINDS = ["near", "two", "more", "over", "quiet"] as const;
-type Kind = (typeof KINDS)[number];
+type Kind = "near" | "two" | "more" | "over" | "quiet";
 
 /**
  * What the dots on screen add up to while some are crossing: how many are over the line, how many
@@ -74,16 +68,19 @@ function tickTo(at: Clock, time: number) {
   return at.elapsed;
 }
 
-/** One group's new picture, and how far its block has still to come. */
-type Layer = { picture: HTMLCanvasElement; shift: number };
-
 type Move = {
   /** The dots that cross the line. */
   movers: number[];
   fromX: Float32Array;
   fromY: Float32Array;
   fromSize: Uint8Array;
-  layers: Layer[];
+  /** Those that stay short of the line, as they stood; and which of them have to close up. */
+  picture: HTMLCanvasElement;
+  closers: number[];
+  /** When the groups close their gaps. */
+  closeAt: number;
+  /** Of each mover, what it looked like before it left. */
+  was: Kind[];
   /** Of each mover: whether it is bound over the line, and the group it left or goes back to. */
   gaining: boolean[];
   group: number[];
@@ -231,7 +228,8 @@ export class FieldRenderer {
     const fromY = now?.y ?? before.y;
     const movers: number[] = [];
     const drifters: number[] = [];
-    const stayed: { to: number[]; changed: boolean; was: number; is: number }[] = [];
+    const stayers: number[] = [];
+    const closers: number[] = [];
     for (let i = 0; i < layout.x.length; i++) {
       const was = before.size[i] ? this.kind(before, beforeZone, i) : null;
       const is = layout.size[i] ? this.kind(layout, zone, i) : null;
@@ -245,16 +243,13 @@ export class FieldRenderer {
         before.size[i] !== layout.size[i] ||
         Math.abs(fromX[i]! - layout.x[i]!) > 0.1 ||
         Math.abs(fromY[i]! - layout.y[i]!) > 0.1;
-      // the pile's dots are few and large: each goes its own short way
+      // the pile's dots are few: each goes its own short way
       if (is === "over" && was === "over" && moved) {
         drifters.push(i);
         continue;
       }
-      const layer = (stayed[KINDS.indexOf(is)] ??= { to: [], changed: false, was: 0, is: 0 });
-      layer.to.push(i);
-      layer.changed ||= moved;
-      layer.is = Math.max(layer.is, layout.x[i]!);
-      if (was === is) layer.was = Math.max(layer.was, fromX[i]!);
+      if (moved && was) closers.push(i);
+      else stayers.push(i);
     }
     const crossing = new Set(movers);
     let over = 0;
@@ -264,35 +259,38 @@ export class FieldRenderer {
       else if (zone[i] === ZONE.short && layout.size[i] && !crossing.has(i))
         stay[layout.far[i]!]!++;
     }
-    const changed = drifters.length > 0 || stayed.some((layer) => layer?.changed);
-    const duration = movers.length ? DURATION_MS : changed ? SLIDE_MS : 0;
+    const closeAt = movers.length ? HOT_MS + STAGGER_MS + TRAVEL_MS / 2 : 0;
+    const changed = drifters.length > 0 || closers.length > 0;
+    const duration = movers.length || changed ? closeAt + SLIDE_MS : 0;
     if (!duration) {
       this.draw();
       this.finish();
       return;
     }
-    // the nearest to the line leave first
-    movers.sort((a, b) => Math.abs(fromX[a]! - layout.lineX) - Math.abs(fromX[b]! - layout.lineX));
-    const far = SLIDE_STEPS * layout.step;
-    const layers = stayed.filter(Boolean).map(({ to, was, is }): Layer => {
-      const picture = document.createElement("canvas");
-      picture.width = w;
-      picture.height = h;
-      this.drawDots(picture.getContext("2d")!, to, layout, (i) => this.kind(layout, zone, i));
-      const dx = was && is ? is - was : 0;
-      return { picture, shift: Math.abs(dx) <= far ? dx : 0 };
-    });
+    // row by row from the top, and in a row the nearest to the line first: a stream
+    movers.sort(
+      (a, b) =>
+        fromY[a]! - fromY[b]! ||
+        Math.abs(fromX[a]! - layout.lineX) - Math.abs(fromX[b]! - layout.lineX),
+    );
+    const picture = document.createElement("canvas");
+    picture.width = w;
+    picture.height = h;
+    this.drawDots(picture.getContext("2d")!, stayers, layout, (i) => this.kind(layout, zone, i));
     this.move = {
       movers,
       gaining: movers.map((i) => zone[i] === ZONE.over),
       group: movers.map((i) => (zone[i] === ZONE.over ? before.far[i]! : layout.far[i]!)),
+      was: movers.map((i) => this.kind(before, beforeZone, i)),
       over,
       stay,
       drifters,
       fromX: fromX.slice(),
       fromY: fromY.slice(),
       fromSize: before.size,
-      layers,
+      picture,
+      closers,
+      closeAt,
       clock: clock(),
       duration,
     };
@@ -367,6 +365,11 @@ export class FieldRenderer {
     return (["near", "two", "more"] as const)[layout.far[i]!]!;
   }
 
+  /** How far the gaps have closed, from 0 to 1. */
+  private closed(elapsed: number) {
+    return ease(clamp((elapsed - this.move!.closeAt) / SLIDE_MS));
+  }
+
   /** How far a mover has got, from 0 to 1; `k` is its place in the order of leaving. */
   private gone(elapsed: number, k: number) {
     const delay = HOT_MS + (STAGGER_MS * k) / Math.max(1, this.move!.movers.length);
@@ -393,6 +396,11 @@ export class FieldRenderer {
     const x = layout.x.slice();
     const y = layout.y.slice();
     const { elapsed } = move.clock;
+    const t = this.closed(elapsed);
+    for (const i of [...move.closers, ...move.drifters]) {
+      x[i] = move.fromX[i]! + (x[i]! - move.fromX[i]!) * t;
+      y[i] = move.fromY[i]! + (y[i]! - move.fromY[i]!) * t;
+    }
     move.movers.forEach((i, k) => {
       const at = this.flown(i, ease(this.gone(elapsed, k)));
       x[i] = at.x;
@@ -412,26 +420,22 @@ export class FieldRenderer {
     const layout = this.layout!;
     const move = this.move!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    // closing up
-    const t = ease(clamp(elapsed / SLIDE_MS));
-    for (const { picture, shift } of move.layers) {
-      ctx.drawImage(picture, -shift * layout.dpr * (1 - t), 0);
-    }
+    const t = this.closed(elapsed);
+    ctx.drawImage(move.picture, 0, 0);
     const paths = new Map<Kind, Path2D>();
-    const add = (i: number, x: number, y: number, size: number) => {
-      // at once in the colour of where it is bound
-      const kind = this.kind(layout, this.zone, i);
+    const add = (i: number, x: number, y: number, size: number, kind: Kind) => {
       let path = paths.get(kind);
       if (!path) paths.set(kind, (path = new Path2D()));
       this.dot(path as unknown as CanvasRenderingContext2D, x, y, size);
     };
     const between = (from: number, to: number, share: number) => from + (to - from) * share;
-    for (const i of move.drifters) {
+    for (const i of [...move.closers, ...move.drifters]) {
       add(
         i,
         between(move.fromX[i]!, layout.x[i]!, t),
         between(move.fromY[i]!, layout.y[i]!, t),
         between(move.fromSize[i]!, layout.size[i]!, t),
+        this.kind(layout, this.zone, i),
       );
     }
     let crossed = 0;
@@ -442,7 +446,9 @@ export class FieldRenderer {
       const { x, y } = this.flown(i, share);
       // counted as it passes the line, neither sooner nor later
       const gaining = move.gaining[k]!;
-      const past = share > 0 && (gaining ? x >= layout.lineX : x <= layout.lineX);
+      // the whole dot past it: no accent shows on the near side
+      const r = between(move.fromSize[i]!, layout.size[i]!, share) / 2 / layout.dpr;
+      const past = share > 0 && (gaining ? x - r >= layout.lineX : x + r <= layout.lineX);
       if (past) crossed++;
       if (gaining && !past) {
         total--;
@@ -451,8 +457,10 @@ export class FieldRenderer {
         if (past) heads[move.group[k]!]!++;
         else total++;
       }
-      const swell = 1 + SWELL[layout.mode] * Math.sin(Math.PI * share);
-      add(i, x, y, between(move.fromSize[i]!, layout.size[i]!, share) * swell);
+      // its own tone until it passes the line, orange from there on
+      const kind =
+        past === gaining ? (gaining ? "over" : this.kind(layout, this.zone, i)) : move.was[k]!;
+      add(i, x, y, between(move.fromSize[i]!, layout.size[i]!, share), kind);
     });
     for (const [kind, path] of paths) {
       ctx.fillStyle = this.colors![kind];

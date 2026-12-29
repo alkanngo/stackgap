@@ -5,7 +5,7 @@
 import { findFaults, prepare } from "../scripts/verify-layout-check";
 import { expect, test } from "./fixtures";
 import { freshPage } from "./pages";
-import { misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "./stacks";
+import { crowdedButtons, misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "./stacks";
 
 const PARTS = 9;
 
@@ -25,11 +25,15 @@ for (const width of SWEEP_WIDTHS) {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto(stack.length ? `/?skills=${stack.join(",")}` : "/");
         await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
-        if (!stack.length) await page.getByRole("button", { name: "Start with mine" }).click();
+        if (!stack.length) await page.getByRole("button", { name: "Use mine" }).click();
         await page.locator(".field-pill").first().waitFor();
         const faults = (await findFaults(page)).map((f) => `${f.kind}: ${f.detail}`);
         const name = stack.join(" + ") || "no skills";
-        for (const fault of [...faults, ...(await misshapenButtons(page))]) {
+        for (const fault of [
+          ...faults,
+          ...(await misshapenButtons(page)),
+          ...(await crowdedButtons(page)),
+        ]) {
           wrong.push(`${name}: ${fault}`);
         }
       }

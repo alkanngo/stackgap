@@ -82,6 +82,20 @@ export function fieldModel(payload: FieldPayload, skills: Iterable<string>): Fie
 export const BEST_SHOWN = 14;
 
 /** The first `n` ads over the line, the same title of the same company only once. */
+/** How many ads of one zone have the company and title of `ad`: one row stands for them all. */
+export function openings(payload: FieldPayload, model: FieldModel, ad: number): number {
+  let n = 0;
+  for (let i = 0; i < model.n; i++) {
+    if (
+      model.zone[i] === model.zone[ad] &&
+      payload.titles[i] === payload.titles[ad] &&
+      payload.companies[i] === payload.companies[ad]
+    )
+      n++;
+  }
+  return n;
+}
+
 export function bestAds(payload: FieldPayload, model: FieldModel, n: number): number[] {
   const seen = new Set<string>();
   const best: number[] = [];

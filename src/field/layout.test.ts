@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import {
-  flightPoint,
-  GROUP_GAP,
-  GROUP_MIN,
-  layoutField,
-  massShape,
-  type Box,
-  type Mode,
-} from "./layout";
+import { flightPoint, layoutField, massShape, type Box, type Mode } from "./layout";
 import { closers, restGroups } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -108,33 +100,37 @@ describe.each(screens)("layout at $name", (screen) => {
     }
   });
 
-  it("draws the nearer the larger, one size to a group, and the matches largest", () => {
+  it("draws every ad short of the line with one dot on one pitch, the matches a little larger", () => {
     const { model, layout } = place(["a", "b", "c"], screen);
     const rest = restGroups(model);
-    const sizes = [rest.more, rest.two, rest.one, model.over].map((ads) => {
-      const set = new Set(ads.map((i) => layout.size[i]!));
-      expect(set.size).toBe(1);
-      return [...set][0]!;
-    });
-    const mass = sizes.slice(0, 3);
-    expect(mass).toEqual([...mass].sort((a, b) => a - b));
-    expect(new Set(mass).size).toBe(3);
-    // the matches are larger still, while there is room for them
+    const mass = [...rest.more, ...rest.two, ...rest.one];
+    expect(new Set(mass.map((i) => layout.size[i])).size).toBe(1);
+    for (const ads of [rest.more, rest.two, rest.one]) {
+      const columns = [...new Set(ads.map((i) => layout.x[i]!))].sort((a, b) => a - b);
+      for (let k = 1; k < columns.length; k++) {
+        expect(columns[k]! - columns[k - 1]!).toBeCloseTo(layout.step, 3);
+      }
+      const rows = [...new Set(ads.map((i) => layout.y[i]!))].sort((a, b) => a - b);
+      for (let k = 1; k < rows.length; k++) {
+        expect(rows[k]! - rows[k - 1]!).toBeCloseTo(layout.step, 3);
+      }
+    }
     const few = place(["a", "b"], screen);
     expect(few.model.over.length).toBeGreaterThan(0);
     const near = restGroups(few.model).one[0]!;
     expect(few.layout.size[few.model.over[0]!]).toBeGreaterThan(few.layout.size[near]!);
-    // one skill short is unmistakably larger than far off
-    expect(sizes[2]! / sizes[0]!).toBeGreaterThan(1.6);
   });
 
-  it("stands the groups against the line, the nearest last", () => {
-    const { model, layout } = place(["a", "b"], screen);
+  it("stands the groups from the far edge to the line, the nearest last", () => {
+    const { model, layout, measured } = place(["a", "b"], screen);
     const rest = restGroups(model);
-    const edge = (ads: number[]) => Math.max(...ads.map((i) => layout.x[i]!));
-    expect(edge(rest.more)).toBeLessThan(edge(rest.two));
-    expect(edge(rest.two)).toBeLessThan(edge(rest.one));
-    expect(layout.lineX - edge(rest.one)).toBeLessThan(10 + 3 * layout.step);
+    const xs = (ads: number[]) => ads.map((i) => layout.x[i]!);
+    const mass = measured.find((b) => b.key === "mass")!;
+    expect(Math.max(...xs(rest.more))).toBeLessThan(Math.min(...xs(rest.two)));
+    expect(Math.max(...xs(rest.two))).toBeLessThan(Math.min(...xs(rest.one)));
+    expect(layout.lineX - Math.max(...xs(rest.one))).toBeLessThan(10 + layout.step);
+    // no indent: the farthest starts at the box's edge
+    expect(Math.min(...xs(rest.more)) - mass.left).toBeLessThan(layout.step);
   });
 
   it("repacks the ads over the line after every change, from the top and without a hole", () => {
@@ -233,9 +229,15 @@ describe("a flight", () => {
     expect(path.at(-1)!.y).toBeCloseTo(500);
   });
 
-  it("is straight where no words are in the way", () => {
+  it("goes level to the line from its place in the mass, then into its slot", () => {
     const path = along({ x: 600, y: 450 }, { x: 800, y: 500 });
-    expect(path[50]).toEqual({ x: 700, y: 475 });
+    for (const at of path) if (at.x <= line) expect(at.y).toBeCloseTo(450);
+    expect(path.at(-1)).toEqual({ x: 800, y: 500 });
+  });
+
+  it("is straight on one side of the line", () => {
+    const path = along({ x: 800, y: 450 }, { x: 900, y: 500 });
+    expect(path[50]).toEqual({ x: 850, y: 475 });
   });
 });
 
@@ -260,82 +262,27 @@ describe("the ads a skill brings to one short of the line", () => {
 });
 
 describe.each(screens)("sizes and newcomers at $name", (screen) => {
-  it("keeps one size and pitch for each group in every state", () => {
-    // no more ads than the fixed height holds however they divide; the page's own are checked in e2e
-    const fewer = payload(1500);
-    const seen = new Map<string, Set<string>>();
+  it("keeps one size and pitch in every state", () => {
+    const seen = new Set<string>();
     // start, adds, an undo back and the empty stack
     for (const stack of [["a"], ["a", "b"], ["a", "b", "c"], ["a", "b"], []]) {
-      const { model, layout } = place(stack, screen, fewer);
+      const { model, layout } = place(stack, screen);
       const rest = restGroups(model);
-      // the pile has its own test below, and on the page the e2e test
-      for (const [name, ads] of Object.entries({ one: rest.one, two: rest.two, more: rest.more })) {
-        if (ads.length === 0) continue;
-        const sizes = seen.get(name) ?? new Set<string>();
-        sizes.add(`${layout.size[ads[0]!]} ${layout.step.toFixed(3)}`);
-        seen.set(name, sizes);
+      for (const i of [...rest.one, ...rest.two, ...rest.more]) {
+        seen.add(`${layout.size[i]} ${layout.step.toFixed(3)}`);
       }
     }
-    for (const [name, sizes] of seen) expect([name, sizes.size]).toEqual([name, 1]);
+    expect([...seen]).toHaveLength(1);
   });
 
-  it("packs the groups towards the line, the same gap apart", () => {
-    const { model, layout, measured } = place(["a", "b"], screen, payload(1500));
-    const rest = restGroups(model);
-    const mass = measured.find((b) => b.key === "mass")!;
+  it("leaves the same gap between the groups", () => {
+    const { layout, measured } = place(["a", "b"], screen);
     const [more, two, one] = (["more", "two", "one"] as const).map((key) =>
       layout.groups.find((g) => g.key === key)!,
     );
-    for (const ads of [rest.one, rest.two, rest.more]) expect(ads.length).toBeGreaterThan(0);
+    const mass = measured.find((b) => b.key === "mass")!;
     // a group's area reaches the same way past its dots on both sides
     const reach = one!.right - (mass.left + mass.width);
-    const gaps = [
-      [two!, one!],
-      [more!, two!],
-    ].map(([far, near]) => near!.left - far!.right + 2 * reach);
-    // and no nearer group takes less than its head needs
-    const short = [one!, two!].map((g) =>
-      Math.max(0, GROUP_MIN[screen.mode] - (g.right - g.left - 2 * reach)),
-    );
-    gaps.forEach((gap, k) => expect(gap).toBeCloseTo(GROUP_GAP[screen.mode] + short[k]!, 3));
-    // what is over is left at the far side
-    expect(more!.left + reach).toBeGreaterThan(mass.left);
-  });
-
-  it("shrinks every size by one factor only when the groups would not fit", () => {
-    const roomy = place(["a", "b"], screen, payload(1500));
-    const crowded = place(["a", "b"], screen, payload(12000));
-    const sizes = (at: typeof roomy) => {
-      const rest = restGroups(at.model);
-      return [rest.more, rest.two, rest.one].map((ads) => at.layout.size[ads[0]!]!);
-    };
-    const mass = crowded.measured.find((b) => b.key === "mass")!;
-    expect(crowded.layout.step).toBeLessThan(roomy.layout.step);
-    for (const group of crowded.layout.groups.filter((g) => g.key !== "over")) {
-      if (group.key === "unscored") continue;
-      expect(group.left + 7).toBeGreaterThan(mass.left);
-    }
-    const factor = crowded.layout.step / roomy.layout.step;
-    sizes(crowded).forEach((size, k) => {
-      // to the nearest device pixel
-      expect(Math.abs(size - Math.max(2, sizes(roomy)[k]! * factor))).toBeLessThanOrEqual(1);
-    });
-  });
-
-  it("stands the newcomers as their own block until the next change", () => {
-    const first = place(["a"], screen);
-    const added = fieldModel(data, ["a", "b"]);
-    const next = layoutField(added, first.frame, first.measured, first.layout);
-    const old = new Set(first.model.over);
-    const fresh = added.over.filter((i) => !old.has(i));
-    expect(next.news).toBe(fresh.length);
-    expect(fresh.length).toBeGreaterThan(0);
-    const lowest = Math.max(...first.model.over.map((i) => next.y[i]!), 0);
-    for (const i of fresh) expect(next.y[i]!).toBeGreaterThan(next.newsTop + 30);
-    expect(next.newsTop).toBeGreaterThan(lowest);
-    // the same model again, as on a resize, keeps the block; any other change merges it
-    expect(layoutField(added, first.frame, first.measured, next).news).toBe(fresh.length);
-    const back = layoutField(first.model, first.frame, first.measured, next);
-    expect(back.news).toBe(0);
+    expect(one!.left - two!.right + 2 * reach).toBeCloseTo(two!.left - more!.right + 2 * reach, 3);
   });
 });

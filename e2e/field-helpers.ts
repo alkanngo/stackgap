@@ -43,7 +43,7 @@ export const groups = (page: Page) =>
     .then((all) => all.map((text) => Number(text.replaceAll(",", ""))));
 
 export async function startWithMine(page: Page) {
-  await page.getByRole("button", { name: "Start with mine" }).click();
+  await page.getByRole("button", { name: "Use mine" }).click();
   await expect(chips(page)).toHaveCount(0);
   await landed(page);
 }
