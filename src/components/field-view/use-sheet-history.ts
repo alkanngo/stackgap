@@ -5,9 +5,26 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 const isSheet = () => (window.history.state as { sheet?: boolean } | null)?.sheet === true;
 
 /**
+ * Between `history.back()` and its popstate the sheet's step still reads as current. Shared by
+ * every sheet, as they share the history.
+ */
+let leaving = false;
+const left = () => {
+  leaving = false;
+};
+
+/** Takes the sheet's step out of history, once however often it is asked. */
+function leave() {
+  if (leaving) return;
+  leaving = true;
+  window.addEventListener("popstate", left, { once: true });
+  window.history.back();
+}
+
+/**
  * A sheet is a step in the browser's history, so that Back closes it instead of leaving the page.
- * Returns how to close it from the page, which takes that step back out again. The focus returns
- * to what opened it.
+ * Returns how to close it from the page, which takes that step back out again; the sheet goes when
+ * the step has gone, never before. The focus returns to what opened it.
  */
 export function useSheetHistory(open: boolean, close: () => void) {
   const latest = useRef(close);
@@ -23,6 +40,7 @@ export function useSheetHistory(open: boolean, close: () => void) {
 
   useEffect(() => {
     if (!open) return;
+    // Next's history patch copies its own state into the new entry.
     if (!isSheet()) window.history.pushState({ sheet: true }, "");
     const back = () => {
       if (isSheet()) return;
@@ -30,12 +48,36 @@ export function useSheetHistory(open: boolean, close: () => void) {
       // after the sheet has gone from the page
       requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
     };
+    // A modal dialog closes itself at once, while its step is still in history: a Back or an open
+    // in that gap would go wrong. So it is held open until the step is gone.
+    const hold = (event: Event) => {
+      event.preventDefault();
+      leave();
+    };
+    // Escape is stopped at the key: browsers let a page refuse the `cancel` that follows only once
+    // per user action, so a second press would close the dialog early.
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && isSheet() && document.querySelector("dialog[open]"))
+        hold(event);
+    };
+    // Closing asked for without a key, such as a phone's back gesture where it is not a Back.
+    const cancel = (event: Event) => {
+      if (event.target instanceof HTMLDialogElement && isSheet()) hold(event);
+    };
     window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
+    window.addEventListener("cancel", cancel, true);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("popstate", back);
+      window.removeEventListener("cancel", cancel, true);
+      window.removeEventListener("keydown", key, true);
+      // A sheet that goes some other way, with a navigation, takes no popstate with it.
+      left();
+    };
   }, [open]);
 
   return useCallback(() => {
-    if (isSheet()) window.history.back();
+    if (isSheet()) leave();
     else latest.current();
   }, []);
 }
