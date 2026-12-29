@@ -19,11 +19,11 @@ export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 const MAX_QUERY_LENGTH = 100;
 /**
- * The order of the best ads (src/lib/match `compareBest`) as one integer: tier, then skills
- * matched, then the match. Ratios are exact while an ad's total half-weight stays below 31 000.
+ * The order of the best ads (src/lib/match `compareBest`) as one integer: tier, then the match,
+ * then skills matched (always fewer than `RATIO_STEP`). Ratios are exact while an ad's total half-weight stays below 31 000.
  */
 const SCORE_SCALE = 1_000_000_000;
-const MATCHED_STEP = 10_000_000_000;
+const RATIO_STEP = 1_000;
 const TIER_STEP = 100_000_000_000_000;
 
 export type Job = {
@@ -204,10 +204,10 @@ export function matchingAds(
 
   return sql`
     select id, published_at,
-      matched * ${MATCHED_STEP}::bigint + case
+      matched + case
         when not (${scored}) then 0
         else (case when ${over} then 2 else 1 end) * ${TIER_STEP}::bigint
-          + have * ${SCORE_SCALE}::bigint / total
+          + have * ${SCORE_SCALE}::bigint / total * ${RATIO_STEP}::bigint
       end as rank
     from (
       select a.id, a.published_at,

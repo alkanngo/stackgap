@@ -761,12 +761,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       </div>
 
       <section aria-labelledby="best-heading" className="best">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h2 id="best-heading" className="column-head">
-            Best matches
-          </h2>
-          <p className="text-xs text-ink-3">most of your skills first</p>
-        </div>
+        <h2 id="best-heading" className="column-head">
+          Best matches
+        </h2>
         {best.length > 0 && (
           <ul aria-label="Best matches" className="best-list">
             {best.map((ad, slot) => (
@@ -834,7 +831,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           ad={listLine}
           adding={list.startsWith("skill:") ? nameOf(list.slice(6)) : undefined}
           panel={panel}
-          grouped={list === "over"}
           onClose={closeList}
         />
       )}
