@@ -47,11 +47,11 @@ describe("a month without data", () => {
     const paths = [...container.querySelectorAll('[data-line="go"] path')];
     expect(paths.map((p) => p.getAttribute("data-status"))).toEqual(["ok", "partial"]);
     // Five months, so their centres are at 10, 30, 50, 70 and 90: nothing is drawn at 50.
-    expect(paths.map((p) => p.getAttribute("d")!.match(/[ML][\d.]+/g))).toEqual([
-      ["M10", "L30"],
-      // The incomplete months of the year are one level stroke, a floor.
-      ["M64", "L96"],
-    ]);
+    const [complete, floor] = paths.map((p) => p.getAttribute("d")!);
+    expect(complete!.match(/[ML][\d.]+/g)).toEqual(["M10", "L30"]);
+    // The incomplete months are a floor from their first centre to their last. The rule: it is
+    // joined to no complete line.
+    expect(floor).toMatch(/^M70 [\d.]+H90$/);
   });
 
   it("is explained with its reason, in the list and in the readout", () => {

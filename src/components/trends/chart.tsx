@@ -24,6 +24,23 @@ export type Line = { series: Series; slot: number; live: number };
 const LABEL_GAP = 0.066;
 
 /**
+ * One run of incomplete months as a single step line: level through each year, upright between
+ * years. It starts and ends on its own months, so it never touches a complete line.
+ */
+function steps(
+  floors: ReturnType<typeof yearlyFloors>,
+  x: (index: number) => number,
+  y: (share: number) => number,
+): string {
+  return floors
+    .map((f, i) => {
+      const start = i ? `V${y(f.share)}` : `M${x(f.first)} ${y(f.share)}`;
+      return `${start}H${x(i === floors.length - 1 ? f.last : f.last + 0.5)}`;
+    })
+    .join("");
+}
+
+/**
  * Lines are SVG stretched to the box; everything with a shape or a word is HTML placed in
  * percentages. So the chart is complete in the server's HTML and needs no measuring.
  */
@@ -62,21 +79,6 @@ export function TrendChart({
     ...line,
     segments: segments(line.series, months, from, to),
   }));
-  const longest = spans(months, from, to)
-    .filter((s) => s.status === "partial")
-    .sort((a, b) => b.to - b.from - (a.to - a.from))[0];
-  const atLeast = longest && {
-    middle: (longest.from + longest.to) / 2,
-    high: Math.max(
-      0,
-      ...drawn.flatMap(({ segments: parts }) =>
-        parts
-          .filter((p) => p.status === "partial" && p.points[0]!.index >= longest.from)
-          .filter((p) => p.points[0]!.index <= longest.to)
-          .flatMap((p) => yearlyFloors(p.points, months).map((f) => f.share)),
-      ),
-    ),
-  };
   const labelY = spread(
     lines.map((l) => y(l.live) / 100),
     LABEL_GAP,
@@ -110,19 +112,33 @@ export function TrendChart({
 
   return (
     <div className={styles.chart}>
-      <div aria-hidden="true" className={styles.plot}>
+      {/* The periods the archive damaged, shaded up to the top of the chart and named there, out
+          of the lines' way. A gap is shaded without a word: the list below gives its reason. */}
+      <div aria-hidden="true" className={styles.plot} style={{ top: 0 }}>
         {spans(months, from, to).map((s) =>
-          s.status !== "gap" ? null : (
+          s.status === "ok" ? null : (
             <div
               key={s.from}
               data-band={s.status}
-              className="absolute inset-y-0"
+              className="@container absolute inset-y-0"
               style={{
                 left: `${((s.from - from) / n) * 100}%`,
                 width: `${((s.to - s.from + 1) / n) * 100}%`,
                 background: "var(--band)",
               }}
-            />
+            >
+              {s.status === "partial" && (
+                <span
+                  data-at-least
+                  className="hidden px-0.5 pt-1.5 text-center leading-tight text-balance text-ink-2 @min-[1.5rem]:block"
+                >
+                  <span className="hidden @min-[7rem]:inline">
+                    Archive lost text: at least this much
+                  </span>
+                  <span className="@min-[7rem]:hidden">at least</span>
+                </span>
+              )}
+            </div>
           ),
         )}
       </div>
@@ -171,13 +187,7 @@ export function TrendChart({
                 stroke={`var(--s${slot})`}
                 d={
                   part.status === "partial"
-                    ? // One level stroke a year, apart from each other: a floor, not a course.
-                      yearlyFloors(part.points, months)
-                        .map(
-                          (f) =>
-                            `M${x(f.first - 0.3)} ${y(f.share)}L${x(f.last + 0.3)} ${y(f.share)}`,
-                        )
-                        .join("")
+                    ? steps(yearlyFloors(part.points, months), x, y)
                     : part.points
                         .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
                         .join("")
@@ -188,15 +198,6 @@ export function TrendChart({
             ))}
           </svg>
         ))}
-        {atLeast && (
-          <span
-            data-at-least
-            className="absolute -translate-x-1/2 -translate-y-full pb-1 whitespace-nowrap text-ink-2"
-            style={{ left: `${x(atLeast.middle)}%`, top: top(atLeast.high) }}
-          >
-            at least
-          </span>
-        )}
         {marked && (
           <>
             <div

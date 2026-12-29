@@ -37,7 +37,7 @@ type Props = {
 /**
  * The head of the page: what grew by the largest multiple, and under it, as the proof, what rose
  * and fell from the first complete period to the ads open today. The latest complete months are
- * the tick between.
+ * a column of figures between, where there is room.
  */
 export function Compare({
   comparison,
@@ -73,9 +73,7 @@ export function Compare({
   const between = periodName(after);
   const nameOf = (slug: string) => names.get(slug) ?? slug;
   const { rose, fell } = pickMovers(movers, lead?.slug ?? null);
-  const top = scaleTop(
-    Math.max(0, ...[...rose, ...fell].flatMap((m) => [m.before, m.middle, m.today])),
-  );
+  const top = scaleTop(Math.max(0, ...[...rose, ...fell].flatMap((m) => [m.before, m.today])));
   const at = (share: number) => `${(share / top) * 100}%`;
   // Kubernetes may lead by multiple while another skill gained more points: say which.
   const gained = lead && rose.find((m) => m.change > lead.change);
@@ -149,7 +147,6 @@ export function Compare({
               width: `max(0px, calc(${at(Math.abs(m.change))} - ${HEAD}))`,
             }}
           />
-          <span className={styles.middle} style={{ left: at(m.middle) }} />
           <span className={styles.start} style={{ left: at(m.before) }} />
           <span className={up ? styles.endUp : styles.endDown} style={{ left: at(m.today) }} />
         </span>
@@ -235,9 +232,6 @@ export function Compare({
             <span aria-hidden="true" className={styles.keyStart} /> {past}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={styles.keyMiddle} /> {between}
-          </span>
-          <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyEnd} /> open today
           </span>
         </p>
@@ -269,7 +263,11 @@ export function Compare({
         <p className="mt-2 max-w-prose text-xs text-ink-3">
           {past}: ads published then. Today: ads open at the last read
           {readOn && `, ${formatDate(readOn)}`}. An employer&apos;s repeated copies count once in
-          both. {between} are the latest months with complete ad texts.
+          both.
+          <span className="max-lg:hidden">
+            {" "}
+            {between} are the latest months with complete ad texts.
+          </span>
         </p>
       </section>
     </>
