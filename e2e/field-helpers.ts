@@ -49,8 +49,8 @@ export async function startWithMine(page: Page) {
 }
 
 /**
- * The dots of the pile as they are painted: how many blobs of the accent its box holds, and how
- * many pixels of ink (the rings round newcomers).
+ * The dots of the pile as they are painted (in the light scheme): how many blobs of the accent its
+ * box holds, and how many of its pixels are in the paler tint of those that were there before.
  */
 export const painted = (page: Page) =>
   page.evaluate(() => {
@@ -67,12 +67,12 @@ export const painted = (page: Page) =>
         Math.round(box.height * scale) + 4,
       );
     const accent = new Uint8Array(width * height);
-    let ink = 0;
+    let tint = 0;
     for (let k = 0; k < accent.length; k++) {
       const [r, g, b, a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
       if (a! < 128) continue;
-      if (r! > 150 && r! - g! > 60) accent[k] = 1;
-      else if (r! < 80 && g! < 80 && b! < 80) ink++;
+      if (r! > 150 && r! - g! > 40) accent[k] = 1;
+      if (r! > 200 && g! > 140 && g! < 200 && b! < 180) tint++;
     }
     let blobs = 0;
     for (let k = 0; k < accent.length; k++) {
@@ -90,5 +90,5 @@ export const painted = (page: Page) =>
         }
       }
     }
-    return { blobs, ink };
+    return { blobs, tint };
   });

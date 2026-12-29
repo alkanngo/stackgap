@@ -71,7 +71,8 @@ function readColors(): FieldColors {
     two: v("--dot-short"),
     more: v("--dot-far"),
     over: v("--over-dot"),
-    quiet: v("--dot-quiet"),
+    quiet: v("--dot-faint"),
+    earlier: v("--over-tint"),
     ink: v("--ink"),
     surface: v("--surface"),
   };
@@ -92,7 +93,7 @@ export type FieldCanvasProps = {
    * line move: the rest keep their places until the page follows.
    */
   placed: FieldModel;
-  /** Ringed: the ads that crossed with the latest change. */
+  /** The ads that crossed with the latest change, set apart until the next. */
   marked: readonly number[];
   /** The ads a skill under the pointer would move. */
   preview: readonly number[];

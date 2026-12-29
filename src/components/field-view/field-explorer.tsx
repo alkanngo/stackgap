@@ -12,7 +12,7 @@ import { FieldCanvas } from "@/field/field-canvas";
 import { MASS_SHAPES, type BoxKey, type GroupKey } from "@/field/layout";
 import { labelTracks, mass } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
-import { restGroups, ZONE, type FieldModel } from "@/field/model";
+import { movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
   adLine,
   bestAds,
@@ -68,6 +68,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 /** A group of dots, or all the ads one more skill would move. */
 type ListKey = GroupKey | `skill:${string}`;
 
+const NO_KEYS: string[] = [];
 const NONE: number[] = [];
 
 /** How many next steps the row holds. */
@@ -86,9 +87,13 @@ function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
 }
 
-/** Whether `model` is what the pressed step leads to. */
-const gives = (taken: { steps: Step[]; at: number; from: FieldModel }, model: FieldModel) =>
-  model.owned.join() === [...taken.from.owned, ...taken.steps[taken.at]!.added].join();
+type Held = {
+  steps: Step[];
+  /** The keys of the steps taken from the row, which say so. */
+  done: string[];
+  /** The stack those steps lead to: any other change ends the hold. */
+  owned: string;
+};
 
 /** The Field page body. Needs the providers above it. */
 export function FieldExplorer({ payload, initial, names, failed }: FieldExplorerProps) {
@@ -126,8 +131,12 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     [options, names],
   );
 
-  /** The pressed button: it keeps its place until the next action, so nothing moves under it. */
-  const [taken, setTaken] = useState<{ steps: Step[]; at: number; from: FieldModel } | null>(null);
+  /**
+   * The row as it was when first pressed. Every step keeps its slot while the pointer or the
+   * keyboard stays with the row, so that nothing moves under a finger; the new ranking comes in
+   * with the next action elsewhere.
+   */
+  const [held, setHeld] = useState<Held | null>(null);
   /**
    * The change in steps. While ads are only gained, the page stays laid out as before (`held`)
    * until they have landed, so the mass closes up after the flight, not under it.
@@ -149,7 +158,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     const before = track.held && landedOn !== was ? track.held : was;
     setTrack({ model, was, held: gain ? before : null });
     // any other change ends it, and nothing brings it back
-    if (taken && !gives(taken, model)) setTaken(null);
+    if (held && held.owned !== model.owned.join()) setHeld(null);
     setLandedOn(null);
   }
   const placed = model && track.held && landedOn !== model ? track.held : model;
@@ -161,6 +170,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   /** On a wide screen: where the field's left side is, for a list to stand on it. */
   const [panel, setPanel] = useState<{ left: number; width: number }>();
   const sheet = useRef<HTMLElement>(null);
+  /** On a wide screen: the room under the total, where one ad's sheet stands. */
+  const [dock, setDock] = useState<{ left: number; width: number }>();
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   /** What the total says, and what it said when the dots set out. */
@@ -177,6 +188,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       if (opened >= 0) closeAd();
       return;
     }
+    const line = main.current!.querySelector("[data-line]")!.getBoundingClientRect().right;
+    const edge = main.current!.querySelector(".stage")!.getBoundingClientRect().right;
+    setDock(
+      window.matchMedia("(min-width: 1024px)").matches
+        ? { left: line, width: edge - line }
+        : undefined,
+    );
     setOpened(ad);
     // after it has rendered
     requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
@@ -216,7 +234,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     if (node) {
       if (share === 0) counted.current = written.current;
       const goal = to.over.length;
-      const now = Math.round(counted.current + (goal - counted.current) * share);
+      // a loss does not count down: the total and what is said about it change together
+      const now =
+        goal < counted.current
+          ? goal
+          : Math.round(counted.current + (goal - counted.current) * share);
       written.current = now;
       node.nodeValue = formatCount(now);
     }
@@ -258,11 +280,10 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const selectedLine = model && selected >= 0 ? adLine(payload!, model, selected) : null;
 
   const slugOf = (skill: number) => payload!.skills[skill]!.slug;
-  const rowFor = (slug: string) => model?.rows.find((row) => slugOf(row.skill) === slug);
   const groupAds = (key: ListKey): number[] => {
     if (!model) return NONE;
     if (key === "over") return model.over;
-    if (key.startsWith("skill:")) return rowFor(key.slice(6))?.all ?? NONE;
+    if (key.startsWith("skill:")) return movedBy(payload!, model, [key.slice(6)]);
     return restGroups(model)[key as "one" | "two" | "more" | "unscored"];
   };
   const groupTitle = (key: ListKey) => {
@@ -290,7 +311,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
 
   // when no single skill moves an ad, the nearest step that does
   const stuck = view.rows.length === 0;
-  const thin = stuck || view.rows[0]!.moved < FEW;
+  const thin = view.owned.length > 0 && (stuck || view.rows[0]!.moved < FEW);
   // pairing every skill with every other takes a while: in a task of its own, and only when the
   // single skills offer little
   const [paired, setPaired] = useState<{ steps: Closest; owned: string[] } | null>(null);
@@ -333,34 +354,55 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       count: skill.ads,
       metric: { id: "skill.ads", params: { skill: skill.slug } },
     }));
+  // two that only count together stand apart from the single ones, and only after a first skill
+  const singles = view.rows.map(single);
   const listedSteps = (
-    empty ? [...starters, ...pairs.slice(0, 2)] : [...view.rows.map(single), ...pairs]
+    empty
+      ? starters
+      : pairs.length === 0
+        ? singles
+        : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
   ).slice(0, STEPS);
 
-  const pressed = model && taken && gives(taken, model) ? taken : null;
-  const steps: Step[] = !pressed
+  /** A step as it stands in a held row: in its slot, counted against the stack as it now is. */
+  const recounted = (step: Step): Step => {
+    const count = movedBy(payload!, placed!, step.added).length;
+    const [first, second] = step.added;
+    return {
+      ...step,
+      count,
+      metric: second
+        ? { id: "stack.pair", params: { skills: view.owned, first: first!, second } }
+        : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
+    };
+  };
+  const steps: Step[] = !held
     ? listedSteps
     : flying
-      ? pressed.steps
-      : [
-          ...listedSteps.slice(0, pressed.at),
-          pressed.steps[pressed.at]!,
-          ...listedSteps.slice(pressed.at),
-        ].slice(0, STEPS);
-  const take = (step: Step, at: number) => {
-    if (model) setTaken({ steps, at, from: model });
+      ? held.steps
+      : held.steps.map((step) => (held.done.includes(step.key) ? step : recounted(step)));
+  const done = held?.done ?? NO_KEYS;
+  const take = (step: Step) => {
+    if (model) {
+      setHeld({
+        steps,
+        done: [...done, step.key],
+        owned: [...model.owned, ...step.added].join(),
+      });
+    }
     dispatch(
       step.added.length === 1
         ? simulatorActions.add(step.added[0]!)
         : simulatorActions.addAll(step.added),
     );
   };
+  const release = useCallback(() => setHeld(null), []);
 
   /** The skill under the pointer or the keyboard. */
   const [pointed, setPointed] = useState<Step | null>(null);
   const preview =
     !flying && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
-      ? (rowFor(pointed.added[0]!) ?? null)
+      ? movedBy(payload!, model!, pointed.added)
       : null;
 
   // the list behind a row says what each match is now and what the skill would make of it
@@ -396,7 +438,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const counts = SHORT_GROUPS.map(([key]) => view.rest[key]);
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.key !== pressed?.steps[pressed.at]!.key
+    step.metric.id === "stack.moved" && !done.includes(step.key)
       ? [
           {
             key: step.key,
@@ -411,6 +453,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         ]
       : [],
   );
+  // said when the last dot is in, as the total is
   const gained = change && !flying;
   const marked = gained ? change.fresh : NONE;
 
@@ -438,32 +481,25 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <div className="skills-input">
             <SkillCombobox label="Add a skill" options={options} owned={owned} onAdd={addSkill} />
           </div>
+          {/* always all three, in their places: nothing moves when one of them can be used */}
           <div className="skills-history">
             {(
               [
-                ["Undo", true, canUndo, simulatorActions.undo],
-                ["Redo", canRedo, canRedo, simulatorActions.redo],
-                [
-                  "Reset",
-                  canUndo || canRedo || !isExample,
-                  !isExample || changed,
-                  simulatorActions.reset,
-                ],
+                ["Undo", canUndo, simulatorActions.undo],
+                ["Redo", canRedo, simulatorActions.redo],
+                ["Reset", !isExample || changed, simulatorActions.reset],
               ] as const
-            ).map(
-              ([label, there, can, action]) =>
-                there && (
-                  <Button
-                    key={label}
-                    variant="quiet"
-                    aria-disabled={!can}
-                    onClick={() => can && dispatch(action())}
-                    className="aria-disabled:opacity-40"
-                  >
-                    {label}
-                  </Button>
-                ),
-            )}
+            ).map(([label, can, action]) => (
+              <Button
+                key={label}
+                variant="quiet"
+                aria-disabled={!can}
+                onClick={() => can && dispatch(action())}
+                className="aria-disabled:opacity-40"
+              >
+                {label}
+              </Button>
+            ))}
           </div>
           <div className="skills-note">
             <p>
@@ -504,7 +540,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             model={model}
             placed={placed}
             marked={marked}
-            preview={preview?.all ?? NONE}
+            preview={preview ?? NONE}
             label={`Field of live job ads. ${formatCount(model.over.length)} over the line, ${formatCount(model.n - model.over.length - initial.unscored)} short of it, ${formatCount(initial.unscored)} without a score.`}
             selected={selected}
             onSelect={setSelected}
@@ -598,7 +634,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   <>
                     With {nameOf(pointed!.added[0]!)}:{" "}
                     <span data-number-source="sum" className="font-bold">
-                      {formatCount(model.over.length + preview.moved)}
+                      {formatCount(model.over.length + preview.length)}
                     </span>
                   </>
                 )}
@@ -608,10 +644,18 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           </div>
 
           <LearnNext
-            title={empty ? "Tap the ones you know" : "Learn next"}
-            hint={empty ? "asked for most" : "ads it moves over"}
+            title={
+              empty
+                ? "Most asked for"
+                : steps.length > 0 && steps.every((step) => step.metric.id === "stack.pair")
+                  ? "Two together"
+                  : "Learn next"
+            }
+            hint={empty ? "" : "ads it moves over"}
             steps={steps}
-            done={pressed ? pressed.steps[pressed.at]!.key : null}
+            done={done}
+            held={held !== null}
+            onRelease={release}
             busy={flying}
             onTake={take}
             onSee={(skill) => openList(`skill:${skill}`)}
@@ -720,6 +764,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           ad={opened}
           owned={owned}
           onAdd={addSkill}
+          dock={dock}
           onClose={close}
         />
       )}

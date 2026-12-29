@@ -13,8 +13,8 @@ export type Mode = "phone" | "tablet" | "wide";
 
 /** The box of the mass, short of the line: how wide for its height, and the grid it starts from. */
 export const MASS_SHAPES = {
-  phone: { aspect: 1.35, gap: 4, minRows: 40 },
-  wide: { aspect: 2.2, gap: 3, minRows: 24 },
+  phone: { aspect: 1.05, gap: 4, minRows: 40 },
+  wide: { aspect: 2.35, gap: 3, minRows: 24 },
 } as const;
 
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];

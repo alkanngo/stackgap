@@ -13,6 +13,7 @@ import {
   pills,
   startWithMine,
   seeAds,
+  search,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -68,8 +69,10 @@ test("a first skill that brings little is shown beside pairs that bring more", a
     .filter({ hasText: /^Add Python/ })
     .click();
   await landed(page);
+  // leaving the row lets the next ranking in
+  await page.mouse.move(5, 5);
+  await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(0);
   const singles = page.locator('.field-row [data-metric="stack.moved"]');
-  // the pressed button is Python's still: the others are what comes next
   const best = (await singles.count())
     ? Number(await singles.first().getAttribute("data-value"))
     : 0;
@@ -77,6 +80,7 @@ test("a first skill that brings little is shown beside pairs that bring more", a
     .locator(".field-row")
     .filter({ has: page.locator('[data-metric="stack.pair"]') });
   if (best >= 5) return expect(pairs).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Two together" })).toBeVisible();
   const before = await count(page);
   const pair = pairs.first();
   const promised = Number(
@@ -93,7 +97,7 @@ test("starting with one's own is no loss, and every first step leads on", async 
   await expect(done(page)).toHaveCount(0);
   await expect(delta(page)).toHaveCount(0);
   const starters = page.locator('.field-row .field-pill:has([data-metric="skill.ads"])');
-  await expect(starters).toHaveCount(3);
+  await expect(starters).toHaveCount(5);
 
   // whichever of them is picked first, there is a next choice
   const names = await starters.locator(":scope > span:first-child").allTextContents();
@@ -115,12 +119,21 @@ test("starting with one's own is no loss, and every first step leads on", async 
 test("a pair takes exactly the ads it names over the line", async ({ page }) => {
   await open(page);
   await startWithMine(page);
+  // pairs stand only after a first skill of one's own
+  await expect(page.locator('.field-row [data-metric="stack.pair"]')).toHaveCount(0);
+  // a first skill that brings next to nothing on its own, so that pairs are offered
+  await search(page).fill("airflow");
+  await search(page).press("Enter");
+  await landed(page);
+  await expect(page.getByRole("heading", { name: "Two together" })).toBeVisible();
   const pair = page.locator('.field-row .field-pill:has([data-metric="stack.pair"])').first();
   const promised = Number(await pair.locator("[data-metric]").getAttribute("data-value"));
   expect(promised).toBeGreaterThan(0);
+  const before = await count(page);
+  await page.waitForTimeout(600);
   await pair.click();
-  await expect(chips(page)).toHaveCount(2);
-  await expect(over(page)).toHaveAttribute("data-value", String(promised));
+  await expect(chips(page)).toHaveCount(3);
+  await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
 });
 
 for (const way of ["Back", "Escape", "Close"] as const) {
