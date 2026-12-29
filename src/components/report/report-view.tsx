@@ -37,6 +37,10 @@ export function ReportView({ report }: { report: Report }) {
           </p>
           <p className="wide mt-3 max-w-3xl text-xl font-extrabold">
             <span className="block">
+              <Metric {...count("over")} className="text-over" />{" "}
+              {over === 1 ? "ad matches" : "ads match"} these skills.
+            </span>
+            <span className="block">
               {next?.basis === "line" ? (
                 <>
                   <span className="wrap-anywhere">{next.name}</span>{" "}
@@ -87,7 +91,7 @@ export function ReportView({ report }: { report: Report }) {
             className="wide block text-[length:var(--total)] leading-none font-extrabold text-over"
           />
           <span className="block text-sm leading-tight font-semibold sm:text-lg">
-            {over === 1 ? "ad you match" : "ads you match"}
+            {over === 1 ? "ad matches" : "ads match"}
           </span>
           <span className="block text-xs text-ink-3 sm:text-sm" data-number-source="definition">
             {formatPercent(70)} match or more
@@ -249,7 +253,7 @@ function NextSkills({ report: { id, payload, named } }: { report: Report }) {
           </li>
         ))}
       </ul>
-      <Note>More ads you would match. Each skill on its own: the gains do not add up.</Note>
+      <Note>More ads that would match. Each skill on its own: the gains do not add up.</Note>
     </section>
   );
 }

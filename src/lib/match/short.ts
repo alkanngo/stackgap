@@ -1,11 +1,16 @@
 import { HALF_WEIGHTS, isOver, scoreAd, type AdSkill } from "./score";
 
-/** The groups of the ads short of the line, far to near: key, words, and words for a phone. */
+/**
+ * The groups of the ads short of the line, far to near: key and how many skills each lacks, under
+ * the heading `SHORT_HEADING`.
+ */
 export const SHORT_GROUPS = [
-  ["more", "3 or more short", "3+ short"],
-  ["two", "2 short", "2 short"],
-  ["one", "1 skill short", "1 short"],
+  ["more", "3 or more"],
+  ["two", "2"],
+  ["one", "1"],
 ] as const;
+
+export const SHORT_HEADING = "Skills missing";
 
 /** How many of the missing weights, heaviest first, take `have` of `total` over the line. */
 export function weightsShort(have: number, total: number, missing: number[]) {

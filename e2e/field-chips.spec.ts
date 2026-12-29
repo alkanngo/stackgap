@@ -30,6 +30,8 @@ const faults = (page: Page) =>
     const found: string[] = [];
     for (const chip of chips) {
       const name = chip.textContent!;
+      // a row that scrolls sideways shows each chip when it is brought to it, as focus does
+      chip.scrollIntoView({ block: "nearest", inline: "center" });
       const r = chip.getBoundingClientRect();
       const box = canvas.getBoundingClientRect();
       const scale = canvas.width / box.width;

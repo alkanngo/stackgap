@@ -28,9 +28,9 @@ export function FieldTable({ summary }: { summary: FieldSummary }) {
       label: `Short, and over the line if you add ${row.name}`,
       value: <Metric id="stack.moved" params={{ skills, skill: row.slug }} value={row.moved} />,
     })),
-    { key: "one", label: "Short, one skill away", value: derived(summary.rest.one) },
-    { key: "two", label: "Short, two skills away", value: derived(summary.rest.two) },
-    { key: "more", label: "Short, three or more skills away", value: derived(summary.rest.more) },
+    { key: "one", label: "One skill missing", value: derived(summary.rest.one) },
+    { key: "two", label: "Two skills missing", value: derived(summary.rest.two) },
+    { key: "more", label: "Three or more skills missing", value: derived(summary.rest.more) },
     {
       key: "none",
       label: "No score: fewer than 2 skills",

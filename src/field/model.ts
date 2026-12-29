@@ -135,6 +135,34 @@ export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonl
   return moved;
 }
 
+/**
+ * For each skill, the ads it alone would take over the line, with what each would then hold; the
+ * skill that takes most comes first.
+ */
+export function carriers(payload: FieldPayload, model: FieldModel) {
+  const owned = new Set(model.owned);
+  const by = new Map<number, { ad: number; percent: number }[]>();
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] !== ZONE.short || model.need[i] !== 1) continue;
+    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
+      const skill = payload.skillIndexes[k]!;
+      const have = model.have[i]! + payload.halfWeights[k]!;
+      if (owned.has(payload.skills[skill]!.slug) || !isOver(have, model.total[i]!)) continue;
+      const entry = { ad: i, percent: Math.floor((100 * have) / model.total[i]!) };
+      const list = by.get(skill);
+      if (list) list.push(entry);
+      else by.set(skill, [entry]);
+    }
+  }
+  const slug = (skill: number) => payload.skills[skill]!.slug;
+  return [...by]
+    .sort(([a, x], [b, y]) => y.length - x.length || (slug(a) < slug(b) ? -1 : 1))
+    .map(([skill, ads]) => ({
+      skill,
+      ads: ads.sort((a, b) => b.percent - a.percent),
+    }));
+}
+
 /** For each skill, the ads it alone would bring to one skill short of the line from further away. */
 export function closers(payload: FieldPayload, model: FieldModel) {
   const owned = new Set(model.owned);

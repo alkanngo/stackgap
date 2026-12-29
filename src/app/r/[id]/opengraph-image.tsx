@@ -4,6 +4,7 @@ import { groupsOf, SHAPES } from "@/components/report/picture";
 import { gain, longDate, skillList } from "@/components/report/words";
 import { mass, pile } from "@/lib/dot-grid";
 import { formatCount } from "@/lib/format";
+import { SHORT_HEADING } from "@/lib/match/short";
 import { findReport } from "@/server/reports";
 
 export const dynamic = "force-dynamic";
@@ -69,9 +70,14 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           {formatCount(counts.over)}
         </div>
         <div style={{ fontSize: 30, color: INK }}>
-          {counts.over === 1 ? "ad you match" : "ads you match"}
+          {counts.over === 1 ? "ad matches" : "ads match"}
         </div>
         <div style={{ fontSize: 20, color: INK }}>70% match or more</div>
+      </div>
+      <div
+        style={{ display: "flex", position: "absolute", left: 48, top: BOX.top - 80, fontSize: 18 }}
+      >
+        {groups[0]!.metric.id === "report.reach" ? SHORT_HEADING : "Match"}
       </div>
       {groups.map((g, i) => {
         const { n, cols, right: end = 0 } = layout.blocks[i]!;
@@ -91,7 +97,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
             }}
           >
             <div style={{ fontSize: 24 }}>{formatCount(n)}</div>
-            <div style={{ fontSize: 16, color: "#474f55" }}>{g.short}</div>
+            <div style={{ fontSize: 16, color: "#474f55" }}>{g.label}</div>
           </div>
         );
       })}
