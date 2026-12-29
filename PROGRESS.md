@@ -42,3 +42,4 @@ Rounds used: 3.
 - 12-28 22:52 CI red on 40f1282: one intermittent e2e (Back after Escape on /, run 52399663434); p-jobs looks for the cause in use-sheet-history.ts.
 - 12-28 23:46 Merged bc6d0aa: / rebuilt as one picture (prototype A). CI red there: 2 old headings in tests, 1 overlap at 1024 without the web font; design has them plus six finishing points.
 - 12-29 00:08 Merged the finished front page and the history fix (cause: the dialog closed before history.back() landed; old 20/20 fail, new 300/300). Executor checks: unit 932, e2e 298/298, layout 0. Reviewers 19-21 next.
+- 12-29 00:20 Reviewers 19-21 on a30eaaf: 7.5, 7, 7 (idea 8, interaction 8, consistency 8-8.5, visual/clarity/phone 7). Shared points: empty state mixes totals and gains, month chart stubs, 100% from two skills, slots moving, toolbar, unscored strip. In work: design (/), p-trends (chart), p-jobs (order by evidence).
