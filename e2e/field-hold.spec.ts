@@ -20,7 +20,7 @@ const written = async (page: Page) => [
   ...(await groups(page)),
 ];
 const name = async (page: Page, slot: number) =>
-  (await pill(page, slot).locator("span").first().textContent())!.replace("Add ", "");
+  (await pill(page, slot).locator(".next-name").textContent())!;
 
 test("what is written stays as it was read until the last dot has landed", async ({ page }) => {
   await open(page);

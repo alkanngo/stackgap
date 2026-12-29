@@ -75,6 +75,8 @@ const UNSCORED = -2;
 type Move = {
   /** The ads that change group, in the order they leave. */
   movers: number[];
+  /** When each of them leaves, from 0 to 1 of the stagger. */
+  turn: number[];
   from: Int8Array;
   to: Int8Array;
   /** Of each mover, what it looked like before it left. */
@@ -288,12 +290,22 @@ export class FieldRenderer {
         fromY[a]! - fromY[b]! ||
         Math.abs(fromX[a]! - layout.lineX) - Math.abs(fromX[b]! - layout.lineX),
     );
+    // those that cross the line leave one after another over the whole stagger, however few, so
+    // that the total counts in a stream; the rest do the same among themselves
+    const crosses = (i: number) => from[i] === OVER || to[i] === OVER;
+    const counted = [movers.filter(crosses).length, movers.filter((i) => !crosses(i)).length];
+    const taken = [0, 0];
+    const turn = movers.map((i) => {
+      const kind = crosses(i) ? 0 : 1;
+      return taken[kind]!++ / Math.max(1, counted[kind]!);
+    });
     const picture = document.createElement("canvas");
     picture.width = w;
     picture.height = h;
     this.drawDots(picture.getContext("2d")!, stayers, layout, (i) => this.kind(layout, zone, i));
     this.move = {
       movers,
+      turn,
       from,
       to,
       was: movers.map((i) => this.kind(before, beforeZone, i)),
@@ -384,7 +396,7 @@ export class FieldRenderer {
 
   /** How far a mover has got, from 0 to 1; `k` is its place in the order of leaving. */
   private gone(elapsed: number, k: number) {
-    const delay = HOT_MS + (STAGGER_MS * k) / Math.max(1, this.move!.movers.length);
+    const delay = HOT_MS + STAGGER_MS * this.move!.turn[k]!;
     return clamp((elapsed - delay) / TRAVEL_MS);
   }
 

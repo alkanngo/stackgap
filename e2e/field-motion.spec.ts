@@ -825,7 +825,7 @@ test("what was done is said by the total, with the way back beside the skills", 
 }) => {
   await open(page);
   const before = await count(page);
-  const name = (await pill(page, 0).locator("span").first().textContent())!.replace("Add ", "");
+  const name = (await pill(page, 0).locator(".next-name").textContent())!;
   await rows(page).first().click();
   const said = page.getByRole("status").filter({ hasText: `from ${name}` });
   await expect(said).toBeInViewport();

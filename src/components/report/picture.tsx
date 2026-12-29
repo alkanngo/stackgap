@@ -82,7 +82,7 @@ export function Mass({ groups }: { groups: Group[] }) {
           {shown.map((g, k) => (
             <li
               key={g.key}
-              className="group-label text-right leading-tight"
+              className="group-label report-head text-right leading-tight"
               style={{ gridColumn: 2 + 2 * k }}
             >
               <Metric
