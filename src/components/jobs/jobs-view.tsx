@@ -115,14 +115,15 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
             apply={apply}
             noSkills={none}
           />
-          <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
-            <div className="short-side flex flex-wrap items-center justify-between gap-x-6 max-sm:pr-0">
-              {!none && <Basis />}
-              <p className="text-sm text-ink-2 sm:py-1">
-                <MatchRule />
-              </p>
+          {none ? (
+            <div className="pt-2" />
+          ) : (
+            <div className="split max-sm:block max-sm:bg-surface sm:py-1.5">
+              <div className="short-side max-sm:pr-0">
+                <Basis />
+              </div>
             </div>
-          </div>
+          )}
           <List params={params} initial={initial} mine={mine} mineSet={mineSet} saved={saved} />
         </>
       )}
@@ -352,7 +353,10 @@ function RestHeading({ counts }: { counts: CountsData }) {
       <p className="text-sm text-ink-2">
         <span data-number-source="difference">{formatCount(rest)}</span> {plural(rest, "ad", "ads")}
       </p>
-      {/* Why 2 of 3 skills need not be 67 %: the marked names weigh less. */}
+      {/* The rule where it explains something: why 2 of 3 skills need not be 67 %. */}
+      <p className="text-sm text-ink-2">
+        <MatchRule />
+      </p>
       <p className="text-sm text-ink-2" data-number-source="definition">
         Nice-to-haves count less.{" "}
         <Link href="/methods" className="underline underline-offset-4">

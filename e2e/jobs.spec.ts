@@ -682,8 +682,7 @@ test("on a phone the list starts high and its controls end at one edge", async (
   const start = await box(page.getByRole("button", { name: "Start with mine" }));
   const stack = await box(page.getByText(/^Example stack:/));
   expect(start.y + start.height / 2).toBeCloseTo(stack.y + stack.height / 2, -1);
-  // Two lines of the head state the match rule; with them the first ad still starts this high.
-  expect((await box(titles(page).first())).y).toBeLessThanOrEqual(382);
+  expect((await box(titles(page).first())).y).toBeLessThanOrEqual(340);
 });
 
 test("on a phone an ad reads title, company, score, actions, whose skills, bar", async ({
