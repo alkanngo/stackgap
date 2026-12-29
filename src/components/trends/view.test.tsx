@@ -4,11 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TrendsData } from "@/app/trends/data";
 import { TrendsView } from "./view";
 
+let address = "skills=go";
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("skills=go"),
+  useSearchParams: () => new URLSearchParams(address),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  address = "skills=go";
+});
 
 /** Hand-written input: today's history has no gap month, so the gap is made here. */
 const data: TrendsData = {
@@ -43,6 +47,7 @@ const view = (input: TrendsData = data) =>
 
 describe("a month without data", () => {
   it("is a hole in the line, not a zero", () => {
+    address = "skills=go&min=1";
     const { container } = view();
     const paths = [...container.querySelectorAll('[data-line="go"] path')];
     expect(paths.map((p) => p.getAttribute("data-status"))).toEqual(["ok", "partial"]);
@@ -71,6 +76,37 @@ describe("a month without data", () => {
     expect(slider.getAttribute("aria-valuetext")).toBe(
       "May 2020, incomplete texts, shares are minimums. Go 5.0%",
     );
+  });
+});
+
+describe("incomplete months", () => {
+  it("are left out of the chart by default, and named", () => {
+    const { container } = view();
+    expect(
+      [...container.querySelectorAll('[data-line="go"] path')].map((p) =>
+        p.getAttribute("data-status"),
+      ),
+    ).toEqual(["ok"]);
+    expect(container.querySelector("[data-band-label]")!.textContent).toContain(
+      "Archive lost text: not comparable",
+    );
+    expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+  });
+
+  it("are drawn as minimums when the switch is on, which the address keeps", () => {
+    const replace = vi.spyOn(window.history, "replaceState");
+    view();
+    fireEvent.click(screen.getByRole("switch", { name: "Show minimums" }));
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?min=1");
+    replace.mockRestore();
+    cleanup();
+    address = "skills=go&min=1";
+    const { container } = view();
+    expect(container.querySelector('[data-line="go"] path[data-status="partial"]')).not.toBeNull();
+    expect(container.querySelector("[data-band-label]")!.textContent).toContain("at least");
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 });
 

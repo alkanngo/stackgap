@@ -9,6 +9,8 @@ import {
   pickMovers,
   scaleTop,
   periodName,
+  periodShare,
+  shortPeriodName,
   yearlyFloors,
   defaultCursor,
   parseSelection,
@@ -101,17 +103,21 @@ describe("selection", () => {
         skills: ["go", "rust"],
         from: null,
         to: null,
+        minimums: false,
       },
     );
+    expect(parseSelection({ min: "1" }, known, defaults).minimums).toBe(true);
     expect(parseSelection({}, known, defaults).skills).toEqual(defaults);
     expect(parseSelection({ skills: "" }, known, defaults).skills).toEqual([]);
     expect(parseSelection({ skills: [...known].join() }, known, defaults).skills).toHaveLength(6);
   });
 
   it("writes the shortest URL that means the same", () => {
-    expect(toSearch({ skills: defaults, from: null, to: null }, defaults)).toBe("");
-    expect(toSearch({ skills: [], from: "2020-01", to: null }, defaults)).toBe(
-      "?skills=&from=2020-01",
+    expect(toSearch({ skills: defaults, from: null, to: null, minimums: false }, defaults)).toBe(
+      "",
+    );
+    expect(toSearch({ skills: [], from: "2020-01", to: null, minimums: true }, defaults)).toBe(
+      "?skills=&from=2020-01&min=1",
     );
   });
 
@@ -166,6 +172,26 @@ describe("the finding the page opens with", () => {
 
   it("shares one scale, ending on a tenth", () => {
     expect([0.309, 0.3, 0].map(scaleTop)).toEqual([0.4, 0.3, 0.1]);
+  });
+});
+
+describe("the complete periods beside the chart", () => {
+  const months = ["2019-11", "2019-12", "2020-01"].map((month, i) => ({
+    month,
+    status: i < 2 ? ("ok" as const) : ("partial" as const),
+    reason: null,
+    total: i < 2 ? 100 + i * 100 : 100,
+  }));
+
+  it("pool the complete months of a period and no others", () => {
+    const series = { slug: "go", name: "Go", ads: [10, 50, 90] };
+    expect(periodShare(series, months, { from: "2019-01", to: "2020-12" })).toBeCloseTo(0.2, 12);
+    expect(periodShare(series, months, { from: "2020-01", to: "2020-12" })).toBeNull();
+  });
+
+  it("are named by their months, once per year", () => {
+    expect(shortPeriodName({ from: "2022-08", to: "2022-12" })).toBe("Aug–Dec 2022");
+    expect(shortPeriodName({ from: "2016-01", to: "2019-12" })).toBe("2016 to 2019");
   });
 });
 

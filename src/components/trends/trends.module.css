@@ -101,10 +101,11 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* A floor, not a value: the same colour, thinner. */
+/* A floor, not a value: the same colour, thin and faint. */
 .floor {
   fill: none;
-  stroke-width: 1.25px;
+  stroke-width: 1px;
+  opacity: 0.7;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -121,6 +122,21 @@
   to {
     clip-path: inset(0 0 0 0);
   }
+}
+
+.switch {
+  width: 2.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: radial-gradient(circle at 0.625rem 50%, var(--ink-2) 0.375rem, transparent 0.42rem)
+    var(--raised);
+}
+
+[aria-checked="true"] > .switch {
+  border-color: var(--ink);
+  background: radial-gradient(circle at 1.5rem 50%, var(--surface) 0.375rem, transparent 0.42rem)
+    var(--ink);
 }
 
 .keyComplete,
