@@ -97,13 +97,6 @@ export function ReportView({ report }: { report: Report }) {
           </div>
         </header>
 
-        <p className="over-side col-start-2 row-start-2 self-end text-xs font-semibold sm:row-start-1 sm:pb-2">
-          Ads that match
-          <span className="block font-normal text-ink-3" data-number-source="definition">
-            {formatPercent(70)} line
-          </span>
-        </p>
-
         <section
           aria-label={
             named?.groups
@@ -114,9 +107,16 @@ export function ReportView({ report }: { report: Report }) {
         >
           <Mass groups={groups} />
         </section>
-        {/* Wide: the pile, and under it the skills that would grow it, beside the short mass. */}
-        <div className="max-lg:contents lg:col-start-2 lg:row-start-2">
-          <div className="over-side col-start-2 row-start-3 pt-4 sm:row-start-2 sm:pt-1">
+        {/* Wide: the figure and the pile from the headline's top, and under them the skills that
+            would grow it. */}
+        <div className="report-past max-lg:contents lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-[5.75rem]">
+          <p className="report-head over-side col-start-2 row-start-2 flex flex-col justify-end text-xs font-semibold sm:row-start-1 sm:pb-2">
+            Ads that match
+            <span className="block font-normal text-ink-3" data-number-source="definition">
+              {formatPercent(70)} match line
+            </span>
+          </p>
+          <div className="report-pile over-side col-start-2 row-start-3 pt-4 sm:row-start-2 sm:pt-1">
             <Pile n={over} groups={groups} />
           </div>
           <div className="over-side max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:bg-surface max-lg:pt-10 max-lg:pl-0 lg:pt-10">
