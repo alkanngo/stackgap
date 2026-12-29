@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { FieldExplorer } from "@/components/field-view/field-explorer";
 import type { FieldPayload } from "@/contract";
 import { fieldModel, type FieldSummary, type SkillName } from "@/field/summary";
-import { selectSkillSet, type RootState } from "@/simulator";
+import { selectIsExample, selectSkillSet, useAppSelector, type RootState } from "@/simulator";
 
 async function fetchField({ signal }: { signal: AbortSignal }) {
   const response = await fetch("/api/field", { signal });
@@ -29,6 +29,7 @@ export function FieldData({
   names: SkillName[];
 }) {
   const store = useStore<RootState>();
+  const isExample = useAppSelector(selectIsExample);
   const load = useCallback(
     async (context: { signal: AbortSignal }) => {
       const payload = await fetchField(context);
@@ -50,7 +51,9 @@ export function FieldData({
         field.isError && !field.data ? (
           <>
             <p className="font-bold">The dots could not be loaded.</p>
-            <p className="text-sm text-ink-2">The counts above are for the example skills.</p>
+            {isExample && (
+              <p className="text-sm text-ink-2">The counts above are for the example skills.</p>
+            )}
             <Button className="mt-2" onClick={() => void field.refetch()}>
               Try again
             </Button>

@@ -37,7 +37,8 @@ export function SkillLine({
       <Fragment key={s.slug}>
         {i > 0 && ", "}
         {s.name}
-        {REQUIREMENT_MARK[s.requirement] && (
+        {/* With every skill held, nothing weighs against anything. */}
+        {!every && REQUIREMENT_MARK[s.requirement] && (
           <span className="font-normal text-ink-3">{skillLabel(s).slice(s.name.length)}</span>
         )}
       </Fragment>
@@ -62,9 +63,9 @@ export function SkillLine({
     >
       {groups.map((g) => (
         <Fragment key={g.lead}>
-          {/* A place to break between the two: else "(must)Missing" is one word. */}{" "}
+          {/* A place to break between the two: else a mark and "Missing" are one word. */}{" "}
           <span
-            title={`${g.lead} ${g.list.map(skillLabel).join(", ")}`}
+            title={`${g.lead} ${g.list.map((s) => (every ? s.name : skillLabel(s))).join(", ")}`}
             className={`max-lg:mr-2 lg:max-w-full lg:truncate ${
               g.strong ? "font-semibold text-ink" : "text-ink-2"
             }`}

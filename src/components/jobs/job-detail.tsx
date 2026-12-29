@@ -191,9 +191,8 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               <div className="split max-sm:block max-sm:bg-surface">
                 <div className="short-side pt-1 pb-3 text-sm text-ink-3 max-sm:pr-0">
                   <p data-number-source="match rule">
-                    One block per skill, yours first, filled when you have it; (must) marks a
-                    required one. A required skill is twice as wide as a preferred one, an unmarked
-                    one 1.5 times.
+                    One block per skill, yours first, filled when you have it. A required skill is
+                    twice as wide as a preferred one, an unmarked one 1.5 times.
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">

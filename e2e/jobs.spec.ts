@@ -1125,14 +1125,12 @@ test("at 1440 the company, place and date of a row are no smaller than 14px", as
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
 });
 
-test("a required skill carries its word in the list, and the 70% group says why", async ({
-  page,
-}) => {
+test("only a nice-to-have carries a word, and the 70% group says why", async ({ page }) => {
   await page.goto("/jobs");
   await ready(page);
-  await expect(
-    rows(page).locator("[data-skill-line]").filter({ hasText: "(must)" }).first(),
-  ).toBeVisible();
+  const lines = rows(page).locator("[data-skill-line]");
+  await expect(lines.filter({ hasText: /\(nice\s+to\s+have\)/ }).first()).toBeVisible();
+  await expect(lines.filter({ hasText: "(must)" })).toHaveCount(0);
   const head = page.locator("[data-group-heading]").filter({ hasText: "70% or more" });
   await expect(async () => {
     if ((await head.count()) === 0) {
@@ -1140,6 +1138,6 @@ test("a required skill carries its word in the list, and the 70% group says why"
     }
     await expect(head).toHaveCount(1, { timeout: 1000 });
   }).toPass();
-  await expect(head).toContainText("Must-haves count double nice-to-haves");
+  await expect(head).toContainText("Nice-to-haves count less.");
   await expect(head.getByRole("link")).toHaveAttribute("href", "/methods");
 });
