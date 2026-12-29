@@ -37,7 +37,7 @@ function Select({
   children: React.ReactNode;
 }) {
   return (
-    <label className={`flex min-w-0 flex-col text-xs font-semibold xl:shrink-0 ${className}`}>
+    <label className={`flex min-w-0 flex-col text-sm font-semibold xl:shrink-0 ${className}`}>
       {label}
       {/* The site's own arrow; the list itself stays the browser's. */}
       <span className="relative block">

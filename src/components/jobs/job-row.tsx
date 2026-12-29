@@ -1,6 +1,16 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { MatchFigure } from "./match-line";
-import { countryName, formatDate, jobPath, placeOf, SOURCE_NAMES, type JobRow } from "./model";
+import {
+  countryName,
+  formatDate,
+  jobPath,
+  placeOf,
+  REQUIREMENT_MARK,
+  skillLabel,
+  SOURCE_NAMES,
+  type JobRow,
+} from "./model";
 import { rememberPlace } from "./place";
 import { RowBar } from "./row-bar";
 import { SaveButton } from "./save-button";
@@ -22,7 +32,16 @@ export function SkillLine({
 }) {
   const have = job.skills.filter((s) => mine.has(s.slug));
   const missing = job.skills.filter((s) => !mine.has(s.slug));
-  const names = (list: JobRow["skills"]) => list.map((s) => s.name).join(", ");
+  const names = (list: JobRow["skills"]) =>
+    list.map((s, i) => (
+      <Fragment key={s.slug}>
+        {i > 0 && ", "}
+        {s.name}
+        {REQUIREMENT_MARK[s.requirement] && (
+          <span className="font-normal text-ink-3">{skillLabel(s).slice(s.name.length)}</span>
+        )}
+      </Fragment>
+    ));
   if (job.skills.length === 0) {
     return <p className="text-sm text-ink-3">No tracked skill named.</p>;
   }
@@ -42,17 +61,19 @@ export function SkillLine({
       data-number-source="skill names"
     >
       {groups.map((g) => (
-        <span
-          key={g.lead}
-          title={`${g.lead} ${names(g.list)}`}
-          className={`max-lg:mr-3 lg:max-w-full lg:truncate ${
-            g.strong ? "font-semibold text-ink" : "text-ink-2"
-          }`}
-        >
-          {/* A space that holds: the leading word is never left alone at the end of a line. */}
-          <span className={every ? "sr-only" : "font-normal text-ink-3"}>{g.lead}&nbsp;</span>
-          {names(g.list)}
-        </span>
+        <Fragment key={g.lead}>
+          {/* A place to break between the two: else "(must)Missing" is one word. */}{" "}
+          <span
+            title={`${g.lead} ${g.list.map(skillLabel).join(", ")}`}
+            className={`max-lg:mr-2 lg:max-w-full lg:truncate ${
+              g.strong ? "font-semibold text-ink" : "text-ink-2"
+            }`}
+          >
+            {/* A space that holds: the leading word is never left alone at the end of a line. */}
+            <span className={every ? "sr-only" : "font-normal text-ink-3"}>{g.lead}&nbsp;</span>
+            {names(g.list)}
+          </span>
+        </Fragment>
       ))}
     </p>
   );

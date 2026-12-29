@@ -58,6 +58,8 @@ export type FieldExplorerProps = {
   payload?: FieldPayload;
   /** The example stack's field, computed on the server: what is shown until then. */
   initial: FieldSummary;
+  /** The same for no skills, shown until the data to a visitor who has none. */
+  bare: FieldSummary;
   /** Names for the chips before the data is here. */
   names: SkillName[];
   /** Said in place of the dots when the data could not be loaded. */
@@ -164,7 +166,7 @@ type Held = {
 };
 
 /** The Field page body. Needs the providers above it. */
-export function FieldExplorer({ payload, initial, names, failed }: FieldExplorerProps) {
+export function FieldExplorer({ payload, initial, bare, names, failed }: FieldExplorerProps) {
   const dispatch = useAppDispatch();
   useUndoRedoShortcuts();
   const skills = useAppSelector(selectSkills);
@@ -182,8 +184,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     [payload, hydrated, owned],
   );
   const shown = useMemo(
-    () => (payload && model ? summarize(payload, model) : initial),
-    [payload, model, initial],
+    // without the dots the server's summary stands: the empty one for a visitor who has no skills
+    () =>
+      payload && model
+        ? summarize(payload, model)
+        : hydrated && skills.length === 0
+          ? bare
+          : initial,
+    [payload, model, initial, bare, hydrated, skills],
   );
 
   const options = useMemo<SkillOption[]>(() => {

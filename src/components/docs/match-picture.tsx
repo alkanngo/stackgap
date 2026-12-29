@@ -5,7 +5,6 @@
 import Link from "next/link";
 import type { JobRowSkill } from "@/components/jobs/model";
 import { BarLabels, inBarOrder, SkillBar } from "@/components/jobs/skill-bar";
-import { SkillLegend } from "@/components/jobs/skill-legend";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import { HALF_WEIGHTS, scoreAd, skillsShort } from "@/lib/match";
@@ -91,9 +90,6 @@ export function MatchPicture({
         </div>
         <div className="split max-sm:block">
           <div className="short-side max-sm:pr-0">
-            <div data-match>
-              <SkillLegend skills={ordered} held={mine} over={over} numbered />
-            </div>
             <p className="max-w-prose text-sm text-ink-2">
               One block per skill the ad names, filled if it is in the example stack (
               <span data-number-source="skill names">
