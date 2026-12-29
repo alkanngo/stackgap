@@ -123,13 +123,15 @@ export function LearnNext({
           </span>
           <span className="next-count">
             {step.metric.id === "closer" ? (
-              step.count > 0 && (
+              step.count > 0 ? (
                 <>
                   <span data-number-source="difference" className="font-bold">
                     {formatCount(step.count)}
                   </span>{" "}
                   <span className="text-ink-2">closer</span>
                 </>
+              ) : taken ? null : (
+                <span className="text-ink-3">none on its own</span>
               )
             ) : step.count > 0 ? (
               <>
@@ -144,7 +146,9 @@ export function LearnNext({
                   {plural(step.count, "ad", "ads")}
                 </span>
               </>
-            ) : null}
+            ) : taken ? null : (
+              <span className="text-ink-3">none on its own</span>
+            )}
           </span>
         </button>
       </li>

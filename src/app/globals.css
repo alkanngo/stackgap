@@ -372,6 +372,8 @@
   }
   .goal-intro {
     color: var(--ink-2);
+    font-size: var(--text-xs);
+    line-height: 1rem;
   }
 
   .next {
@@ -432,9 +434,9 @@
     font-size: var(--text-sm);
   }
   @media (min-width: 1024px) {
-    /* the column is wide enough for each of these on one line */
+    /* one line for a result, two for the sentence of a first visit */
     .goal-said {
-      height: 1.375rem;
+      height: 2rem;
     }
   }
   .next-name::before {

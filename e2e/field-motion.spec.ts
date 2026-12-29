@@ -603,7 +603,7 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
 
 test("a first visit is told what the line means, until the first add", async ({ page }) => {
   await open(page);
-  const intro = page.getByText("Add a skill: dots cross");
+  const intro = page.getByText("Add a skill: the dots that cross are ads you now match");
   await expect(intro).toBeVisible();
   await rows(page).first().click();
   await landed(page);
@@ -666,4 +666,80 @@ test("the card of one dot stands whole in the window at the top of its column", 
   expect(box.y).toBeCloseTo(column.y, 0);
   expect(box.y + box.height).toBeLessThanOrEqual(900);
   expect(await card.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+/** Lines of text that the card covers in part only. */
+const cut = (page: Page) =>
+  page.getByRole("region", { name: "Selected ad" }).evaluate((card) => {
+    const over = card.getBoundingClientRect();
+    const walker = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const words = node.textContent!.trim();
+      const host = node.parentElement!;
+      if (!words || card.contains(host) || host.closest(".sr-only")) continue;
+      if (getComputedStyle(host).visibility === "hidden") continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const line of range.getClientRects()) {
+        const meets =
+          line.left < over.right &&
+          line.right > over.left &&
+          line.top < over.bottom - 1 &&
+          line.bottom > over.top + 1;
+        const inside =
+          line.left >= over.left - 1 &&
+          line.right <= over.right + 1 &&
+          line.top >= over.top - 1 &&
+          line.bottom <= over.bottom + 1;
+        if (meets && !inside) found.push(words);
+      }
+    }
+    return found;
+  });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [1440, 1200],
+] as const) {
+  test(`the card cuts no line of text and leaves its dot in sight, at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    // as it opens, with the words under the pile, and after an add
+    for (const add of [false, true]) {
+      if (add) {
+        await rows(page).first().click();
+        await landed(page);
+      }
+      const pile = (await page.locator('[data-dots="over"]').boundingBox())!;
+      const at = { x: pile.x + 10, y: pile.y + 10 };
+      await page.mouse.click(at.x, at.y);
+      const card = page.getByRole("region", { name: "Selected ad" });
+      const box = (await card.boundingBox())!;
+      expect(await cut(page)).toEqual([]);
+      expect(box.y + box.height <= at.y || box.y >= at.y).toBe(true);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      await card.getByRole("button", { name: "Close" }).click();
+      await expect(card).toHaveCount(0);
+    }
+  });
+}
+
+test("a held step with nothing to bring says so", async ({ page }) => {
+  await open(page);
+  await startWithMine(page);
+  await pills(page)
+    .filter({ hasText: /^Add Python/ })
+    .click();
+  await landed(page);
+  const figures = await page
+    .locator(".field-pill:not([aria-disabled]) .next-count")
+    .allInnerTexts();
+  expect(figures.every((text) => text.trim() !== "")).toBe(true);
+  expect(figures).toContain("none on its own");
 });

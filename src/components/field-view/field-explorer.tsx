@@ -41,7 +41,7 @@ import {
   useUndoRedoShortcuts,
 } from "@/simulator";
 import { AdList, AdLink } from "./ad-list";
-import { AdSheet } from "./ad-sheet";
+import { AdSheet, dockOf, type Dock } from "./ad-sheet";
 import { FieldTable } from "./field-table";
 import { LearnNext, type Step } from "./learn-next";
 import { SkillChips } from "./skill-chips";
@@ -184,7 +184,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const [panel, setPanel] = useState<{ left: number; width: number }>();
   const sheet = useRef<HTMLElement>(null);
   /** On a wide screen: the top of the column past the line, where one ad's card stands. */
-  const [dock, setDock] = useState<{ left: number; width: number; top: number }>();
+  const [dock, setDock] = useState<Dock>();
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   /** What the total says, and what it said when the dots set out. */
@@ -201,17 +201,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
       if (opened >= 0) closeAd();
       return;
     }
-    const column = main.current!.querySelector(".goal")!.getBoundingClientRect();
-    setDock(
-      window.matchMedia("(min-width: 1024px)").matches
-        ? {
-            left: column.left,
-            width: column.width,
-            // the top of the column, or of the window once that has scrolled away
-            top: Math.max(8, Math.min(column.top, window.innerHeight / 2)),
-          }
-        : undefined,
-    );
+    setDock(window.matchMedia("(min-width: 1024px)").matches ? dockOf(main.current!) : undefined);
     setOpened(ad);
     // after it has rendered
     requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
@@ -504,6 +494,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
       ? change
       : null;
+  /** Until the first add, what the line means stands where the rule is said later. */
+  const firstVisit = isExample && !canUndo && !canRedo;
   const marked = !gained ? NONE : onlyNearer ? onlyNearer.oneAway : change.fresh;
 
   return (
@@ -661,7 +653,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 you cover at least <span data-number-source="definition">{formatPercent(70)}</span>{" "}
                 of what they ask
               </p>
-              {/* one place under the total, kept: the pile starts right under it */}
               <div className="goal-said">
                 <p role="status" className={preview ? "goal-delta invisible" : "goal-delta"}>
                   {onlyNearer ? (
@@ -711,8 +702,13 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                   )}
                 </p>
                 {/* until the first add: what the line means */}
-                {isExample && !canUndo && !canRedo && !preview && (
-                  <p className="goal-intro">Add a skill: dots cross</p>
+                {firstVisit && !preview && (
+                  <p className="goal-intro">
+                    <span className="lg:hidden">Dots that cross are your matches</span>
+                    <span className="max-lg:hidden">
+                      Add a skill: the dots that cross are ads you now match
+                    </span>
+                  </p>
                 )}
               </div>
               <Dots group="over" />

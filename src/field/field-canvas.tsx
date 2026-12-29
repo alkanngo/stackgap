@@ -166,6 +166,10 @@ export function FieldCanvas({
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const landed = () => (element.dataset.flight = "landed");
       setOwnLayout(next);
+      // for what stands beside the field: where the lowest dot over the line ends
+      element.dataset.pileBottom = String(
+        model.over.reduce((low, i) => Math.max(low, next.y[i]! + next.size[i]! / 2 / next.dpr), 0),
+      );
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
         onProgress: (share) => onProgress(model, share),
