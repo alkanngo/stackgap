@@ -14,15 +14,21 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
     return <p className="text-sm text-ink-3">No tracked skill named.</p>;
   }
   return (
-    <p data-match data-skill-line className="line-clamp-2 text-sm" data-number-source="skill names">
+    // From `lg` one line: each half gives way, and says the rest in its title.
+    <p
+      data-match
+      data-skill-line
+      className="line-clamp-2 text-sm lg:flex lg:gap-3"
+      data-number-source="skill names"
+    >
       {have.length > 0 && (
-        <span className="mr-3 text-ink-2">
+        <span title={`You have ${names(have)}`} className="text-ink-2 max-lg:mr-3 lg:truncate">
           <span className="text-ink-3">You have </span>
           {names(have)}
         </span>
       )}
       {missing.length > 0 && (
-        <span className="font-semibold text-ink">
+        <span title={`Missing ${names(missing)}`} className="font-semibold text-ink lg:truncate">
           <span className="font-normal text-ink-3">Missing </span>
           {names(missing)}
         </span>
@@ -48,14 +54,14 @@ export function JobRowItem({
 }) {
   const headingId = `job-${job.id}`;
   return (
-    // Below `sm` the row takes the full width: it covers the page's rule and draws its own.
-    <li data-job={job.id} className="border-b border-hairline pb-2 max-sm:bg-surface">
+    <li data-job={job.id} className="border-b border-hairline pb-2 max-sm:bg-surface md:pb-1">
       {divider}
       <article aria-labelledby={headingId}>
-        <div className="split max-sm:relative max-sm:block">
+        {/* From `md`: the words, the score and Save, at the same places in every row. */}
+        <div className="relative md:grid md:grid-cols-[minmax(0,36rem)_minmax(16rem,1fr)_6rem] md:gap-x-6">
           {/* The whole block opens the ad: the title's link is stretched over it. */}
-          <div className="short-side group relative pt-2 pb-0.5 max-sm:pr-0">
-            <h2 className="text-base leading-snug font-bold max-sm:pr-12">
+          <div className="group relative min-w-0 pt-2 pb-0.5">
+            <h2 className="text-base leading-snug font-bold max-md:pr-24 max-sm:pr-12">
               <Link
                 id={headingId}
                 href={jobPath(job.id)}
@@ -65,12 +71,17 @@ export function JobRowItem({
                   rememberPlace(job.id, jobPath(job.id), e.currentTarget.closest("li")!);
                 }}
                 data-number-source="ad title"
-                className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
+                // One line from `lg`, so that no ad can make its row tall: the whole of it on hover.
+                title={job.title}
+                className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0 lg:block lg:truncate"
               >
                 {job.title}
               </Link>
             </h2>
-            <p className="text-sm text-ink-3 max-sm:pr-12" data-number-source="ad">
+            <p
+              className="text-sm text-ink-3 max-md:pr-24 max-sm:pr-12 lg:truncate"
+              data-number-source="ad"
+            >
               <span className="font-medium text-ink-2">{job.company}</span>
               {placeOf(job) && <span className="text-ink-2"> · {placeOf(job)}</span>}
               {" · "}
@@ -91,13 +102,17 @@ export function JobRowItem({
               </p>
             )}
             <SkillLine job={job} mine={mine} />
-            <RowBar skills={job.skills} mine={mine} />
           </div>
-          <div className="over-side flex flex-wrap content-start items-start gap-2 pt-2 pb-0.5 max-sm:block max-sm:p-0">
-            <MatchFigure id={job.id} mine={mine} skills={job.skills} />
-            <div className="ml-auto max-sm:absolute max-sm:top-2 max-sm:right-0 max-sm:z-10">
-              <SaveButton job={job} initial={saved} iconOnPhone />
-            </div>
+          <div className="min-w-0 pt-0.5 md:pt-2">
+            <MatchFigure
+              id={job.id}
+              mine={mine}
+              skills={job.skills}
+              bar={<RowBar skills={job.skills} mine={mine} />}
+            />
+          </div>
+          <div className="max-md:absolute max-md:top-2 max-md:right-0 max-md:z-10 md:justify-self-end md:pt-0.5">
+            <SaveButton job={job} initial={saved} iconOnPhone />
           </div>
         </div>
       </article>

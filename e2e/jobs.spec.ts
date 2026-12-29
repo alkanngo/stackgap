@@ -609,7 +609,8 @@ test("a row gives the count beside the percentage", async ({ page }) => {
     const figure = rows(page).first().locator("[data-figure]");
     const percent = (await figure.locator(":scope > :first-child").boundingBox())!;
     const count = (await figure.getByText(/^\d+ of \d+ skills$/).boundingBox())!;
-    expect(count.x - (percent.x + percent.width)).toBeLessThan(24);
+    // Side by side from `md`; on a phone the bar runs between the two.
+    if (width >= 768) expect(count.x - (percent.x + percent.width)).toBeLessThan(24);
     expect(count.y).toBeLessThan(percent.y + percent.height);
     const save = (await rows(page).first().getByRole("button").boundingBox())!;
     expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
@@ -849,4 +850,68 @@ test("in the best order one divider marks the 70% line, across pages; other sort
   await ready(page);
   await expect(rows(page).first()).toBeVisible();
   await expect(divider).toHaveCount(0);
+});
+
+for (const width of [768, 1024, 1440, 1920]) {
+  test(`at ${width} the bars form one column, the ticks above each other`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs");
+    await ready(page);
+    const placed = await rows(page).evaluateAll((items) =>
+      items.map((li) => {
+        const box = (selector: string) => li.querySelector(selector)!.getBoundingClientRect();
+        const [bar, tick] = [box("[data-bar]"), box("[data-bar] [data-rule]")];
+        const [words, percent] = [box("h2"), box("[data-figure] data")];
+        return {
+          column: [bar.left, bar.width, tick.left].map(Math.round).join(" "),
+          beside: percent.left >= words.right && percent.top < bar.top,
+          width: bar.width,
+        };
+      }),
+    );
+    expect(new Set(placed.map((row) => row.column)).size).toBe(1);
+    expect(placed.every((row) => row.beside)).toBe(true);
+    expect(placed[0]!.width).toBeGreaterThanOrEqual(240);
+  });
+}
+
+test("on a phone the percentage and the bar share a line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await ready(page);
+  const apart = await rows(page).evaluateAll((items) =>
+    items.map((li) => {
+      const middle = (selector: string) => {
+        const box = li.querySelector(selector)!.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      return Math.abs(middle("[data-figure] data") - middle("[data-bar]"));
+    }),
+  );
+  expect(Math.max(...apart)).toBeLessThan(6);
+});
+
+test("at 1440 the longest titles and skill lists keep a row low", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const ads = await liveAds(page.request);
+  const longest = (of: (ad: (typeof ads)[number]) => number) =>
+    [...ads]
+      .sort((a, b) => of(b) - of(a))
+      .filter((ad) => searchable(ad.title))
+      .slice(0, 4);
+  for (const ad of [...longest((a) => a.title.length), ...longest((a) => a.skills.length)]) {
+    await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad.title)}`);
+    await ready(page);
+    const row = page.locator(`li[data-job="${ad.id}"]`);
+    await expect(async () => {
+      if ((await row.count()) === 0) {
+        await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+      }
+      await expect(row).toHaveCount(1, { timeout: 1000 });
+    }).toPass();
+    // Six of these fit under the form: a note that the ad repeats another takes one line more.
+    const note = await row.getByText("as an ad above").count();
+    expect((await row.boundingBox())!.height, ad.title).toBeLessThanOrEqual(note ? 104 : 84);
+    await expect(row.getByRole("heading").getByRole("link")).toHaveAttribute("title", ad.title);
+  }
 });
