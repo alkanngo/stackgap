@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
 import { flightPoint, layoutField, massShape, type Box, type Mode } from "./layout";
-import { restGroups } from "./model";
+import { closers, restGroups } from "./model";
 import { fieldModel, summarize } from "./summary";
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
@@ -209,4 +209,24 @@ describe("a flight", () => {
     const path = along({ x: 600, y: 450 }, { x: 800, y: 500 });
     expect(path[50]).toEqual({ x: 700, y: 475 });
   });
+});
+
+describe("the ads a skill brings to one short of the line", () => {
+  it.each(stacks.slice(0, 3))(
+    "are those that one more skill then takes over, of %j",
+    (...owned) => {
+      const before = fieldModel(data, owned);
+      for (const [skill, ads] of closers(data, before)) {
+        const after = fieldModel(data, [...owned, data.skills[skill]!.slug]);
+        const nearer = Array.from({ length: before.n }, (_, i) => i).filter(
+          (i) =>
+            before.zone[i] === 0 &&
+            before.need[i]! > 1 &&
+            after.zone[i] === 0 &&
+            after.need[i] === 1,
+        );
+        expect(ads).toEqual(nearer);
+      }
+    },
+  );
 });

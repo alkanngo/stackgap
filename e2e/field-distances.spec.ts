@@ -209,3 +209,74 @@ test("an ad opened from a list is one step back from the field", async ({ page }
   await expect(dots(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("an add that takes nothing over says what did move, and marks those ads", async ({ page }) => {
+  await open(page);
+  await startWithMine(page);
+  await pills(page)
+    .filter({ hasText: /^Add Python/ })
+    .click();
+  await landed(page);
+  const one = (await groups(page)).at(-1)!;
+  // from no skills at all, every ad one skill away is new there
+  await expect(done(page)).toHaveText(`${one} ads are now 1 skill away`);
+  await expect(done(page).locator('[data-number-source="difference"]')).toHaveText(String(one));
+  await expect(page.locator(".goal")).not.toContainText("+0");
+  await expect(page.locator(".next")).not.toContainText("+0");
+  // the newcomers are painted in the accent, in their group and not in the pile
+  const lit = await dots(page).evaluate((field) => {
+    const canvas = field.querySelector("canvas")!;
+    const from = canvas.getBoundingClientRect();
+    const box = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
+    const scale = canvas.width / from.width;
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(
+        (box.left - from.left) * scale,
+        (box.top - from.top) * scale,
+        box.width * scale,
+        box.height * scale,
+      );
+    let lit = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3]! > 128 && data[i]! > 150 && data[i]! - data[i + 1]! > 60) lit++;
+    return lit;
+  });
+  expect(lit).toBeGreaterThan(one);
+});
+
+test("few skills rank the next steps by what they bring closer, in words", async ({ page }) => {
+  await open(page);
+  await startWithMine(page);
+  // a skill after which no single other one takes an ad over
+  await search(page).fill("airflow");
+  await search(page).press("Enter");
+  await landed(page);
+  await page.mouse.move(5, 5);
+  const singles = page
+    .getByRole("list", { name: "Skills that move ads over the line" })
+    .locator(".field-pill")
+    .filter({ hasNot: page.locator('[data-metric="stack.pair"]') });
+  await expect(singles.first()).toContainText(/\d closer$/);
+  // one measure in the row, none of it nothing, most first
+  const counts: number[] = [];
+  for (const text of await singles.allTextContents()) {
+    expect(text).toMatch(/[1-9][\d,]* closer$/);
+    counts.push(Number(text.match(/([\d,]+) closer$/)![1]!.replaceAll(",", "")));
+  }
+  expect(counts).toEqual([...counts].sort((a, b) => b - a));
+  await expect(page.locator(".next")).not.toContainText("+0");
+});
+
+test("a long name has room on one line on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const name = pills(page)
+    .filter({ hasText: "Embedded systems" })
+    .locator(":scope > span:first-child");
+  const [height, line] = await name.evaluate((span) => [
+    span.getBoundingClientRect().height,
+    parseFloat(getComputedStyle(span).lineHeight),
+  ]);
+  expect(height).toBeLessThan(line * 1.5);
+});

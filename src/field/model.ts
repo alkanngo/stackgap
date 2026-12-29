@@ -133,6 +133,30 @@ export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonl
   return moved;
 }
 
+/** For each skill, the ads it alone would bring to one skill short of the line from further away. */
+export function closers(payload: FieldPayload, model: FieldModel) {
+  const owned = new Set(model.owned);
+  const near = new Map<number, number[]>();
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] !== ZONE.short || model.need[i]! <= 1) continue;
+    const missing: { skill: number; weight: number }[] = [];
+    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
+      const skill = payload.skillIndexes[k]!;
+      if (!owned.has(payload.skills[skill]!.slug)) {
+        missing.push({ skill, weight: payload.halfWeights[k]! });
+      }
+    }
+    for (const m of missing) {
+      const others = missing.filter((o) => o !== m).map((o) => o.weight);
+      if (weightsShort(model.have[i]! + m.weight, model.total[i]!, others) !== 1) continue;
+      const list = near.get(m.skill);
+      if (list) list.push(i);
+      else near.set(m.skill, [i]);
+    }
+  }
+  return near;
+}
+
 /** A whole percent, rounded down. */
 export function percent(model: FieldModel, ad: number): number {
   return Math.floor((100 * model.have[ad]!) / model.total[ad]!);
