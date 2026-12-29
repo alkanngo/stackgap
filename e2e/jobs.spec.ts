@@ -839,3 +839,25 @@ test("the best order is visible: a heading for each count of my skills, once", a
   await expect(rows(page).first()).toBeVisible();
   await expect(list.locator("[data-group-heading]")).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`the best matches lead with the count, in rows of one height, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const list = page.getByRole("list", { name: "Best matches" });
+    await expect(list.locator("li strong").first()).toHaveText(/^\d+ of \d+ skills$/);
+    await expect(page.getByText("most of your skills first", { exact: true })).toBeVisible();
+    await expect(list.locator("[data-group-heading]")).toHaveCount(0);
+    const rows = await list.locator("li:visible").evaluateAll((all) =>
+      all.map((li) => ({
+        height: li.getBoundingClientRect().height,
+        count: parseInt(li.querySelector("a > span:last-child strong")!.textContent!, 10),
+      })),
+    );
+    expect(new Set(rows.map((r) => r.height)).size).toBe(1);
+    const counts = rows.map((r) => r.count);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+  });
+}

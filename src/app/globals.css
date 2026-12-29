@@ -469,6 +469,12 @@
     font-weight: 700;
     line-height: 1.25;
   }
+  /* every row as tall as the tallest, so that no title is cut and the rows stay even */
+  .best-list {
+    display: grid;
+    grid-auto-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
   .best-row:nth-child(n + 6) {
     display: none;
   }
@@ -565,7 +571,6 @@
       height: 1.125rem;
     }
     .best-list {
-      display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       column-gap: 1.5rem;
     }

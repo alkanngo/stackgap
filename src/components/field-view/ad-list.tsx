@@ -15,14 +15,17 @@ const PAGE = 30;
 export function AdLink({
   ad,
   fresh = false,
-  even = false,
+  best = false,
   replace = false,
   adding,
 }: {
   ad: AdLine;
   fresh?: boolean;
-  /** Among the best matches: a phone's rows are one height, so that a new order shifts nothing. */
-  even?: boolean;
+  /**
+   * Among the best matches: the row leads with the count it is ordered by, and every row is one
+   * height, so that a new order shifts nothing.
+   */
+  best?: boolean;
   /** From a sheet: its step in the history becomes the ad's. */
   replace?: boolean;
   /** The skill that `ad.after` counts as added. */
@@ -34,8 +37,8 @@ export function AdLink({
       prefetch={false}
       replace={replace}
       data-number-source="ad"
-      className={`group flex min-h-12 items-baseline gap-2 py-1 sm:py-1.5 ${
-        even ? "max-sm:min-h-15" : ""
+      className={`group flex gap-2 py-1 sm:py-1.5 ${
+        best ? "h-full min-h-14 items-start sm:min-h-12" : "min-h-12 items-baseline"
       }`}
     >
       <span className="min-w-0 flex-1">
@@ -54,7 +57,17 @@ export function AdLink({
           </span>
         )}
       </span>
-      {ad.after === undefined && (
+      {best && ad.skills ? (
+        <span className="shrink-0 text-right leading-tight">
+          <strong className="block text-sm font-bold text-ink">
+            {ad.skills.matched} of {ad.skills.asked} skills
+          </strong>
+          <span className="block text-xs text-ink-3">
+            {formatPercent(ad.percent!)}
+            {namesFew(ad.skills.asked) && " · names few"}
+          </span>
+        </span>
+      ) : ad.after === undefined ? (
         <span className="shrink-0 text-right text-sm leading-tight text-ink-2">
           {ad.percent === null ? "No score" : formatPercent(ad.percent)}
           {ad.skills && (
@@ -65,7 +78,7 @@ export function AdLink({
             </span>
           )}
         </span>
-      )}
+      ) : null}
     </Link>
   );
 }
