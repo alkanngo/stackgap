@@ -45,3 +45,4 @@ Rounds used: 3.
 - 12-29 00:09 Reviewers 19-21 on a30eaaf: 7.5, 7, 7 (idea 8, interaction 8, consistency 8-8.5, visual/clarity/phone 7). Shared points: empty state mixes totals and gains, month chart stubs, 100% from two skills, slots moving, toolbar, unscored strip. In work: design (/), p-trends (chart), p-jobs (order by evidence).
 - 12-29 00:21 CI red on 8a01239: history test looks for the replaced button (merge crossing); design adapts it. Merged the month chart with bands.
 - 12-29 01:05 Merged steady slots, one toolbar, quiet strip on /. design: first own skill as progress. p-jobs: order by evidence still in work.
+- 12-29 01:19 Merged order by evidence (one shared rule for /, /jobs, reports) and the first own skill as progress; unit 944. Executor e2e: p-jobs 308/308, design 311/312 (one WebKit internal error on /methods, 5/5 on rerun: watch it). Reviewers 22-24 next on 3b4a1b8.
