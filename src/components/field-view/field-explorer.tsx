@@ -708,7 +708,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
         {empty && !roomy && starter}
         <p className="field-rule">
           <span data-number-source="definition">{formatPercent(70)}</span> of an ad&apos;s skills is
-          a match. Must-haves count double.
+          a match. Must-haves weigh most.
         </p>
       </div>
 

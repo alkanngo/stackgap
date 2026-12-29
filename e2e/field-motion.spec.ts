@@ -864,7 +864,7 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
-const RULE = "70% of an ad's skills is a match. Must-haves count double.";
+const RULE = "70% of an ad's skills is a match. Must-haves weigh most.";
 
 for (const [width, sentence] of [
   [1280, RULE],
