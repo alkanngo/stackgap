@@ -61,7 +61,7 @@ Visitor cookie `sg_visitor`: random uuid, httpOnly, SameSite=Lax, `Secure` when 
 ## 7. Pages
 - **/** The Field. Every live ad is a dot; toggling a skill moves dots across the match line. Skill picker with search, counts, next best skill with preview, undo/redo (buttons, Ctrl/Cmd+Z, Shift), hover/tap/arrow keys on dots with ad detail, reset, share as report. Text alternative: live summary + table with the same facts. Starts with a clearly labelled example stack; the choice persists locally.
 - **/jobs** Filters in the URL, infinite list with a real button fallback, match against my skills, detail with evidence snippets by requirement, link to the original, save with optimistic update and rollback, saved view.
-- **/trends** Monthly share of Swedish IT ads per skill, 2016-01 to 2026-09, multi-skill compare, gaps drawn as gaps, table alternative, CSV.
+- **/trends** Monthly share of Swedish IT ads per skill, 2016-01 to 2026-09, multi-skill compare, lost months as labelled breaks (a dotted connector, no value inside), table alternative, CSV.
 - **/r/[id]** Frozen report: skills, numbers, field snapshot, next best skill, data date; says plainly that it is frozen. OG metadata.
 - **/data** API docs, runnable example, limits. **/methods** definitions, SQL per number, precision/recall (AI-labelled), known faults.
 - Loading, empty, error and 404 states everywhere.
