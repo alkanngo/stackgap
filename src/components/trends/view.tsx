@@ -22,6 +22,7 @@ import {
   parseSelection,
   percent,
   periodRange,
+  shortPeriodName,
   spans,
   toSearch,
   toSeries,
@@ -29,6 +30,7 @@ import {
   type Series,
 } from "./model";
 import { Compare } from "./compare";
+import { Periods } from "./periods";
 import { Readout } from "./readout";
 import { TrendTable } from "./table";
 import styles from "./trends.module.css";
@@ -125,11 +127,18 @@ export function TrendsView({
     change({ ...selection, from: a === first ? null : a, to: b === last ? null : b });
   const presets = [
     { label: "All months", a: first, b: last },
-    ...(comparison ? [{ label: "2016 to 2019", a: first, b: comparison.before.to }] : []),
-    ...(comparison ? [{ label: "Since 2022", a: "2022-01", b: last }] : []),
+    // The other two are the complete periods: nothing else is mostly drawable.
+    ...(comparison
+      ? [comparison.before, comparison.after].map((p) => ({
+          label: shortPeriodName(p),
+          a: p.from,
+          b: p.to,
+        }))
+      : []),
   ];
   const broken = spans(months).filter((s) => s.status === "partial");
   const gaps = spans(months).filter((s) => s.status === "gap");
+  const damaged = spans(months, from, to).some((s) => s.status === "partial");
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
 
   return (
@@ -234,12 +243,29 @@ export function TrendsView({
       ) : (
         <div className={styles.board}>
           <section aria-label="Chart" className="min-w-0 md:pr-4">
-            {broken.length > 0 && (
-              <p data-testid="chart-key" className="pb-2 text-sm text-ink-2">
-                <span aria-hidden="true" className={styles.keyComplete} /> Complete months{" "}
-                <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least, per
-                year
-              </p>
+            {damaged && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 pb-2">
+                <p data-testid="chart-key" className="text-sm text-ink-2">
+                  <span aria-hidden="true" className={styles.keyComplete} /> Complete months
+                  {selection.minimums && (
+                    <>
+                      {" "}
+                      <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
+                      per year
+                    </>
+                  )}
+                </p>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={selection.minimums}
+                  onClick={() => change({ ...selection, minimums: !selection.minimums })}
+                  className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
+                >
+                  <span aria-hidden="true" className={styles.switch} />
+                  Show minimums
+                </button>
+              </div>
             )}
             <TrendChart
               months={months}
@@ -249,6 +275,7 @@ export function TrendsView({
               onCursor={setPicked}
               still={still}
               picked={cursor === picked}
+              minimums={selection.minimums}
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
               <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
@@ -307,6 +334,11 @@ export function TrendsView({
                   Point at the chart, tap it or use its arrow keys to read one month.
                 </p>
                 <Button onClick={() => setPicked(cursor)}>Read a month</Button>
+              </div>
+            )}
+            {comparison && lines.length > 0 && (
+              <div className="mt-4">
+                <Periods comparison={comparison} months={months} lines={lines} />
               </div>
             )}
           </div>

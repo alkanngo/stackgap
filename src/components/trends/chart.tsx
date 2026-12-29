@@ -52,6 +52,7 @@ export function TrendChart({
   onCursor,
   still,
   picked,
+  minimums,
 }: {
   months: readonly Month[];
   range: [number, number];
@@ -60,6 +61,8 @@ export function TrendChart({
   onCursor: (index: number) => void;
   /** Lines already there; the others are drawn in. */
   still: ReadonlySet<string>;
+  /** Whether the incomplete months are drawn, as minimums. */
+  minimums: boolean;
   /** Whether the visitor chose the month; until then no month is marked on the plot. */
   picked: boolean;
 }) {
@@ -129,13 +132,22 @@ export function TrendChart({
             >
               {s.status === "partial" && (
                 <span
-                  data-at-least
+                  data-band-label
                   className="hidden px-0.5 pt-1.5 text-center leading-tight text-balance text-ink-2 @min-[1.5rem]:block"
                 >
                   <span className="hidden @min-[7rem]:inline">
-                    Archive lost text: at least this much
+                    Archive lost text: {minimums ? "at least this much" : "not comparable"}
                   </span>
-                  <span className="@min-[7rem]:hidden">at least</span>
+                  {minimums ? (
+                    <span className="@min-[7rem]:hidden">at least</span>
+                  ) : (
+                    <>
+                      <span className="hidden @min-[3.25rem]:inline @min-[7rem]:hidden">
+                        not comparable
+                      </span>
+                      <span className="@min-[3.25rem]:hidden">lost text</span>
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -179,23 +191,25 @@ export function TrendChart({
             className={`${styles.svg} ${still.has(series.slug) ? "" : styles.draw}`}
             data-line={series.slug}
           >
-            {parts.map((part) => (
-              <path
-                key={part.points[0]!.index}
-                className={part.status === "ok" ? styles.line : styles.floor}
-                data-status={part.status}
-                stroke={`var(--s${slot})`}
-                d={
-                  part.status === "partial"
-                    ? steps(yearlyFloors(part.points, months), x, y)
-                    : part.points
-                        .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                        .join("")
-                        // A single month has no length: a zero-length stroke is a dot.
-                        .concat(part.points.length === 1 ? "h0.01" : "")
-                }
-              />
-            ))}
+            {parts
+              .filter((part) => minimums || part.status === "ok")
+              .map((part) => (
+                <path
+                  key={part.points[0]!.index}
+                  className={part.status === "ok" ? styles.line : styles.floor}
+                  data-status={part.status}
+                  stroke={`var(--s${slot})`}
+                  d={
+                    part.status === "partial"
+                      ? steps(yearlyFloors(part.points, months), x, y)
+                      : part.points
+                          .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                          .join("")
+                          // A single month has no length: a zero-length stroke is a dot.
+                          .concat(part.points.length === 1 ? "h0.01" : "")
+                  }
+                />
+              ))}
           </svg>
         ))}
         {marked && (

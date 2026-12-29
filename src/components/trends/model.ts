@@ -163,6 +163,30 @@ export function yearlyFloors(
   }));
 }
 
+/** A period short enough for a button: months of one year share it. */
+export function shortPeriodName(period: { from: string; to: string }): string {
+  const { from, to } = period;
+  return from.slice(0, 4) === to.slice(0, 4) && !(from.endsWith("-01") && to.endsWith("-12"))
+    ? `${monthName(from).slice(0, 3)}–${monthName(to)}`
+    : periodName(period);
+}
+
+/** The share of the ads of the complete months from `from` to `to`, as `trend.period.share`. */
+export function periodShare(
+  series: Series,
+  months: readonly Month[],
+  { from, to }: { from: string; to: string },
+): number | null {
+  let ads = 0;
+  let total = 0;
+  months.forEach((m, i) => {
+    if (m.status !== "ok" || m.month < from || m.month > to) return;
+    ads += series.ads[i] ?? 0;
+    total += m.total ?? 0;
+  });
+  return total ? ads / total : null;
+}
+
 /** Whole calendar years read as years, anything else by its months. */
 export function periodName({ from, to }: { from: string; to: string }): string {
   return from.endsWith("-01") && to.endsWith("-12")
@@ -197,14 +221,20 @@ export function spread(wanted: readonly number[], gap: number, lo: number, hi: n
   return out;
 }
 
-export type Selection = { skills: string[]; from: string | null; to: string | null };
+export type Selection = {
+  skills: string[];
+  from: string | null;
+  to: string | null;
+  /** Whether the incomplete months are drawn, as minimums. */
+  minimums: boolean;
+};
 
 type Params = Record<string, string | string[] | undefined>;
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * `?skills=a,b&from=YYYY-MM&to=YYYY-MM`. Unknown skills and months are dropped. No `skills` at all
+ * `?skills=a,b&from=YYYY-MM&to=YYYY-MM&min=1`. Unknown skills and months are dropped. No `skills` at all
  * means the default comparison; `skills=` means none.
  */
 export function parseSelection(
@@ -219,14 +249,19 @@ export function parseSelection(
     skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
     from: month(first(params.from)),
     to: month(first(params.to)),
+    minimums: first(params.min) === "1",
   };
 }
 
-export function toSearch({ skills, from, to }: Selection, defaults: readonly string[]): string {
+export function toSearch(
+  { skills, from, to, minimums }: Selection,
+  defaults: readonly string[],
+): string {
   const parts: string[] = [];
   if (skills.join() !== defaults.join()) parts.push(`skills=${skills.join(",")}`);
   if (from) parts.push(`from=${from}`);
   if (to) parts.push(`to=${to}`);
+  if (minimums) parts.push("min=1");
   return parts.length ? `?${parts.join("&")}` : "";
 }
 

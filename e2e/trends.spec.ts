@@ -16,7 +16,7 @@ async function open(page: import("@playwright/test").Page, path = "/trends") {
 }
 
 test("draws complete and incomplete months apart and says why", async ({ page }) => {
-  await page.goto("/trends");
+  await page.goto("/trends?min=1");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(chips(page).first()).toBeVisible();
   const skills = await chips(page).count();
@@ -81,7 +81,7 @@ test("draws each incomplete period as one step line, joined to nothing, and name
   page,
 }) => {
   for (const skills of ["java", "kubernetes,java,python", "java,python,react,docker,linux,go"]) {
-    await page.goto(`/trends?skills=${skills}`);
+    await page.goto(`/trends?skills=${skills}&min=1`);
     const floors = page.locator('svg[data-line="java"] path[data-status="partial"]');
     await expect(floors).toHaveCount(2);
     await expect(floors.first()).toHaveCSS("fill", "none");
@@ -101,9 +101,9 @@ test("draws each incomplete period as one step line, joined to nothing, and name
       expect(start).toBeGreaterThan(runs[i]![1]! + 0.3);
     }
     await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
-    await expect(page.locator("[data-at-least]")).toHaveCount(2);
+    await expect(page.locator("[data-band-label]")).toHaveCount(2);
   }
-  const label = page.locator("[data-at-least]").first();
+  const label = page.locator("[data-band-label]").first();
   await expect(label).toContainText("Archive lost text: at least this much", {
     useInnerText: true,
   });
@@ -119,6 +119,36 @@ test("names each line's share today beside its name on a phone", async ({ page }
     await expect(chip.locator('[data-metric="trend.live.share"]')).toBeVisible();
   }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
+});
+
+test("draws only complete months until minimums are asked for", async ({ page }) => {
+  await open(page);
+  const floors = page.locator('path[data-status="partial"]');
+  const toggle = page.getByRole("switch", { name: "Show minimums" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(floors).toHaveCount(0);
+  await expect(page.locator("[data-band-label]")).toHaveCount(2);
+  await expect(page.locator("[data-band-label]").first()).toContainText("not comparable");
+  await expect(slider(page)).toHaveAttribute("aria-valuemax", "128");
+  const complete = await page.locator('path[data-status="ok"]').first().getAttribute("d");
+  await toggle.click();
+  await expect(page).toHaveURL(/\/trends\?min=1$/);
+  await expect(floors).toHaveCount(6);
+  await expect(page.locator("[data-band-label]").first()).toContainText("at least");
+  // The scale already allowed for them: nothing that was there moves.
+  expect(await page.locator('path[data-status="ok"]').first().getAttribute("d")).toBe(complete);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+});
+
+test("puts the figures of the complete periods beside the chart", async ({ page }) => {
+  await page.goto("/trends");
+  const table = page.getByTestId("periods");
+  await expect(table.locator("thead th")).toHaveText(["2016", "2019", "Aug–Dec 2022", "Today"]);
+  const rows = table.locator("[data-skill-periods]");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first().locator('[data-metric="trend.period.share"]')).toHaveCount(3);
+  await expect(rows.first().locator('[data-metric="trend.live.share"]')).toHaveCount(1);
 });
 
 test("compares what moved with today", async ({ page }) => {
@@ -303,9 +333,12 @@ test("picks a period", async ({ page }) => {
   await expect(page).toHaveURL(/to=2019-12/);
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "47");
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
-  await expect(page.locator("[data-at-least]")).toHaveCount(0);
+  await expect(page.locator("[data-band-label]")).toHaveCount(0);
+  await expect(page.getByRole("switch")).toHaveCount(0);
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-01");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
+  await page.getByRole("button", { name: "Aug–Dec 2022" }).click();
+  await expect(slider(page)).toHaveAttribute("aria-valuemax", "4");
   await page.getByRole("button", { name: "All months" }).click();
   await expect(page).toHaveURL(/\/trends$/);
 });
