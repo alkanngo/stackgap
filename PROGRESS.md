@@ -60,3 +60,4 @@ Rounds used: 3.
 - 12-29 07:49 Reviewers 31-33 on 3cff91d: 7, 7, 7 (idea 8, motion 8, clarity 6-7). Decision: one composed simplification. / : fewer rows, labels '1 skill away' on the columns, far group steps back, best matches and Share in the right column. /jobs: no vertical rule, a horizontal '70% line' divider in the list, one thin bar everywhere. /trends: plain words, visitor's skills first. /methods, /data: one picture first (docs2).
 - 12-29 08:02 Merged the rule's picture on /methods and query beside reply on /data. CI 3cff91d red: jobs.spec.ts:286 depends on the day's ads (390 passed); p-jobs fixes it.
 - 12-29 08:31 Merged p-jobs f901469 (divider, one bar, tests free of the day's data). Conflict on /methods: kept docs2's picture.
+- 12-29 10:23 Merged design 1c7e4b5: first screen as three rows, labelled distances, one result column, report in one sentence (unit 969). Reviewers 34-36 next.
