@@ -87,6 +87,8 @@ export function LearnNext({
       ? step.count
       : 0;
   const most = Math.max(1, ...steps.map(gain));
+  // the best on offer now, wherever it stands: the step just taken keeps its slot
+  const bestAt = steps.findIndex((step) => gain(step) === most);
 
   const row = (step: Step, at: number) => {
     const taken = done.includes(step.key);
@@ -155,7 +157,7 @@ export function LearnNext({
           {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
           <span className="next-name">{step.name}</span>
         </span>{" "}
-        {at === 0 && gain(step) > 0 && <span className="next-best">Best next</span>}
+        {at === bestAt && <span className="next-best">Best next</span>}
       </span>
       <span className="next-count">
         {step.metric.id === "closer" ? (
@@ -213,19 +215,22 @@ export function LearnNext({
         )}
         {tools}
       </div>
-      {steps.length > 0 && (
-        <ul aria-label="Skills that move ads over the 70% line" className="next-list">
-          {steps.slice(0, apart).map(row)}
-        </ul>
-      )}
-      {apart < steps.length && (
-        <>
-          <h3 className="next-apart">Two together</h3>
-          <ul aria-label="Two together" className="next-list">
-            {steps.slice(apart).map((step, at) => row(step, apart + at))}
+      {/* one row that scrolls sideways on a phone; elsewhere the lists stand on their own */}
+      <div className="next-scroll">
+        {steps.length > 0 && (
+          <ul aria-label="Skills that move ads over the 70% line" className="next-list">
+            {steps.slice(0, apart).map(row)}
           </ul>
-        </>
-      )}
+        )}
+        {apart < steps.length && (
+          <>
+            <h3 className="next-apart">Two together</h3>
+            <ul aria-label="Two together" className="next-list">
+              {steps.slice(apart).map((step, at) => row(step, apart + at))}
+            </ul>
+          </>
+        )}
+      </div>
     </section>
   );
 }

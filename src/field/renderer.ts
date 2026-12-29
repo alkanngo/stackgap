@@ -18,12 +18,13 @@ export type FieldColors = {
  * A change of layout is one movement. Only the ads that change group travel: each leaves in its
  * turn, and one that crosses the line goes level to it in its own tone, takes the accent as it
  * passes and drops into its place. Meanwhile a group whose edge moves slides as one block, and the
- * few places left empty are filled. Every dot is drawn once and solid.
+ * few places left empty are filled quietly: a dot fades in there as it fades out at the ragged
+ * end. A ring stands where each ad on its way over the line will come to rest.
  */
 const HOT_MS = 150;
-const TRAVEL_MS = 450;
+const TRAVEL_MS = 500;
 /** They leave one after another: a stream, which can be followed and counted. */
-const STAGGER_MS = 600;
+const STAGGER_MS = 650;
 export const DURATION_MS = HOT_MS + STAGGER_MS + TRAVEL_MS;
 /**
  * The most one frame moves the animation on. On a slow machine a change takes longer and is still
@@ -84,8 +85,13 @@ type Move = {
   fromX: Float32Array;
   fromY: Float32Array;
   fromSize: Uint8Array;
-  /** Those whose place is elsewhere though their group is the same: a block's slide, a place filled. */
+  /** Those whose place is elsewhere though their group is the same, and their place in it too: a
+   * block's slide. */
   sliders: number[];
+  /** Those given another place in their group: an empty one filled, which fades and does not fly. */
+  faders: number[];
+  /** Where those on their way over the line will rest. */
+  goals: { x: number; y: number; size: number }[];
   /** The rest, which stand still. */
   picture: HTMLCanvasElement;
   /** How many stand in each group and over the line, the movers not counted. */
@@ -101,6 +107,8 @@ export type Dots = {
   group: number[];
   /** Of the dots, not of the ads: whether each is right of the line or left of it. */
   lineX: number;
+  /** On a phone the line lies across, and over it is over. */
+  lineY?: number;
 };
 
 /**
@@ -147,6 +155,7 @@ export class FieldRenderer {
         zone === ZONE.over ? OVER : zone === ZONE.unscored ? UNSCORED : layout.far[i]!,
       ),
       lineX: layout.lineX,
+      lineY: layout.lineY,
     };
   }
 
@@ -257,7 +266,10 @@ export class FieldRenderer {
       zones[i] === ZONE.over ? OVER : zones[i] === ZONE.unscored ? UNSCORED : at.far[i]!;
     const movers: number[] = [];
     const sliders: number[] = [];
+    const faders: number[] = [];
     const stayers: number[] = [];
+    const heapAt = new Map(before.pile.map((i, k) => [i, k]));
+    const newHeapAt = new Map(layout.pile.map((i, k) => [i, k]));
     const from = new Int8Array(layout.x.length);
     const to = new Int8Array(layout.x.length);
     let over = 0;
@@ -276,10 +288,14 @@ export class FieldRenderer {
         before.size[i] !== layout.size[i] ||
         Math.abs(fromX[i]! - layout.x[i]!) > 0.1 ||
         Math.abs(fromY[i]! - layout.y[i]!) > 0.1;
-      if (moved && before.size[i]) sliders.push(i);
+      // another place in the group, and not only the group's: the same size tells a zoom apart
+      const replaced =
+        before.size[i] === layout.size[i] &&
+        (to[i] === OVER ? heapAt.get(i) !== newHeapAt.get(i) : before.slot[i] !== layout.slot[i]);
+      if (moved && before.size[i]) (replaced ? faders : sliders).push(i);
       else stayers.push(i);
     }
-    if (!movers.length && !sliders.length) {
+    if (!movers.length && !sliders.length && !faders.length) {
       this.draw();
       this.finish();
       return;
@@ -312,6 +328,10 @@ export class FieldRenderer {
       over,
       stay,
       sliders,
+      faders,
+      goals: movers
+        .filter((i) => to[i] === OVER)
+        .map((i) => ({ x: layout.x[i]!, y: layout.y[i]!, size: layout.size[i]! })),
       fromX: fromX.slice(),
       fromY: fromY.slice(),
       fromSize: before.size,
@@ -411,6 +431,7 @@ export class FieldRenderer {
       layout.clear,
       share,
       layout.floor,
+      layout.lineY,
     );
   }
 
@@ -421,6 +442,11 @@ export class FieldRenderer {
     const y = layout.y.slice();
     const { elapsed } = move.clock;
     const t = this.slid(elapsed);
+    for (const i of move.faders) {
+      if (t >= 0.5) continue;
+      x[i] = move.fromX[i]!;
+      y[i] = move.fromY[i]!;
+    }
     for (const i of move.sliders) {
       x[i] = move.fromX[i]! + (x[i]! - move.fromX[i]!) * t;
       y[i] = move.fromY[i]! + (y[i]! - move.fromY[i]!) * t;
@@ -453,6 +479,16 @@ export class FieldRenderer {
       this.dot(path as unknown as CanvasRenderingContext2D, x, y, size);
     };
     const between = (from: number, to: number, share: number) => from + (to - from) * share;
+    this.drawRings(move.goals);
+    this.drawRings(layout.rings.map((at) => ({ ...at, size: layout.ringSize })));
+    for (const [at, alpha] of [
+      [{ x: move.fromX, y: move.fromY }, 1 - t],
+      [layout, t],
+    ] as const) {
+      const dots = { x: at.x, y: at.y, size: layout.size };
+      const kind = (i: number) => this.kind(layout, this.zone, i);
+      this.drawDots(ctx, move.faders, dots, kind, false, alpha);
+    }
     for (const i of move.sliders) {
       add(
         i,
@@ -472,14 +508,11 @@ export class FieldRenderer {
       const to = move.to[i]!;
       const r = between(move.fromSize[i]!, layout.size[i]!, share) / 2 / layout.dpr;
       // counted anew as it passes the line, the whole dot, so that no accent shows on the near
-      // side; between two groups short of it, halfway
-      const past =
-        share > 0 &&
-        (to === OVER
-          ? x - r >= layout.lineX
-          : from === OVER
-            ? x + r <= layout.lineX
-            : share >= 0.5);
+      // side; between two groups short of it, halfway. Across the line that lies, over is up
+      const { lineY } = layout;
+      const beyond = lineY === undefined ? x - r >= layout.lineX : y + r <= lineY;
+      const short = lineY === undefined ? x + r <= layout.lineX : y - r >= lineY;
+      const past = share > 0 && (to === OVER ? beyond : from === OVER ? short : share >= 0.5);
       const at = past ? to : from;
       if (past && (to === OVER || from === OVER)) crossed++;
       if (at === OVER) total++;
@@ -518,6 +551,7 @@ export class FieldRenderer {
     if (!this.layout || !this.colors) return;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const preview = this.preview.filter((i) => this.layout!.size[i]);
+    this.drawRings(this.layout.rings.map((at) => ({ ...at, size: this.layout!.ringSize })));
     // with a skill under the pointer the rest of the mass steps back
     this.drawRange(0, this.layout.x.length, preview.length > 0);
     this.drawPreview(preview);
@@ -546,11 +580,12 @@ export class FieldRenderer {
     at: { x: Float32Array; y: Float32Array; size: Uint8Array },
     kindOf: (i: number) => Kind,
     faded = false,
+    alpha = 1,
   ) {
     const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
     const fill = (kind: Kind, path: Path2D) => {
-      ctx.globalAlpha = faded && kind !== "over" ? 0.5 : 1;
+      ctx.globalAlpha = faded && kind !== "over" ? alpha / 2 : alpha;
       ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
       ctx.globalAlpha = 1;
@@ -573,6 +608,23 @@ export class FieldRenderer {
       }
     }
     for (const [kind, batch] of paths) fill(kind, batch.path);
+  }
+
+  /** Empty places in the pile, where ads would land. */
+  private drawRings(rings: readonly { x: number; y: number; size: number }[]) {
+    if (rings.length === 0) return;
+    const { ctx } = this;
+    const { dpr } = this.layout!;
+    const width = Math.max(1, 1.25 * dpr);
+    const path = new Path2D();
+    for (const { x, y, size } of rings) {
+      const r = (size - width) / 2;
+      path.moveTo(x * dpr + r, y * dpr);
+      path.arc(x * dpr, y * dpr, r, 0, Math.PI * 2);
+    }
+    ctx.lineWidth = width;
+    ctx.strokeStyle = this.colors!.over;
+    ctx.stroke(path);
   }
 
   private drawPreview(ads: readonly number[]) {

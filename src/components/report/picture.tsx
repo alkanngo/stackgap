@@ -4,7 +4,7 @@
  * ads pile up, a little larger.
  */
 import { Metric } from "@/components/metric";
-import { labelTracks, mass, pile } from "@/lib/dot-grid";
+import { labelTracks, mass, pile, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -42,10 +42,15 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
   }));
 }
 
-/** A phone has a tall narrow box for the mass, everything wider a broad one. */
+/** Beside the line the mass has a broad box. */
 export const SHAPES = [
-  { name: "phone", show: "sm:hidden", aspect: 0.85, gap: 7, scale: [1, 1, 1], heap: 2.9 },
-  { name: "wide", show: "max-sm:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
+  { name: "wide", show: "max-lg:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
+] as const;
+
+/** Under the line that lies across, each group is a block of rows: so many to a row. */
+const ACROSS = [
+  { name: "phone", show: "sm:hidden", cols: 48 },
+  { name: "tablet", show: "max-sm:hidden lg:hidden", cols: 96 },
 ] as const;
 
 export const TONES = ["var(--dot-quiet)", "var(--dot-short)", "var(--dot-near)"] as const;
@@ -67,7 +72,7 @@ function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: num
 export function Mass({ groups }: { groups: Group[] }) {
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
-  return SHAPES.map(({ name, show, ...shape }) => {
+  const beside = SHAPES.map(({ name, show, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
       shape,
@@ -113,12 +118,56 @@ export function Mass({ groups }: { groups: Group[] }) {
       </div>
     );
   });
+  const under = ACROSS.map(({ name, show, cols }) => (
+    <ul key={name} className={`space-y-2.5 pt-1.5 ${show}`}>
+      {groups
+        .map((g, i) => ({ ...g, i }))
+        .filter((g) => g.n > 0)
+        .reverse()
+        .map((g) => (
+          <li key={g.key}>
+            <p className="flex items-baseline gap-1.5">
+              <Metric {...g.metric} value={g.n} className="text-sm font-extrabold" />
+              <span className="text-xs text-ink-2" data-number-source="definition">
+                {g.label}
+              </span>
+            </p>
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${cols} ${Math.ceil(g.n / cols)}`}
+              className="mt-1 block w-full"
+            >
+              <Path d={rows(g.n, cols).d} stroke={TONES[g.i]!} />
+            </svg>
+          </li>
+        ))}
+    </ul>
+  ));
+  return (
+    <>
+      {beside}
+      {under}
+    </>
+  );
 }
 
 /** The matching ads, past the line: from just under the total downwards. */
 export function Pile({ n, groups }: { n: number; groups: Group[] }) {
   if (n === 0) return null;
-  return SHAPES.map(({ name, show, heap, ...shape }) => {
+  // across the line: beside the words, never much higher than two fifths of its own width
+  const cols = Math.max(20, Math.ceil(Math.sqrt(n * 2.5)));
+  const across = rows(n, cols);
+  const turned = (
+    <svg
+      key="across"
+      aria-hidden="true"
+      viewBox={`0 0 ${cols} ${across.height}`}
+      className="block w-full max-w-60 lg:hidden"
+    >
+      <Path d={across.d} stroke="var(--over-dot)" />
+    </svg>
+  );
+  const beside = SHAPES.map(({ name, show, heap, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
       shape,
@@ -137,4 +186,10 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
       </svg>
     );
   });
+  return (
+    <>
+      {beside}
+      {turned}
+    </>
+  );
 }

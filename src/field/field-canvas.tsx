@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Direction } from "./hit";
 import {
+  blockHeights,
   layoutField,
   TABLET_FROM,
   WIDE_FROM,
@@ -51,14 +52,16 @@ function measure(stage: HTMLElement): { frame: Frame; boxes: Box[] } | null {
     };
     return [box];
   });
-  const lineX = stage.querySelector("[data-line]")!.getBoundingClientRect().right - at.left;
+  const line = stage.querySelector("[data-line]")!.getBoundingClientRect();
+  const turned = mode() === "phone";
+  // on a phone the line lies across, at the top of the groups; nothing is right of it
+  const lineX = turned ? at.width : line.right - at.left;
   // words that stand under the pile, past the line, which no flight may cross
   const below = stage.querySelector("[data-below]")?.getBoundingClientRect();
-  const floor = below && below.width > 0 && below.left - at.left >= lineX - 2;
+  const floor = !turned && below && below.width > 0 && below.left - at.left >= lineX - 2;
   return {
-    // the words that will stand between the pile and its newcomers, as they are set just now
     frame: {
-      newsHeight: stage.querySelector<HTMLElement>("[data-news-size]")?.offsetHeight ?? 0,
+      lineY: turned ? line.top - at.top + 1.5 : undefined,
       width: at.width,
       height: at.height,
       lineX,
@@ -100,6 +103,9 @@ export type FieldCanvasProps = {
   marked: readonly number[];
   /** The ads a skill under the pointer would move. */
   preview: readonly number[];
+  /** How many ads the skill on offer would add, and the most any offer would: rings and room. */
+  ghost: number;
+  reserve: number;
   /** While dots cross the line, what they add up to; null once all are where they belong. */
   onProgress: (model: FieldModel, tally: Tally | null) => void;
   /** True while a sheet covers the field, so that the small note is not shown. */
@@ -118,6 +124,8 @@ export function FieldCanvas({
   placed,
   marked: ringed,
   preview,
+  ghost,
+  reserve,
   onProgress,
   covered,
   describe,
@@ -132,7 +140,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, onProgress });
+  const latest = useRef({ model, onProgress, ghost, reserve });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -144,9 +152,18 @@ export function FieldCanvas({
     let timer = 0;
 
     const draw = (changed: boolean) => {
-      const { model, onProgress } = latest.current;
-      const page = measure(stage);
+      const { model, onProgress, ghost, reserve } = latest.current;
+      let page = measure(stage);
       if (!page) return;
+      // the boxes that are as high as what they hold, and then the page as it stands with them
+      for (const [key, height] of Object.entries(
+        blockHeights(model, { ...page.frame, reserve }, page.boxes),
+      )) {
+        if (key === "over" && reserve < 0) continue;
+        stage.style.setProperty(`--h-${key}`, `${height}px`);
+      }
+      page = measure(stage)!;
+      page.frame = { ...page.frame, ghost, reserve };
       const signature = JSON.stringify(page);
       if (!changed && signature === drawn) return;
       drawn = signature;
@@ -164,8 +181,6 @@ export function FieldCanvas({
       element.dataset.pileBottom = String(
         model.over.reduce((low, i) => Math.max(low, next.y[i]! + next.size[i]! / 2 / next.dpr), 0),
       );
-      // the label of the newcomers stands where their block begins
-      stage.style.setProperty("--news-top", `${next.newsTop}px`);
       element.dataset.dotSizes = next.groups
         .map((g) => `${g.key}:${next.size[g.ads[0]!]}`)
         .join(" ");
@@ -228,10 +243,14 @@ export function FieldCanvas({
     };
   }, []);
 
+  const seen = useRef<readonly unknown[]>([]);
   useLayoutEffect(() => {
-    latest.current = { model, onProgress };
-    redraw.current(true);
-  }, [model, placed, onProgress]);
+    // the offer and its room change the layout and are no movement; all in one step with the model
+    const changed = [model, placed, onProgress].some((now, k) => now !== seen.current[k]);
+    seen.current = [model, placed, onProgress];
+    latest.current = { model, onProgress, ghost, reserve };
+    redraw.current(changed);
+  }, [model, placed, onProgress, ghost, reserve]);
   useEffect(() => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.current?.setMarked(ringed, !still);
