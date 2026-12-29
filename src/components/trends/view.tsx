@@ -255,8 +255,11 @@ export function TrendsView({
                     </>
                   )}{" "}
                   <span className="whitespace-nowrap">
-                    <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive lost
-                    text
+                    <span
+                      aria-hidden="true"
+                      className={`${selection.minimums ? styles.keyBand : styles.keyBreak} ml-3`}
+                    />{" "}
+                    Archive lost text
                   </span>
                 </p>
                 <button
