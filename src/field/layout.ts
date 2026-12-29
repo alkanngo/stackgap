@@ -19,12 +19,12 @@ export type Mode = "phone" | "tablet" | "wide";
  * --group-gap, for their heads), and none takes less than `min`, which is room for its head.
  */
 export const MASS_SHAPES = {
-  phone: { aspect: 0.95, scale: [1, 1.35, 1.9], height: 76 },
-  wide: { aspect: 2.35, scale: [1, 1.43, 2], height: 48 },
+  phone: { aspect: 0.95, scale: [1, 1.5, 2.2], height: 84 },
+  wide: { aspect: 2.2, scale: [1, 1.6, 2.3], height: 54 },
 } as const;
 
 export const GROUP_GAP = { phone: 11, tablet: 18, wide: 28 };
-export const GROUP_MIN = { phone: 34, tablet: 44, wide: 44 };
+export const GROUP_MIN = { phone: 48, tablet: 58, wide: 88 };
 
 export const massShape = (mode: Mode) => MASS_SHAPES[mode === "phone" ? "phone" : "wide"];
 
@@ -40,9 +40,26 @@ export function massBlocks(
   });
 }
 
+/**
+ * What may hold the step down, one limit for each choice of the groups that take `min` and no
+ * less: the units that grow with the step, and how many take `min`. The farthest never does: its
+ * head has all that is left. The least of the limits is the largest step that fits.
+ */
+export function stepLimits(blocks: readonly { n: number; width: number }[]) {
+  const [far, ...rest] = blocks.filter((block) => block.n > 0);
+  let limits = [{ units: far?.width ?? 0, held: 0 }];
+  for (const { width } of rest) {
+    limits = limits.flatMap(({ units, held }) => [
+      { units: units + width, held },
+      { units, held: held + 1 },
+    ]);
+  }
+  return limits;
+}
+
 /** The step of the pile, in CSS pixels, while its box holds it. */
-const PILE_STEP = { phone: 10, tablet: 15, wide: 20 };
-const NEARER = 1.15;
+const PILE_STEP = { phone: 11, tablet: 16, wide: 22 };
+const NEARER = 1.25;
 /** Air between their label and the newcomers under it. */
 const NEWS_AIR = 6;
 
@@ -169,11 +186,13 @@ export function layoutField(
   const filled = blocks.filter((block) => block.n > 0);
   // CSS pixels to one unit: the box's height gives it, unless the groups would not fit side by
   // side, and then every size gives way by the same factor
+  const room = massBox ? massBox.width - apart * Math.max(0, filled.length - 1) : 0;
   const step = massBox
     ? Math.min(
         massBox.height / shape.height,
-        (massBox.width - apart * Math.max(0, filled.length - 1)) /
-          (filled.reduce((sum, block) => sum + block.width, 0) || 1),
+        ...stepLimits(blocks).map(
+          ({ units, held }) => (room - held * GROUP_MIN[frame.mode]) / (units || 1),
+        ),
       )
     : 0;
 

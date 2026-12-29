@@ -122,6 +122,10 @@ export default async function MethodsPage() {
             <Entry term="70% line" value={<span className="text-over">70%</span>}>
               A match of 70% or more. A vertical rule marks it wherever ads are placed by match.
             </Entry>
+            <Entry term="Skills away">
+              How many more skills an ad needs to reach 70%, taking its heaviest missing ones first.
+              An ad one skill away is matched by adding one.
+            </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
             </Entry>

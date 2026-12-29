@@ -107,7 +107,7 @@ where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
   ),
   metric(
     "stack.reach.one",
-    "Ads that need one more skill",
+    "Ads one skill away",
     "Scored live ads short of the line that some one further skill would take over it.",
     z.object({ skills: stack }),
     `${SCORED}
@@ -116,7 +116,7 @@ where 10 * s.have < 7 * s.total and ${ONE_MORE}`,
   ),
   metric(
     "stack.reach.further",
-    "Ads further away",
+    "Ads two or more skills away",
     "Scored live ads short of the line that no single further skill would take over it.",
     z.object({ skills: stack }),
     `${SCORED}
@@ -455,7 +455,7 @@ where reports.id = $1::text and entry ->> 'id' = $2::text`,
   ),
   metric(
     "report.reach",
-    "Ads by the number of further skills needed, in a report",
+    "Ads by how many skills away, in a report",
     "Scored ads that one, two, or three or more further skills would take over the line, taking each ad's heaviest missing skills first, as frozen in the report.",
     z.object({ id, group: z.enum(["one", "two", "more"]) }),
     REPORT("array['named', 'groups', $2::text]"),

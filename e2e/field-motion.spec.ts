@@ -80,14 +80,23 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   // beside the total, with what it came from
   const n = added.toLocaleString("en-US");
   await expect(done(page)).toHaveText(new RegExp(`^\\+${n} from .+`));
-  await expect(fresh(page).first()).toBeVisible();
-
   // and backwards
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "landed");
   await expect(done(page)).toHaveText(new RegExp(`^−${added.toLocaleString("en-US")} without .+`));
   await expect(over(page)).toHaveText(before.toLocaleString("en-US"));
   await expect(fresh(page)).toHaveCount(0);
+
+  // a match that is new and among the best says so: all are new where none matched before
+  await startWithMine(page);
+  await pills(page).first().click();
+  await landed(page);
+  await rows(page)
+    .filter({ hasText: /\d more ads?/ })
+    .first()
+    .click();
+  await landed(page);
+  await expect(fresh(page).first()).toBeVisible();
 });
 
 test("a flight can be interrupted", async ({ page }) => {
@@ -418,7 +427,10 @@ for (const [width, height] of [
     for (const part of await firstScreen(page)) await expect(part).toBeInViewport({ ratio: 1 });
     expect(
       await page.evaluate(
-        () => document.querySelector(".stage")!.getBoundingClientRect().bottom <= innerHeight,
+        // a phone's matches by name run on below the steps
+        () =>
+          document.querySelector(innerWidth < 640 ? ".next" : ".stage")!.getBoundingClientRect()
+            .bottom <= innerHeight,
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
@@ -449,8 +461,12 @@ test.describe("on a phone", () => {
   });
 });
 
-/** What one screen holds: the question, the skills, the groups, the total, the steps, the pile. */
+/**
+ * What one screen holds: the question, the skills, the groups, the total, the steps, the pile. A
+ * phone's matches by name follow right after the steps, and the ads without a score after those.
+ */
 async function firstScreen(page: Page) {
+  const wide = page.viewportSize()!.width >= 1280;
   return [
     page.getByRole("heading", { level: 1 }),
     page.getByRole("list", { name: "Skills counted as yours" }),
@@ -459,7 +475,12 @@ async function firstScreen(page: Page) {
     page.locator('[data-dots="over"]'),
     page.locator('[data-dots="mass"]'),
     ...(await page.locator(".field-row .field-pill").all()),
-    page.locator(".noscore p"),
+    ...(wide
+      ? [
+          page.locator(".noscore p"),
+          page.getByRole("list", { name: "Best matches" }).locator("li").last(),
+        ]
+      : []),
   ];
 }
 
@@ -570,7 +591,7 @@ test.describe("on a phone, at its worst", () => {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
       // a long title is not cut: all of it is drawn
-      const title = page.locator('li.best-row[data-slot="0"]').getByText(LONG);
+      const title = page.locator('[aria-label="Best matches"] li[data-slot="0"]').getByText(LONG);
       expect(await title.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
       expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     });
@@ -927,7 +948,7 @@ for (const by of ["a click on the head", "a tap on the dots"]) {
         const box = (await head.boundingBox())!;
         await page.touchscreen.tap(box.x + box.width - 10, box.y + box.height + 30);
       } else await head.getByRole("button").click();
-      const dialog = page.getByRole("dialog", { name: "One more skill needed" });
+      const dialog = page.getByRole("dialog", { name: "Ads 1 skill away" });
       // most ads first, so the first is the step the row under the field leads with
       const first = dialog.getByRole("region").first();
       await expect(first.getByRole("heading")).toContainText(`${added} ads`);

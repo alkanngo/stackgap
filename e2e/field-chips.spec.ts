@@ -98,13 +98,9 @@ for (const [width, height] of [
         await page.keyboard.press("Escape");
         await search.blur();
         await expect.poll(() => faults(page)).toEqual([]);
-        // two rows at most, and one button brings the rest
-        const more = page.getByRole("button", { name: /^\+\d+ more$/ });
-        if (await more.isVisible()) {
-          await more.click();
-          await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);
-          await expect.poll(() => faults(page)).toEqual([]);
-        }
+        // all of them, on as many rows as they take: nothing is folded away behind a count
+        await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);
+        await expect(page.getByRole("button", { name: /\bmore$/ })).toHaveCount(0);
 
         // and each row's words keep off the edges of its box
         const tight = await page.locator(".field-row").evaluateAll((all) =>

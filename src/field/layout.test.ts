@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { FieldPayload } from "../contract/field";
-import { flightPoint, GROUP_GAP, layoutField, massShape, type Box, type Mode } from "./layout";
+import {
+  flightPoint,
+  GROUP_GAP,
+  GROUP_MIN,
+  layoutField,
+  massShape,
+  type Box,
+  type Mode,
+} from "./layout";
 import { closers, restGroups } from "./model";
 import { fieldModel, summarize } from "./summary";
 
@@ -277,7 +285,11 @@ describe.each(screens)("sizes and newcomers at $name", (screen) => {
       [two!, one!],
       [more!, two!],
     ].map(([far, near]) => near!.left - far!.right + 2 * reach);
-    for (const gap of gaps) expect(gap).toBeCloseTo(GROUP_GAP[screen.mode], 3);
+    // and no nearer group takes less than its head needs
+    const short = [one!, two!].map((g) =>
+      Math.max(0, GROUP_MIN[screen.mode] - (g.right - g.left - 2 * reach)),
+    );
+    gaps.forEach((gap, k) => expect(gap).toBeCloseTo(GROUP_GAP[screen.mode] + short[k]!, 3));
     // what is over is left at the far side
     expect(more!.left + reach).toBeGreaterThan(mass.left);
   });

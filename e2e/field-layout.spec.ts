@@ -38,7 +38,7 @@ const faults = (page: Page) =>
       }
       return element.checkVisibility();
     };
-    const lines: { text: string; owner: Element; box: DOMRect }[] = [];
+    const lines: { node: Node; text: string; owner: Element; box: DOMRect }[] = [];
     const walker = document.createTreeWalker(
       document.querySelector(".stage")!,
       NodeFilter.SHOW_TEXT,
@@ -49,10 +49,17 @@ const faults = (page: Page) =>
       if (owner.closest(".sr-only, [data-testid=dot-note], option, [role=listbox]")) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
-      for (const box of range.getClientRects()) {
+      for (let box of range.getClientRects()) {
+        // words cut short by their box are not printed past it
+        for (let e: Element | null = owner; e; e = e.parentElement) {
+          if (getComputedStyle(e).overflowX === "visible") continue;
+          const clip = e.getBoundingClientRect();
+          const left = Math.max(box.left, clip.left);
+          box = new DOMRect(left, box.top, Math.min(box.right, clip.right) - left, box.height);
+        }
         // nothing narrower than a letter, and nothing hidden
         if (box.width > 2 && shows(owner)) {
-          lines.push({ text: node.textContent!.trim().slice(0, 30), owner, box });
+          lines.push({ node, text: node.textContent!.trim().slice(0, 30), owner, box });
         }
       }
     }
@@ -62,7 +69,8 @@ const faults = (page: Page) =>
         // two pieces of one line of text may share a pixel or two
         const x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-        if (x > 2 && y > 3) found.push(`"${a.text}" on "${b.text}"`);
+        // a line cut short comes as several boxes of the one text, which lie on each other
+        if (x > 2 && y > 3 && a.node !== b.node) found.push(`"${a.text}" on "${b.text}"`);
       }
       const [left, top, right, bottom] = [
         (a.box.left - from.left) * scale,
