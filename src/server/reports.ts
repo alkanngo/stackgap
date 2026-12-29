@@ -3,7 +3,14 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { getDb, getSql } from "@/db/client";
 import { reports } from "@/db/schema";
-import { REPORT_VERSION, reportPayloadSchema, type ReportPayload, type Source } from "@/contract";
+import {
+  REPORT_VERSION,
+  reportPayloadSchema,
+  type FieldPayload,
+  type ReportPayload,
+  type Source,
+} from "@/contract";
+import { adLine, closestAds, fieldModel } from "@/field/summary";
 import {
   compareBest,
   createFieldIndex,
@@ -21,6 +28,7 @@ import { loadLiveAds, type LiveAd } from "./live-ads";
 import { findSkill, MAX_REPORT_SKILLS, parseSkillSlugs } from "./skills";
 
 const NAMED_ADS = 5;
+const CLOSEST_ADS = 3;
 const NEXT_SKILLS = 3;
 
 /** Names kept with a report beside its counts. Reports made before this carry none. */
@@ -40,6 +48,20 @@ const namedSchema = z.object({
   next: z.array(z.object({ slug: z.string(), name: z.string(), adsMoved: z.int() })),
   /** Ads short of the line, by how many more skills each needs. The first reports lack it. */
   groups: z.object({ one: z.int(), two: z.int(), more: z.int() }).optional(),
+  /** With no match at all: the ads that come nearest, and what each still asks for. */
+  closest: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        company: z.string(),
+        percent: z.int(),
+        held: z.int(),
+        skills: z.int(),
+        missing: z.array(z.string()),
+      }),
+    )
+    .optional(),
 });
 export type ReportNamed = z.infer<typeof namedSchema>;
 
@@ -84,6 +106,26 @@ function bestMatches(ads: readonly LiveAd[], slugs: string[]): ReportNamed["matc
   return [...seen.values()];
 }
 
+/** The same ads as the front page names when nothing matches. */
+function closestMatches(
+  payload: FieldPayload,
+  slugs: string[],
+): NonNullable<ReportNamed["closest"]> {
+  const model = fieldModel(payload, slugs);
+  return closestAds(payload, model, CLOSEST_ADS).map(({ ad, missing }) => {
+    const line = adLine(payload, model, ad);
+    return {
+      id: line.id,
+      title: line.title,
+      company: line.company,
+      percent: line.percent ?? 0,
+      held: line.skills?.matched ?? 0,
+      skills: line.skills?.asked ?? 0,
+      missing: missing.map((skill) => payload.skills[skill]!.name),
+    };
+  });
+}
+
 function groupsShort(ads: readonly LiveAd[], slugs: string[]): NonNullable<ReportNamed["groups"]> {
   const mine = new Set(slugs);
   const groups = { one: 0, two: 0, more: 0 };
@@ -106,7 +148,8 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
       from ads where closed_at is null`;
     const dataDate = (await getDataDate(sql)) ?? seen?.at;
 
-    const index = createFieldIndex(toFieldPayload(ads, dataDate ?? ""));
+    const field = toFieldPayload(ads, dataDate ?? "");
+    const index = createFieldIndex(field);
     const scores = scoreAll(index, slugs);
     const summary = summarize(index, slugs, scores);
     const adCounts = skillAdCounts(index);
@@ -117,6 +160,7 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
       matches: bestMatches(ads, slugs),
       next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
       groups: groupsShort(ads, slugs),
+      ...(summary.over === 0 && { closest: closestMatches(field, slugs) }),
     });
     const payload = reportPayloadSchema.parse({
       version: REPORT_VERSION,
