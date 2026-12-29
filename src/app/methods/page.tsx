@@ -132,9 +132,9 @@ export default async function MethodsPage() {
           The best ads are ordered: matches first, then by match, then by how many of your skills
           they name, then newest. So among the full matches five of five stands before two of two.
           The job list, the best matches on the front page and new reports use this order, and lists
-          show the count behind each figure. An ad that names only two skills is marked &quot;names
-          few&quot;. The order never changes a figure, and a report made earlier keeps the ads it
-          named.
+          show the count behind each figure. An ad that names exactly two skills is marked
+          <span data-number-source="definition">&quot;asks for only 2 skills&quot;</span>. The order
+          never changes a figure, and a report made earlier keeps the ads it named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2
@@ -164,10 +164,10 @@ match  = scored && 10 * have >= 7 * total`}</Code>
                       value={next.moved}
                       className="font-bold text-over"
                     />{" "}
-                    more ads over the line.
+                    more ads over the 70% line.
                   </>
                 ) : (
-                  "moves no ad over the line; it gives the largest gain in match."
+                  "moves no ad over the 70% line; it gives the largest gain in match."
                 )}
               </p>
             </>
@@ -181,9 +181,8 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         </p>
         {next && (
           <p>
-            For the example stack (<span data-number-source="skill names">{stackNames}</span>),{" "}
-            <Metric id="stack.over" params={{ skills: stack }} value={next.over} /> ads are over the
-            line today.
+            For the example stack (<span data-number-source="skill names">{stackNames}</span>), you
+            match <Metric id="stack.over" params={{ skills: stack }} value={next.over} /> ads today.
           </p>
         )}
         <p>
