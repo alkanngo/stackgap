@@ -67,3 +67,4 @@ Rounds used: 3.
 - 12-29 12:17 Merged design 628f6e3 (own-skill start, layout sweep over 60 skills and 20 pairs, true ranking). The 44px target test, lowered on my brief, is being restored.
 - 12-29 12:46 Merged design 3116c56 (44px restored) and docs2 cd38177. Reviewers 37-39 on fa4e18c.
 - 12-29 12:55 CI green on fa873af (52518793312). Reviewers 37-39 on fa4e18c: 7, 7, 7. Shared root: three dot sizes misstate proportions and turn to grey texture on phones. Decision: one dot size, tone = nearness, match line as hero; /trends without connectors, sorted truthfully; /jobs without skills shows no scores, doubled ads collapse.
+- 12-29 13:48 Merged p-jobs f2984e7 (no scores without skills, joined openings, one filter row). design builds the one-size field (frames approved).
