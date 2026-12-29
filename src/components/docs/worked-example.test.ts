@@ -6,6 +6,7 @@ import { barOrder, pickExample } from "./worked-example";
 
 const ad = (id: string, ...skills: [slug: string, requirement: Requirement][]): LiveAd => ({
   id,
+  newest: 0,
   title: "A role",
   company: "A company",
   source: "platsbanken",

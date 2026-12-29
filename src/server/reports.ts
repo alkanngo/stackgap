@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import type postgres from "postgres";
 import { z } from "zod";
 import { getDb, getSql } from "@/db/client";
 import { reports } from "@/db/schema";
 import { REPORT_VERSION, reportPayloadSchema, type ReportPayload, type Source } from "@/contract";
 import {
+  compareBest,
   createFieldIndex,
   scoreAd,
   scoreAll,
@@ -57,28 +57,16 @@ export function parseReportSkills(skills: readonly string[]): string[] {
   return parseSkillSlugs(skills, MAX_REPORT_SKILLS);
 }
 
-/** The job list's order: match, then skills held, then newest. One row for repeated ads. */
-async function bestMatches(
-  sql: postgres.ISql,
-  ads: readonly LiveAd[],
-  slugs: string[],
-): Promise<ReportNamed["matches"]> {
+/** The order of the best ads, as on the job list. One row for repeated ads. */
+function bestMatches(ads: readonly LiveAd[], slugs: string[]): ReportNamed["matches"] {
   const mine = new Set(slugs);
   const over = ads.flatMap((ad) => {
     const score = scoreAd(ad.skills, mine);
     if (!score.over) return [];
     return [{ ad, score, held: ad.skills.filter((s) => mine.has(s.slug)).length }];
   });
-  const dates = await sql<{ id: string; at: Date | null }[]>`
-    select id, published_at as at from ads where id = any(${over.map((m) => m.ad.id)}::text[])`;
-  const published = new Map(dates.map((d) => [d.id, d.at ? new Date(d.at).getTime() : 0]));
-  over.sort(
-    (a, b) =>
-      b.score.have * a.score.total - a.score.have * b.score.total ||
-      b.held - a.held ||
-      (published.get(b.ad.id) ?? 0) - (published.get(a.ad.id) ?? 0) ||
-      (a.ad.id < b.ad.id ? -1 : 1),
-  );
+  const standing = ({ score, held }: (typeof over)[number]) => ({ ...score, matched: held });
+  over.sort((a, b) => compareBest(standing(a), standing(b)) || a.ad.newest - b.ad.newest);
   const seen = new Map<string, ReportNamed["matches"][number]>();
   for (const { ad, score, held } of over) {
     const key = JSON.stringify([ad.company, ad.title]).toLowerCase();
@@ -126,7 +114,7 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
     for (const ad of ads) bySource[ad.source] += 1;
 
     const named = namedSchema.parse({
-      matches: await bestMatches(sql, ads, slugs),
+      matches: bestMatches(ads, slugs),
       next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
       groups: groupsShort(ads, slugs),
     });

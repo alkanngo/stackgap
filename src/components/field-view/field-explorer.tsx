@@ -651,7 +651,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 data-slot={slot}
                 className="best-row border-b border-hairline"
               >
-                <AdLink ad={ad} fresh={ad.fresh} />
+                <AdLink ad={ad} fresh={ad.fresh} even />
               </li>
             ))}
           </ul>

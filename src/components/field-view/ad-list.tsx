@@ -1,6 +1,7 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
+import { namesFew } from "@/lib/match";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -14,11 +15,14 @@ const PAGE = 30;
 export function AdLink({
   ad,
   fresh = false,
+  even = false,
   replace = false,
   adding,
 }: {
   ad: AdLine;
   fresh?: boolean;
+  /** Among the best matches: a phone's rows are one height, so that a new order shifts nothing. */
+  even?: boolean;
   /** From a sheet: its step in the history becomes the ad's. */
   replace?: boolean;
   /** The skill that `ad.after` counts as added. */
@@ -30,7 +34,9 @@ export function AdLink({
       prefetch={false}
       replace={replace}
       data-number-source="ad"
-      className="group flex min-h-12 items-baseline gap-2 py-1 sm:py-1.5"
+      className={`group flex min-h-12 items-baseline gap-2 py-1 sm:py-1.5 ${
+        even ? "max-sm:min-h-15" : ""
+      }`}
     >
       <span className="min-w-0 flex-1">
         <span className="block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:line-clamp-1 sm:text-sm">
@@ -55,6 +61,7 @@ export function AdLink({
             // the share weighs required skills more, so the count beside it can seem not to fit
             <span className="block text-xs text-ink-3 max-sm:sr-only">
               {ad.skills.matched} of {ad.skills.asked}
+              {namesFew(ad.skills.asked) && " · names few"}
             </span>
           )}
         </span>

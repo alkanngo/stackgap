@@ -18,8 +18,13 @@ import { isoColumn } from "./sql";
 export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 const MAX_QUERY_LENGTH = 100;
-/** Ratios are sorted as integers: exact while an ad's total half-weight stays below 31 000. */
+/**
+ * The order of the best ads (src/lib/match `compareBest`) as one integer: tier, then skills
+ * matched, then the match. Ratios are exact while an ad's total half-weight stays below 31 000.
+ */
 const SCORE_SCALE = 1_000_000_000;
+const MATCHED_STEP = 10_000_000_000;
+const TIER_STEP = 100_000_000_000_000;
 
 export type Job = {
   id: string;
@@ -84,19 +89,15 @@ export function jobColumns(sql: postgres.ISql) {
 
 type Cursor = {
   sort: JobSort;
-  /** Match score, only for sort MATCH. */
-  score: number | null;
+  /** The ad's standing among the best, only for sort MATCH. */
+  rank: number | null;
   /** published_at with microseconds, so that the keyset comparison is exact. */
-  /** Skills of the ad that are mine: the first tie-break of the match sort. */
-  matched: number | null;
   published: string | null;
   id: string;
 };
 
 function encodeCursor(c: Cursor): string {
-  return Buffer.from(JSON.stringify([c.sort, c.score, c.matched, c.published, c.id])).toString(
-    "base64url",
-  );
+  return Buffer.from(JSON.stringify([c.sort, c.rank, c.published, c.id])).toString("base64url");
 }
 
 function decodeCursor(text: string, sort: JobSort): Cursor {
@@ -107,11 +108,10 @@ function decodeCursor(text: string, sort: JobSort): Cursor {
   } catch {
     throw invalid();
   }
-  if (!Array.isArray(value) || value.length !== 5) throw invalid();
-  const [cursorSort, score, matched, published, id] = value as unknown[];
+  if (!Array.isArray(value) || value.length !== 4) throw invalid();
+  const [cursorSort, rank, published, id] = value as unknown[];
   if (cursorSort !== sort || typeof id !== "string") throw invalid();
-  const ranked = (n: unknown) => (sort === "MATCH" ? Number.isSafeInteger(n) : n === null);
-  if (!ranked(score) || !ranked(matched)) throw invalid();
+  if (!(sort === "MATCH" ? Number.isSafeInteger(rank) : rank === null)) throw invalid();
   if (
     published !== null &&
     (typeof published !== "string" ||
@@ -120,7 +120,7 @@ function decodeCursor(text: string, sort: JobSort): Cursor {
   ) {
     throw invalid();
   }
-  return { sort, score: score as number | null, matched: matched as number | null, published, id };
+  return { sort, rank: rank as number | null, published, id };
 }
 
 function escapeLike(text: string): string {
@@ -129,11 +129,11 @@ function escapeLike(text: string): string {
 
 /** Rows after the cursor in `published_at desc nulls last, id asc` order. */
 function afterPublished(sql: postgres.ISql, published: string | null, id: string) {
-  if (published === null) return sql`(published_at is null and id > ${id})`;
+  if (published === null) return sql`(published_at is null and id collate "C" > ${id})`;
   return sql`(
     published_at < ${published}::text::timestamptz
     or published_at is null
-    or (published_at = ${published}::text::timestamptz and id > ${id})
+    or (published_at = ${published}::text::timestamptz and id collate "C" > ${id})
   )`;
 }
 
@@ -142,10 +142,8 @@ function joinAnd(sql: postgres.ISql, conditions: postgres.Fragment[]) {
 }
 
 /**
- * The live ads that pass `filter`, with `published_at`, `id` and `score`. `score` is the SQL side
- * of the match rule: half-weight held over half-weight asked, scaled to an integer, -1 when the ad
- * has too few skills. It agrees with src/lib/match, which is tested. `matched` counts my skills in
- * the ad: of two equal scores, the one resting on more skills is the better evidence.
+ * The live ads that pass `filter`, with `published_at`, `id` and `rank`. `rank` is the SQL side of
+ * the match rule and of the order of the best ads; both agree with src/lib/match, which is tested.
  */
 export function matchingAds(
   sql: postgres.ISql,
@@ -184,7 +182,7 @@ export function matchingAds(
 
   if (!needsScore) {
     return sql`
-      select a.id, a.published_at, 0::bigint as score, 0::int as matched
+      select a.id, a.published_at, 0::bigint as rank
       from ads a where ${joinAnd(sql, where)}`;
   }
 
@@ -205,8 +203,12 @@ export function matchingAds(
   if (filter.over === false) having.push(sql`(${scored} and not (${over}))`);
 
   return sql`
-    select id, published_at, matched,
-      case when ${scored} then have * ${SCORE_SCALE}::bigint / total else -1 end as score
+    select id, published_at,
+      matched * ${MATCHED_STEP}::bigint + case
+        when not (${scored}) then 0
+        else (case when ${over} then 2 else 1 end) * ${TIER_STEP}::bigint
+          + have * ${SCORE_SCALE}::bigint / total
+      end as rank
     from (
       select a.id, a.published_at,
         count(k.skill_slug) as n,
@@ -242,23 +244,17 @@ export async function findJobs(args: JobsArgs): Promise<JobPage> {
     const rest = afterPublished(sql, cursor.published, cursor.id);
     keyset =
       sort === "MATCH"
-        ? sql`(
-            score < ${cursor.score}::bigint
-            or (score = ${cursor.score}::bigint and (
-              matched < ${cursor.matched}::int
-              or (matched = ${cursor.matched}::int and ${rest})
-            ))
-          )`
+        ? sql`(rank < ${cursor.rank}::bigint or (rank = ${cursor.rank}::bigint and ${rest}))`
         : rest;
   }
   const order =
     sort === "MATCH"
-      ? sql`score desc, matched desc, published_at desc nulls last, id`
-      : sql`published_at desc nulls last, id`;
+      ? sql`rank desc, published_at desc nulls last, id collate "C"`
+      : sql`published_at desc nulls last, id collate "C"`;
 
   const [keys, [count]] = await Promise.all([
-    sql<{ id: string; score: string; matched: number; published: string | null }[]>`
-      select id, score, matched, ${isoColumn(sql, "published_at", "US")} as published
+    sql<{ id: string; rank: string; published: string | null }[]>`
+      select id, rank, ${isoColumn(sql, "published_at", "US")} as published
       from (${matching}) m
       where ${keyset}
       order by ${order}
@@ -271,11 +267,9 @@ export async function findJobs(args: JobsArgs): Promise<JobPage> {
   const edges = page.flatMap((key) => {
     const node = jobs.get(key.id);
     if (!node) return [];
-    const ranked = sort === "MATCH";
     const cursor = encodeCursor({
       sort,
-      score: ranked ? Number(key.score) : null,
-      matched: ranked ? key.matched : null,
+      rank: sort === "MATCH" ? Number(key.rank) : null,
       published: key.published,
       id: key.id,
     });

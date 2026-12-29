@@ -1,12 +1,12 @@
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
+import { namesFew } from "@/lib/match";
 import { matchOf, type JobRowSkill } from "./model";
 import { SkillBar } from "./skill-bar";
 
 /**
  * A row's figure, in a fixed place past the line so that a list can be scanned top to bottom:
- * the match and, right after it, how many skills it rests on, which is what tells equal
- * matches apart.
+ * the match and, right after it, how many skills it rests on, which the order goes by first.
  */
 export function MatchFigure({
   id,
@@ -55,6 +55,7 @@ export function MatchFigure({
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
+        {namesFew(skills.length) && <span className="font-normal text-ink-3"> · names few</span>}
       </span>
     </p>
   );

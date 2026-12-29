@@ -1,7 +1,7 @@
 /** The SQL used for sorting and filtering must agree with src/lib/match. */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Requirement } from "@/contract";
-import { scoreAd } from "@/lib/match";
+import { compareBest, scoreAd } from "@/lib/match";
 import { findJobs, findJobSkills, type Job, type JobsArgs } from "./jobs";
 import { createTestDatabase, insertAd } from "./testing";
 
@@ -73,13 +73,18 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", mine: s })))(
       }
     });
 
-    test("sort MATCH orders by ratio then matched skills, unscored last", async () => {
-      const expected = results();
+    test("sort MATCH gives the order of the best ads, page by page", async () => {
       const jobs = await all({ sort: "MATCH", mySkills: mine });
-      expect(jobs).toHaveLength(adSkills.size);
-      const held = (id: string) => adSkills.get(id)!.filter((s) => mine.includes(s.slug)).length;
-      const keys = jobs.map((j) => [expected.get(j.id)!.ratio ?? -1, held(j.id)] as const);
-      expect(keys).toEqual([...keys].sort((a, b) => b[0] - a[0] || b[1] - a[1]));
+      // The same ads in the client's hands: newest first (no date here, so by id), then sorted.
+      const expected = [...adSkills]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([id, skills]) => ({
+          id,
+          ...scoreAd(skills, new Set(mine)),
+          matched: skills.filter((s) => mine.includes(s.slug)).length,
+        }))
+        .sort(compareBest);
+      expect(jobs.map((j) => j.id)).toEqual(expected.map((e) => e.id));
     });
   },
 );

@@ -437,6 +437,8 @@ function labelFaults(page: Page) {
           ? "groups"
           : `mixed: ${names} names, ${numbers} numbers, ${chips} chips, ${headings} headings`;
     if (way.startsWith("mixed")) faults.push(way);
+    // Names in the blocks need no legend; numbers and groups do.
+    if ((way === "names") === count("[data-legend]") > 0) faults.push(`legend beside ${way}`);
     if (way === "numbers" && thinnest < 15.5) faults.push(`numbers under ${thinnest} px blocks`);
     return faults;
   });
@@ -664,11 +666,108 @@ test("a row gives the count beside the percentage, and the list says its order o
     expect(count.x - (percent.x + percent.width)).toBeLessThan(24);
     expect(count.y).toBeLessThan(percent.y + percent.height);
     await expect(
-      page.getByText("Best match first, then most of your skills, then newest", { exact: true }),
+      page.getByText("Over the line, then most of your skills, match, newest", { exact: true }),
     ).toHaveCount(1);
     const save = (await rows(page).first().getByRole("button").boundingBox())!;
     expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
   }
   await page.goto("/jobs?sort=newest");
   await expect(page.getByText("Newest first", { exact: true })).toBeVisible();
+});
+
+const byRule = async (page: Page, mine: string[]) => {
+  const res = await page.request.post("/api/graphql", {
+    data: {
+      query: `query ($mine: [String!]) {
+        jobs(sort: MATCH, mySkills: $mine, first: 50) {
+          edges { node { id title company skills { slug } } } } }`,
+      variables: { mine },
+    },
+  });
+  type Node = { id: string; title: string; company: string; skills: { slug: string }[] };
+  return ((await res.json()).data.jobs.edges as { node: Node }[]).map((e) => e.node);
+};
+
+for (const mine of [
+  ["agile", "ci-cd", "java", "linux", "python", "test-automation"],
+  ["aws", "ci-cd", "docker", "git", "kubernetes", "react", "typescript"],
+]) {
+  // Real ads, ordered twice: by the database for the list, in the browser for the front page.
+  test(`the list and the front page put the same ads first, with ${mine.join(", ")}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
+      mine,
+    );
+    const ranked = await byRule(page, mine);
+    const held = ranked.map((ad) => ad.skills.filter((s) => mine.includes(s.slug)).length);
+    // Down the ads over the line, the count of my skills never rises.
+    const overLine = await page.request.post("/api/graphql", {
+      data: {
+        query: `query ($mine: [String!]) {
+          jobs(sort: MATCH, mySkills: $mine, filter: { over: true }, first: 1) { totalCount } }`,
+        variables: { mine },
+      },
+    });
+    const over = held.slice(0, (await overLine.json()).data.jobs.totalCount);
+    expect(over.length).toBeGreaterThan(1);
+    expect(over).toEqual([...over].sort((a, b) => b - a));
+    // The front page's list holds only ads over the line.
+    const seen = new Set<string>();
+    const once = ranked.slice(0, over.length).filter((ad) => {
+      const key = `${ad.company}\n${ad.title}`;
+      return !seen.has(key) && seen.add(key);
+    });
+    await page.goto("/");
+    await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
+    const best = page.getByRole("list", { name: "Best matches" }).locator("li");
+    const hrefs = () =>
+      best.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    await expect
+      .poll(hrefs)
+      .toEqual(once.slice(0, 14).map((ad) => `/jobs/${encodeURIComponent(ad.id)}`));
+    await page.goto("/jobs");
+    await ready(page);
+    await expect(rows(page).first()).toHaveAttribute("data-job", ranked[0]!.id);
+    const ids = await rows(page).evaluateAll((all) => all.map((li) => li.dataset.job));
+    expect(ids).toEqual(ranked.slice(0, ids.length).map((ad) => ad.id));
+  });
+}
+
+test("a row says it names few skills where the ad names two, and nowhere else", async ({
+  page,
+}) => {
+  for (const url of ["/jobs", "/jobs?sort=newest"]) {
+    await page.goto(url);
+    await ready(page);
+    const figures = await rows(page).locator("[data-figure]").allTextContents();
+    expect(figures.length).toBeGreaterThan(0);
+    for (const text of figures)
+      expect(text.includes("names few"), text).toBe(/of 2 skills/.test(text));
+  }
+});
+
+test("the saved view's rule ends with its last row", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  // The count moves before the server has answered: leave the page only once it has.
+  const answered = page.waitForResponse(
+    (r) => r.request().postData()?.includes("mutation") === true,
+  );
+  await rows(page)
+    .first()
+    .getByRole("button", { name: /^Save:/ })
+    .click();
+  await answered;
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?view=saved");
+    await expect(rows(page)).toHaveCount(1);
+    const drawn = await page.evaluate(() => ({
+      page: getComputedStyle(document.querySelector("#main")!, "::before").display,
+      list: getComputedStyle(document.querySelector("[data-testid=job-list]")!, "::before").width,
+    }));
+    expect(drawn).toEqual({ page: "none", list: "1.5px" });
+  }
 });

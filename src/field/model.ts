@@ -1,5 +1,5 @@
 import type { FieldPayload } from "../contract/field";
-import { isOver, weightsShort, type FieldIndex, type FieldScores } from "../lib/match";
+import { compareBest, isOver, weightsShort, type FieldIndex, type FieldScores } from "../lib/match";
 
 export const ZONE = { short: 0, over: 1, unscored: 2 } as const;
 
@@ -26,7 +26,7 @@ export type FieldModel = Scores & {
   need: Uint8Array;
   /** The skills that move most ads, the next best skill first. */
   rows: Row[];
-  /** Ads over the line, best match first, then by how many of their skills are owned. */
+  /** Ads over the line in the order of the best ads (lib/match `compareBest`). */
   over: number[];
   /** For the ads over the line: how many of their skills are owned. */
   matched: Uint8Array;
@@ -85,12 +85,14 @@ export function buildModel(
       if (owned.has(payload.skills[payload.skillIndexes[k]!]!.slug)) matched[i]!++;
     }
   }
-  // as on the job list; shares are compared by cross-multiplication: no rounding
-  over.sort(
-    (a, b) =>
-      scores.have[b]! * index.totals[a]! - scores.have[a]! * index.totals[b]! ||
-      matched[b]! - matched[a]!,
-  );
+  // the payload comes newest first, and the sort is stable
+  const standing = (i: number) => ({
+    have: scores.have[i]!,
+    total: index.totals[i]!,
+    scored: true,
+    matched: matched[i]!,
+  });
+  over.sort((a, b) => compareBest(standing(a), standing(b)));
 
   const slug = (skill: number) => payload.skills[skill]!.slug;
   const ranked = [...carriers].sort(

@@ -181,9 +181,11 @@ describe("the groups", () => {
     expect(summary.rows[0]!.moved).toBe(Math.max(...summary.rows.map((r) => r.moved)));
   });
 
-  it("list the ads over the line best first", () => {
-    const shares = model.over.map((i) => model.have[i]! / model.total[i]!);
-    expect(shares).toEqual([...shares].sort((a, b) => b - a));
+  it("list the ads over the line by skills matched, then match, then as they came", () => {
+    const many = fieldModel(data, ["a", "b", "c", "d"]);
+    const keys = many.over.map((i) => [many.matched[i]!, many.have[i]! / many.total[i]!, i]);
+    expect(keys.length).toBeGreaterThan(1);
+    expect(keys).toEqual([...keys].sort((a, b) => b[0]! - a[0]! || b[1]! - a[1]! || a[2]! - b[2]!));
   });
 });
 
