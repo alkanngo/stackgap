@@ -103,12 +103,38 @@ test("draws each incomplete period as one step line, joined to nothing, and name
     await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
     await expect(page.locator("[data-band-label]")).toHaveCount(2);
   }
-  const label = page.locator("[data-band-label]").first();
-  await expect(label).toContainText("Archive lost text: at least this much", {
-    useInnerText: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(label).toHaveText("at least", { useInnerText: true });
+  await expect(page.locator("[data-band-label]").first()).toContainText(
+    "Archive lost text: at least this much",
+  );
+});
+
+test("names the shaded periods in any font, never past a band's edge", async ({ page }) => {
+  // The fallback font is wider: the case that once covered a caption.
+  await page.route(/\.woff2?($|\?)/, (route) => route.abort());
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/trends", "/trends?min=1", "/trends?from=2022-01"]) {
+      await page.goto(path);
+      await expect(page.getByTestId("chart-key")).toContainText("Archive lost text");
+      const spilled = await page.locator("[data-band-label]").evaluateAll((all) =>
+        all
+          .filter((el) => el.checkVisibility())
+          .filter((el) => {
+            const band = el.parentElement!.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return [...range.getClientRects()].some(
+              (box) => box.left < band.left - 0.5 || box.right > band.right + 0.5,
+            );
+          })
+          .map((el) => el.textContent),
+      );
+      expect(spilled, `${path} at ${width}`).toEqual([]);
+    }
+  }
+  // Where the bands are wide, they are named in place as well.
+  await page.goto("/trends");
+  await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
 });
 
 test("names each line's share today beside its name on a phone", async ({ page }) => {
