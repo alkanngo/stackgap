@@ -147,6 +147,17 @@ test("until something matches, the column past the line says what would", async 
   await expect(page.locator(".reach-total")).toHaveCount(0);
   const closest = page.getByRole("list", { name: "Closest ads" });
   await expect(closest.getByRole("link")).toHaveCount(3);
+  // right under the words, and each with its count
+  const [said, list] = await Promise.all(
+    [".goal-said", ".result"].map(async (part) => (await page.locator(part).boundingBox())!),
+  );
+  expect(list!.y - (said!.y + said!.height)).toBeLessThan(32);
+  await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(3);
+  // the field to add in follows the last chip
+  const [chip, field] = await Promise.all(
+    [chips(page).last(), search(page)].map(async (part) => (await part.boundingBox())!),
+  );
+  expect(field!.x - (chip!.x + chip!.width)).toBeLessThan(32);
   for (const ad of await closest.getByRole("link").all()) {
     await expect(ad).toContainText(/Missing \S/);
     await expect(ad).toContainText(/\d+%/);
@@ -663,9 +674,9 @@ test.describe("on a phone, at its worst", () => {
       ]);
       for (const chip of shown) {
         expect(chip.in).toBe(true);
-        expect(chip.height).toBeGreaterThanOrEqual(24);
-        expect(chip.height).toBeLessThanOrEqual(30);
-        expect(chip.target).toBeGreaterThanOrEqual(36);
+        expect(chip.height).toBeGreaterThanOrEqual(32);
+        expect(chip.height).toBeLessThanOrEqual(36);
+        expect(chip.target).toBeGreaterThanOrEqual(44);
       }
       // and no chip's target reaches into the row below
       const rowTops = [...new Set(shown.map((chip) => chip.top))].sort((a, b) => a - b);
