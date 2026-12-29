@@ -7,7 +7,15 @@ import { test as base } from "@playwright/test";
 
 export { expect } from "@playwright/test";
 
-export const test = base.extend({
+export const test = base.extend<{ closeOwnContexts: void }>({
+  // `freshPage` (e2e/pages.ts) leaves the test's last context open: Playwright does not close it.
+  closeOwnContexts: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
   extraHTTPHeaders: async ({ extraHTTPHeaders }, provide, testInfo) => {
     const [a, b, c] = createHash("sha256")
       .update(`${testInfo.project.name} ${testInfo.testId} ${testInfo.repeatEachIndex}`)
