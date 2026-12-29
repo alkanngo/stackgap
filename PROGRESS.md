@@ -71,3 +71,4 @@ Rounds used: 3.
 - 12-29 14:52 Merged design 462cb52: one dot size, heavy line, tinted match side (e2e 486/486 there). CI 6f2d943 red: jobs.spec.ts:335 null box on fresh ads; p-jobs reproduces with a fresh ingest. Reviewers 40-42 next.
 - 12-29 14:59 Reviewers 40-42 on bc8183e: 7, 7, 7. Faults: whole field re-packs after the crossing (moire), counts change twice, dark scheme contradicts 'darker = closer'. Next: only movers move, one transition; /jobs groups full matches; /trends one linear time axis.
 - 12-29 16:08 Merged: /trends one linear time axis (24627c5), /jobs full matches under their own head (0724106), intermediate design 4ec9bce (local). CI bc8183e red: 320px without font scrolls, labels 0.5px at 390, row test (fixed 9e57fa8); design has the first two.
+- 12-29 17:32 Merged design 467deeb: only movers move, one count, start panel, chip to add on a phone (e2e 554/554 there, unit 969). Reviewers 43-45 next.
