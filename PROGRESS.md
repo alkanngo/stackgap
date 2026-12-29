@@ -61,3 +61,4 @@ Rounds used: 3.
 - 12-29 08:02 Merged the rule's picture on /methods and query beside reply on /data. CI 3cff91d red: jobs.spec.ts:286 depends on the day's ads (390 passed); p-jobs fixes it.
 - 12-29 08:31 Merged p-jobs f901469 (divider, one bar, tests free of the day's data). Conflict on /methods: kept docs2's picture.
 - 12-29 10:23 Merged design 1c7e4b5: first screen as three rows, labelled distances, one result column, report in one sentence (unit 969). Reviewers 34-36 next.
+- 12-29 10:31 Reviewers 34-36 on f0d801e: 7, 8, 7 (idea 8/9/8, consistency 8/9/8). Main fault: own first skill makes a suggestion collapse to 18px (layout check only covered the example stack). WebKit crash traced to reloading a page: 9 of 200 before, 0 of 200 with a page per load; merged. Next: own-skill start, zero state, layout sweep over first skills, one score column on /jobs, one axis on /trends.
