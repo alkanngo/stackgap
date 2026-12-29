@@ -74,6 +74,11 @@ const TEN_APART = 0.6;
 const TEN = 10;
 /** Beside the mass the pile is at most this much of its height. */
 const PILE_CAP = 0.75;
+/**
+ * On a phone the pile's box is as high as its rows, between these: what the number beside it takes
+ * anyway, so that most changes move nothing under the line, and no more than the dots shrink to.
+ */
+export const PHONE_PILE = { least: 60, most: 96 } as const;
 
 /** The share of a grid step a dot fills. */
 const DOT = 0.78;
@@ -136,6 +141,9 @@ export type FieldLayout = Frame & {
   of: FieldModel;
 };
 
+/** The share of its way a dot has gone when it comes to a line that lies across. */
+const AT_LINE = 0.75;
+
 /** Under the words by this much: a dot's radius and a little air. */
 const CLEARANCE = 12;
 
@@ -158,8 +166,20 @@ export function flightPoint(
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
   });
-  // where the line lies across, a flight goes straight up, or down
-  if (lineY !== undefined || (from.x - lineX) * (to.x - lineX) >= 0) return along(from, to, share);
+  const straight =
+    lineY === undefined
+      ? (from.x - lineX) * (to.x - lineX) >= 0
+      : (from.y - lineY) * (to.y - lineY) >= 0;
+  if (straight) return along(from, to, share);
+  // where the line lies across, a dot is at it late in its flight, so that the count runs on for
+  // as long as the dots do
+  if (lineY !== undefined) {
+    const crossing = (lineY - from.y) / (to.y - from.y);
+    const via = { x: from.x + (to.x - from.x) * crossing, y: lineY };
+    return share < AT_LINE
+      ? along(from, via, share / AT_LINE)
+      : along(via, to, (share - AT_LINE) / (1 - AT_LINE));
+  }
   const mass = from.x < lineX ? from : to;
   const via = { x: lineX, y: Math.min(floor, Math.max(clear, mass.y)) };
   const first = Math.hypot(via.x - from.x, via.y - from.y);
@@ -262,11 +282,13 @@ export function blockHeights(model: FieldModel, frame: Frame, boxes: readonly Bo
     if (frame.mode === "phone" && (BLOCKS as readonly string[]).includes(box.key)) {
       const key = box.key as (typeof BLOCKS)[number];
       heights[key] = Math.ceil(rest[key].length / Math.floor(box.width / ROW_PITCH)) * step;
-    } else if (frame.mode !== "phone" && box.key === "over") {
+    } else if (box.key === "over") {
       const count = model.over.length + (frame.reserve ?? 0);
-      const mass = boxes.find((other) => other.key === "mass")!;
-      const cell = pileCell(count, box.width, mass.height * PILE_CAP, frame.mode, step);
-      heights.over = pileGrid(count, box.width, cell).rows * cell;
+      const mass = boxes.find((other) => other.key === "mass");
+      const cap = frame.mode === "phone" ? PHONE_PILE.most : mass!.height * PILE_CAP;
+      const cell = pileCell(count, box.width, cap, frame.mode, step);
+      const high = pileGrid(count, box.width, cell).rows * cell;
+      heights.over = frame.mode === "phone" ? Math.max(PHONE_PILE.least, high) : high;
     }
   }
   return heights;
@@ -375,7 +397,7 @@ export function layoutField(
       // one step for every number of matches, so that they too keep their size; closer only when
       // the box cannot hold them
       const count = heap.length + Math.max(frame.reserve ?? 0, frame.ghost ?? 0);
-      const cap = mode === "phone" ? box.height : (massBox?.height ?? box.height) * PILE_CAP;
+      const cap = mode === "phone" ? PHONE_PILE.most : (massBox?.height ?? box.height) * PILE_CAP;
       const cell = pileCell(count, box.width, cap, mode, step);
       const { cols } = pileGrid(count, box.width, cell);
       const place = (k: number) => {

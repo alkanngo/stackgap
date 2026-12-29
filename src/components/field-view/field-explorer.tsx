@@ -546,12 +546,14 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   // the list of ads changes with the landing: while dots fly it stands as it was read, so that
   // nothing under it moves a second time
   const unmatched = (placed ? placed.over.length : shown.over) === 0;
+  // where there are fewer matches than rows for them, the ads that come nearest take the rest
+  const spare = MATCHES_NAMED - Math.min(MATCHES_NAMED, unmatched ? 0 : best.length);
   const closest = useMemo(
     () =>
-      payload && placed && unmatched && placed.owned.length > 0
-        ? closestAds(payload, placed, MATCHES_NAMED)
+      payload && placed && spare > 0 && placed.owned.length > 0
+        ? closestAds(payload, placed, spare)
         : [],
-    [payload, placed, unmatched],
+    [payload, placed, spare],
   );
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
@@ -697,9 +699,8 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         </section>
         {empty && !roomy && starter}
         <p className="field-rule">
-          You match an ad when you have{" "}
-          <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
-          Must-haves count double.
+          <span data-number-source="definition">{formatPercent(70)}</span> of an ad&apos;s skills is
+          a match. Must-haves count double.
         </p>
       </div>
 
@@ -740,6 +741,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             onUndo={() => dispatch(simulatorActions.undo())}
             onSee={(skill) => openList(`skill:${skill}`)}
             onPoint={setPointed}
+            ringed={offered?.key}
             tools={
               <SkillTools
                 note={
@@ -923,44 +925,46 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               <h2 id="best-heading" className="result-head">
                 {unmatched ? "Closest ads" : "Best matches"}
               </h2>
-              {unmatched
-                ? closest.length > 0 && (
-                    <ul aria-label="Closest ads" className="best-list">
-                      {closest.map(({ ad, missing }) => (
-                        <li key={ad} className="border-b border-hairline">
-                          <AdLink
-                            ad={adLine(payload!, placed!, ad)}
-                            openings={openings(payload!, placed!, ad)}
-                            best
-                            note={
-                              <span className="result-missing">
-                                Missing{" "}
-                                <span data-number-source="skill names">
-                                  {listFormat.format(
-                                    missing.map((skill) => payload!.skills[skill]!.name),
-                                  )}
-                                </span>
+              {!unmatched && best.length > 0 && (
+                <ul aria-label="Best matches" className="best-list">
+                  {best.slice(0, MATCHES_NAMED).map((ad, slot) => (
+                    <li
+                      key={ad.id}
+                      data-key={ad.id}
+                      data-slot={slot}
+                      className="border-b border-hairline"
+                    >
+                      <AdLink ad={ad} fresh={ad.fresh} openings={ad.openings} best />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {closest.length > 0 && (
+                <>
+                  {!unmatched && <h3 className="result-head pt-2">Closest ads</h3>}
+                  <ul aria-label="Closest ads" className="best-list">
+                    {closest.map(({ ad, missing }) => (
+                      <li key={ad} className="border-b border-hairline">
+                        <AdLink
+                          ad={adLine(payload!, placed!, ad)}
+                          openings={openings(payload!, placed!, ad)}
+                          best
+                          note={
+                            <span className="result-missing">
+                              Missing{" "}
+                              <span data-number-source="skill names">
+                                {listFormat.format(
+                                  missing.map((skill) => payload!.skills[skill]!.name),
+                                )}
                               </span>
-                            }
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                : best.length > 0 && (
-                    <ul aria-label="Best matches" className="best-list">
-                      {best.slice(0, MATCHES_NAMED).map((ad, slot) => (
-                        <li
-                          key={ad.id}
-                          data-key={ad.id}
-                          data-slot={slot}
-                          className="border-b border-hairline"
-                        >
-                          <AdLink ad={ad} fresh={ad.fresh} openings={ad.openings} best />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                            </span>
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <div className="result-actions">
                 {view.over > 0 && (
                   <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Metric } from "@/components/metric";
 import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
@@ -34,6 +34,7 @@ export function LearnNext({
   onTake,
   onSee,
   onPoint,
+  ringed,
   tools,
 }: {
   /** Empty where there is nothing to offer and only the tools stand. */
@@ -47,6 +48,8 @@ export function LearnNext({
   onTake: (step: Step) => void;
   onSee: (skill: string) => void;
   onPoint: (step: Step | null) => void;
+  /** The key of the step whose ads are drawn as rings: the one pointed at, else the best. */
+  ringed: string | undefined;
   /** What undoes and redoes, at the far end of the heading's line. */
   tools: React.ReactNode;
 }) {
@@ -62,6 +65,16 @@ export function LearnNext({
   const clicked = useRef<{ x: number; y: number } | null>(null);
   /** Rows that have just changed places would take a tap meant for another skill. */
   const moved = useRef({ order: "", at: -Infinity });
+  /**
+   * How wide each slot was when a step was taken: held for as long as the slot says so, so that a
+   * longer name ranked into a neighbour's place moves nothing.
+   */
+  const [widths, setWidths] = useState<number[]>([]);
+  useEffect(() => {
+    const release = () => setWidths([]);
+    window.addEventListener("resize", release);
+    return () => window.removeEventListener("resize", release);
+  }, []);
   const order = steps.map((step) => step.key).join();
   useLayoutEffect(() => {
     if (moved.current.order === order) return;
@@ -92,6 +105,7 @@ export function LearnNext({
 
   const row = (step: Step, at: number) => {
     const taken = done.includes(step.key);
+    const width = done.length > 0 ? widths[at] : undefined;
     return (
       <li
         key={step.key}
@@ -100,7 +114,13 @@ export function LearnNext({
         // a longer name gets a wider slot; the name alone, so that no slot moves after an add
         data-first={at === 0 || undefined}
         data-long={step.name.length > 18 || undefined}
-        style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
+        data-held={width !== undefined || undefined}
+        style={
+          {
+            "--grow": Math.max(10, step.name.length),
+            "--held": width === undefined ? undefined : `${width}px`,
+          } as React.CSSProperties
+        }
       >
         {taken ? (
           // nothing here adds anything: what was under the finger can only be taken back
@@ -132,12 +152,15 @@ export function LearnNext({
     <button
       type="button"
       className="field-pill"
+      data-ringed={step.key === ringed || undefined}
       aria-disabled={busy ? true : undefined}
       onClick={(e) => {
         clicked.current = { x: e.clientX, y: e.clientY };
         onPoint(null);
         if (busy || tooSoon(e)) return;
         pressed.current = true;
+        const slots = e.currentTarget.closest("section")!.querySelectorAll("li[data-slot]");
+        setWidths([...slots].map((slot) => slot.getBoundingClientRect().width));
         onTake(step);
       }}
       onPointerMove={(e) => {
@@ -157,7 +180,12 @@ export function LearnNext({
           {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
           <span className="next-name">{step.name}</span>
         </span>{" "}
-        {at === bestAt && <span className="next-best">Best next</span>}
+        {at === bestAt && (
+          // not while another is pointed at, but kept in its place: nothing moves
+          <span className="next-best" data-quiet={(ringed && ringed !== step.key) || undefined}>
+            Best next
+          </span>
+        )}
       </span>
       <span className="next-count">
         {step.metric.id === "closer" ? (

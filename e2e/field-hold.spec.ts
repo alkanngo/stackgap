@@ -142,6 +142,19 @@ test("the pressed button stays where it was: a second tap adds nothing", async (
   await expect(pills(page).filter({ hasText: /added/ })).toHaveCount(0);
 });
 
+test("focus stays after a step taken with the keyboard: on the way to take it back", async ({
+  page,
+}) => {
+  await open(page);
+  await pill(page, 0).focus();
+  await page.keyboard.press("Enter");
+  const undo = pill(page, 0).getByRole("button", { name: /^Undo adding / });
+  await expect(undo).toBeFocused();
+  // still there when the dots are in and the row is ranked anew
+  await expect(delta(page)).toBeVisible();
+  await expect(undo).toBeFocused();
+});
+
 for (const [width, height] of [
   [390, 844],
   [768, 900],

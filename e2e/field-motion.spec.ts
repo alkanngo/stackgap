@@ -22,7 +22,7 @@ import {
   steps as rows,
   pills,
 } from "./field-helpers";
-import { blockWebFont } from "./pages";
+import { blockWebFont, wideFallback } from "./pages";
 
 const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
@@ -693,17 +693,8 @@ function longPayload() {
 const FONTS = ["in its own font", "with the font blocked", "in a wide system font"] as const;
 
 async function useFont(page: Page, font: (typeof FONTS)[number]) {
-  if (font === FONTS[0]) return;
-  await blockWebFont(page);
-  if (font === FONTS[2]) {
-    await page.addInitScript(() =>
-      addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
-        document.head.append(style);
-      }),
-    );
-  }
+  if (font === FONTS[1]) await blockWebFont(page);
+  if (font === FONTS[2]) await wideFallback(page);
 }
 
 test.describe("on a phone, at its worst", () => {
