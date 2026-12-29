@@ -1,5 +1,5 @@
 import { formatPercent } from "@/lib/format";
-import type { JobRowSkill } from "./model";
+import { skillLabel, type JobRowSkill } from "./model";
 
 export const WEIGHT = { required: 4, unknown: 3, preferred: 2 } as const;
 
@@ -11,16 +11,13 @@ export function inBarOrder<S extends { slug: string }>(
   return [...skills].sort((a, b) => Number(mine.has(b.slug)) - Number(mine.has(a.slug)));
 }
 
-/** How wide a block has to be for a name of this length, at 8 px a letter. */
+/** How wide a part has to be for a name of this length, at 8 px a letter. */
 const nameWidth = (name: string) => 8 * name.length + 12;
 
-/** Narrower blocks than this have no room for a number under them either. */
-const NUMBER_WIDTH = 16;
-
 /**
- * Labels the blocks under it in one way, whatever the width: every block by name if all names
- * fit; else every block by number; and where blocks are too narrow for numbers, none, with the
- * legend in two groups. Container queries decide, so the first paint is already right.
+ * Names every part of the bar under it in one of two ways: in its block, if all names fit side by
+ * side; else a line for each skill, its name over its own piece of the bar, which stands where
+ * that skill's share falls. A container query decides, so the first paint is already right.
  */
 export function BarLabels({
   skills,
@@ -34,26 +31,25 @@ export function BarLabels({
   children: React.ReactNode;
 }) {
   const ordered = inBarOrder(skills, mine);
-  const before = (i: number) => ordered.slice(0, i).reduce((w, s) => w + WEIGHT[s.requirement], 0);
   const named = Math.max(
-    ...ordered.map((s, i) => {
-      const room = (100 * (before(i + 1) - before(i))) / total;
-      return Math.ceil((100 * nameWidth(s.name)) / room);
+    ...ordered.map((s) => {
+      const room = (100 * WEIGHT[s.requirement]) / total;
+      return Math.ceil((100 * nameWidth(skillLabel(s))) / room);
     }),
   );
-  const thinnest = Math.min(...skills.map((s) => WEIGHT[s.requirement]));
-  const bare = Math.min(named, Math.ceil((NUMBER_WIDTH * total) / thinnest));
-  // Numbers share one row where the blocks are wide enough not to crowd them.
-  const level = Math.ceil((24 * total) / thinnest);
-  const id = `bar-${named}-${bare}-${level}`;
+  const id = `bar-${named}`;
   const k = `.${id}`;
-  const noNumbers = `${k} [data-block-number],${k} [data-chip]{display:none}${k} [data-swatch]{display:block}${k} [data-bar-space]{padding-bottom:.75rem}`;
   return (
     <div className={`@container/match ${id}`}>
       <style href={id} precedence="bar">
-        {`@container match (width >= ${level}px){${k} [data-block-number]{margin-top:.625rem}}` +
-          `@container match (width >= ${named}px){${k} [data-block-name]{display:block}${noNumbers}${k} [data-legend]{display:none}}` +
-          `@container match (width < ${bare}px){${noNumbers}${k} [data-group]{display:block;width:100%}${k} [data-group-name]{display:block}${k} [data-group] ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem}}`}
+        {`@container match (width >= ${named}px){` +
+          `${k} [data-bar]{height:3rem}` +
+          `${k} [data-whole]{display:block}` +
+          `${k} [data-blocks]{position:absolute;inset:0;flex-direction:row}` +
+          `${k} [data-block]{width:var(--share);justify-content:center;border-right-width:2px;padding:0}` +
+          `${k} [data-track]{display:none}` +
+          `${k} [data-block-name]{text-align:center;white-space:nowrap}` +
+          `${k} [data-block="held"] [data-block-name]{color:var(--surface)}}`}
       </style>
       {children}
     </div>
@@ -61,38 +57,8 @@ export function BarLabels({
 }
 
 /**
- * A block's name where it fits, its number under it where it does not; the legend carries both.
- * Both stand in the middle of their block: the line's marks are outside the bar, clear of them.
- */
-function BlockLabel({ number, name, held }: { number: number; name: string; held: boolean }) {
-  return (
-    <span className="absolute inset-0 flex items-center justify-center">
-      <span
-        data-block-name
-        className={`hidden px-1 text-xs font-semibold whitespace-nowrap ${
-          held ? "text-surface" : "text-ink-2"
-        }`}
-      >
-        {name}
-      </span>
-      <span
-        data-block-number
-        data-number-source="block number"
-        // Under the bar, below the line's mark, in two rows so that narrow blocks do not collide.
-        className={`narrow absolute top-full left-1/2 -translate-x-1/2 text-xs leading-none font-semibold text-ink ${
-          number % 2 ? "mt-2.5" : "mt-6"
-        }`}
-      >
-        {number}
-      </span>
-    </span>
-  );
-}
-
-/**
- * One ad's match, taken apart: a segment per skill, as wide as its weight,
- * the ones you have first. The filled part is the match, and it crosses the
- * page's rule exactly when the ad is over the line.
+ * One ad's match, taken apart: a part per skill, as wide as its weight, the ones you have first.
+ * The filled part is the match, and it crosses the 70 % mark exactly when the ad is a match.
  */
 export function SkillBar({
   skills,
@@ -108,36 +74,56 @@ export function SkillBar({
   over: boolean;
 }) {
   const ordered = inBarOrder(skills, mine);
+  const percent = (weight: number) => `${(100 * weight) / total}%`;
+  const starts = ordered.map((_, i) =>
+    ordered.slice(0, i).reduce((w, s) => w + WEIGHT[s.requirement], 0),
+  );
+  const fill = over ? "bg-over" : "bg-ink-2";
   return (
-    <div aria-hidden="true" data-bar className="relative h-12">
-      <div className="absolute inset-0 border-y border-edge" />
-      <div
-        className={`absolute inset-y-0 left-0 transition-[width,background-color] duration-(--duration-cross) ease-cross ${
-          over ? "bg-over" : "bg-ink-2"
-        }`}
-        style={{ width: `${(100 * have) / total}%` }}
-      />
-      <div className="absolute inset-0 flex">
+    <div aria-hidden="true" data-bar className="relative">
+      <div data-whole className="absolute inset-0 hidden">
+        <div className="absolute inset-0 border-y border-edge" />
+        <div
+          className={`absolute inset-y-0 left-0 transition-[width,background-color] duration-(--duration-cross) ease-cross ${fill}`}
+          style={{ width: percent(have) }}
+        />
+      </div>
+      <div data-blocks className="flex flex-col">
         {ordered.map((s, i) => (
           <div
             key={s.slug}
             data-block={mine.has(s.slug) ? "held" : "missing"}
-            className={`relative flex min-w-0 items-center border-r-2 ${
+            className={`relative flex min-w-0 flex-col pb-1.5 ${
               mine.has(s.slug) ? "border-surface" : "border-edge"
             }`}
-            style={{ width: `${(100 * WEIGHT[s.requirement]) / total}%` }}
+            style={{ "--share": percent(WEIGHT[s.requirement]) } as React.CSSProperties}
           >
-            <BlockLabel number={i + 1} name={s.name} held={mine.has(s.slug)} />
+            <span
+              data-block-name
+              className={`min-w-0 text-sm font-semibold break-words ${
+                mine.has(s.slug) ? "text-ink" : "text-ink-2"
+              }`}
+            >
+              {skillLabel(s)}
+            </span>
+            <span data-track className="relative block h-2.5">
+              <span
+                data-part
+                className={`absolute inset-y-0 ${mine.has(s.slug) ? fill : "border border-edge"}`}
+                style={{ left: percent(starts[i]!), width: percent(WEIGHT[s.requirement]) }}
+              />
+              <span className="absolute -inset-y-0.5 left-[70%] w-[1.5px] -translate-x-1/2 bg-ink" />
+            </span>
           </div>
         ))}
       </div>
-      {/* The line is marked above and below the bar and never runs through it. */}
+      {/* The line is marked above and below the bar and never runs through a name. */}
       <div data-rule className="absolute -inset-y-2 left-[70%] w-[1.5px] -translate-x-1/2">
         <span data-mark className="absolute inset-x-0 top-0 h-2 bg-ink" />
         <span data-mark className="absolute inset-x-0 bottom-0 h-2 bg-ink" />
       </div>
       <span
-        className="narrow absolute -top-7 left-[70%] -translate-x-1/2 bg-surface px-1 text-xs font-bold text-ink"
+        className="narrow absolute -top-7 left-[70%] -translate-x-1/2 bg-surface px-1 text-sm font-bold text-ink"
         data-number-source="match rule"
       >
         {formatPercent(70)}

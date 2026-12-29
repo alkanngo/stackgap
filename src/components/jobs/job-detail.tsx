@@ -29,8 +29,7 @@ import {
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
 import { useLayoutEffect, useRef } from "react";
-import { BarLabels, inBarOrder, SkillBar } from "./skill-bar";
-import { SkillLegend } from "./skill-legend";
+import { BarLabels, SkillBar } from "./skill-bar";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
   language: string | null;
@@ -191,17 +190,10 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               </div>
               <div className="split max-sm:block max-sm:bg-surface">
                 <div className="short-side pt-1 pb-3 text-sm text-ink-3 max-sm:pr-0">
-                  <div data-match className="text-ink">
-                    <SkillLegend
-                      skills={inBarOrder(job.skills, mine)}
-                      held={mine}
-                      over={match.over}
-                      numbered
-                    />
-                  </div>
                   <p data-number-source="match rule">
-                    One block per skill, yours first, filled when you have it. A required skill is
-                    twice as wide as a preferred one, an unmarked one 1.5 times.
+                    One block per skill, yours first, filled when you have it; (must) marks a
+                    required one. A required skill is twice as wide as a preferred one, an unmarked
+                    one 1.5 times.
                   </p>
                   {single.length > 0 && (
                     <p data-match className="mt-1 font-semibold text-ink">

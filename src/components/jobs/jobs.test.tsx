@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchFigure } from "./match-line";
-import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
+import { copiesIn, matchOf, placeOf, quotedFrom, skillLabel } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
+import { inBarOrder } from "./skill-bar";
 import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
@@ -190,22 +191,14 @@ describe("job page", () => {
     expect(quotedFrom("not a code")).toBe("Quoted from the ad.");
   });
 
-  it("labels every block with its name and number, and numbers the legend the same", () => {
+  it("names every part of the bar, and marks the skills the ad requires", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
     const { container } = page(<JobDetail job={job} saved={[]} />);
-    const all = (selector: string) =>
-      [...container.querySelectorAll(selector)].map((e) => e.textContent);
-    expect(all("[data-bar] [data-block-name]")).toEqual(["Go", "Python"]);
-    expect(all("[data-bar] [data-block-number]")).toEqual(["1", "2"]);
-    expect(all("[data-legend] li")).toEqual(["1Go", "2Python"]);
-  });
-
-  it("lists held and lacking skills apart in the legend, for bars too thin for numbers", () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
-    const { container } = page(<JobDetail job={job} saved={[]} />);
-    expect(
-      [...container.querySelectorAll("[data-legend] [data-group]")].map((g) => g.textContent),
-    ).toEqual(["You have1Go", "You lack2Python"]);
+    const names = [...container.querySelectorAll("[data-bar] [data-block-name]")];
+    expect(names.map((e) => e.textContent)).toEqual(
+      inBarOrder(job.skills, new Set(["go"])).map(skillLabel),
+    );
+    expect(container.querySelector("[data-legend]")).toBeNull();
   });
 
   it("says whose skills these are, and offers the visitor to start with their own", () => {
