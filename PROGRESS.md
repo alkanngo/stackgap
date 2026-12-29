@@ -64,3 +64,4 @@ Rounds used: 3.
 - 12-29 10:31 Reviewers 34-36 on f0d801e: 7, 8, 7 (idea 8/9/8, consistency 8/9/8). Main fault: own first skill makes a suggestion collapse to 18px (layout check only covered the example stack). WebKit crash traced to reloading a page: 9 of 200 before, 0 of 200 with a page per load; merged. Next: own-skill start, zero state, layout sweep over first skills, one score column on /jobs, one axis on /trends.
 - 12-29 11:33 Merged: one month chart with labelled breaks (/trends), one score column (/jobs). design still on the own-skill start.
 - 12-29 12:10 CI green on e2b88f0 (52513113277).
+- 12-29 12:17 Merged design 628f6e3 (own-skill start, layout sweep over 60 skills and 20 pairs, true ranking). The 44px target test, lowered on my brief, is being restored.
