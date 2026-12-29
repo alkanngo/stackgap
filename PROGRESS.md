@@ -77,3 +77,4 @@ Rounds used: 3.
 - 12-29 19:47 Merged p-jobs 940ea7c (weights named, 'Start with mine' safe in WebKit 60/60). design: 541/560, 19 WebKit timeouts at 1024/1440 under three suites at once; rerun on a quiet machine.
 - 12-29 20:34 Merged the turned phone field with rings (design 0deff3e, e2e 591/592 there), quiet weights and the stack guard (p-jobs 7274b1e); unit 974. Reviewers 46-48 on 22fcfdd.
 - 12-29 20:42 Reviewers 46-48 on 22fcfdd: 7, 7, 7; same first point from all: the crossing drowns in moving dots. Decision: gather (one fade), cross (only crossers fly, orange), close. Ad bar as one bar with evidence as legend; one pair of terms; report composed as the front page. p-trends hunts the WebKit crash (1 in 592).
+- 12-29 22:24 Merged p-trends 29e97ff: WebKit crash per 300 loads: as-is 1, unclosed 2, waited 1; fresh context 0 of 484 (suggestive, not proof). CI limit 75 min.
