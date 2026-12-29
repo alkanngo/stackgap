@@ -8,7 +8,7 @@ import { MatchFigure } from "./match-line";
 import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
-import { inBarOrder, nameRoom } from "./skill-bar";
+import { inBarOrder } from "./skill-bar";
 import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
@@ -197,19 +197,13 @@ describe("job page", () => {
   it("draws one bar, its segments as wide as their weights, with no legend of its own", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
     const { container } = page(<JobDetail job={job} saved={[]} />);
-    const names = [...container.querySelectorAll("[data-bar] [data-block-name]")];
-    expect(names.map((e) => e.textContent)).toEqual(
-      inBarOrder(job.skills, new Set(["go"])).map((skill) => skill.name),
+    const bar = container.querySelector("[data-bar]")!;
+    const blocks = [...bar.querySelectorAll<HTMLElement>("[data-block]")];
+    expect(blocks.map((b) => b.dataset.block)).toEqual(
+      inBarOrder(job.skills, new Set(["go"])).map((s) => (s.slug === "go" ? "held" : "missing")),
     );
+    expect(blocks.map((b) => b.textContent).join("")).toBe("");
     expect(container.querySelector("[data-legend]")).toBeNull();
-  });
-
-  it("keeps a name clear of the 70 % mark: it takes the wider side of a crossed segment", () => {
-    expect(nameRoom(0, 4, 10)).toEqual([0, 1]);
-    expect(nameRoom(8, 2, 10)).toEqual([0, 1]);
-    const [from, share] = nameRoom(4, 4, 10);
-    expect([from, share]).toEqual([0, 0.75]);
-    expect(nameRoom(6, 4, 10)).toEqual([0.25, 0.75]);
   });
 
   it("says whose skills these are, and offers the visitor to start with their own", () => {

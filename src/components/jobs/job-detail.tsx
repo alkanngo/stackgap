@@ -59,34 +59,41 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
     acted.current = slug;
     dispatch(simulatorActions[action](slug));
   };
-  // The number stands on the side of the line that the ad is on: under the title when short,
-  // past the line when over.
-  const score = match.percent !== null && (
-    <p
-      data-match
-      data-score
-      className={
-        match.over
-          ? "flex basis-full flex-col items-start text-over max-sm:flex-row max-sm:items-center max-sm:gap-3"
-          : "mt-3 flex items-center gap-3"
-      }
-    >
-      <Metric
-        id="job.match"
-        params={{ id: job.id, skills: mineList }}
-        value={match.percent}
-        format={formatPercent}
-        className="narrow block text-xl font-bold md:text-display"
-      />
-      <span>
-        <span className="block text-sm font-semibold sm:text-lg">
-          {match.over ? "You match" : <LineName lead="Below the" />}
-        </span>
-        <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
-          {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
-        </span>
-      </span>
-    </p>
+  // One place for every ad: the column beside the title, on a phone under the company.
+  const score = (
+    <div data-score className="flex basis-full flex-col items-start">
+      {match.percent !== null ? (
+        <p
+          data-match
+          className={`flex flex-col items-start max-sm:flex-row max-sm:items-center max-sm:gap-3 ${
+            match.over ? "text-over" : ""
+          }`}
+        >
+          <Metric
+            id="job.match"
+            params={{ id: job.id, skills: mineList }}
+            value={match.percent}
+            format={formatPercent}
+            className="narrow block text-xl font-bold md:text-display"
+          />
+          <span>
+            <span className="block text-sm font-semibold sm:text-lg">
+              {match.over ? "You match" : <LineName lead="Below the" />}
+            </span>
+            <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
+              {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
+            </span>
+          </span>
+        </p>
+      ) : (
+        <p>
+          <span className="block text-sm font-semibold sm:text-lg">No score</span>
+          <span className="block text-sm text-ink-3" data-number-source="match rule">
+            The ad names fewer than 2 skills we track.
+          </span>
+        </p>
+      )}
+    </div>
   );
 
   return (
@@ -122,10 +129,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
               <span className="font-semibold text-ink">{job.company}</span>
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>
-            {!match.over && score}
           </header>
           <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-1 max-sm:pb-0 max-sm:pl-0 sm:row-span-2">
-            {match.over && score}
+            {score}
             <SaveButton job={job} initial={saved} />
             {link && (
               <a
@@ -145,25 +151,21 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           </div>
         </div>
 
-        <section aria-labelledby="match-heading" className="border-t border-ink">
-          <h2 id="match-heading" className="sr-only">
-            Your match
-          </h2>
-          {match.percent !== null ? (
+        {match.percent !== null && (
+          <section aria-labelledby="match-heading" className="border-t border-ink">
+            <h2 id="match-heading" className="sr-only">
+              Your match
+            </h2>
             <div data-match className="pt-8 pb-4 max-sm:bg-surface">
-              <SkillBar skills={job.skills} mine={mine} total={match.total} over={match.over} />
+              <SkillBar skills={job.skills} mine={mine} over={match.over} />
             </div>
-          ) : (
-            <div className="split py-4">
-              <p className="short-side text-ink-2">
-                No score: the ad names fewer than 2 skills we track.
-              </p>
-            </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* Wide: the skills and what the ad says of them, and beside them the facts about it. */}
-        <div className="split border-t border-hairline max-lg:block max-sm:bg-surface">
+        <div
+          className={`split border-t max-lg:block max-sm:bg-surface ${match.percent === null ? "border-ink" : "border-hairline"}`}
+        >
           <div className="short-side max-lg:pr-0">
             {job.skills.length > 0 && (
               <section aria-labelledby="asked-skills">

@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { blockWebFont, freshPage } from "./pages";
+import { blockWebFont, freshPage, inEveryContext } from "./pages";
 
 const slider = (page: import("@playwright/test").Page) =>
   page.getByRole("slider", { name: "Month shown in the readout" });
@@ -242,9 +242,11 @@ test("draws the complete periods by default: columns apart, nothing grey, and sa
   await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
 });
 
-test("writes nothing under 14px on a wide screen", async ({ page }) => {
+test("writes nothing under 14px on a wide screen", async ({ page: opened }) => {
+  let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const path of ["/trends", "/trends?min=1"]) {
+    page = await freshPage(page);
     await open(page, path);
     const small = await page
       .locator("main")
@@ -760,7 +762,9 @@ test("starts the chart from a visitor's own skills, without moving the page", as
   page: opened,
 }) => {
   let page = opened;
-  await keep(page.context(), ["react", "docker", "python", "go"]);
+  await inEveryContext(page.context(), (context) =>
+    keep(context, ["react", "docker", "python", "go"]),
+  );
   for (const width of [390, 1440]) {
     page = await freshPage(page);
     await page.setViewportSize({ width, height: 900 });

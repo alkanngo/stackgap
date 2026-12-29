@@ -159,10 +159,12 @@ proxy that sets `x-forwarded-for` (`TRUST_PROXY=1`).
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
 - Playwright's WebKit can crash its own network process (libsoup, `page.goto: WebKit encountered
-  an internal error`) when a page that has loaded is loaded again. The reload is the trigger, not
-  the web font: one test showed it 9 times in 200 runs, blocked fonts or not, and 0 times in 200
-  with a new page per load (`e2e/pages.ts`). Not a fault of the site, and no retry hides it
-  (`retries: 0`). A test that loads twice in one page can still meet it.
+  an internal error`) when one browser context loads page after page. In 300 runs of a three-load
+  test it left a core dump once with a new page per load, twice with the old pages left open, once
+  when the old page's requests had finished first, and not once (in 484 runs) with a new context
+  per load, which `e2e/pages.ts` now does. So rare a fault is not proven gone. Not a fault of the
+  site, and no retry hides it (`retries: 0`). Tests that go back, reload or keep what a visitor
+  stored still load twice in one context and can meet it.
 
 ## How it was built
 

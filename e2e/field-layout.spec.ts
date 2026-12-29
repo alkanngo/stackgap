@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { wideFallback } from "./pages";
+import { freshPage, wideFallback } from "./pages";
 
 const WIDTHS = [320, 360, 390, 480, 640, 768, 900, 1024, 1280, 1440, 1920];
 const LONG_STACK = [
@@ -127,10 +127,14 @@ for (const dpr of [1, 2]) {
   test.describe(`at ${dpr} device pixels per pixel`, () => {
     test.use({ deviceScaleFactor: dpr });
 
-    test("each group of dots keeps to its words, and the nearest to the line", async ({ page }) => {
+    test("each group of dots keeps to its words, and the nearest to the line", async ({
+      page: opened,
+    }) => {
+      let page = opened;
       // turned: each group starts where its words do, its rows run the width of the line
       for (const width of [390, 768]) {
         await page.setViewportSize({ width, height: 900 });
+        page = await freshPage(page);
         await page.goto("/");
         await page.locator('[data-flight="landed"]').waitFor();
         const found = await page.evaluate(() => {
@@ -185,6 +189,7 @@ for (const dpr of [1, 2]) {
       }
       for (const width of [1440]) {
         await page.setViewportSize({ width, height: 900 });
+        page = await freshPage(page);
         await page.goto("/");
         await page.locator('[data-flight="landed"]').waitFor();
         const found = await page.evaluate(() => {
@@ -233,15 +238,20 @@ for (const dpr of [1, 2]) {
  */
 for (const [name, skills] of Object.entries(STACKS)) {
   for (const font of ["its own font", "the font blocked"]) {
-    test(`four-digit numbers keep their places, with ${name} and ${font}`, async ({ page }) => {
-      if (font === "the font blocked") await wideFallback(page);
-      if (skills) {
-        await page.addInitScript(
-          (s) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: s })),
-          skills,
-        );
-      }
+    test(`four-digit numbers keep their places, with ${name} and ${font}`, async ({
+      page: opened,
+    }) => {
+      let page = opened;
       for (const width of [320, 360, 390]) {
+        page = await freshPage(page);
+        if (font === "the font blocked") await wideFallback(page);
+        if (skills) {
+          await page.addInitScript(
+            (s) =>
+              localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: s })),
+            skills,
+          );
+        }
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/");
         await page.locator('[data-flight="landed"]').waitFor();

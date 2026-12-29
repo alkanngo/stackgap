@@ -89,7 +89,7 @@ export function MatchPicture({
         </div>
       </figcaption>
       <div data-match className="pt-8 pb-4">
-        <SkillBar skills={skills} mine={mine} total={total} over={over} />
+        <SkillBar skills={skills} mine={mine} over={over} />
       </div>
       <div className="split max-sm:block">
         <div className="short-side max-sm:pr-0">

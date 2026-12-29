@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { freshPage } from "./pages";
 
 const fitsWidth = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -94,9 +95,11 @@ test("the contents links lead to their sections", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeInViewport();
 });
 
-test("document pages and the 404 page fit a phone", async ({ page }) => {
+test("document pages and the 404 page fit a phone", async ({ page: opened }) => {
+  let page = opened;
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ["/data", "/methods", "/no-such-page"]) {
+    page = await freshPage(page);
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await fitsWidth(page), path).toBe(true);
