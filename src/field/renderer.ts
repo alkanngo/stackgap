@@ -383,6 +383,7 @@ export class FieldRenderer {
       layout.lineX,
       layout.clear,
       share,
+      layout.floor,
     );
   }
 

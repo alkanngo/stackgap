@@ -5,6 +5,7 @@
  */
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { blockWebFont } from "../e2e/pages";
+import { misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "../e2e/stacks";
 import { findFaults, KINDS, prepare, scrollThrough, type Fault } from "./verify-layout-check";
 import { selfTest } from "./verify-layout-selftest";
 import { BASE_URL, openPage, pagePaths, type PagePath } from "./verify-pages";
@@ -151,6 +152,44 @@ try {
     }),
   );
   console.log(reports.flat().join("\n"));
+
+  // the page with each likely stack: the four kinds of fault, and buttons that lose their shape
+  const stacks = await sweptStacks(BASE_URL);
+  const sweep = async (width: number) => {
+    const context = await browser.newContext({
+      viewport: { width, height: width < 640 ? 844 : 900 },
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      extraHTTPHeaders: { "x-forwarded-for": `198.51.101.${width % 200}` },
+    });
+    const lines: string[] = [];
+    for (const stack of stacks) {
+      const page = await context.newPage();
+      await prepare(page);
+      await page.addInitScript(
+        ([key, value]) => localStorage.setItem(key!, value!),
+        [STACK_KEY, JSON.stringify({ v: 1, skills: stack })],
+      );
+      await openPage(page, "/");
+      await settle(page);
+      const faults = [
+        ...(await findFaults(page)).map((f) => `${f.kind}: ${f.detail}`),
+        ...(await misshapenButtons(page)).map((button) => `button: ${button}`),
+      ];
+      await page.close();
+      total += faults.length;
+      const name = stack.join(" + ") || "no skills";
+      lines.push(...faults.map((fault) => `  FAIL ${name} ${width} ${fault}`));
+    }
+    await context.close();
+    console.log(
+      [`sweep ${width}: ${stacks.length} stacks, ${lines.length} faults`, ...lines].join("\n"),
+    );
+  };
+  // two at a time here too
+  for (let i = 0; i < SWEEP_WIDTHS.length; i += 2) {
+    await Promise.all(SWEEP_WIDTHS.slice(i, i + 2).map(sweep));
+  }
 } finally {
   await browser.close();
 }

@@ -95,6 +95,33 @@ export function bestAds(payload: FieldPayload, model: FieldModel, n: number): nu
   return best;
 }
 
+/**
+ * The scored ads short of the line that come nearest to it, fewest skills away first and then by
+ * match, each title of a company once, with what each asks for beyond the stack.
+ */
+export function closestAds(payload: FieldPayload, model: FieldModel, n: number) {
+  const owned = new Set(model.owned);
+  const short: number[] = [];
+  for (let i = 0; i < model.n; i++) if (model.zone[i] === ZONE.short) short.push(i);
+  const share = (i: number) => model.have[i]! / model.total[i]!;
+  short.sort((a, b) => model.need[a]! - model.need[b]! || share(b) - share(a) || a - b);
+  const seen = new Set<string>();
+  const closest: { ad: number; missing: number[] }[] = [];
+  for (const ad of short) {
+    if (closest.length >= n) break;
+    const key = `${payload.companies[ad]}\n${payload.titles[ad]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const missing: number[] = [];
+    for (let k = payload.offsets[ad]!; k < payload.offsets[ad + 1]!; k++) {
+      const skill = payload.skillIndexes[k]!;
+      if (!owned.has(payload.skills[skill]!.slug)) missing.push(skill);
+    }
+    closest.push({ ad, missing });
+  }
+  return closest;
+}
+
 export function summarize(payload: FieldPayload, model: FieldModel): FieldSummary {
   const rest = restGroups(model);
   return {

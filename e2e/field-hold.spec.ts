@@ -60,14 +60,14 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await open(page);
   const title = note(page);
   await expect(title).toHaveText("This is an example.", { useInnerText: true });
-  await expect(page.getByRole("button", { name: "Keep these as mine" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep these skills" })).toBeVisible();
   await pill(page, 0).click();
   await expect(title).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
   await expect(page.getByRole("button", { name: "Start with mine" })).toBeVisible();
   const said = await title.textContent();
   await page.reload();
   await expect(title).toHaveText(said!);
-  await page.getByRole("button", { name: "Keep these as mine" }).click();
+  await page.getByRole("button", { name: "Keep these skills" }).click();
   await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Start with mine" })).toHaveCount(0);
   await page.reload();

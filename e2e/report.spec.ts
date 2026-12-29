@@ -16,6 +16,11 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
   await expect(page.locator('main p [data-metric="report.count"]').first()).toHaveText(over!);
   // one hero, in words
   await expect(page.getByText(/^These \d+ skills match [\d,]+ ads?\.$/)).toBeVisible();
+  // the figure and its word stay together, on a phone too
+  await page.setViewportSize({ width: 390, height: 844 });
+  const figure = page.locator('[data-metric="report.count"]').first().locator("xpath=..");
+  await expect(figure).toHaveText(/^[\d,]+ ads?\.$/);
+  expect(await figure.evaluate((e) => e.getClientRects().length)).toBe(1);
   await expect(page.locator('[data-metric="report.skill.ads"]')).toHaveCount(skills);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",

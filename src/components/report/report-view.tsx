@@ -49,8 +49,10 @@ export function ReportView({ report }: { report: Report }) {
                     match
                   </>
                 )}{" "}
-                <Metric {...count("over")} className="text-[length:1.75em] text-over" />{" "}
-                {over === 1 ? "ad" : "ads"}.
+                <span className="whitespace-nowrap">
+                  <Metric {...count("over")} className="text-[length:1.75em] text-over" />{" "}
+                  {over === 1 ? "ad" : "ads"}.
+                </span>
               </>
             )}
           </p>
