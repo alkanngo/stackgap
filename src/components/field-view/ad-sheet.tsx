@@ -5,7 +5,7 @@ import { Button } from "@/components/button";
 import { MatchBar } from "@/components/match-bar";
 import type { FieldPayload } from "@/contract";
 import { SOURCE_ORDER } from "@/field/sources";
-import type { FieldModel } from "@/field/model";
+import { ZONE, type FieldModel } from "@/field/model";
 
 export const SOURCE_NAMES = {
   platsbanken: "Platsbanken",
@@ -23,8 +23,11 @@ export function AdSheet({
   owned,
   onAdd,
   onClose,
+  dock,
   ref,
 }: {
+  /** On a wide screen: the column right of the line, under the total, where the sheet stands. */
+  dock?: { left: number; width: number };
   ref?: React.Ref<HTMLElement>;
   payload: FieldPayload;
   model: FieldModel;
@@ -48,9 +51,10 @@ export function AdSheet({
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       aria-label="Selected ad"
       data-number-source="ad"
-      className="fixed inset-x-0 bottom-0 z-30 max-h-[70dvh] overflow-y-auto border-t border-ink bg-raised shadow-lg"
+      style={dock && { left: dock.left, width: dock.width, right: "auto" }}
+      className={`fixed inset-x-0 bottom-0 z-30 overflow-y-auto border-t border-ink bg-raised shadow-lg ${dock ? "max-h-[55dvh] border-x" : "max-h-[70dvh]"}`}
     >
-      <div className="shell">
+      <div className={dock ? "px-3" : "shell"}>
         <div className="mx-auto max-w-2xl pt-3 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -65,12 +69,18 @@ export function AdSheet({
               Close
             </Button>
           </div>
-          <MatchBar
-            have={model.have[ad]!}
-            total={model.total[ad]!}
-            skillCount={model.skillCount[ad]!}
-            className="my-2"
-          />
+          {model.zone[ad] === ZONE.unscored ? (
+            <p className="my-2 text-sm text-ink-2">
+              No score: it names fewer than two skills we track.
+            </p>
+          ) : (
+            <MatchBar
+              have={model.have[ad]!}
+              total={model.total[ad]!}
+              skillCount={model.skillCount[ad]!}
+              className="my-2"
+            />
+          )}
           {have.length > 0 && (
             <p className="text-sm">
               <span className="text-ink-3">You have </span>

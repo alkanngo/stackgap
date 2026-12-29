@@ -17,6 +17,7 @@ import {
   note,
   seeAds,
   steps as rows,
+  pills,
 } from "./field-helpers";
 
 const fresh = (page: Page) =>
@@ -144,13 +145,16 @@ test("keyboard focus rings the whole field, and the note keeps off the totals", 
   expect(note.y).toBeGreaterThanOrEqual(total.y + total.height);
 });
 
-test("with no skills, common ones and pairs stand as the next steps", async ({ page }) => {
+test("with no skills, the most asked for stand as the next steps, one measure for all", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   await startWithMine(page);
-  await expect(page.getByRole("heading", { name: "Tap the ones you know" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Most asked for" })).toBeVisible();
   const steps = page.locator(".field-row .field-pill");
   await expect(steps).toHaveCount(5);
+  await expect(page.locator('.field-row [data-metric="skill.ads"]')).toHaveCount(5);
   for (const step of await steps.all()) await expect(step).toBeInViewport({ ratio: 0.99 });
   const first = steps.first();
   const name = (await first.locator(":scope > span:first-child").textContent())!.replace(
@@ -224,24 +228,79 @@ test("the dots light up, cross, are counted, and only then does the mass close u
   expect(frames.at(-1)!.lit).toBe(0);
 });
 
-test("the newcomers stay ringed, and the sum stays said, until the next action", async ({
+test("the newcomers stay in the full accent, and the sum stays said, until the next action", async ({
   page,
 }) => {
   await open(page);
   const before = await count(page);
-  expect((await painted(page)).ink).toBe(0);
+  expect((await painted(page)).tint).toBe(0);
   const added = await gain(page);
   await rows(page).first().click();
   await landed(page);
   await expect(pill(page, 0)).toContainText("added");
-  // long after any passing highlight would have gone
+  // long after any passing highlight would have gone: the ones that were there are paler
   await page.waitForTimeout(3000);
-  expect((await painted(page)).ink).toBeGreaterThan(added);
+  expect((await painted(page)).tint).toBeGreaterThan(before);
   await expect(done(page)).toHaveText(new RegExp(`^\\+${added} from `));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await landed(page);
   await expect(over(page)).toHaveAttribute("data-value", String(before));
-  await expect.poll(async () => (await painted(page)).ink).toBe(0);
+  await expect.poll(async () => (await painted(page)).tint).toBe(0);
+});
+
+test("a loss is said together with the total it leaves", async ({ page }) => {
+  await open(page);
+  const before = await count(page);
+  await rows(page).first().click();
+  await landed(page);
+  // every state of the two, as the page is written
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
+    new MutationObserver(() => {
+      const total = document.querySelector('.goal [data-metric="stack.over"]')!.textContent;
+      seen.push(`${total}|${document.querySelector(".goal-delta")!.textContent}`);
+    }).observe(document.querySelector(".goal")!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await landed(page);
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  for (const state of seen.filter((s) => s.includes("without")))
+    expect(state.split("|")[0]).toBe(String(before));
+  expect(seen.at(-1)).toContain("without");
+});
+
+test("every slot stays where it is after a step is taken, until the row is left", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const places = () =>
+      page.locator(".field-row .field-pill").evaluateAll((all) =>
+        all.map((pill) => {
+          const { x, y, width, height } = pill.getBoundingClientRect();
+          const name = pill.querySelector("span")!.textContent!.replace(/^Add | added$/g, "");
+          return { name, x, y: y + window.scrollY, width, height };
+        }),
+      );
+    const before = await places();
+    await pill(page, 1).click();
+    await expect(delta(page)).toBeVisible();
+    expect(await places()).toEqual(before);
+    await expect(pill(page, 1)).toContainText("added");
+    // the mouse leaves the row: now they are ranked anew, and the taken one is gone from it
+    await page.mouse.move(5, 5);
+    await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await landed(page);
+  }
 });
 
 test("a step pointed at shows its ads and the sum, only once the pointer has moved", async ({
@@ -390,7 +449,7 @@ test.describe("on a phone, at its worst", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   for (const font of FONTS) {
-    test(`with more chips than two rows hold the crossing still fits the first screen, ${font}`, async ({
+    test(`with more chips than one row holds the crossing still fits the first screen, ${font}`, async ({
       page,
     }) => {
       await useFont(page, font);
@@ -414,11 +473,11 @@ test.describe("on a phone, at its worst", () => {
       await expect(dots(page)).toHaveAttribute("data-flight", "landed");
       await expect(delta(page)).toHaveText("+70");
 
-      // two rows, and a button for the rest
+      // one row, and a button for the rest
       const tops = await page
         .locator(".chips li:visible")
         .evaluateAll((all) => all.map((chip) => chip.getBoundingClientRect().top));
-      expect(new Set(tops).size).toBe(2);
+      expect(new Set(tops).size).toBe(1);
       const more = page.getByRole("button", { name: /^\+\d+ more$/ });
       const hidden = Number((await more.textContent())!.match(/\d+/)![0]);
       expect((await chips(page).filter({ visible: true }).count()) + hidden).toBe(7);

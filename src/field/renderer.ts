@@ -9,6 +9,8 @@ export type FieldColors = {
   more: string;
   over: string;
   /** Without a score. */
+  /** In the pile, while newcomers are set apart from it. */
+  earlier: string;
   quiet: string;
   ink: string;
   surface: string;
@@ -33,7 +35,7 @@ const FIRST_PARTS = 4;
 const ease = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 
-const KINDS = ["near", "two", "more", "over", "quiet"] as const;
+const KINDS = ["near", "two", "more", "over", "quiet", "earlier"] as const;
 type Kind = (typeof KINDS)[number];
 
 export type Listeners = {
@@ -378,16 +380,20 @@ export class FieldRenderer {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const preview = this.preview.filter((i) => this.layout!.size[i]);
     // with a skill under the pointer the rest of the mass steps back
-    this.drawRange(0, this.layout.x.length, preview.length > 0);
+    this.drawRange(0, this.layout.x.length, preview.length > 0, new Set(this.marked));
     this.drawPreview(preview);
-    this.drawMarked();
     this.drawRing();
   }
 
-  private drawRange(from: number, to: number, faded = false) {
+  /** While some have just crossed, they alone are in the full accent and the rest of the pile is paler. */
+  private drawRange(from: number, to: number, faded = false, newcomers = new Set<number>()) {
     const layout = this.layout!;
     const ads = Array.from({ length: to - from }, (_, k) => from + k);
-    this.drawDots(this.ctx, ads, layout, (i) => this.kind(layout, this.zone, i), faded);
+    const kindOf = (i: number): Kind => {
+      const kind = this.kind(layout, this.zone, i);
+      return kind === "over" && newcomers.size > 0 && !newcomers.has(i) ? "earlier" : kind;
+    };
+    this.drawDots(this.ctx, ads, layout, kindOf, faded);
   }
 
   /**
@@ -404,7 +410,7 @@ export class FieldRenderer {
     const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
     const fill = (kind: Kind, path: Path2D) => {
-      ctx.globalAlpha = faded && kind !== "over" ? 0.25 : 1;
+      ctx.globalAlpha = faded && kind !== "over" && kind !== "earlier" ? 0.25 : 1;
       ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
       ctx.globalAlpha = 1;
@@ -444,24 +450,6 @@ export class FieldRenderer {
     }
     ctx.fillStyle = this.colors!.ink;
     ctx.fill(path);
-  }
-
-  /** A ring round each dot that has just crossed. */
-  private drawMarked() {
-    const { ctx } = this;
-    const layout = this.layout!;
-    const { dpr } = layout;
-    const rings = new Path2D();
-    for (const i of this.marked) {
-      if (!layout.size[i] || this.zone[i] !== ZONE.over) continue;
-      const radius = layout.size[i]! / 2 + 1.5 * dpr;
-      const [x, y] = [layout.x[i]! * dpr, layout.y[i]! * dpr];
-      rings.moveTo(x + radius, y);
-      rings.arc(x, y, radius, 0, Math.PI * 2);
-    }
-    ctx.lineWidth = dpr;
-    ctx.strokeStyle = this.colors!.ink;
-    ctx.stroke(rings);
   }
 
   private drawRing() {

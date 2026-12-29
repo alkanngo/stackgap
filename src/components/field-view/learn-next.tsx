@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Metric } from "@/components/metric";
 import { plural } from "@/lib/plural";
 
@@ -27,6 +27,8 @@ export function LearnNext({
   hint,
   steps,
   done,
+  held,
+  onRelease,
   busy,
   onTake,
   onSee,
@@ -35,11 +37,14 @@ export function LearnNext({
   title: string;
   hint: string;
   steps: readonly Step[];
-  /** The key of the step just taken. */
-  done: string | null;
+  /** The keys of the steps taken, which say so in their slots. */
+  done: readonly string[];
+  /** True while the row is kept as it was: until the next action elsewhere. */
+  held: boolean;
+  onRelease: () => void;
   /** True while dots are on their way. */
   busy: boolean;
-  onTake: (step: Step, at: number) => void;
+  onTake: (step: Step) => void;
   onSee: (skill: string) => void;
   onPoint: (step: Step | null) => void;
 }) {
@@ -52,20 +57,89 @@ export function LearnNext({
     if (moved.current.order === order) return;
     moved.current = { order, at: moved.current.order ? performance.now() : -Infinity };
   }, [order]);
+  const section = useRef<HTMLElement>(null);
+  // a press or the focus anywhere else is the next action
+  useEffect(() => {
+    if (!held) return;
+    const elsewhere = (e: Event) => !section.current!.contains(e.target as Node) && onRelease();
+    document.addEventListener("pointerdown", elsewhere);
+    document.addEventListener("focusin", elsewhere);
+    return () => {
+      document.removeEventListener("pointerdown", elsewhere);
+      document.removeEventListener("focusin", elsewhere);
+    };
+  }, [held, onRelease]);
   const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - moved.current.at < 600;
 
   /** The first skill on offer that has ads of its own to show. */
   const first = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.key !== done ? [step.metric.params.skill] : [],
+    step.metric.id === "stack.moved" && !done.includes(step.key) ? [step.metric.params.skill] : [],
   )[0];
 
+  // pairs have a row and a name of their own, unless there is nothing but pairs
+  const pairAt = steps.findIndex((step) => step.metric.id === "stack.pair");
+  const apart = pairAt > 0 ? pairAt : steps.length;
+
+  const row = (step: Step, at: number) => {
+    const taken = done.includes(step.key);
+    return (
+      <li key={step.key} data-slot={at} className="field-row">
+        <button
+          type="button"
+          className="field-pill"
+          aria-disabled={busy || taken ? true : undefined}
+          onClick={(e) => {
+            clicked.current = { x: e.clientX, y: e.clientY };
+            onPoint(null);
+            if (!busy && !taken && !tooSoon(e)) onTake(step);
+          }}
+          onPointerMove={(e) => {
+            const last = clicked.current;
+            if (e.pointerType !== "mouse") return;
+            if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
+            clicked.current = null;
+            onPoint(step);
+          }}
+          onPointerLeave={() => onPoint(null)}
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && onPoint(step)}
+          onBlur={() => onPoint(null)}
+        >
+          <span className="min-w-0 font-bold wrap-anywhere">
+            <span className="sr-only">{taken ? "" : "Add "}</span>
+            {step.name}
+            {taken && " added"}
+          </span>
+          <span className="next-count">
+            <span
+              // the accent is for what would cross the line only
+              className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
+            >
+              {step.metric.id !== "skill.ads" && "+"}
+              <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
+            </span>{" "}
+            <span className="text-ink-2 max-sm:sr-only">{plural(step.count, "ad", "ads")}</span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   return (
-    <section data-flow aria-labelledby="learn-next" className="next">
+    <section
+      ref={section}
+      data-flow
+      aria-labelledby="learn-next"
+      className="next"
+      // a finger leaves as it lifts, so only a mouse's leaving means anything
+      onPointerLeave={(e) => e.pointerType === "mouse" && held && onRelease()}
+    >
       <div className="next-title">
         <h2 id="learn-next" className="text-sm font-bold">
           {title}
         </h2>
-        <p className={`text-xs text-ink-2 sm:text-sm ${first ? "max-sm:hidden" : ""}`}>{hint}</p>
+        {hint && (
+          <p className={`text-xs text-ink-2 sm:text-sm ${first ? "max-sm:hidden" : ""}`}>{hint}</p>
+        )}
         {first && (
           <button
             type="button"
@@ -77,52 +151,16 @@ export function LearnNext({
         )}
       </div>
       <ul aria-label="Skills that move ads over the line" className="next-list">
-        {steps.map((step, at) => {
-          const taken = step.key === done;
-          return (
-            <li key={step.key} data-slot={at} className="field-row">
-              <button
-                type="button"
-                className="field-pill"
-                aria-disabled={busy || taken ? true : undefined}
-                onClick={(e) => {
-                  clicked.current = { x: e.clientX, y: e.clientY };
-                  onPoint(null);
-                  if (!busy && !taken && !tooSoon(e)) onTake(step, at);
-                }}
-                onPointerMove={(e) => {
-                  const last = clicked.current;
-                  if (e.pointerType !== "mouse") return;
-                  if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
-                  clicked.current = null;
-                  onPoint(step);
-                }}
-                onPointerLeave={() => onPoint(null)}
-                onFocus={(e) => e.currentTarget.matches(":focus-visible") && onPoint(step)}
-                onBlur={() => onPoint(null)}
-              >
-                <span className="min-w-0 font-bold wrap-anywhere">
-                  <span className="sr-only">{taken ? "" : "Add "}</span>
-                  {step.name}
-                  {taken && " added"}
-                </span>
-                <span className="next-count">
-                  <span
-                    // the accent is for what would cross the line only
-                    className={step.metric.id === "skill.ads" ? "font-bold" : "font-bold text-over"}
-                  >
-                    {step.metric.id !== "skill.ads" && "+"}
-                    <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
-                  </span>{" "}
-                  <span className="text-ink-2 max-sm:sr-only">
-                    {plural(step.count, "ad", "ads")}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {steps.slice(0, apart).map(row)}
       </ul>
+      {apart < steps.length && (
+        <>
+          <h3 className="next-apart">Two together</h3>
+          <ul aria-label="Two together" className="next-list">
+            {steps.slice(apart).map((step, at) => row(step, apart + at))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

@@ -130,12 +130,11 @@ test("the pressed button stays where it was: a second tap adds nothing", async (
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   await expect(chips(page)).toHaveCount(owned);
   await expect(pill(page, 0)).toContainText("added");
-  // the next action ends it
+  // another step of the row is taken in its own slot, and both say so
   await pill(page, 1).click();
   await expect(pill(page, 1)).toContainText("added");
-  await expect(pill(page, 0)).not.toContainText("added");
-  await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(1);
-  // and undo and redo do not bring an ended one back
+  await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(2);
+  // the next action elsewhere ends it, and undo and redo do not bring an ended one back
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(pills(page).filter({ hasText: / added/ })).toHaveCount(0);

@@ -3,8 +3,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Chip } from "@/components/chip";
 
-/** The rows of chips shown before one button says how many more: one, where the label is beside. */
-const rows = () => (window.matchMedia("(min-width: 1024px)").matches ? 1 : 2);
+/** The rows of chips shown before one button says how many more: two only on a tablet. */
+const rows = () =>
+  window.matchMedia("(min-width: 640px) and (max-width: 1023px)").matches ? 2 : 1;
 
 /** The skills counted as the visitor's, each one a button that takes it away. */
 export function SkillChips({
@@ -45,7 +46,12 @@ export function SkillChips({
   }, [names, all]);
 
   return (
-    <ul ref={list} aria-label="Skills counted as yours" className="chips">
+    <ul
+      ref={list}
+      aria-label="Skills counted as yours"
+      data-all={all || undefined}
+      className="chips"
+    >
       {skills.map((slug, at) => (
         <li key={slug} data-chip>
           <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>

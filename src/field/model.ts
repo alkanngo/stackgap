@@ -117,6 +117,22 @@ export function buildModel(
   };
 }
 
+/** The ads short of the line that would be over it with `slugs` added, one skill or several. */
+export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonly string[]) {
+  const added = new Set(slugs);
+  const moved: number[] = [];
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] !== ZONE.short) continue;
+    let have = model.have[i]!;
+    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
+      const slug = payload.skills[payload.skillIndexes[k]!]!.slug;
+      if (added.has(slug) && !model.owned.includes(slug)) have += payload.halfWeights[k]!;
+    }
+    if (isOver(have, model.total[i]!)) moved.push(i);
+  }
+  return moved;
+}
+
 /** A whole percent, rounded down. */
 export function percent(model: FieldModel, ad: number): number {
   return Math.floor((100 * model.have[ad]!) / model.total[ad]!);
