@@ -83,7 +83,7 @@ select count(*)::int as value from scored where 10 * have >= 7 * total`,
   ),
   metric(
     "stack.short",
-    "Ads short of the line",
+    "Ads below the line",
     "Scored live ads where the stack covers less than 70% of the weight.",
     z.object({ skills: stack }),
     `${SCORED}
@@ -92,7 +92,7 @@ select count(*)::int as value from scored where 10 * have < 7 * total`,
   metric(
     "stack.moved",
     "Ads one more skill moves over the line",
-    "Scored live ads that are short of the line with the stack and over it with the skill added.",
+    "Scored live ads that are below the line with the stack and over it with the skill added.",
     z.object({ skills: stack, skill }),
     `${SCORED},
 added as (
@@ -108,7 +108,7 @@ where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
   metric(
     "stack.reach.one",
     "Ads that need one more skill",
-    "Scored live ads short of the line that some one further skill would take over it.",
+    "Scored live ads below the line that some one further skill would take over it.",
     z.object({ skills: stack }),
     `${SCORED}
 select count(*)::int as value from scored s
@@ -117,7 +117,7 @@ where 10 * s.have < 7 * s.total and ${ONE_MORE}`,
   metric(
     "stack.reach.further",
     "Ads further away",
-    "Scored live ads short of the line that no single further skill would take over it.",
+    "Scored live ads below the line that no single further skill would take over it.",
     z.object({ skills: stack }),
     `${SCORED}
 select count(*)::int as value from scored s
@@ -126,7 +126,7 @@ where 10 * s.have < 7 * s.total and not ${ONE_MORE}`,
   metric(
     "stack.pair",
     "Ads two more skills move over the line",
-    "Scored live ads that are short of the line with the stack and over it with both skills added.",
+    "Scored live ads that are below the line with the stack and over it with both skills added.",
     z.object({ skills: stack, first: skill, second: skill }),
     `${SCORED},
 added as (
@@ -168,6 +168,22 @@ select floor(sum(${PERCENT}) / count(*))::int as value from scored having count(
 from ad_skills k
 where k.ad_id = $1::text
 having count(*) >= 2`,
+  ),
+  metric(
+    "job.weight",
+    "Weight of one skill in an ad",
+    "Required weighs 2, unmarked 1.5, preferred 1.",
+    z.object({ id, skill }),
+    `select (${WEIGHT})::float8 / 2 as value
+from ad_skills k
+where k.ad_id = $1::text and k.skill_slug = $2::text`,
+  ),
+  metric(
+    "job.weight.total",
+    "Skill weight of one ad",
+    "The weights of all the skills in the ad, added up.",
+    z.object({ id }),
+    `select (sum(${WEIGHT})::float8 / 2) as value from ad_skills k where k.ad_id = $1::text`,
   ),
   metric(
     "job.skills",
@@ -463,7 +479,7 @@ where reports.id = $1::text and entry ->> 'id' = $2::text`,
   metric(
     "report.match.band",
     "Ads of a match range in a report",
-    "Scored ads short of the line by match: far is 0 to 29%, mid 30 to 49%, near 50 to 69%. For reports that did not keep how many skills each ad was short.",
+    "Scored ads below the line by match: far is 0 to 29%, mid 30 to 49%, near 50 to 69%. For reports that did not keep how many skills each ad was short.",
     z.object({ id, band: z.enum(["far", "mid", "near"]) }),
     `select sum(h.ads::int)::int as value
 from reports, jsonb_array_elements_text(payload -> 'histogram') with ordinality as h(ads, place)

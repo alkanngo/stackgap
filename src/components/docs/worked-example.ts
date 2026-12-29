@@ -1,51 +1,43 @@
-/** Chooses the live ad that the match rule is explained with. */
-import type { Requirement } from "@/contract";
-import { HALF_WEIGHTS, isOver, scoreAd } from "@/lib/match";
+/** Chooses the live ad that the match rule is drawn with. */
+import { isScored, scoreAd } from "@/lib/match";
 import type { LiveAd } from "@/server/live-ads";
 
-export interface WorkedExample {
-  ad: LiveAd;
-  /** The one skill that takes the ad from short of the line to over it. */
-  added: string;
+/** Lower is better: what the picture can show of the rule with this ad and this stack. */
+function rank(ad: LiveAd, mine: ReadonlySet<string>): number[] {
+  const { have, over } = scoreAd(ad.skills, mine);
+  const held = ad.skills.filter((s) => mine.has(s.slug)).length;
+  const classes = new Set(ad.skills.map((s) => s.requirement)).size;
+  return [
+    // A match with something left over, else anything held, else any scored ad.
+    over && held < ad.skills.length && ad.skills.length >= 4 && ad.skills.length <= 6
+      ? 0
+      : have > 0
+        ? 1
+        : 2,
+    // A sum of at least two terms.
+    held >= 2 ? 0 : 1,
+    -classes,
+    Math.abs(ad.skills.length - 5),
+  ];
 }
 
-const classes = (ad: LiveAd) => new Set(ad.skills.map((s) => s.requirement)).size;
+function compare(a: number[], b: number[]) {
+  const at = a.findIndex((v, i) => v !== b[i]);
+  return at < 0 ? 0 : a[at]! - b[at]!;
+}
 
 /**
- * An ad short of the line with `stack` and over it with one more skill. Ads that show all three
- * requirement classes, and where the stack already holds something, explain the most. Ties are
- * settled by id, so the page does not change between two reads of the same data.
+ * The scored ad that explains the most with `stack`. Ties are settled by id, so the page does not
+ * change between two reads of the same data. Null when no live ad has a score.
  */
-export function pickExample(
-  ads: readonly LiveAd[],
-  stack: readonly string[],
-): WorkedExample | null {
+export function pickExample(ads: readonly LiveAd[], stack: readonly string[]): LiveAd | null {
   const mine = new Set(stack);
-  let best: (WorkedExample & { rank: number }) | null = null;
+  let best: { ad: LiveAd; rank: number[] } | null = null;
   for (const ad of ads) {
-    if (ad.skills.length < 4 || ad.skills.length > 6) continue;
-    const { have, total, over } = scoreAd(ad.skills, mine);
-    if (over || have === 0) continue;
-    const added = ad.skills
-      .filter((s) => !mine.has(s.slug) && isOver(have + HALF_WEIGHTS[s.requirement], total))
-      .sort((a, b) => a.slug.localeCompare(b.slug))[0];
-    if (!added) continue;
-    const rank = classes(ad) * 10 - Math.abs(ad.skills.length - 5);
-    if (!best || rank > best.rank || (rank === best.rank && ad.id < best.ad.id)) {
-      best = { ad, added: added.slug, rank };
-    }
+    if (!isScored(ad.skills.length)) continue;
+    const r = rank(ad, mine);
+    const by = best ? compare(r, best.rank) : -1;
+    if (by < 0 || (by === 0 && ad.id < best!.ad.id)) best = { ad, rank: r };
   }
-  return best && { ad: best.ad, added: best.added };
-}
-
-const ORDER: Record<Requirement, number> = { required: 0, unknown: 1, preferred: 2 };
-
-/** Held skills first, so that the filled part reaches towards the line. */
-export function barOrder(skills: LiveAd["skills"], held: ReadonlySet<string>): LiveAd["skills"] {
-  return [...skills].sort(
-    (a, b) =>
-      Number(held.has(b.slug)) - Number(held.has(a.slug)) ||
-      ORDER[a.requirement] - ORDER[b.requirement] ||
-      a.slug.localeCompare(b.slug),
-  );
+  return best && best.ad;
 }

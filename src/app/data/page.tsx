@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import {
   Code,
+  DocContents,
   DocHeader,
   DocSection,
   Entry,
@@ -33,7 +34,6 @@ export const metadata = pageMetadata(
 );
 
 const CONTENTS: Contents = [
-  { id: "try", title: "Try a query" },
   { id: "endpoint", title: "Endpoint" },
   { id: "files", title: "Files to download" },
   { id: "schema", title: "Schema" },
@@ -117,7 +117,7 @@ export default async function DataPage() {
 
   return (
     <main data-own-line>
-      <DocHeader title="Data and API" contents={CONTENTS}>
+      <DocHeader title="Data and API">
         <p>
           The <Metric id="ads.live" value={live} className="font-semibold text-ink" /> live ads
           behind this site
@@ -131,26 +131,22 @@ export default async function DataPage() {
         </p>
       </DocHeader>
 
-      <DocSection
-        id="try"
-        title="Try a query"
-        wide={
-          <>
-            <QueryRunner first={{ body: example, at: new Date().toISOString() }} />
-            <noscript>
-              <p>
-                Running a query here needs JavaScript. The endpoint below works from any HTTP
-                client.
-              </p>
-            </noscript>
-          </>
-        }
-      >
-        <p>
-          The query runs against the live API when you press Run, or Ctrl or Command and Enter, and
-          counts towards this site&apos;s own limit.
+      <section id="try" aria-label="Try a query" className="pb-8">
+        <QueryRunner first={{ body: example, at: new Date().toISOString() }} />
+        <noscript>
+          <p>Running a query here needs JavaScript. The endpoint below works from any client.</p>
+        </noscript>
+        <p className="mt-4 text-sm text-ink-2">
+          Run counts towards <Fixed source="the server's configuration">{LIMITS.page.limit}</Fixed>{" "}
+          requests a minute per address; scripts get{" "}
+          <Fixed source="the server's configuration">{LIMITS.api.limit}</Fixed>. Queries may nest{" "}
+          <Fixed source="the server's configuration">{MAX_DEPTH}</Fixed> deep.{" "}
+          <a href="#limits" className={`${LINK} inline-block py-2`}>
+            All limits
+          </a>
         </p>
-      </DocSection>
+      </section>
+      <DocContents contents={CONTENTS} />
 
       <DocSection
         id="endpoint"

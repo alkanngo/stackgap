@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Requirement } from "@/contract";
-import { scoreAd } from "@/lib/match";
 import type { LiveAd } from "@/server/live-ads";
-import { barOrder, pickExample } from "./worked-example";
+import { pickExample } from "./worked-example";
 
 const ad = (id: string, ...skills: [slug: string, requirement: Requirement][]): LiveAd => ({
   id,
@@ -15,54 +14,44 @@ const ad = (id: string, ...skills: [slug: string, requirement: Requirement][]): 
 });
 
 const stack = ["sql", "git"];
-const mixed = ad(
+const match = ad(
   "b",
   ["sql", "required"],
   ["git", "unknown"],
-  ["java", "required"],
+  ["java", "preferred"],
   ["docker", "preferred"],
+);
+const short = ad(
+  "a",
+  ["sql", "required"],
+  ["git", "unknown"],
+  ["java", "required"],
+  ["docker", "required"],
 );
 
 describe("pickExample", () => {
-  it("finds an ad that one skill takes over the line, and names that skill", () => {
-    const found = pickExample([mixed], stack)!;
-    expect(found.added).toBe("java");
-    expect(scoreAd(found.ad.skills, new Set(stack)).over).toBe(false);
-    expect(scoreAd(found.ad.skills, new Set([...stack, found.added])).over).toBe(true);
-  });
-
-  it("prefers the ad with more requirement classes, then the lower id", () => {
+  it("prefers a match that leaves a skill over, then more classes, then the lower id", () => {
+    expect(pickExample([short, match], stack)!.id).toBe("b");
     const plain = ad(
       "a",
-      ["sql", "required"],
-      ["git", "required"],
-      ["java", "required"],
-      ["docker", "required"],
-    );
-    expect(pickExample([plain, mixed], stack)!.ad.id).toBe("b");
-    expect(pickExample([{ ...mixed, id: "z" }, mixed], stack)!.ad.id).toBe("b");
-  });
-
-  it("has nothing to show when no ad fits", () => {
-    const over = ad(
-      "c",
       ["sql", "required"],
       ["git", "required"],
       ["java", "preferred"],
       ["go", "preferred"],
     );
-    expect(pickExample([over], [...stack, "java"])).toBeNull();
-    expect(pickExample([mixed], [])).toBeNull();
+    expect(pickExample([plain, match], stack)!.id).toBe("b");
+    expect(pickExample([{ ...match, id: "z" }, match], stack)!.id).toBe("b");
   });
-});
 
-describe("barOrder", () => {
-  it("puts held skills first, heaviest first", () => {
-    expect(barOrder(mixed.skills, new Set(stack)).map((s) => s.slug)).toEqual([
-      "sql",
-      "git",
-      "java",
-      "docker",
-    ]);
+  it("falls back to an ad with a skill held, then to any scored ad", () => {
+    expect(pickExample([short], stack)!.id).toBe("a");
+    expect(pickExample([short], [])!.id).toBe("a");
+    expect(pickExample([ad("c", ["java", "required"], ["go", "required"]), short], stack)!.id).toBe(
+      "a",
+    );
+  });
+
+  it("has nothing to show when no ad has a score", () => {
+    expect(pickExample([ad("d", ["sql", "required"])], stack)).toBeNull();
   });
 });
