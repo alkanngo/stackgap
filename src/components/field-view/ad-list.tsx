@@ -45,7 +45,12 @@ export function AdLink({
       }`}
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:line-clamp-1 sm:text-sm">
+        <span
+          className={`block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm ${
+            // one line each among the matches by name, so that the list keeps its height
+            best ? "sm:truncate" : "sm:line-clamp-1"
+          }`}
+        >
           {ad.title}
         </span>
         <span className="block truncate text-xs text-ink-3">

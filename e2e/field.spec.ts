@@ -91,7 +91,7 @@ test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ pag
 
 test("the ads over the line can be listed", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "List all" }).click();
+  await page.getByRole("button", { name: /^See all/ }).click();
   const dialog = page.getByRole("dialog", { name: "Ads you match" });
   await expect(dialog.getByRole("link").first()).toBeVisible();
   await page.keyboard.press("Escape");
@@ -135,7 +135,7 @@ test.describe("by touch", () => {
 
   test("a tap on a group of dots lists its ads", async ({ page }) => {
     await open(page);
-    const label = page.locator(".group-label:visible").filter({ hasText: /^2[\d,]/ });
+    const label = page.locator(".group-label:visible").filter({ hasText: "2 skills away" });
     // mid-screen: the dots below the label must be on the screen too
     await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const box = (await label.boundingBox())!;

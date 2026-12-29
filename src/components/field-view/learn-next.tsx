@@ -36,6 +36,7 @@ export function LearnNext({
   onTake,
   onSee,
   onPoint,
+  tools,
 }: {
   title: string;
   hint: string;
@@ -50,6 +51,8 @@ export function LearnNext({
   onTake: (step: Step) => void;
   onSee: (skill: string) => void;
   onPoint: (step: Step | null) => void;
+  /** What undoes and redoes, at the far end of the heading's line. */
+  tools: React.ReactNode;
 }) {
   /** Where the last click was: a pointer that has not moved since is not asking anything. */
   const clicked = useRef<{ x: number; y: number } | null>(null);
@@ -197,6 +200,7 @@ export function LearnNext({
             See which ads
           </button>
         )}
+        {tools}
       </div>
       <ul aria-label="Skills that move ads over the 70% line" className="next-list">
         {steps.slice(0, apart).map(row)}

@@ -80,14 +80,54 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   // beside the total, with what it came from
   const n = added.toLocaleString("en-US");
   await expect(done(page)).toHaveText(new RegExp(`^\\+${n} from .+`));
-  await expect(fresh(page).first()).toBeVisible();
-
   // and backwards
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "landed");
   await expect(done(page)).toHaveText(new RegExp(`^−${added.toLocaleString("en-US")} without .+`));
   await expect(over(page)).toHaveText(before.toLocaleString("en-US"));
   await expect(fresh(page)).toHaveCount(0);
+
+  // a match that is new and among the best says so: all are new where none matched before
+  await startWithMine(page);
+  await pills(page).first().click();
+  await landed(page);
+  await rows(page)
+    .filter({ hasText: /\d more ads?/ })
+    .first()
+    .click();
+  await landed(page);
+  await expect(fresh(page).first()).toBeVisible();
+});
+
+test("the first skill turns the most asked for into what moves ads, on a phone with no hole", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const matches = page.getByRole("list", { name: "Best matches" });
+  const share = page.getByRole("button", { name: "Share this result" });
+  await expect(share).toBeVisible();
+  await startWithMine(page);
+  await landed(page);
+  await expect(page.getByRole("heading", { name: "Most asked for" })).toBeVisible();
+  for (const gone of [matches, share, page.getByText("You match no ad yet.")]) {
+    await expect(gone).toBeHidden();
+  }
+
+  const taken = (await rows(page).first().locator(".next-name").textContent())!;
+  await rows(page).first().click();
+  await landed(page);
+  await expect(page.getByRole("heading", { name: "Learn next" })).toBeVisible();
+  // by what each moves now: not the slots of before, and none that would bring nothing
+  await expect(rows(page).filter({ hasText: taken })).toHaveCount(0);
+  await expect(rows(page).first()).toContainText(/\d/);
+  await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
+
+  await rows(page).first().click();
+  await landed(page);
+  await expect(rows(page).filter({ hasText: "none on its own" })).toHaveCount(0);
+  await expect(matches).toBeVisible();
+  await expect(share).toBeVisible();
 });
 
 test("a flight can be interrupted", async ({ page }) => {
@@ -418,7 +458,10 @@ for (const [width, height] of [
     for (const part of await firstScreen(page)) await expect(part).toBeInViewport({ ratio: 1 });
     expect(
       await page.evaluate(
-        () => document.querySelector(".stage")!.getBoundingClientRect().bottom <= innerHeight,
+        // a phone's matches by name run on below the steps
+        () =>
+          document.querySelector(innerWidth < 640 ? ".next" : ".stage")!.getBoundingClientRect()
+            .bottom <= innerHeight,
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
@@ -449,8 +492,12 @@ test.describe("on a phone", () => {
   });
 });
 
-/** What one screen holds: the question, the skills, the groups, the total, the steps, the pile. */
+/**
+ * What one screen holds: the question, the skills, the groups, the total, the steps, the pile. A
+ * phone's matches by name follow right after the steps, and the ads without a score after those.
+ */
 async function firstScreen(page: Page) {
+  const wide = page.viewportSize()!.width >= 1280;
   return [
     page.getByRole("heading", { level: 1 }),
     page.getByRole("list", { name: "Skills counted as yours" }),
@@ -459,7 +506,12 @@ async function firstScreen(page: Page) {
     page.locator('[data-dots="over"]'),
     page.locator('[data-dots="mass"]'),
     ...(await page.locator(".field-row .field-pill").all()),
-    page.locator(".noscore p"),
+    ...(wide
+      ? [
+          page.locator(".noscore p"),
+          page.getByRole("list", { name: "Best matches" }).locator("li").last(),
+        ]
+      : []),
   ];
 }
 
@@ -570,7 +622,7 @@ test.describe("on a phone, at its worst", () => {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
       // a long title is not cut: all of it is drawn
-      const title = page.locator('li.best-row[data-slot="0"]').getByText(LONG);
+      const title = page.locator('[aria-label="Best matches"] li[data-slot="0"]').getByText(LONG);
       expect(await title.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
       expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     });
@@ -851,7 +903,7 @@ test("the chosen dot keeps its ring while the pointer is elsewhere", async ({ pa
   await expect.poll(ring).toBeGreaterThan(bare);
 });
 
-test("a held step with nothing to bring says so", async ({ page }) => {
+test("after the first skill no step without a gain stands beside one with", async ({ page }) => {
   await open(page);
   await startWithMine(page);
   await pills(page)
@@ -861,8 +913,8 @@ test("a held step with nothing to bring says so", async ({ page }) => {
   const figures = await page
     .locator(".field-pill:not([aria-disabled]) .next-count")
     .allInnerTexts();
-  expect(figures.every((text) => text.trim() !== "")).toBe(true);
-  expect(figures).toContain("none on its own");
+  expect(figures.length).toBeGreaterThan(0);
+  for (const text of figures) expect(text).toMatch(/^[1-9][\d,]* (more ads?|closer)$/);
 });
 
 for (const size of ["100%", "200%"]) {

@@ -30,7 +30,7 @@ export function FieldTable({ summary }: { summary: FieldSummary }) {
     })),
     { key: "one", label: "1 skill away", value: derived(summary.rest.one) },
     { key: "two", label: "2 skills away", value: derived(summary.rest.two) },
-    { key: "more", label: "3 or more skills away", value: derived(summary.rest.more) },
+    { key: "more", label: "3 or more away", value: derived(summary.rest.more) },
     {
       key: "none",
       label: "No score: fewer than 2 skills",

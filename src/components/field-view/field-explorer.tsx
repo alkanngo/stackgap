@@ -10,8 +10,8 @@ import { SkillCombobox, type SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
 import { FieldCanvas } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
-import { MASS_SHAPES, massBlocks, type BoxKey, type GroupKey } from "@/field/layout";
-import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
+import { MASS_SHAPES, massBlocks, stepLimits, type BoxKey, type GroupKey } from "@/field/layout";
+import { SHORT_GROUPS } from "@/lib/match/short";
 import { carriers, closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
   adLine,
@@ -46,6 +46,7 @@ import { createTallies, Live } from "./live";
 import { FieldTable } from "./field-table";
 import { LearnNext, type Step } from "./learn-next";
 import { SkillChips } from "./skill-chips";
+import { SkillTools } from "./skill-tools";
 import { useSheetHistory } from "./use-sheet-history";
 
 export type FieldExplorerProps = {
@@ -72,6 +73,9 @@ type ListKey = GroupKey | `skill:${string}`;
 const NO_KEYS: string[] = [];
 const NONE: number[] = [];
 
+/** How many of the best matches the result names. */
+const MATCHES_NAMED = 3;
+
 /** How many next steps the row holds. */
 const STEPS = 5;
 
@@ -95,10 +99,15 @@ function Dots({ group }: { group: BoxKey }) {
  */
 function headTracks(counts: readonly number[], shape: (typeof MASS_SHAPES)["phone" | "wide"]) {
   const filled = massBlocks(counts, shape).filter((block) => block.n > 0);
-  const units = filled.reduce((sum, block) => sum + block.width, 0) || 1;
-  const step = `min(${100 / (shape.aspect * shape.height)}cqw, (100cqw - ${filled.length - 1} * var(--group-gap)) / ${units})`;
+  const room = `100cqw - ${filled.length - 1} * var(--group-gap)`;
+  const limits = stepLimits(filled).map(
+    ({ units, held }) => `(${room} - ${held} * var(--group-min)) / ${units || 1}`,
+  );
+  const step = `min(${100 / (shape.aspect * shape.height)}cqw, ${limits.join(", ")})`;
   return filled
-    .map((block, k) => (k ? `max(var(--group-min), ${block.width} * ${step})` : "max-content"))
+    .map((block, k) =>
+      k ? `max(var(--group-min), ${block.width} * ${step})` : "minmax(min-content, max-content)",
+    )
     .join(" var(--group-gap) ");
 }
 
@@ -311,7 +320,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     if (key === "over") return "Ads you match";
     if (key === "one") return "1 skill away";
     if (key === "two") return "2 skills away";
-    if (key === "more") return "3 or more skills away";
+    if (key === "more") return "3 or more away";
     return "Ads without a score";
   };
 
@@ -410,7 +419,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     const open = row.steps.filter((step) => !row.done.includes(step.key));
     const over = new Map(open.map((s) => [s.key, movedBy(payload!, placed!, s.added).length]));
     const gains = [...over.values()].some((count) => count > 0);
-    return row.steps.map((step) => {
+    const counted = row.steps.map((step): Step => {
       if (row.done.includes(step.key)) return step;
       const [first, second] = step.added;
       if (!gains && !second) {
@@ -424,11 +433,24 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           : { id: "stack.moved", params: { skills: view.owned, skill: first! } },
       };
     });
+    // a step that would bring nothing does not stand while another would bring something: the
+    // best one not in the row takes its slot, so that no other slot moves
+    const offered = (step: Step) => !row.done.includes(step.key);
+    if (!counted.some((step) => offered(step) && step.count > 0)) return counted;
+    const others = listedSteps.filter(
+      (step) => step.count > 0 && !counted.some((shown) => shown.key === step.key),
+    );
+    return counted.flatMap((step) => {
+      if (!offered(step) || step.count > 0) return [step];
+      return others.splice(0, 1);
+    });
   };
   const steps: Step[] = !held ? listedSteps : flying ? held.steps : recount(held);
   const done = held?.done ?? NO_KEYS;
   const take = (step: Step) => {
-    if (model) {
+    // the most asked for are not held: what follows the first skill is another list, by what
+    // each one moves
+    if (model && !empty) {
       setHeld({
         steps,
         done: [...done, step.key],
@@ -534,10 +556,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   // the newly near stand out for a moment; newcomers over the line stand as their own block
   const marked = onlyNearer ? onlyNearer.oneAway : NONE;
 
-  /** A group's head: how many skills its ads need, and how many ads that is, as the dots stand. */
-  const head = (key: (typeof SHORT_GROUPS)[number][0], label: string, count: number) => (
+  /** A group's head: how many ads it holds, as the dots stand, and how far they are. */
+  const head = (key: (typeof SHORT_GROUPS)[number][0], words: readonly string[], count: number) => (
     <>
-      <span data-number-source="definition">{label}</span>
       <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.heads[FAR[key]]!}>
         {(moving) => (
           <span className="group-count">
@@ -552,7 +573,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             )}
           </span>
         )}
-      </Live>
+      </Live>{" "}
+      {/* broken between the two only, where the column is narrow */}
+      <span data-number-source="definition" className="group-words">
+        <span>{words[0]}</span> <span>{words[1]}</span>
+      </span>
     </>
   );
 
@@ -588,64 +613,27 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           .
         </p>
         <section ref={stack} aria-labelledby="skills-heading" className="skills">
-          {/* on a phone the line under the chips says it, in no height of its own */}
-          <h2 id="skills-heading" className="text-sm font-bold max-sm:sr-only">
+          <h2 id="skills-heading" className="text-xs font-bold sm:text-sm">
             {isExample ? "Example skills" : "My skills"}
           </h2>
           <SkillChips skills={skills} nameOf={nameOf} onRemove={removeSkill} />
           <div className="skills-input">
             <SkillCombobox label="Add a skill" options={options} owned={owned} onAdd={addSkill} />
           </div>
-          {/* always all three, in their places: nothing moves when one of them can be used */}
-          <div className="skills-history">
-            {(
-              [
-                ["Undo", canUndo, simulatorActions.undo],
-                ["Redo", canRedo, simulatorActions.redo],
-                ["Reset", !isExample || changed, simulatorActions.reset],
-              ] as const
-            ).map(([label, can, action]) => (
-              <Button
-                key={label}
-                variant="quiet"
-                aria-disabled={!can}
-                onClick={() => can && dispatch(action())}
-                className="aria-disabled:opacity-40"
-              >
-                {label}
+          {isExample && (
+            <>
+              <Button variant="solid" className="skills-start" onClick={startWithMine}>
+                Start with mine
               </Button>
-            ))}
-          </div>
-          <div className="skills-note">
-            <p>
-              {isExample ? (
-                <>
-                  <span className="sm:hidden">Example skills</span>
-                  <span className="max-sm:hidden">This is an example{amended}</span>.
-                </>
-              ) : skills.length === 0 ? (
-                "Add the skills you know."
-              ) : (
-                "Saved in this browser."
-              )}
-            </p>
-            {isExample && (
-              <>
-                <Button variant="solid" className="skills-start" onClick={startWithMine}>
-                  Start with mine
-                </Button>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  className="skills-link"
-                  onClick={() => dispatch(simulatorActions.keep())}
-                >
-                  Keep these as mine
-                </button>
-              </>
-            )}
-          </div>
-          <ShareButton skills={skills} className="share" />
+              <Button
+                variant="quiet"
+                className="skills-keep"
+                onClick={() => dispatch(simulatorActions.keep())}
+              >
+                Keep<span className="sr-only"> these as mine</span>
+              </Button>
+            </>
+          )}
         </section>
         <p className="field-rule">
           An ad matches when you have{" "}
@@ -678,16 +666,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           <div className="reach">
             <div data-flow data-line className="mass">
               <div className="group-row">
-                <p className="groups-caption">{SHORT_HEADING}</p>
                 {Object.entries(MASS_SHAPES).map(([name, shape]) => (
                   <ul
                     key={name}
                     className={`group-labels ${name === "phone" ? "sm:hidden" : "max-sm:hidden"}`}
                     style={{ gridTemplateColumns: headTracks(counts, shape) }}
                   >
-                    {SHORT_GROUPS.map(([key, label], at) => ({ key, label, at }))
+                    {SHORT_GROUPS.map(([key, ...words], at) => ({ key, words, at }))
                       .filter(({ at }) => counts[at]! > 0)
-                      .map(({ key, label, at }, k) => (
+                      .map(({ key, words, at }, k) => (
                         <li key={key} className="group-label" style={{ gridColumn: 1 + 2 * k }}>
                           {key === "one" && model && oneAway > 0 ? (
                             // the pointer's and the keyboard's way to what a finger gets from the dots
@@ -696,11 +683,11 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                               className="group-open"
                               onClick={() => openList("one")}
                             >
-                              {head(key, label, counts[at]!)}
-                              <span className="sr-only">, 1 skill away: list these ads</span>
+                              {head(key, words, counts[at]!)}
+                              <span className="sr-only">: list these ads</span>
                             </button>
                           ) : (
-                            head(key, label, counts[at]!)
+                            head(key, words, counts[at]!)
                           )}
                         </li>
                       ))}
@@ -748,7 +735,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                             {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
                           </span>{" "}
                           {onlyNearer.oneAway.length > 0
-                            ? `${plural(onlyNearer.oneAway.length, "ad now needs", "ads now need")} 1 more skill`
+                            ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
                             : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
                         </span>
                       ) : (
@@ -811,7 +798,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
               empty
                 ? ""
                 : steps.some((step) => step.metric.id === "closer")
-                  ? "ads brought to need 1 skill"
+                  ? "ads brought to 1 skill away"
                   : "ads it moves over"
             }
             steps={steps}
@@ -822,7 +809,77 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             onTake={take}
             onSee={(skill) => openList(`skill:${skill}`)}
             onPoint={setPointed}
+            tools={
+              <SkillTools
+                note={
+                  isExample
+                    ? `This is an example${amended}.`
+                    : skills.length === 0
+                      ? "Add the skills you know."
+                      : "Saved in this browser."
+                }
+                actions={[
+                  [
+                    "Undo",
+                    "M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2",
+                    canUndo,
+                    simulatorActions.undo,
+                  ],
+                  [
+                    "Redo",
+                    "m15 7 5 5-5 5M20 12H10a5 5 0 0 0 0 10h2",
+                    canRedo,
+                    simulatorActions.redo,
+                  ],
+                  [
+                    "Reset",
+                    "M4 4v6h6M5.5 15a7.5 7.5 0 1 0 .9-7",
+                    !isExample || changed,
+                    simulatorActions.reset,
+                  ],
+                ]}
+                onAction={(action) => dispatch(action())}
+              />
+            }
           />
+
+          {/* a phone leaves it out until there is a match to name or to share */}
+          <section
+            data-flow
+            data-none={view.over === 0 || undefined}
+            aria-labelledby="best-heading"
+            className="result"
+          >
+            <h2 id="best-heading" className="result-head">
+              Best matches
+            </h2>
+            {best.length > 0 && (
+              <ul aria-label="Best matches" className="best-list">
+                {best.slice(0, MATCHES_NAMED).map((ad, slot) => (
+                  <li
+                    key={ad.id}
+                    data-key={ad.id}
+                    data-slot={slot}
+                    className="border-b border-hairline"
+                  >
+                    <AdLink ad={ad} fresh={ad.fresh} best />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="result-actions">
+              {shown.over > 0 ? (
+                <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
+                  <span>
+                    See all <span data-number-source="stack">{formatCount(view.over)}</span>
+                  </span>
+                </Button>
+              ) : (
+                <p className="text-sm text-ink-2">You match no ad yet.</p>
+              )}
+              <ShareButton skills={skills} className="share" />
+            </div>
+          </section>
 
           <section data-flow aria-labelledby="noscore" className="noscore">
             <h2 id="noscore" className="sr-only">
@@ -848,31 +905,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
         )}
       </div>
 
-      <section aria-labelledby="best-heading" className="best">
-        <h2 id="best-heading" className="column-head">
-          Best matches
-        </h2>
-        {best.length > 0 && (
-          <ul aria-label="Best matches" className="best-list">
-            {best.map((ad, slot) => (
-              <li
-                key={ad.id}
-                data-key={ad.id}
-                data-slot={slot}
-                className="best-row border-b border-hairline"
-              >
-                <AdLink ad={ad} fresh={ad.fresh} best />
-              </li>
-            ))}
-          </ul>
-        )}
-        {shown.over > 0 ? (
-          <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
-            List all
-          </Button>
-        ) : (
-          <p className="text-sm text-ink-2">You match no ad yet.</p>
-        )}
+      <div className="best">
         {stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
           <div data-testid="next-steps" className="max-w-2xl pt-4">
             <p id="closest" className="text-sm text-ink-2">
@@ -898,7 +931,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             <FieldTable summary={shown} />
           </div>
         </details>
-      </section>
+      </div>
 
       <p aria-live="polite" className="sr-only">
         {selectedLine

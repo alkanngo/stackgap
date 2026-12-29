@@ -5,7 +5,7 @@ import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
-import { groupsOf, Mass, Pile, totalSize } from "./picture";
+import { groupsOf, Mass, Pile } from "./picture";
 import { longDate } from "./words";
 
 /**
@@ -35,13 +35,31 @@ export function ReportView({ report }: { report: Report }) {
           <p className="text-sm text-ink-2">
             Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
           </p>
-          {/* the one number is the hero past the line; here, what would add to it */}
-          <p className="wide mt-3 max-w-3xl text-xl font-extrabold">
+          {/* one hero, in words */}
+          <p className="wide mt-3 max-w-3xl text-xl leading-tight font-extrabold sm:text-[2.25rem]">
+            {over === 0 ? (
+              `No ad matches ${payload.skills.length === 1 ? "this skill" : "these skills"} yet.`
+            ) : (
+              <>
+                {payload.skills.length === 1 ? (
+                  "This skill matches"
+                ) : (
+                  <>
+                    These <span data-number-source="report">{payload.skills.length}</span> skills
+                    match
+                  </>
+                )}{" "}
+                <Metric {...count("over")} className="text-[length:1.75em] text-over" />{" "}
+                {over === 1 ? "ad" : "ads"}.
+              </>
+            )}
+          </p>
+          <p className="mt-2 max-w-3xl text-lg font-bold">
             {next?.basis === "line" ? (
               <>
-                <span className="wrap-anywhere">{next.name}</span>{" "}
+                Learning <span className="wrap-anywhere">{next.name}</span>{" "}
                 <span className="whitespace-nowrap">
-                  would add <Metric id="report.moved" params={{ id }} value={next.adsMoved} /> more.
+                  would add <Metric id="report.moved" params={{ id }} value={next.adsMoved} />.
                 </span>
               </>
             ) : next ? (
@@ -77,25 +95,9 @@ export function ReportView({ report }: { report: Report }) {
           </div>
         </header>
 
-        <p
-          className="over-side @container col-start-2 row-start-2 self-end sm:row-start-1 sm:pb-6"
-          style={{ "--total": totalSize(over) } as React.CSSProperties}
-        >
-          <Metric
-            {...count("over")}
-            className="wide block text-[length:var(--total)] leading-none font-extrabold text-over"
-          />
-          <span className="block text-sm leading-tight font-semibold sm:text-lg">
-            {over === 1 ? "ad matches" : "ads match"}{" "}
-            {payload.skills.length === 1 ? (
-              "this skill"
-            ) : (
-              <>
-                these <span data-number-source="report">{payload.skills.length}</span> skills
-              </>
-            )}
-          </span>
-          <span className="block text-xs text-ink-3 sm:text-sm" data-number-source="definition">
+        <p className="over-side col-start-2 row-start-2 self-end text-xs font-semibold sm:row-start-1 sm:pb-2">
+          Ads that match
+          <span className="block font-normal text-ink-3" data-number-source="definition">
             {formatPercent(70)} line
           </span>
         </p>

@@ -24,9 +24,12 @@ test("three groups, the nearest against the line, and the total past it", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const words = page.locator(".group-label:visible");
-  // one row under its heading: how many skills are missing, and how many ads
-  await expect(page.locator(".groups-caption")).toHaveText("How many skills away");
-  await expect(words).toHaveText([/^3 or more/, /^2[\d,]/, /^1[\d,]/]);
+  // one row: each column says how many ads it holds and how far away they are
+  await expect(words).toHaveText([
+    /^[\d,]+\s*3 or more away$/,
+    /^[\d,]+\s*2 skills away$/,
+    /^[\d,]+\s*1 skill away/,
+  ]);
   const boxes = await Promise.all((await words.all()).map((e) => e.boundingBox()));
   const line = (await page.locator("[data-line]").boundingBox())!;
   const total = (await over(page).boundingBox())!;
@@ -229,7 +232,7 @@ test("an add that takes nothing over says what did move, and marks those ads", a
   await landed(page);
   const one = (await groups(page)).at(-1)!;
   // from no skills at all, every ad one skill away is new there
-  await expect(done(page)).toHaveText(`${one} ads now need 1 more skill`);
+  await expect(done(page)).toHaveText(`${one} ads are now 1 skill away`);
   await expect(done(page).locator('[data-number-source="difference"]')).toHaveText(String(one));
   await expect(page.locator(".goal")).not.toContainText("+0");
   await expect(page.locator(".next")).not.toContainText("+0");

@@ -3,9 +3,8 @@
  * groups stand against it, the nearer the larger; over the line the matching ads pile up, largest.
  */
 import { Metric } from "@/components/metric";
-import { formatCount } from "@/lib/format";
 import { labelTracks, mass, pile } from "@/lib/dot-grid";
-import { SHORT_GROUPS, SHORT_HEADING } from "@/lib/match/short";
+import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
 export type Group = {
@@ -19,10 +18,11 @@ export type Group = {
 export function groupsOf({ id, payload, named }: Report): Group[] {
   const groups = named?.groups;
   if (groups) {
-    return SHORT_GROUPS.map(([key, label]) => ({
+    return SHORT_GROUPS.map(([key, skills, away]) => ({
       key,
       n: groups[key],
-      label,
+      // held together, so that a narrow head breaks before "away" only
+      label: `${skills.replaceAll(" ", "\u00a0")} ${away}`,
       metric: { id: "report.reach", params: { id, group: key } },
     }));
   }
@@ -76,21 +76,18 @@ export function Mass({ groups }: { groups: Group[] }) {
     );
     return (
       <div key={name} className={show}>
-        <p className="text-xs font-bold text-ink-2">{bySkills ? SHORT_HEADING : "Match"}</p>
+        {!bySkills && <p className="text-xs font-bold text-ink-2">Match</p>}
         <ul className="grid items-end" style={{ gridTemplateColumns: labelTracks(layout) }}>
           {shown.map((g, k) => (
             <li key={g.key} className="text-right leading-tight" style={{ gridColumn: 2 + 2 * k }}>
-              <span
-                className="text-xs whitespace-nowrap text-ink-2"
-                data-number-source="definition"
-              >
-                {g.label}
-              </span>
               <Metric
                 {...g.metric}
                 value={g.n}
                 className="block text-sm font-extrabold sm:text-lg"
-              />
+              />{" "}
+              <span className="text-xs text-ink-2" data-number-source="definition">
+                {g.label}
+              </span>
             </li>
           ))}
         </ul>
@@ -137,7 +134,3 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
     );
   });
 }
-
-export const totalSize = (n: number) =>
-  // as large as the column over the line lets this many digits be
-  `min(10.5rem, ${Math.floor(125 / Math.max(2, formatCount(n).length))}cqi)`;

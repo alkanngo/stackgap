@@ -107,6 +107,10 @@ export default async function MethodsPage() {
               A technology or working method from a fixed list. An ad asks for a skill when its
               title or text names it.
             </Entry>
+            <Entry term="Skills away">
+              How many more skills an ad needs to match, taking its heaviest missing ones first. An
+              ad <span data-number-source="definition">1 skill away</span> matches once you add one.
+            </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
             </Entry>

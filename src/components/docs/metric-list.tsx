@@ -42,7 +42,10 @@ function Entry({ metric }: { metric: Definition }) {
           <span
             className={`min-w-0 flex-1 wrap-break-word ${perQuery ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-baseline lg:gap-x-4"}`}
           >
-            <span className="block font-medium">{metric.label}</span>
+            {/* a name may say a distance in figures, which is no measured number */}
+            <span className="block font-medium" data-number-source="src/lib/metrics/registry.ts">
+              {metric.label}
+            </span>
             <code className="block text-xs text-ink-3">{metric.id}</code>
           </span>
           {!perQuery && (
