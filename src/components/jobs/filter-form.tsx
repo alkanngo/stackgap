@@ -35,14 +35,27 @@ function Select({
   return (
     <label className="flex min-w-0 flex-col text-xs font-semibold">
       {label}
-      <select
-        name={name}
-        value={value}
-        onChange={(e) => onChange(name, e.target.value)}
-        className={`${FIELD} text-sm font-normal`}
-      >
-        {children}
-      </select>
+      {/* The site's own arrow; the list itself stays the browser's. */}
+      <span className="relative block">
+        <select
+          name={name}
+          value={value}
+          onChange={(e) => onChange(name, e.target.value)}
+          className={`${FIELD} cursor-pointer appearance-none pr-8 text-sm font-normal hover:border-ink`}
+        >
+          {children}
+        </select>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 12 8"
+          className="pointer-events-none absolute top-1/2 right-3 w-3 -translate-y-1/2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+        >
+          <path d="M1 1.5 6 6.5 11 1.5" />
+        </svg>
+      </span>
     </label>
   );
 }

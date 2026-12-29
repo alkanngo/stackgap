@@ -30,7 +30,7 @@ import {
 } from "./params";
 import { JobCountsQuery } from "./queries";
 import { SaveNote } from "./save-note";
-import { RULE, SavedList } from "./saved-list";
+import { SavedList } from "./saved-list";
 import { useSavedJobs } from "./use-saved";
 
 const PAGE_SIZE = 20;
@@ -73,8 +73,8 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
   const savedView = params.view === "saved";
 
   return (
-    // The saved view ends: its rule ends with the last row, not with the page.
-    <main data-own-line={savedView || undefined}>
+    // No rule down this page: the list is plain columns, and the line is a divider in it.
+    <main data-own-line>
       <Header
         params={params}
         initial={initial}
@@ -166,8 +166,7 @@ function Header({
     </li>
   );
   const big = "narrow text-xl font-bold";
-  // A figure and its words: stacked on a phone, on one line beside the title from there up.
-  const figure = "flex flex-col sm:min-h-11 sm:flex-row sm:items-baseline sm:gap-x-2";
+  const figure = "flex flex-wrap items-baseline gap-x-2";
   const label = "text-sm font-semibold";
   const savedCount = savedRows.length;
   const mineSet = new Set(mine);
@@ -175,46 +174,42 @@ function Header({
   const savedOver = savedMatches.filter((m) => m.over).length;
   const savedUnscored = savedMatches.filter((m) => m.percent === null).length;
   return (
-    <div
-      className={`split items-end pt-2 pb-1 sm:pt-3 sm:pb-2 md:pt-5 ${
-        params.view === "saved" && savedCount > 0 ? RULE : ""
-      }`}
-    >
-      <div className="short-side flex flex-col sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-6">
-        <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
-          <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
-          <nav aria-label="Lists">
-            <ul className="flex max-sm:[&_li:last-child_a]:pr-0">
-              {tab("all", "All live ads")}
-              {tab(
-                "saved",
-                <>
-                  Saved{" "}
-                  <span data-match data-number-source="your saved ads">
-                    ({savedCount})
-                  </span>
-                </>,
-              )}
-            </ul>
-          </nav>
-        </div>
-        {params.view === "saved" && savedCount > 0 && (
-          <p data-match className={`${figure} items-end text-right text-ink-2 sm:justify-end`}>
-            <span className={big} data-number-source="your saved ads">
-              {savedCount - savedOver - savedUnscored}
-            </span>
-            <span className={label}>
-              saved <LineName />
-            </span>
-            {savedUnscored > 0 && (
-              <span className="text-sm text-ink-3" data-number-source="your saved ads">
-                {savedUnscored} more without a score
+    <div className="flex flex-wrap items-center justify-between gap-x-6 pt-2 pb-2 sm:pt-3 md:pt-5">
+      <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
+        <h1 className={PAGE_TITLE}>{params.view === "saved" ? "Saved jobs" : "Jobs"}</h1>
+        <nav aria-label="Lists">
+          <ul className="flex max-sm:[&_li:last-child_a]:pr-0">
+            {tab("all", "All live ads")}
+            {tab(
+              "saved",
+              <>
+                Saved{" "}
+                <span data-match data-number-source="your saved ads">
+                  ({savedCount})
+                </span>
+              </>,
+            )}
+          </ul>
+        </nav>
+      </div>
+      {params.view === "all" && (
+        <div data-match className="flex flex-wrap items-baseline gap-x-4">
+          <p className={`${figure} text-over`}>
+            {data ? (
+              <Metric
+                id="jobs.count"
+                params={countParams(true)}
+                value={data.over}
+                className={big}
+              />
+            ) : (
+              <span aria-hidden="true" className={big}>
+                –
               </span>
             )}
+            <span className={label}>{plural(data?.over ?? 0, "ad", "ads")} you match</span>
           </p>
-        )}
-        {params.view === "all" && (
-          <p data-match className={`${figure} items-end text-right text-ink-2`}>
+          <p className={`${figure} text-ink-2`}>
             {data ? (
               <Metric
                 id="jobs.count"
@@ -233,29 +228,30 @@ function Header({
               {data?.params.over && ", hidden"}
             </span>
           </p>
-        )}
-      </div>
-      {params.view === "all" && (
-        <p data-match className={`over-side ${figure} items-start text-over`}>
-          {data ? (
-            <Metric id="jobs.count" params={countParams(true)} value={data.over} className={big} />
-          ) : (
-            <span aria-hidden="true" className={big}>
-              –
-            </span>
-          )}
-          <span className={label}>{plural(data?.over ?? 0, "ad", "ads")} you match</span>
-        </p>
+        </div>
       )}
       {params.view === "saved" && savedCount > 0 && (
-        <p data-match className={`over-side ${figure} items-start text-over`}>
-          <span className={big} data-number-source="your saved ads">
-            {savedOver}
-          </span>
-          <span className={label}>
-            <span className="max-md:sr-only">saved </span>you match
-          </span>
-        </p>
+        <div data-match className="flex flex-wrap items-baseline gap-x-4">
+          <p className={`${figure} text-over`}>
+            <span className={big} data-number-source="your saved ads">
+              {savedOver}
+            </span>
+            <span className={label}>saved you match</span>
+          </p>
+          <p className={`${figure} text-ink-2`}>
+            <span className={big} data-number-source="your saved ads">
+              {savedCount - savedOver - savedUnscored}
+            </span>
+            <span className={label}>
+              saved <LineName />
+            </span>
+            {savedUnscored > 0 && (
+              <span className="text-sm text-ink-3" data-number-source="your saved ads">
+                {savedUnscored} more without a score
+              </span>
+            )}
+          </p>
+        </div>
       )}
       <p role="status" className="sr-only">
         {hydrated && data && params.view === "all" && (
@@ -265,6 +261,30 @@ function Header({
             <Metric id="jobs.count" params={countParams(true)} value={data.over} />.
           </>
         )}
+      </p>
+    </div>
+  );
+}
+
+/** The 70 % line, across the list between the last ad you match and the first below it. */
+function LineDivider({ counts }: { counts: NonNullable<ReturnType<typeof useCounts>["data"]> }) {
+  const count = (over: boolean, value: number) => (
+    <Metric
+      id="jobs.count"
+      params={{ ...toFilter(counts.params), over, mySkills: counts.mine }}
+      value={value}
+    />
+  );
+  return (
+    <div data-line-divider className="border-t-4 border-ink pt-1 pb-1">
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <strong className="text-base font-bold">
+          <LineName lead="" />
+        </strong>
+        <span className="text-sm text-ink-2">
+          {count(true, counts.over)} {plural(counts.over, "ad", "ads")} you match above,{" "}
+          {count(false, counts.short)} below
+        </span>
       </p>
     </div>
   );
@@ -283,6 +303,7 @@ function List({
   mineSet: ReadonlySet<string>;
   saved: JobRow[];
 }) {
+  const counts = useCounts(params, initial, mine).data;
   const key = listKey(params);
   const uses = dependsOnSkills(params);
   const seeded = initial?.search === key && (!uses || isExampleStack(mine));
@@ -332,6 +353,11 @@ function List({
   const copies = useMemo(() => copiesIn(jobs), [jobs]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
+  // In the best order, the first ad you do not match: once, however many pages are read.
+  const cut =
+    params.sort === "match" && !isPlaceholderData
+      ? jobs.findIndex((job) => !matchOf(job.skills, mineSet).over)
+      : -1;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = sentinel.current;
@@ -384,13 +410,18 @@ function List({
         className={`border-t border-ink ${isPlaceholderData ? "border-dashed" : ""}`}
         data-testid="job-list"
       >
-        {jobs.map((job) => (
+        {jobs.map((job, i) => (
           <JobRowItem
             key={job.id}
             job={job}
             mine={mineSet}
             saved={saved}
             copy={copies.has(job.id)}
+            divider={
+              i > 0 && i === cut && counts?.mine.join() === mine.join() ? (
+                <LineDivider counts={counts} />
+              ) : undefined
+            }
           />
         ))}
       </ol>

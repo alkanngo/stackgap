@@ -309,9 +309,9 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
   const groupTitle = (key: ListKey) => {
     if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the 70% line`;
     if (key === "over") return "Ads you match";
-    if (key === "one") return "One more skill needed";
-    if (key === "two") return "Two more skills needed";
-    if (key === "more") return "Three or more skills needed";
+    if (key === "one") return "1 skill away";
+    if (key === "two") return "2 skills away";
+    if (key === "more") return "3 or more skills away";
     return "Ads without a score";
   };
 
@@ -697,7 +697,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                               onClick={() => openList("one")}
                             >
                               {head(key, label, counts[at]!)}
-                              <span className="sr-only">, 1 more skill needed: list these ads</span>
+                              <span className="sr-only">, 1 skill away: list these ads</span>
                             </button>
                           ) : (
                             head(key, label, counts[at]!)

@@ -1,6 +1,6 @@
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
-import { namesFew } from "@/lib/match";
+import { FEW_WORDS, namesFew } from "@/lib/match";
 import { matchOf, type JobRowSkill } from "./model";
 import { LineName } from "./line-words";
 
@@ -57,8 +57,13 @@ export function MatchFigure({
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
-        {namesFew(skills.length) && <span className="font-normal text-ink-3"> · names few</span>}
       </span>
+      {namesFew(skills.length) && (
+        <span className="text-xs text-ink-3" data-number-source="this ad's skills">
+          <span className="sr-only">, </span>
+          {FEW_WORDS}
+        </span>
+      )}
     </p>
   );
 }

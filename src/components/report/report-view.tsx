@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
-import { namesFew } from "@/lib/match";
+import { FEW_WORDS, namesFew } from "@/lib/match";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
@@ -103,7 +103,7 @@ export function ReportView({ report }: { report: Report }) {
         <section
           aria-label={
             named?.groups
-              ? "Ads short of the line, by how many more skills each needs"
+              ? "Ads short of the line, by how many skills away each is"
               : "Ads short of the line, by match"
           }
           className="short-side col-start-1 row-span-2 row-start-2 pt-1 sm:row-span-1"
@@ -204,7 +204,7 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
                     data-number-source="frozen report"
                   >
                     {ad.held} of {ad.skills} skills
-                    {namesFew(ad.skills) && " · names few"}
+                    {namesFew(ad.skills) && ` · ${FEW_WORDS}`}
                   </span>
                 </p>
               </li>
