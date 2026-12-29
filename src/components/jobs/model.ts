@@ -109,14 +109,14 @@ export const WORKPLACE_NAMES: Record<Workplace, string> = {
   unknown: "Workplace not stated",
 };
 
-/** The word a skill's name carries, so that a share can be read off the names: they weigh apart. */
+/** The word a skill's name carries where it weighs less than the rest: only the exception is said. */
 export const REQUIREMENT_MARK: Record<Requirement, string> = {
-  required: "must",
+  required: "",
   unknown: "",
   preferred: "nice to have",
 };
 
-/** "Python (must)"; the space holds, so that the word never stands alone on a line. */
+/** "Excel (nice to have)"; the space holds, so that the word never stands alone on a line. */
 export function skillLabel(skill: Pick<JobRowSkill, "name" | "requirement">): string {
   const mark = REQUIREMENT_MARK[skill.requirement];
   return mark ? `${skill.name}\u00a0(${mark.replaceAll(" ", "\u00a0")})` : skill.name;

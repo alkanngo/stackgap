@@ -353,9 +353,9 @@ function RestHeading({ counts }: { counts: CountsData }) {
       <p className="text-sm text-ink-2">
         <span data-number-source="difference">{formatCount(rest)}</span> {plural(rest, "ad", "ads")}
       </p>
-      {/* Why 2 of 3 skills need not be 67 %: the names carry the words that weigh. */}
+      {/* Why 2 of 3 skills need not be 67 %: the marked names weigh less. */}
       <p className="text-sm text-ink-2" data-number-source="definition">
-        Must-haves count double nice-to-haves, unmarked skills 1.5.{" "}
+        Nice-to-haves count less.{" "}
         <Link href="/methods" className="underline underline-offset-4">
           How it works
         </Link>
