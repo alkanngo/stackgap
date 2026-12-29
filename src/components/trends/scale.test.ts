@@ -1,46 +1,25 @@
 import { describe, expect, it } from "vitest";
-import type { Span } from "./model";
-import { GAP, timeScale } from "./scale";
+import { monthsBetween, timeScale } from "./scale";
 
-const runs: Span[] = [
-  { status: "ok", from: 0, to: 47 },
-  { status: "partial", from: 48, to: 78 },
-  { status: "ok", from: 79, to: 83 },
-  { status: "partial", from: 84, to: 128 },
-];
+describe("the time axis", () => {
+  // Jan 2016 to Sep 2026, and the three months from there to the end of the year.
+  const scale = timeScale(0, 128, 3);
 
-describe("the time axis in panels", () => {
-  const scale = timeScale(runs, true);
-  // The short panel counts as a year: 60 parts share what two spaces leave of 656 px, 10 px each.
-  const width = 600 + 2 * GAP;
-
-  it("gives each complete period its own stretch, the short one room to be read", () => {
-    expect(scale.stretches).toEqual([
-      { from: 0, to: 47 },
-      { from: 79, to: 83 },
-    ]);
-    expect(scale.lost.map((s) => [s.from, s.to])).toEqual([
-      [48, 78],
-      [84, 128],
-    ]);
-    expect(scale.at(84)).toBe(`calc((100% - ${2 * GAP}px) * 1 + ${GAP}px)`);
+  it("gives every month the same width, to today", () => {
+    expect(scale.units).toBe(132);
+    expect(scale.at(0)).toBe("0%");
+    expect(scale.at(66)).toBe("50%");
+    expect(scale.at(132)).toBe("100%");
+    expect(monthsBetween("2026-09", "2026-12")).toBe(3);
+    expect(monthsBetween("2015-12", "2016-01")).toBe(1);
   });
 
-  it("still finds every one of the months under the pointer", () => {
-    expect(scale.monthAt(0, width)).toBe(0);
-    expect(scale.monthAt(475, width)).toBe(47);
-    expect(scale.monthAt(480, width)).toBe(48);
-    expect(scale.monthAt(480 + GAP - 0.1, width)).toBe(78);
-    expect(scale.monthAt(480 + GAP + 1, width)).toBe(79);
-    expect(scale.monthAt(width - 0.1, width)).toBe(128);
-    expect(scale.monthAt(width + 40, width)).toBe(128);
-  });
-
-  it("is one plain axis when asked for, or with nothing complete to show", () => {
-    const whole = timeScale(runs, false);
-    expect(whole.panels).toBe(false);
-    expect(whole.stretches).toEqual([{ from: 0, to: 128 }]);
-    expect(whole.at(129)).toBe("100%");
-    expect(timeScale([runs[1]!], true).panels).toBe(false);
+  it("finds the month under the pointer, and the last one past the history", () => {
+    expect(scale.monthAt(0, 1320)).toBe(0);
+    expect(scale.monthAt(485, 1320)).toBe(48);
+    expect(scale.monthAt(1285, 1320)).toBe(128);
+    expect(scale.monthAt(1319, 1320)).toBe(128);
+    expect(scale.monthAt(-5, 1320)).toBe(0);
+    expect(timeScale(12, 23).monthAt(0, 100)).toBe(12);
   });
 });

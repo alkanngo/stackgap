@@ -87,16 +87,16 @@
 .chart {
   --y: 2rem;
   --labels: 8.25rem;
-  --top: 2.75rem;
-  --bottom: 2rem;
+  --top: 1.5rem;
+  --bottom: 1.75rem;
   position: relative;
   height: 21rem;
   font-size: 0.75rem;
 }
 
-/* No bands to name in the top strip. */
-.chart[data-panels] {
-  --top: 0.75rem;
+/* Room over the plot for what a band says, when minimums are drawn inside it. */
+.chart[data-minimums] {
+  --top: 4.5rem;
 }
 
 @media (min-width: 48rem) {
@@ -131,6 +131,11 @@
   right: 0;
   border: 1px solid var(--hairline);
   border-bottom-color: var(--edge);
+}
+
+/* Not where it is in time: the period shown ends before the history does. */
+.apart {
+  border-left: 1px solid var(--edge);
 }
 
 /* From today's mark to its name. */
@@ -173,9 +178,9 @@
   }
 }
 
-@container (min-width: 44rem) {
-  .chart[data-panels] {
-    --bottom: 3.5rem;
+@container (min-width: 40rem) {
+  .chart[data-minimums] {
+    --top: 3rem;
   }
 }
 
