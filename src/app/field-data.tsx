@@ -18,7 +18,16 @@ async function fetchField({ signal }: { signal: AbortSignal }) {
 }
 
 /** The Field with its data: the server's summary first, the dots when they arrive. */
-export function FieldData({ initial, names }: { initial: FieldSummary; names: SkillName[] }) {
+export function FieldData({
+  initial,
+  bare,
+  names,
+}: {
+  initial: FieldSummary;
+  /** The same for no skills at all. */
+  bare: FieldSummary;
+  names: SkillName[];
+}) {
   const store = useStore<RootState>();
   const load = useCallback(
     async (context: { signal: AbortSignal }) => {
@@ -35,6 +44,7 @@ export function FieldData({ initial, names }: { initial: FieldSummary; names: Sk
     <FieldExplorer
       payload={field.data}
       initial={initial}
+      bare={bare}
       names={names}
       failed={
         field.isError && !field.data ? (

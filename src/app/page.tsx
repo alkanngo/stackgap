@@ -27,6 +27,8 @@ export default async function HomePage() {
     );
   }
   const initial = summarize(payload, fieldModel(payload, EXAMPLE_SKILLS));
+  // for a visitor whose stack is empty, until the dots are in: not the example's figures
+  const bare = summarize(payload, fieldModel(payload, []));
   const names = payload.skills.map(({ slug, name }) => ({ slug, name }));
-  return <FieldData initial={initial} names={names} />;
+  return <FieldData initial={initial} bare={bare} names={names} />;
 }

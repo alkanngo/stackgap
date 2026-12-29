@@ -10,10 +10,13 @@ const EXAMPLE = [...EXAMPLE_SKILLS].sort().join();
 
 export const isExampleStack = (mine: readonly string[]) => [...mine].sort().join() === EXAMPLE;
 
-/** The Field's skill field, which is there a few frames after the address is. */
+/**
+ * The box a visitor with no skills types their first into: the field's starter, which is there a
+ * few frames after the address is. Its chips' own box would go when the stack is seen as empty.
+ */
 function focusSkillInput(frames = 0) {
   const input = document.querySelector<HTMLInputElement>(
-    "section[aria-labelledby=skills-heading] input",
+    "section[aria-labelledby=starter-heading] input",
   );
   if (input && window.location.pathname === "/") input.focus();
   else if (frames < 600) requestAnimationFrame(() => focusSkillInput(frames + 1));

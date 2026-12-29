@@ -518,11 +518,31 @@ test("an ad says whose skills it is matched against, and starting with yours lan
   await page.goto("/jobs");
   await ready(page);
   await titles(page).first().getByRole("link").click();
+  // the list says whose skills too: wait for the ad's own page
+  await page.waitForURL(/\/jobs\/./);
   await expect(page.getByText(/^Example stack:/)).toBeVisible();
+  // the dots' data held back: the front page must not show the example's figures meanwhile
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/field", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "Start with mine" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator("section[aria-labelledby=skills-heading] input")).toBeFocused();
-  await expect(page.getByText("Add the skills you know")).toBeVisible();
+  const box = page.locator("section[aria-labelledby=starter-heading] input");
+  await expect(box).toBeFocused();
+  await expect(page.locator("#skills-heading")).toBeHidden();
+  // nobody's ads are matched yet: a total, if said at all, is nought
+  for (const total of await page.locator('[data-metric="stack.over"]').all()) {
+    await expect(total).toHaveAttribute("data-value", "0");
+  }
+  release();
+  // the same box when the data is in, with what to choose from and the focus still in it
+  await expect(
+    page.getByRole("list", { name: "Most asked for" }).getByRole("button"),
+  ).not.toHaveCount(0);
+  await expect(box).toBeFocused();
 });
 
 test("on a phone the over-the-line switch is one line, and an empty list has no line beside it", async ({
