@@ -15,6 +15,7 @@ import {
   promised,
   search,
   adding,
+  asked,
   startWithMine,
   note,
   seeAds,
@@ -788,8 +789,6 @@ test.describe("the first five seconds", () => {
   });
 });
 
-const asked = (page: Page) =>
-  page.getByRole("list", { name: "Most asked for" }).getByRole("button");
 const starterTitle = (page: Page) => page.getByRole("heading", { name: "Add the skills you know" });
 
 /** The ads a list stands for: one row may hold several openings of one title at one company. */
@@ -1251,4 +1250,85 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
       expect(boxes[i]!.left, `at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1]!.right + 2);
     }
   }
+});
+
+test.describe("the list of a group", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("is sorted closest first, in all three", async ({ page }) => {
+    await open(page);
+    for (const group of [0, 1, 2]) {
+      // a dot of the group, in the page's own places: a finger on it opens the group
+      const at = await page.locator("[data-field] canvas").evaluate((canvas, group) => {
+        canvas.scrollIntoView({ block: "center" });
+        const {
+          x,
+          y,
+          group: of,
+        } = (
+          canvas as HTMLCanvasElement & {
+            snapshot: () => { x: number[]; y: number[]; group: number[] };
+          }
+        ).snapshot();
+        const i = of.findIndex((g, k) => g === group && x[k]! >= 0);
+        const box = canvas.getBoundingClientRect();
+        return { x: box.left + x[i]!, y: box.top + y[i]! };
+      }, group);
+      await page.touchscreen.tap(at.x, at.y);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("link").first()).toBeVisible();
+      // one skill away stands under the skill that is missing: each such list by itself
+      const lists = await dialog
+        .getByRole("list")
+        .filter({ has: page.getByRole("link") })
+        .all();
+      let ads = 0;
+      for (const list of lists) {
+        const percents = (await list.getByRole("link").allTextContents()).map((text) =>
+          Number(/(\d+)%/.exec(text)![1]),
+        );
+        ads += percents.length;
+        expect(percents).toEqual([...percents].sort((a, b) => b - a));
+      }
+      expect(ads).toBeGreaterThan(1);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+});
+
+test.describe("on a narrow screen", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a skill is added from the chip at the end of the chips, keyboard and focus kept", async ({
+    page,
+  }) => {
+    await open(page);
+    const chip = page.getByRole("button", { name: "Add a skill", exact: true });
+    await expect(search(page)).toBeHidden();
+    expect(await chip.evaluate((e) => e.closest("li")!.matches(".chips > li:last-child"))).toBe(
+      true,
+    );
+    const owned = await chips(page).count();
+    await chip.focus();
+    await page.keyboard.press("Enter");
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(chip).toBeFocused();
+    await page.keyboard.press("Enter");
+    await search(page).fill("kubern");
+    await page.keyboard.press("Enter");
+    await expect(chips(page)).toHaveCount(owned + 1);
+  });
+
+  test("the result can be shared where nothing matches yet", async ({ page }) => {
+    await open(page);
+    await startWithMine(page);
+    await (await adding(page)).fill("airflow");
+    await search(page).press("Enter");
+    await landed(page);
+    await expect(page.locator(".none-title")).toHaveText("No match yet");
+    await expect(page.getByRole("button", { name: "Share this result" })).toBeVisible();
+  });
 });

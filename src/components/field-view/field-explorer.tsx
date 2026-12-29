@@ -540,12 +540,15 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
           ? { ...pairs[0]!, verb: "bring" }
           : undefined
       : undefined;
+  // the list of ads changes with the landing: while dots fly it stands as it was read, so that
+  // nothing under it moves a second time
+  const unmatched = (placed ? placed.over.length : shown.over) === 0;
   const closest = useMemo(
     () =>
-      payload && model && none && model.owned.length > 0
-        ? closestAds(payload, model, MATCHES_NAMED)
+      payload && placed && unmatched && placed.owned.length > 0
+        ? closestAds(payload, placed, MATCHES_NAMED)
         : [],
-    [payload, model, none],
+    [payload, placed, unmatched],
   );
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
@@ -919,21 +922,21 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
             data-flow
             data-below
             data-over={view.over}
-            hidden={none && empty}
+            hidden={unmatched && empty}
             aria-labelledby="best-heading"
             className="result"
           >
             <h2 id="best-heading" className="result-head">
-              {none ? "Closest ads" : "Best matches"}
+              {unmatched ? "Closest ads" : "Best matches"}
             </h2>
-            {none
+            {unmatched
               ? closest.length > 0 && (
                   <ul aria-label="Closest ads" className="best-list">
                     {closest.map(({ ad, missing }) => (
                       <li key={ad} className="border-b border-hairline">
                         <AdLink
-                          ad={adLine(payload!, model!, ad)}
-                          openings={openings(payload!, model!, ad)}
+                          ad={adLine(payload!, placed!, ad)}
+                          openings={openings(payload!, placed!, ad)}
                           best
                           note={
                             <span className="result-missing">

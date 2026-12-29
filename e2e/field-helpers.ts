@@ -25,6 +25,9 @@ export async function adding(page: Page) {
   if (await open.isVisible()) await open.click();
   return search(page);
 }
+/** The buttons of the empty state. */
+export const asked = (page: Page) =>
+  page.getByRole("list", { name: "Most asked for" }).getByRole("button");
 export const landed = (page: Page) => expect(dots(page)).toHaveAttribute("data-flight", "landed");
 
 /** The page with its dots drawn and the saved skills read. */
