@@ -150,7 +150,7 @@ export function quotedFrom(language: string | null): string {
   } catch {
     name = undefined;
   }
-  return name ? `Quoted from the ad, in ${name}.` : "Quoted from the ad.";
+  return name ? `Quoted from the ad, in ${name}` : "Quoted from the ad";
 }
 
 const dates = new Intl.DateTimeFormat("en-GB", {

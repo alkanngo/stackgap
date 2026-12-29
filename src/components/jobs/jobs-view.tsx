@@ -24,7 +24,7 @@ import {
 import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
-import { LineName } from "./line-words";
+import { LineName, MatchRule } from "./line-words";
 import { Metric } from "@/components/metric";
 import {
   copiesIn,
@@ -353,7 +353,10 @@ function RestHeading({ counts }: { counts: CountsData }) {
       <p className="text-sm text-ink-2">
         <span data-number-source="difference">{formatCount(rest)}</span> {plural(rest, "ad", "ads")}
       </p>
-      {/* Why 2 of 3 skills need not be 67 %: the marked names weigh less. */}
+      {/* The rule where it explains something: why 2 of 3 skills need not be 67 %. */}
+      <p className="text-sm text-ink-2">
+        <MatchRule />
+      </p>
       <p className="text-sm text-ink-2" data-number-source="definition">
         Nice-to-haves count less.{" "}
         <Link href="/methods" className="underline underline-offset-4">

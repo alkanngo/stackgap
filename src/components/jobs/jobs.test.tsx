@@ -188,10 +188,10 @@ describe("job page", () => {
 
   it("says in which language the evidence is quoted, and does not guess", () => {
     page(<JobDetail job={job} saved={[]} />);
-    expect(screen.getByText(/^Quoted from the ad, in English\./)).toBeTruthy();
-    expect(quotedFrom("sv")).toBe("Quoted from the ad, in Swedish.");
-    expect(quotedFrom(null)).toBe("Quoted from the ad.");
-    expect(quotedFrom("not a code")).toBe("Quoted from the ad.");
+    expect(screen.getByText("Quoted from the ad, in English")).toBeTruthy();
+    expect(quotedFrom("sv")).toBe("Quoted from the ad, in Swedish");
+    expect(quotedFrom(null)).toBe("Quoted from the ad");
+    expect(quotedFrom("not a code")).toBe("Quoted from the ad");
   });
 
   it("draws one bar, its segments as wide as their weights, with no legend of its own", () => {

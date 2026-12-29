@@ -169,9 +169,15 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           <div className="short-side max-lg:pr-0">
             {job.skills.length > 0 && (
               <section aria-labelledby="asked-skills">
-                <h2 id="asked-skills" className="wide border-b border-ink py-2 text-base font-bold">
-                  What it asks for
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-ink py-2">
+                  <h2 id="asked-skills" className="wide text-base font-bold">
+                    What it asks for
+                  </h2>
+                  {/* Before the quotes, which are in the ad's language and marked as such. */}
+                  <p data-quoted className="text-sm text-ink-2">
+                    {quotedFrom(job.language)}
+                  </p>
+                </div>
                 <ul data-match>
                   {inBarOrder(job.skills, mine).map((skill) => {
                     const held = mine.has(skill.slug);
@@ -242,7 +248,7 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                       must-have weighs 2, one not marked 1.5, a nice to have 1.
                     </p>
                   )}
-                  <p>{quotedFrom(job.language)} Contact details are removed.</p>
+                  <p>Contact details are removed from the quotes.</p>
                 </div>
               </section>
             )}
