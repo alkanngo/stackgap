@@ -253,7 +253,11 @@ export function TrendsView({
                       <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
                       per year
                     </>
-                  )}
+                  )}{" "}
+                  <span className="whitespace-nowrap">
+                    <span aria-hidden="true" className={`${styles.keyBand} ml-3`} /> Archive lost
+                    text
+                  </span>
                 </p>
                 <button
                   type="button"

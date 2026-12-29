@@ -130,24 +130,14 @@ export function TrendChart({
                 background: "var(--band)",
               }}
             >
+              {/* Only in a band wide enough for it in any font; the key above the chart says
+                  the same at every width. */}
               {s.status === "partial" && (
                 <span
                   data-band-label
-                  className="hidden px-0.5 pt-1.5 text-center leading-tight text-balance text-ink-2 @min-[1.5rem]:block"
+                  className="hidden px-1 pt-1.5 text-center leading-tight text-balance text-ink-2 @min-[9rem]:block"
                 >
-                  <span className="hidden @min-[7rem]:inline">
-                    Archive lost text: {minimums ? "at least this much" : "not comparable"}
-                  </span>
-                  {minimums ? (
-                    <span className="@min-[7rem]:hidden">at least</span>
-                  ) : (
-                    <>
-                      <span className="hidden @min-[3.25rem]:inline @min-[7rem]:hidden">
-                        not comparable
-                      </span>
-                      <span className="@min-[3.25rem]:hidden">lost text</span>
-                    </>
-                  )}
+                  Archive lost text: {minimums ? "at least this much" : "not comparable"}
                 </span>
               )}
             </div>

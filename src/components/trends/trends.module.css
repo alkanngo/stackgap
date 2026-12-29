@@ -139,6 +139,15 @@
     var(--ink);
 }
 
+.keyBand {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  vertical-align: -0.125rem;
+  border: 1px solid var(--edge);
+  background: var(--band);
+}
+
 .keyComplete,
 .keyPartial {
   display: inline-block;
