@@ -16,6 +16,7 @@ import { selectHydrated, selectSkills, useAppSelector, useUndoRedoShortcuts } fr
 import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
+import { LineName } from "./line-words";
 import { Metric } from "@/components/metric";
 import { copiesIn, fromGraphQL, matchOf, type Counts, type JobRow, type JobsPage } from "./model";
 import { useRestorePlace } from "./place";
@@ -202,7 +203,9 @@ function Header({
             <span className={big} data-number-source="your saved ads">
               {savedCount - savedOver - savedUnscored}
             </span>
-            <span className={label}>saved, short of the line</span>
+            <span className={label}>
+              saved <LineName />
+            </span>
             {savedUnscored > 0 && (
               <span className="text-sm text-ink-3" data-number-source="your saved ads">
                 {savedUnscored} more without a score
@@ -225,9 +228,9 @@ function Header({
               </span>
             )}
             <span className={label}>
-              {data?.params.over
-                ? `short ${plural(data.short, "one", "ones")} hidden`
-                : `${plural(data?.short ?? 0, "ad", "ads")} short of the line`}
+              <span className="sr-only">{plural(data?.short ?? 0, "ad", "ads")} </span>
+              <LineName />
+              {data?.params.over && ", hidden"}
             </span>
           </p>
         )}
@@ -241,10 +244,7 @@ function Header({
               –
             </span>
           )}
-          <span className={label}>
-            <span className="max-md:sr-only">{plural(data?.over ?? 0, "ad", "ads")} </span>over the
-            line
-          </span>
+          <span className={label}>{plural(data?.over ?? 0, "ad", "ads")} you match</span>
         </p>
       )}
       {params.view === "saved" && savedCount > 0 && (
@@ -253,7 +253,7 @@ function Header({
             {savedOver}
           </span>
           <span className={label}>
-            <span className="max-md:sr-only">saved, </span>over the line
+            <span className="max-md:sr-only">saved </span>you match
           </span>
         </p>
       )}
@@ -261,8 +261,8 @@ function Header({
         {hydrated && data && params.view === "all" && (
           <>
             <Metric id="jobs.count" params={countParams()} value={data.all} />{" "}
-            {plural(data.all, "ad matches", "ads match")} the filters,{" "}
-            <Metric id="jobs.count" params={countParams(true)} value={data.over} /> over the line.
+            {plural(data.all, "ad passes", "ads pass")} the filters. You match{" "}
+            <Metric id="jobs.count" params={countParams(true)} value={data.over} />.
           </>
         )}
       </p>

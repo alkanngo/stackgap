@@ -90,9 +90,10 @@ export const WORKPLACE_NAMES: Record<Workplace, string> = {
   unknown: "Workplace not stated",
 };
 
-export const REQUIREMENT_HEADINGS: Record<Requirement, string> = {
+/** What an ad says of a skill, in English beside its name: the quote may be in Swedish. */
+export const REQUIREMENT_WORDS: Record<Requirement, string> = {
   required: "Required",
-  unknown: "Named, not marked required or preferred",
+  unknown: "Named, not marked",
   preferred: "Preferred",
 };
 
