@@ -4,7 +4,7 @@
  * ads pile up, a little larger.
  */
 import { Metric } from "@/components/metric";
-import { labelTracks, mass, pile, rows } from "@/lib/dot-grid";
+import { labelTracks, mass, pile, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -73,9 +73,11 @@ export function Mass({ groups }: { groups: Group[] }) {
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
   const beside = SHAPES.map(({ name, show, ...shape }) => {
+    // flush: the farthest group starts on the text's left edge, as on the front page
     const layout = mass(
       groups.map((g) => g.n),
       shape,
+      true,
     );
     const shown = groups.flatMap((g, i) =>
       g.n > 0 ? [{ ...g, i, cols: layout.blocks[i]!.cols }] : [],
@@ -151,30 +153,48 @@ export function Mass({ groups }: { groups: Group[] }) {
   );
 }
 
-/** The matching ads, past the line: from just under the total downwards. */
-export function Pile({ n, groups }: { n: number; groups: Group[] }) {
-  if (n === 0) return null;
+/** The dots that the next skill would add: rings in the places they would take. */
+function Rings({ from, n, cols }: { from: number; n: number; cols: number }) {
+  return (
+    <g data-rings fill="none" stroke="var(--over-dot)" strokeWidth={0.14}>
+      {Array.from({ length: n }, (_, i) => {
+        const [cx, cy] = rowCell(from + i, cols);
+        return <circle key={i} cx={cx} cy={cy} r={0.3} />;
+      })}
+    </g>
+  );
+}
+
+/**
+ * The matching ads, past the line: from just under the total downwards, and after them the rings of
+ * the `more` that the next skill would add, as the front page shows them.
+ */
+export function Pile({ n, more, groups }: { n: number; more: number; groups: Group[] }) {
+  const all = n + more;
+  if (all === 0) return null;
   // across the line: beside the words, never much higher than two fifths of its own width
-  const cols = Math.max(20, Math.ceil(Math.sqrt(n * 2.5)));
-  const across = rows(n, cols);
+  const cols = Math.max(20, Math.ceil(Math.sqrt(all * 2.5)));
   const turned = (
     <svg
       key="across"
       aria-hidden="true"
-      viewBox={`0 0 ${cols} ${across.height}`}
+      viewBox={`0 0 ${cols} ${Math.ceil(all / cols)}`}
       className="block w-full max-w-60 lg:hidden"
     >
-      <Path d={across.d} stroke="var(--over-dot)" />
+      {n > 0 && <Path d={rows(n, cols).d} stroke="var(--over-dot)" />}
+      <Rings from={n} n={more} cols={cols} />
     </svg>
   );
   const beside = SHAPES.map(({ name, show, heap, ...shape }) => {
     const layout = mass(
       groups.map((g) => g.n),
       shape,
+      true,
     );
     // three tenths of the width against the mass's seven
     const width = (layout.width * 3) / 7;
-    const dots = pile(n, width, layout.height, heap * layout.blocks[2]!.pitch);
+    const dots = pile(all, width, layout.height, heap * layout.blocks[2]!.pitch);
+    const across = Math.max(1, Math.floor(width / dots.cell));
     return (
       <svg
         key={name}
@@ -182,7 +202,8 @@ export function Pile({ n, groups }: { n: number; groups: Group[] }) {
         viewBox={`0 0 ${width / dots.cell} ${dots.height}`}
         className={`block w-full ${show}`}
       >
-        <Path d={dots.d} stroke="var(--over-dot)" />
+        {n > 0 && <Path d={rows(n, across).d} stroke="var(--over-dot)" />}
+        <Rings from={n} n={more} cols={across} />
       </svg>
     );
   });

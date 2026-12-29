@@ -17,6 +17,8 @@ export function ReportView({ report }: { report: Report }) {
   const retry = `/?skills=${payload.skills.map((s) => encodeURIComponent(s.slug)).join(",")}`;
   const { over } = payload.counts;
   const groups = groupsOf(report);
+  // the rings, frozen with the rest
+  const offered = nextSkills(report)[0];
   const count = (name: "over" | "unscored") => ({
     id: "report.count",
     params: { id, count: name },
@@ -118,8 +120,18 @@ export function ReportView({ report }: { report: Report }) {
                 {formatPercent(70)} match line
               </span>
             </p>
-            <div className="report-pile over-side lg:pt-1">
-              <Pile n={over} groups={groups} />
+            <div className="report-pile over-side max-lg:flex max-lg:flex-col-reverse lg:pt-1">
+              <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
+              {offered && (
+                <p className="ring-label">
+                  <span aria-hidden="true" className="ring-mark" />
+                  <span className="font-bold text-over">
+                    +
+                    <Metric {...offered.metric} value={offered.adsMoved} />
+                  </span>{" "}
+                  with {offered.name}
+                </p>
+              )}
             </div>
           </div>
           <div className="report-next over-side lg:pt-10">
@@ -228,7 +240,8 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
 }
 
 /** The skills that each move the most ads; an older report kept only the first. */
-function NextSkills({ report: { id, payload, named } }: { report: Report }) {
+/** The skills that would add the most, best first, as they were when the report was made. */
+function nextSkills({ id, payload, named }: Report) {
   const best = payload.nextBest;
   const skills = named
     ? named.next.map((skill) => ({
@@ -238,6 +251,11 @@ function NextSkills({ report: { id, payload, named } }: { report: Report }) {
     : best?.basis === "line"
       ? [{ ...best, metric: { id: "report.moved", params: { id } } }]
       : [];
+  return skills;
+}
+
+function NextSkills({ report }: { report: Report }) {
+  const skills = nextSkills(report);
   if (skills.length === 0) return null;
   return (
     <section aria-labelledby="next">

@@ -63,3 +63,54 @@ test("an unknown report is a 404", async ({ page }) => {
     page.getByRole("heading", { name: "There is no report at this address" }),
   ).toBeVisible();
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`the report's picture is the front page's: the rings, and one left edge, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
+    const offered = (await page.getByTestId("preview").textContent())!;
+    const more = Number(/^\+([\d,]+) with /.exec(offered)![1]!.replaceAll(",", ""));
+    await page.getByRole("button", { name: "Share this result" }).click();
+    await expect(page).toHaveURL(/\/r\/[\w-]+$/);
+
+    // the same words beside the same rings
+    await expect(page.locator(".report-pile .ring-label")).toHaveText(offered);
+    const pile = page.locator(".report-pile svg:visible");
+    await expect(pile.locator("circle")).toHaveCount(more);
+    // and one filled dot for each match: each run of a row draws its length and one
+    const filled = await pile
+      .locator("path")
+      .evaluate((path) =>
+        [...path.getAttribute("d")!.matchAll(/h([\d.]+)/g)].reduce(
+          (sum, run) => sum + Math.round(Number(run[1])) + 1,
+          0,
+        ),
+      );
+    const over = page.locator('[data-metric="report.count"]').first();
+    expect(filled).toBe(Number(await over.getAttribute("data-value")));
+
+    // the farthest dots start where the text does
+    const left = await page
+      .locator('section[aria-label^="Ads short"] :is(svg):visible')
+      .evaluateAll((all) =>
+        Math.min(
+          ...all.flatMap((svg) => {
+            const box = svg.getBoundingClientRect();
+            const scale = box.width / (svg as SVGSVGElement).viewBox.baseVal.width;
+            return [...svg.querySelectorAll("path")].map((path) => {
+              const radius = Number(path.getAttribute("stroke-width")) / 2;
+              return box.left + (path.getBBox().x - radius) * scale;
+            });
+          }),
+        ),
+      );
+    const text = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    expect(Math.abs(left - text.x)).toBeLessThanOrEqual(3);
+  });
+}
