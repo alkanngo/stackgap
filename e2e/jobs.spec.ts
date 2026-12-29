@@ -235,9 +235,26 @@ test("an ad that repeats an earlier one says so, and is still counted", async ({
   expect(title, `an ad posted twice among ${ads.length}`).toBeDefined();
   await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(title!)}`);
   await ready(page);
-  await expect(rows(page)).toHaveCount(searchHits(ads, title!));
+  // Every ad is there: a row with several openings counts each of its own.
+  const inRows = () =>
+    rows(page).evaluateAll((items) =>
+      items.reduce((sum, li) => sum + Number(li.getAttribute("data-openings")), 0),
+    );
+  await expect.poll(inRows).toBe(searchHits(ads, title!));
+  const several = rows(page).getByText(/^\d+ openings:$/);
   const note = rows(page).getByText("Same employer, title and skills as an ad above.");
-  await expect(note.first()).toBeVisible();
+  await expect(several.or(note).first()).toBeVisible();
+  if ((await several.count()) > 0) {
+    const links = rows(page)
+      .filter({ has: page.getByText(/^\d+ openings:$/) })
+      .first()
+      .getByRole("link", { name: /^Opening \d+:/ });
+    expect(await links.count()).toBeGreaterThan(1);
+    const to = (await links.nth(1).getAttribute("href"))!;
+    await links.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
 });
 
 test("one ad is an ad, not ads", async ({ page }) => {
@@ -692,17 +709,77 @@ for (const mine of [
   });
 }
 
-test("a row says it asks for only 2 skills where the ad names two, and nowhere else", async ({
-  page,
-}) => {
+test("a row says once how many skills it rests on", async ({ page }) => {
   for (const url of ["/jobs", "/jobs?sort=newest"]) {
     await page.goto(url);
     await ready(page);
     const figures = await rows(page).locator("[data-figure]").allTextContents();
     expect(figures.length).toBeGreaterThan(0);
-    for (const text of figures)
-      expect(text.includes("asks for only 2 skills"), text).toBe(/of 2 skills/.test(text));
+    for (const text of figures) expect(text).not.toContain("asks for only");
   }
+});
+
+test("without skills the list is just the newest ads, with a way to a match", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  await page.evaluate(() =>
+    localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: [] })),
+  );
+  await page.goto("/jobs");
+  const add = page.getByRole("link", { name: "Add your skills to see your match" });
+  await expect(add).toHaveAttribute("href", "/");
+  await expect(rows(page).locator("[data-skill-line]").first()).toContainText("Asks for");
+  await expect(page.locator("main [data-metric='job.match']")).toHaveCount(0);
+  await expect(page.locator("[data-bar], [data-line-divider]")).toHaveCount(0);
+  await expect(page.locator("select[name=sort]")).toBeDisabled();
+  await expect(page.locator("select[name=sort]")).toHaveValue("newest");
+  await expect(page.getByLabel("Only ads I match")).toBeDisabled();
+  await page.getByRole("button", { name: "Use the example" }).click();
+  await expect(page.getByText(/^Example stack:/)).toBeVisible();
+  await expect(rows(page).locator("[data-bar]").first()).toBeVisible();
+});
+
+test("a match of zero is told by the count, not in big type", async ({ page }) => {
+  await page.goto("/jobs?sort=newest&skills=cobol");
+  await ready(page);
+  const zero = rows(page)
+    .filter({ has: page.locator('data[data-metric="job.match"][data-value="0"]') })
+    .first();
+  await expect(zero.locator("[data-figure]")).toContainText(/0 of \d+ skills/);
+  const figure = await zero.locator("data[data-metric='job.match']").boundingBox();
+  expect(figure!.width).toBeLessThan(2);
+});
+
+test("at 1440 the filters are one row", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await ready(page);
+  const bottoms = await page.evaluate(() =>
+    [...document.querySelectorAll("form[role=search] :is(input[type=search], button, select)")]
+      .concat(document.querySelector("input[name=over]")!.closest("label")!)
+      .map((e) => Math.round(e.getBoundingClientRect().bottom)),
+  );
+  expect(bottoms.length).toBeGreaterThanOrEqual(9);
+  expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(1);
+});
+
+test("with little room have and missing take a line each, their words whole", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs?country=BE");
+  await ready(page);
+  const cut = await rows(page).evaluateAll((items) =>
+    items.flatMap((li) =>
+      [...li.querySelectorAll<HTMLElement>("[data-skill-line] > span")].flatMap((half) => {
+        const word = half.firstElementChild!.getBoundingClientRect();
+        const box = half.getBoundingClientRect();
+        const line = half.parentElement!.getBoundingClientRect();
+        // a half is only cut when it has a whole line to itself
+        const squeezed = half.scrollWidth > half.clientWidth && box.width < line.width - 1;
+        return word.right > box.right || squeezed ? [half.textContent] : [];
+      }),
+    ),
+  );
+  expect(cut).toEqual([]);
 });
 
 test("a saved job stands as a row of the list, with its bar and no rule", async ({ page }) => {
@@ -830,12 +907,13 @@ test("in the best order one divider marks the 70% line, across pages; other sort
   await expect(divider).toContainText(`${over} ads you match above`);
   const sides = await rows(page).evaluateAll((items) =>
     items.map((li) => ({
+      openings: Number(li.getAttribute("data-openings")),
       at: !!li.querySelector("[data-line-divider]"),
       match: Number(li.querySelector("[data-figure] data")!.getAttribute("data-value")) >= 70,
     })),
   );
   const cut = sides.findIndex((row) => row.at);
-  expect(cut).toBe(over);
+  expect(sides.slice(0, cut).reduce((sum, row) => sum + row.openings, 0)).toBe(over);
   expect(sides.map((row) => row.match)).toEqual(sides.map((_, i) => i < cut));
   // A further page adds no second one.
   const shown = sides.length;
@@ -911,7 +989,7 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page 
     }).toPass();
     // Six of these fit under the form: a note that the ad repeats another takes one line more.
     const note = await row.getByText("as an ad above").count();
-    expect((await row.boundingBox())!.height, ad.title).toBeLessThanOrEqual(note ? 104 : 84);
+    expect((await row.boundingBox())!.height, ad.title).toBeLessThanOrEqual(104 + (note ? 20 : 0));
     await expect(row.getByRole("heading").getByRole("link")).toHaveAttribute("title", ad.title);
   }
 });

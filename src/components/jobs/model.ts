@@ -51,17 +51,35 @@ export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {
   };
 }
 
+/** Same employer, title and skills: often one text posted for several places. */
+function sameAs(job: JobRow): string {
+  const skills = job.skills.map((s) => `${s.slug}:${s.requirement}`).sort();
+  return JSON.stringify([job.company, job.title, skills]);
+}
+
 /**
- * The ads that look like an earlier one in the list: same employer, title and skills, often one
- * text posted for several places. They stay in the list, so that counts and pages are exactly what
- * the server says, and are marked.
+ * Neighbours in the list that are the same job, to be shown as one row with several openings. Every
+ * ad stays, so counts and pages are exactly what the server says; a run that crosses two pages is
+ * joined as soon as the second is read.
  */
+export function openingsOf(jobs: readonly JobRow[]): JobRow[][] {
+  const rows: JobRow[][] = [];
+  let last: string | undefined;
+  for (const job of jobs) {
+    const key = sameAs(job);
+    if (key === last) rows.at(-1)!.push(job);
+    else rows.push([job]);
+    last = key;
+  }
+  return rows;
+}
+
+/** The ads that look like one higher up in the list, not next to it. */
 export function copiesIn(jobs: readonly JobRow[]): ReadonlySet<string> {
   const seen = new Set<string>();
   const copies = new Set<string>();
   for (const job of jobs) {
-    const skills = job.skills.map((s) => `${s.slug}:${s.requirement}`).sort();
-    const key = JSON.stringify([job.company, job.title, skills]);
+    const key = sameAs(job);
     if (seen.has(key)) copies.add(job.id);
     else seen.add(key);
   }

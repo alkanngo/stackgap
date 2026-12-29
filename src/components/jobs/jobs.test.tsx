@@ -8,6 +8,7 @@ import { MatchFigure } from "./match-line";
 import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
+import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
 const push = vi.fn();
@@ -89,7 +90,7 @@ describe("match and place", () => {
       <MatchFigure id="greenhouse:1" mine={new Set(["go"])} skills={job.skills} />,
     );
     expect(container.querySelector("[data-figure]")?.textContent).toBe(
-      "50% match, below the 70% line, 1 of 2 skills, asks for only 2 skills",
+      "50% match, below the 70% line, 1 of 2 skills",
     );
   });
 
@@ -102,7 +103,7 @@ describe("match and place", () => {
       </>,
     );
     expect(container.querySelector("[data-figure]")?.textContent).toBe(
-      "100% match, you match this ad, 2 of 2 skills, asks for only 2 skills",
+      "100% match, you match this ad, 2 of 2 skills",
     );
     expect(container.querySelector("[data-figure] > :first-child")?.tagName).toBe("DATA");
     expect(container.querySelectorAll("[data-bar] [data-block=held]")).toHaveLength(2);
@@ -245,5 +246,29 @@ describe("saving", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Not saved. The server did not answer. Try again.");
     expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("one row, several openings", () => {
+  const job = (id: string, title: string, skill = "go"): JobRow => ({
+    id,
+    source: "greenhouse",
+    title,
+    company: "Acme",
+    city: null,
+    country: null,
+    workplace: "unknown",
+    url: "https://example.com",
+    publishedAt: null,
+    closedAt: null,
+    skills: [{ slug: skill, name: skill, requirement: "required" }],
+  });
+
+  it("joins neighbours that are the same job, and keeps every ad", () => {
+    const jobs = [job("a", "Dev"), job("b", "Dev"), job("c", "Dev", "python"), job("d", "Dev")];
+    const rows = openingsOf(jobs);
+    expect(rows.map((ads) => ads.map((ad) => ad.id))).toEqual([["a", "b"], ["c"], ["d"]]);
+    // one further down is marked instead
+    expect([...copiesIn(rows.map((ads) => ads[0]!))]).toEqual(["d"]);
   });
 });
