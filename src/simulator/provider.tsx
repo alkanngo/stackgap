@@ -22,7 +22,8 @@ export function SimulatorProvider({ children }: { children: ReactNode }) {
     () =>
       connectPersistence(store, {
         storage: browserStorage(),
-        search: window.location.search,
+        // On /trends `?skills=` names the lines of the chart, not the visitor's own skills.
+        search: window.location.pathname === "/trends" ? "" : window.location.search,
         onImported: removeSkillsParam,
       }),
     [store],

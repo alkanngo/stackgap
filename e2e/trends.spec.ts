@@ -37,15 +37,19 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   const heading = lead.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText(/ grew [a-z]+fold in Swedish IT job ads$/);
   await expect(heading.locator('[data-metric="trend.growth.top"]')).toBeVisible();
-  await expect(lead).toContainText("The largest multiple among skills in at least 1%");
-  await expect(lead).toContainText("gained more percentage points");
+  await expect(lead.locator("p")).toHaveText(
+    /^It is in [\d.]+% of open ads today, up from [\d.]+% in 2016 to 2019\.\*$/,
+  );
+  const rule = page.getByTestId("lead-rule");
+  await expect(rule).toContainText("The largest multiple among skills in at least 1%");
+  await expect(rule).toContainText("gained more points");
   const name = (await heading.textContent())!.replace(/ grew .*$/, "");
   const proof = page.locator("#movers [data-lead]");
   await expect(proof).toContainText(name);
   await expect(proof.locator('[data-metric="trend.period.share"]').first()).toBeVisible();
   await expect(proof.locator('[data-metric="trend.live.share"]')).toBeVisible();
   await expect(page.locator("#movers li").first()).toHaveAttribute("data-lead", "true");
-  await expect(page.locator("#movers")).toContainText("ads open at the last read");
+  await expect(page.locator("#movers")).toContainText("Today: ads open");
   // Three lines, the headline's among them, and no month beside today until one is picked.
   await expect(chips(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
@@ -53,7 +57,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // The counts of months are a footnote of the chart, not the headline.
-  await expect(page.getByTestId("month-counts")).toContainText("months are complete");
+  await expect(page.getByTestId("month-counts")).toContainText("complete months");
   await expect(async () => {
     await page.getByRole("button", { name: "Read a month" }).click({ timeout: 500 });
     await expect(page.getByTestId("month-role")).toHaveText("A month of the history", {
@@ -610,4 +614,71 @@ test("fits a phone, with targets a finger can hit", async ({ page }) => {
       .filter((el) => el.h < 44),
   );
   expect(small).toEqual([]);
+});
+
+const keep = (
+  target: import("@playwright/test").Page | import("@playwright/test").BrowserContext,
+  skills: string[],
+) =>
+  target.addInitScript(
+    (saved) => localStorage.setItem("stackgap:simulator:v1", saved),
+    JSON.stringify({ v: 1, skills }),
+  );
+
+test("starts the chart from a visitor's own skills, without moving the page", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await keep(page.context(), ["react", "docker", "python", "go"]);
+  for (const width of [390, 1440]) {
+    page = await freshPage(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      // WebKit reports no layout shifts: the places of what lies under the line are compared.
+      addEventListener("DOMContentLoaded", () => {
+        const top = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+        Object.assign(window, {
+          served: [top("#timeline"), top('[aria-label="Choose what to compare"]')],
+        });
+      });
+    });
+    await page.goto("/trends");
+    const whose = page.getByTestId("whose");
+    await expect(whose).toHaveText("Your skills. Show the default");
+    await expect(chips(page)).toHaveCount(3);
+    for (const name of ["React", "Docker", "Python"]) {
+      await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
+    }
+    await expect(page.locator('[data-mover="python"]')).toContainText("yours");
+    const [served, now] = await page.evaluate(() => [
+      (window as unknown as { served: number[] }).served,
+      ["#timeline", '[aria-label="Choose what to compare"]'].map(
+        (s) => document.querySelector(s)!.getBoundingClientRect().top + scrollY,
+      ),
+    ]);
+    expect(Math.abs(now![1]! - now![0]! - (served![1]! - served![0]!)), `at ${width}`).toBeLessThan(
+      2,
+    );
+  }
+  await page.getByRole("button", { name: "Show the default" }).click();
+  await expect(page).toHaveURL(/skills=kubernetes,java,python/);
+  for (const name of ["Kubernetes", "Java", "Python"]) {
+    await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Show yours" }).click();
+  await expect(page).toHaveURL(/\/trends$/);
+});
+
+test("lets an address that names skills win, and keeps the visitor's own as they were", async ({
+  page,
+}) => {
+  await keep(page, ["react", "docker"]);
+  await page.goto("/trends?skills=java");
+  await expect(chips(page)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Show yours" })).toBeVisible();
+  await expect(page).toHaveURL(/skills=java/);
+  expect(await page.evaluate(() => localStorage.getItem("stackgap:simulator:v1"))).toBe(
+    JSON.stringify({ v: 1, skills: ["react", "docker"] }),
+  );
 });

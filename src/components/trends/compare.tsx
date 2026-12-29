@@ -28,6 +28,8 @@ type Props = {
   lead: TrendsData["lead"];
   readOn: string | null;
   names: ReadonlyMap<string, string>;
+  /** The visitor's own skills; empty for the example. */
+  mine: ReadonlySet<string>;
   slots: ReadonlyMap<string, number>;
   full: boolean;
   onAdd: (slug: string) => void;
@@ -45,6 +47,7 @@ export function Compare({
   lead,
   readOn,
   names,
+  mine,
   slots,
   full,
   onAdd,
@@ -92,6 +95,14 @@ export function Compare({
     const isLead = m.slug === lead?.slug;
     const name = nameOf(m.slug);
     const slot = slots.get(m.slug);
+    const own = mine.has(m.slug);
+    // Under the name, inside the row's height: the list does not move when it is read.
+    const title = (className: string) => (
+      <span className="min-w-0 leading-tight">
+        <span className={`block ${className}`}>{name}</span>
+        {own && <span className="block text-xs leading-none font-normal text-ink-3">yours</span>}
+      </span>
+    );
     return (
       <li
         key={m.slug}
@@ -107,18 +118,18 @@ export function Compare({
               swapped.current = { slug: m.slug, inChart: true };
               onAdd(m.slug);
             }}
-            aria-label={`Add ${name} to the chart`}
+            aria-label={own ? `Add ${name}, yours, to the chart` : `Add ${name} to the chart`}
             className={`${styles.name} group flex min-h-11 items-center gap-2 text-left font-semibold`}
           >
             <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
               +
             </span>
-            <span className="underline-offset-4 group-enabled:group-hover:underline">{name}</span>
+            {title("underline-offset-4 group-enabled:group-hover:underline")}
           </button>
         ) : (
           <span className={`${styles.name} flex min-h-11 items-center gap-2 font-semibold`}>
             <Mark slot={slot} />
-            <span className="min-w-0">{name}</span>
+            {title("")}
             <a
               href="#timeline"
               className="inline-flex min-h-11 shrink-0 items-center text-xs font-normal whitespace-nowrap underline underline-offset-2"
@@ -199,23 +210,21 @@ export function Compare({
               in Swedish IT job ads
             </h1>
             <p className="mt-2 max-w-prose text-sm text-pretty text-ink-2 md:text-base">
-              The largest multiple among skills in at least{" "}
-              <span data-number-source="definition">{LEAD_MIN_BEFORE * 100}%</span> of ads in {past}{" "}
-              and <span data-number-source="definition">{LEAD_MIN_AFTER * 100}%</span> of ads open
-              today.
-              {gained && (
-                <>
-                  {" "}
-                  {nameOf(gained.slug)} gained more percentage points:{" "}
-                  <Metric
-                    id="trend.live.change"
-                    params={{ skill: gained.slug, from: before.from, to: before.to }}
-                    value={gained.change}
-                    format={points}
-                  />
-                  .
-                </>
-              )}
+              It is in{" "}
+              <Metric
+                id="trend.live.share"
+                params={{ skill: lead.slug }}
+                value={lead.today}
+                format={percent}
+              />{" "}
+              of open ads today, up from{" "}
+              <Metric
+                id="trend.period.share"
+                params={{ skill: lead.slug, from: before.from, to: before.to }}
+                value={lead.before}
+                format={percent}
+              />{" "}
+              in {past}.<sup aria-hidden="true">*</sup>
             </p>
           </>
         ) : (
@@ -260,15 +269,32 @@ export function Compare({
             <ul>{list.map(row)}</ul>
           </div>
         ))}
-        <p className="mt-2 max-w-prose text-xs text-ink-3">
-          {past}: ads published then. Today: ads open at the last read
-          {readOn && `, ${formatDate(readOn)}`}. An employer&apos;s repeated copies count once in
-          both.
-          <span className="max-lg:hidden">
-            {" "}
-            {between} are the latest months with complete ad texts.
-          </span>
-        </p>
+        <div className="mt-2 max-w-prose text-xs text-ink-3">
+          {lead && (
+            <p data-testid="lead-rule">
+              * The largest multiple among skills in at least{" "}
+              <span data-number-source="definition">{LEAD_MIN_BEFORE * 100}%</span> of ads then and{" "}
+              <span data-number-source="definition">{LEAD_MIN_AFTER * 100}%</span> now.
+              {gained && (
+                <>
+                  {" "}
+                  {nameOf(gained.slug)} gained more points:{" "}
+                  <Metric
+                    id="trend.live.change"
+                    params={{ skill: gained.slug, from: before.from, to: before.to }}
+                    value={gained.change}
+                    format={points}
+                  />
+                  .
+                </>
+              )}
+            </p>
+          )}
+          <p>
+            Today: ads open{readOn ? ` ${formatDate(readOn)}` : " at the last read"}. An
+            employer&apos;s repeated copies count once.
+          </p>
+        </div>
       </section>
     </>
   );

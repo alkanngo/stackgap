@@ -12,6 +12,7 @@ import type { TrendsData } from "@/app/trends/data";
 import { gqlFetch } from "@/graphql/client";
 import { TrendsQuery } from "@/graphql/operations";
 import type { SkillWithAds } from "@/server/skills";
+import { selectHydrated, selectIsExample, selectSkills, useAppSelector } from "@/simulator";
 import { TrendChart, type Line } from "./chart";
 import { Mark } from "./mark";
 import {
@@ -63,7 +64,15 @@ export function TrendsView({
   const names = useMemo(() => new Map(skills.map((s) => [s.slug, s.name])), [skills]);
   // The URL is the state: the server read it for the first paint, and Back restores it.
   const searchParams = useSearchParams();
-  const selection = parseSelection(Object.fromEntries(searchParams), names, data.defaults);
+  // A visitor with skills of their own starts from up to three of them. The server, and the
+  // first render, only know the default; an address that names skills wins over both.
+  const hydrated = useAppSelector(selectHydrated);
+  const isExample = useAppSelector(selectIsExample);
+  const stack = useAppSelector(selectSkills);
+  const mine = new Set(hydrated && !isExample ? stack.filter((s) => names.has(s)) : []);
+  const start = mine.size ? [...mine].slice(0, 3) : data.defaults;
+  const selection = parseSelection(Object.fromEntries(searchParams), names, start);
+  const yours = mine.size > 0 && selection.skills.join() === start.join();
   const [picked, setPicked] = useState<number | null>(null);
   const minimumsSwitch = useRef<HTMLButtonElement>(null);
   // Lines that were there from the start; any other draws itself in when it arrives.
@@ -90,7 +99,7 @@ export function TrendsView({
   });
 
   const change = (next: Selection) => {
-    window.history.replaceState(null, "", `/trends${toSearch(next, data.defaults)}`);
+    window.history.replaceState(null, "", `/trends${toSearch(next, start)}`);
   };
   const add = (slug: string) => {
     if (selection.skills.length >= MAX_SKILLS || selection.skills.includes(slug)) return;
@@ -155,6 +164,7 @@ export function TrendsView({
         lead={data.lead}
         readOn={data.readOn}
         names={names}
+        mine={mine}
         slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
         full={selection.skills.length >= MAX_SKILLS}
         onAdd={add}
@@ -165,8 +175,23 @@ export function TrendsView({
         <h2 id="timeline" className="wide scroll-mt-4 text-xl font-bold">
           Month by month
         </h2>
-        <p className="mt-1 text-sm text-ink-2">
-          Share of the ads published each month that name a skill. Add skills to compare them.
+        {/* One short line whoever is reading, so that nothing below it moves. */}
+        <p data-testid="whose" className="mt-1 text-sm text-ink-2">
+          {yours ? "Your skills." : "Share of each month’s ads."}
+          {mine.size > 0 && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() =>
+                  change({ ...selection, skills: [...(yours ? data.defaults : start)] })
+                }
+                className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+              >
+                {yours ? "Show the default" : "Show yours"}
+              </button>
+            </>
+          )}
         </p>
       </div>
 
@@ -223,7 +248,7 @@ export function TrendsView({
               )}
             </div>
           </div>
-          <p role="status" className="text-sm text-ink-2">
+          <p role="status" className="min-h-5 text-sm text-ink-2">
             {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
           </p>
           {failed.length > 0 && (
@@ -239,7 +264,7 @@ export function TrendsView({
         <EmptyState
           title="Nothing to draw"
           action={
-            <Button onClick={() => change({ ...selection, skills: [...data.defaults] })}>
+            <Button onClick={() => change({ ...selection, skills: [...start] })}>
               Show the starting skills
             </Button>
           }
@@ -333,9 +358,7 @@ export function TrendsView({
                 />
               ) : (
                 <div data-testid="month-hint" className="max-w-prose text-sm text-ink-2">
-                  <p className="mb-2">
-                    Point at the chart, tap it or use its arrow keys to read one month.
-                  </p>
+                  <p className="mb-2">Tap or point at the chart to read a month.</p>
                   <Button onClick={() => setPicked(cursor)}>Read a month</Button>
                 </div>
               )}
@@ -391,18 +414,11 @@ export function TrendsView({
             {broken.length > 0 && (
               <div data-testid="source-note" className="max-w-prose">
                 <p className="text-sm text-ink-2">
-                  The public archive lost sentences from ad texts (
-                  {broken
-                    .map(
-                      (s) =>
-                        `${monthName(months[s.from]!.month)} to ${monthName(months[s.to]!.month)}`,
-                    )
-                    .join(" and ")}
-                  ), so those months are minimums. Today’s ad texts are complete.
+                  The public archive lost sentences from some ads. Those months are minimums.
                 </p>
                 <p data-testid="month-counts" className="mt-2 text-sm text-ink-2">
                   <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
-                  months are complete and{" "}
+                  complete months,{" "}
                   <Metric
                     id="trend.months.status"
                     params={{ status: "partial" }}
@@ -411,7 +427,7 @@ export function TrendsView({
                   incomplete
                   {counts.gap > 0 && (
                     <>
-                      , with{" "}
+                      ,{" "}
                       <Metric
                         id="trend.months.status"
                         params={{ status: "gap" }}
@@ -420,8 +436,8 @@ export function TrendsView({
                       without data
                     </>
                   )}
-                  , <Metric id="trends.ads" value={counts.ads} /> ads in all. An employer&apos;s
-                  repeated copies of an ad within a month count once.
+                  , <Metric id="trends.ads" value={counts.ads} /> ads. Repeat copies count once a
+                  month.
                 </p>
                 <Link
                   href="/methods"
