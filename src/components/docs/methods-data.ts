@@ -5,6 +5,7 @@ import { runMetric, runMetrics } from "@/lib/metrics/run";
 import { createFieldIndex, nextBestSkill } from "@/lib/match";
 import { TAXONOMY } from "@/lib/skills/taxonomy";
 import { toFieldPayload } from "@/server/field";
+import { findJob, findJobSkills } from "@/server/jobs";
 import { loadLiveAds } from "@/server/live-ads";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
 import { pickExample } from "./worked-example";
@@ -52,6 +53,11 @@ export async function loadMethodsData() {
     names: new Map(TAXONOMY.map((s) => [s.slug, s.name])),
     example: example && {
       ad: example,
+      // what the ad says of each skill, for the list under its bar
+      language: (await findJob(example.id))?.language ?? null,
+      quotes: new Map(
+        (await findJobSkills([example.id])).get(example.id)?.map((s) => [s.slug, s.snippet]),
+      ),
       percent: await count("job.match", { id: example.id, skills: stack }),
     },
     next: next && {

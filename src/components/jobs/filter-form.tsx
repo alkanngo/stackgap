@@ -176,8 +176,12 @@ export function FilterForm({
           </div>
         </div>
 
-        <div className="split pt-1.5 max-md:hidden xl:contents" data-more>
-          <div className="short-side grid grid-cols-1 content-start gap-2.5 min-[30rem]:grid-cols-2 lg:grid-cols-4 xl:contents">
+        {/* Under `md` the six choices stand in two equal columns. */}
+        <div
+          className="split pt-1.5 max-md:hidden max-md:grid-cols-2 max-md:gap-2.5 xl:contents"
+          data-more
+        >
+          <div className="short-side grid grid-cols-2 content-start gap-2.5 max-md:contents lg:grid-cols-4 xl:contents">
             <Select
               className="xl:w-32"
               label="Source"
@@ -231,7 +235,7 @@ export function FilterForm({
                 ))}
             </Select>
           </div>
-          <div className="over-side flex flex-col gap-2.5 md:flex-row xl:contents">
+          <div className="over-side flex gap-2.5 max-md:contents xl:contents">
             <Select
               className="xl:w-28"
               label="Sort"

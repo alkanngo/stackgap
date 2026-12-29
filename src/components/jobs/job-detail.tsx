@@ -17,19 +17,11 @@ import { Basis } from "./basis";
 import { LineName } from "./line-words";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
-import {
-  formatDate,
-  matchOf,
-  placeOf,
-  quotedFrom,
-  REQUIREMENT_WORDS,
-  SOURCE_NAMES,
-  type JobRow,
-} from "./model";
+import { formatDate, matchOf, placeOf, quotedFrom, SOURCE_NAMES, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
 import { useLayoutEffect, useRef } from "react";
-import { BarLabels, SkillBar } from "./skill-bar";
+import { inBarOrder, SkillBar, SkillRow, WEIGHT } from "./skill-bar";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
   language: string | null;
@@ -37,11 +29,6 @@ export type JobDetailData = Omit<JobRow, "skills"> & {
   lastSeenAt: string;
   skills: (JobRow["skills"][number] & { snippet: string })[];
 };
-
-/** The bar's width at the narrowest `lg` screen. */
-
-const ORDER: readonly Requirement[] = ["required", "unknown", "preferred"];
-const WEIGHT = { required: 4, unknown: 3, preferred: 2 } as const;
 
 export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] }) {
   useUndoRedoShortcuts();
@@ -72,20 +59,6 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
     acted.current = slug;
     dispatch(simulatorActions[action](slug));
   };
-  const held = job.skills.filter((s) => mine.has(s.slug));
-  const missing = ORDER.flatMap((requirement) =>
-    job.skills.filter((s) => s.requirement === requirement && !mine.has(s.slug)),
-  );
-  const requirementOf = (s: (typeof job.skills)[number]) => (
-    <span className="text-sm text-ink-2">{REQUIREMENT_WORDS[s.requirement]}</span>
-  );
-
-  const quote = (s: (typeof job.skills)[number], className: string) => (
-    <blockquote lang={job.language ?? undefined} className={`text-sm break-words ${className}`}>
-      {s.snippet}
-    </blockquote>
-  );
-
   // The number stands on the side of the line that the ad is on: under the title when short,
   // past the line when over.
   const score = match.percent !== null && (
@@ -177,35 +150,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
             Your match
           </h2>
           {match.percent !== null ? (
-            <BarLabels skills={job.skills} mine={mine} total={match.total}>
-              {/* On a phone the line is the bar's own: it ends below it. */}
-              <div data-match data-bar-space className="pt-8 pb-11 max-sm:bg-surface">
-                <SkillBar
-                  skills={job.skills}
-                  mine={mine}
-                  have={match.have}
-                  total={match.total}
-                  over={match.over}
-                />
-              </div>
-              <div className="split max-sm:block max-sm:bg-surface">
-                <div className="short-side pt-1 pb-3 text-sm text-ink-3 max-sm:pr-0">
-                  <p data-number-source="match rule">
-                    One block per skill, yours first, filled when you have it. A required skill is
-                    twice as wide as a preferred one, an unmarked one 1.5 times.
-                  </p>
-                  {single.length > 0 && (
-                    <p data-match className="mt-1 font-semibold text-ink">
-                      1 skill away from a match:{" "}
-                      <span data-number-source="skill names">
-                        {single.map((s) => s.name).join(" or ")}
-                      </span>
-                      .
-                    </p>
-                  )}
-                </div>
-              </div>
-            </BarLabels>
+            <div data-match className="pt-8 pb-4 max-sm:bg-surface">
+              <SkillBar skills={job.skills} mine={mine} total={match.total} over={match.over} />
+            </div>
           ) : (
             <div className="split py-4">
               <p className="short-side text-ink-2">
@@ -219,69 +166,82 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
         <div className="split border-t border-hairline max-lg:block max-sm:bg-surface">
           <div className="short-side max-lg:pr-0">
             {job.skills.length > 0 && (
-              <p className="pt-3 text-sm text-ink-3">
-                {quotedFrom(job.language)} Contact details are removed.
-              </p>
-            )}
-            {missing.length > 0 && (
-              <section aria-labelledby="asked-skills" className="pt-4">
+              <section aria-labelledby="asked-skills">
                 <h2 id="asked-skills" className="wide border-b border-ink py-2 text-base font-bold">
-                  {held.length > 0 ? "It also asks for" : "Skills the ad names"}
+                  What it asks for
                 </h2>
-                <ul>
-                  {missing.map((s) => (
-                    <li key={s.slug} className="border-b border-hairline py-3">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <h3 className="font-semibold">{s.name}</h3>
-                          {requirementOf(s)}
-                        </div>
-                        <span data-match>
-                          <Button
-                            variant="outline"
-                            data-skill={s.slug}
-                            className="needs-js whitespace-nowrap"
-                            aria-label={`I have this: ${s.name}`}
-                            onClick={() => change("add", s.slug)}
-                          >
-                            <span aria-hidden="true">+</span>I have this
-                          </Button>
-                        </span>
-                      </div>
-                      {quote(s, "mt-1 text-ink-2")}
-                      <p data-match className="mt-1 text-sm font-semibold empty:hidden">
-                        {crosses(s.slug, s.requirement) && "Adding it makes this an ad you match."}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {held.length > 0 && (
-              <section data-match aria-labelledby="held-skills" className="pt-4">
-                <h2 id="held-skills" className="wide border-b border-ink py-2 text-base font-bold">
-                  Your skills in this ad
-                </h2>
-                <ul>
-                  {held.map((s) => (
-                    <li key={s.slug} className="border-b border-hairline pb-2">
-                      <div className="flex flex-wrap items-center gap-x-2">
-                        <h3 className="text-sm font-semibold">{s.name}</h3>
-                        {requirementOf(s)}
-                        <Button
-                          variant="quiet"
-                          data-skill={s.slug}
-                          className="needs-js px-2! underline underline-offset-4"
-                          aria-label={`I don't have this: ${s.name}`}
-                          onClick={() => change("remove", s.slug)}
+                <ul data-match>
+                  {inBarOrder(job.skills, mine).map((skill) => {
+                    const held = mine.has(skill.slug);
+                    const { slug, name, requirement } = skill;
+                    return (
+                      <SkillRow
+                        key={slug}
+                        skill={skill}
+                        held={held}
+                        over={match.over}
+                        weight={
+                          <span data-number-source="SPEC.md, match weights">
+                            {WEIGHT[requirement] / 2}
+                          </span>
+                        }
+                        action={
+                          held ? (
+                            <Button
+                              variant="quiet"
+                              data-skill={slug}
+                              className="needs-js ml-auto px-2! underline underline-offset-4"
+                              aria-label={`I don't have this: ${name}`}
+                              onClick={() => change("remove", slug)}
+                            >
+                              I don&apos;t have this
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              data-skill={slug}
+                              className="needs-js ml-auto whitespace-nowrap"
+                              aria-label={`I have this: ${name}`}
+                              onClick={() => change("add", slug)}
+                            >
+                              <span aria-hidden="true">+</span>I have this
+                            </Button>
+                          )
+                        }
+                      >
+                        <blockquote
+                          lang={job.language ?? undefined}
+                          className="text-sm break-words text-ink-2"
                         >
-                          I don&apos;t have this
-                        </Button>
-                      </div>
-                      {quote(s, "text-ink-3")}
-                    </li>
-                  ))}
+                          {skill.snippet}
+                        </blockquote>
+                        {crosses(slug, requirement) && (
+                          <p className="mt-1 text-sm font-semibold">
+                            Adding it makes this an ad you match.
+                          </p>
+                        )}
+                      </SkillRow>
+                    );
+                  })}
                 </ul>
+                <div className="pt-3 text-sm text-ink-3">
+                  {single.length > 0 && (
+                    <p data-match className="pb-1 font-semibold text-ink">
+                      1 skill away from a match:{" "}
+                      <span data-number-source="skill names">
+                        {single.map((s) => s.name).join(" or ")}
+                      </span>
+                      .
+                    </p>
+                  )}
+                  {match.percent !== null && (
+                    <p data-number-source="match rule">
+                      One segment per skill, as wide as its weight, yours first and filled: a
+                      must-have weighs 2, one not marked 1.5, a nice to have 1.
+                    </p>
+                  )}
+                  <p>{quotedFrom(job.language)} Contact details are removed.</p>
+                </div>
               </section>
             )}
             {canUndo && (
