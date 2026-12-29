@@ -280,10 +280,17 @@
   .group-words > span {
     white-space: nowrap;
   }
+  /* a finger's width to press, which takes no width from the column */
   .group-open {
-    min-width: 2.75rem;
+    position: relative;
     cursor: pointer;
     text-align: right;
+  }
+  .group-open::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: max(100%, 2.75rem);
   }
   .group-open .group-count {
     text-decoration: underline;
@@ -999,12 +1006,18 @@
 .next .field-row[data-first] {
   flex-grow: 22;
 }
-/* the word goes under the count where a card has no room for both beside each other */
+/* on a phone the word goes under the count where a card has no room for both beside each other */
 .next-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 0.375rem;
+}
+/* from a row of five up the word stays beside the number: the best card takes the width */
+@media (min-width: 640px) {
+  .next-line {
+    flex-wrap: nowrap;
+  }
 }
 .next-best {
   color: var(--ink-2);
@@ -1324,19 +1337,8 @@
 
 /* a report's heads stand in narrow columns: a little air between their words */
 li.group-label {
-  padding-left: 0.25rem;
+  padding-left: 0.5rem;
 }
-/* a phone's heading takes two short lines and leaves the tools their place beside it */
-@media (max-width: 639px) {
-  .next-title h2 {
-    font-size: var(--text-xs);
-    line-height: 1.25;
-  }
-  .next-title h2 span {
-    display: block;
-  }
-}
-
 @container (max-width: 6.5rem) {
   .add-open .add-rest {
     display: none;
@@ -1349,4 +1351,10 @@ li.group-label {
   align-items: baseline;
   align-self: stretch;
   gap: 0.5rem;
+}
+/* on the narrowest phones the best card's word takes a third line: every card is as high */
+@media (max-width: 359px) {
+  .next .field-pill {
+    min-height: 3.75rem;
+  }
 }

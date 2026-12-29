@@ -204,12 +204,7 @@ export function LearnNext({
       <div className="next-title">
         {title && (
           <h2 id="learn-next" className="text-sm font-bold">
-            {title.split(": ").map((part, at, all) => (
-              <span key={part}>
-                {part}
-                {at < all.length - 1 && ": "}
-              </span>
-            ))}
+            {title}
           </h2>
         )}
         {first && (

@@ -125,10 +125,14 @@ function headTracks(
 ) {
   const { spans, between } = massGrid(counts, total, shape);
   // a head has its group's columns and the gap before them to stand over
-  return spans
-    .filter((span) => span > 0)
-    .map((span, k) => `minmax(0, ${span + (k ? between : 0)}fr)`)
-    .join(" ");
+  return (
+    spans
+      .filter((span) => span > 0)
+      // never narrower than its words: one digit more, or a wider font, moves a head instead of
+      // printing it over its neighbour
+      .map((span, k) => `minmax(min-content, ${span + (k ? between : 0)}fr)`)
+      .join(" ")
+  );
 }
 
 /** The box of the mass, as wide for its height as its grid, so that no band is left empty. */
@@ -426,7 +430,6 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
     count,
     metric: { id: "closer" },
   });
-  const skillIndex = (slug: string) => payload!.skills.findIndex((skill) => skill.slug === slug);
 
   // one measure in a row: ads over the line while any skill has some, else ads brought closer.
   // Two that only count together stand apart, and only after a first skill
@@ -872,9 +875,7 @@ export function FieldExplorer({ payload, initial, names, failed }: FieldExplorer
                 ? ""
                 : steps.length > 0 && steps.every((step) => step.metric.id === "stack.pair")
                   ? "Two together"
-                  : steps.some((step) => step.metric.id === "closer")
-                    ? "Learn one more: ads brought to 1 skill away"
-                    : "Learn one more: ads you would gain"
+                  : "Learn one more"
             }
             steps={empty ? [] : steps}
             done={done}
