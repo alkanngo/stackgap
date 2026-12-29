@@ -4,7 +4,6 @@ import { groupsOf, SHAPES } from "@/components/report/picture";
 import { gain, longDate, skillList } from "@/components/report/words";
 import { mass, pile } from "@/lib/dot-grid";
 import { formatCount } from "@/lib/format";
-import { SHORT_HEADING } from "@/lib/match/short";
 import { findReport } from "@/server/reports";
 
 export const dynamic = "force-dynamic";
@@ -77,7 +76,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
       <div
         style={{ display: "flex", position: "absolute", left: 48, top: BOX.top - 80, fontSize: 18 }}
       >
-        {groups[0]!.metric.id === "report.reach" ? SHORT_HEADING : "Match"}
+        {groups[0]!.metric.id === "report.reach" ? "" : "Match"}
       </div>
       {groups.map((g, i) => {
         const { n, cols, right: end = 0 } = layout.blocks[i]!;

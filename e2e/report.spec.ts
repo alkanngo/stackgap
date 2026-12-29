@@ -9,11 +9,13 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
     .getByRole("button")
     .count();
 
-  await page.getByRole("button", { name: "Share as report" }).click();
+  await page.getByRole("button", { name: "Share this result" }).click();
   await expect(page).toHaveURL(/\/r\/[\w-]+$/);
   await expect(page.getByRole("heading", { level: 1, name: "Stack report" })).toBeVisible();
   await expect(page.getByText(/^Frozen on \d/)).toBeVisible();
   await expect(page.locator('main p [data-metric="report.count"]').first()).toHaveText(over!);
+  // one hero, in words
+  await expect(page.getByText(/^These \d+ skills match [\d,]+ ads?\.$/)).toBeVisible();
   await expect(page.locator('[data-metric="report.skill.ads"]')).toHaveCount(skills);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
@@ -42,7 +44,7 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
 test("the report image is a PNG", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("application")).toBeVisible();
-  await page.getByRole("button", { name: "Share as report" }).click();
+  await page.getByRole("button", { name: "Share this result" }).click();
   await expect(page).toHaveURL(/\/r\/[\w-]+$/);
   const image = await request.get(`${new URL(page.url()).pathname}/opengraph-image`);
   expect(image.status()).toBe(200);
