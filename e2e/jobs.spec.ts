@@ -1306,3 +1306,23 @@ test("the head counts your matches large and the ads below the line small", asyn
   expect(sizes[1]).toBeLessThanOrEqual(14);
   expect(sizes[0]).toBeGreaterThanOrEqual(sizes[1]! * 1.4);
 });
+
+for (const path of ["/jobs", "/jobs?sort=newest"]) {
+  test(`on a phone every bar on ${path} starts at the row's left edge, all one width`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    await ready(page);
+    const placed = await barred(page).evaluateAll((items) =>
+      items.map((li) => {
+        const box = (selector: string) => li.querySelector(selector)!.getBoundingClientRect();
+        const [bar, title] = [box("[data-bar]"), box("h2")];
+        return { off: Math.round(bar.left - title.left), width: Math.round(bar.width) };
+      }),
+    );
+    expect(placed.length).toBeGreaterThan(5);
+    expect(new Set(placed.map((row) => row.off))).toEqual(new Set([0]));
+    expect(new Set(placed.map((row) => row.width)).size).toBe(1);
+  });
+}

@@ -46,10 +46,9 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(rule).toContainText("The largest multiple among skills in at least 1%");
   await expect(rule).toContainText("gained more points");
   const name = (await heading.textContent())!.replace(/ grew .*$/, "");
-  const proof = page.locator("#movers [data-lead]");
-  await expect(proof).toContainText(name);
-  await expect(proof).toContainText("Fastest growing:");
-  await expect(proof.locator('[data-metric="trend.growth.top"]')).toBeVisible();
+  // The headline says it once: the list under it does not repeat it.
+  await expect(page.locator("#movers")).not.toContainText("Fastest growing");
+  await expect(page.locator('#movers [data-metric="trend.growth.top"]')).toHaveCount(0);
   // Each list is in the order of its points, the headline's skill in its own place.
   const lists = await page
     .locator("#movers ul")
@@ -806,7 +805,7 @@ test("starts the chart from a visitor's own skills, without moving the page", as
       await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
     }
     await expect(page.locator('[data-mover="python"] [data-mine]')).toHaveText("in my skills: ");
-    await expect(page.locator("[data-mine-key]")).toHaveText(["in my skills", "in my skills"]);
+    await expect(page.locator("[data-mine-key]")).toHaveText(["in my skills"]);
     const [served, now] = await page.evaluate(() => [
       (window as unknown as { served: number[] }).served,
       ["#timeline", '[aria-label="Choose what to compare"]'].map(
@@ -917,11 +916,9 @@ for (const scheme of ["light", "dark"] as const) {
   }
 }
 
-test("marks the example's skills with the field's dot, in the table and on the chips", async ({
-  page,
-}) => {
+test("marks the example's skills with the field's dot, in the table alone", async ({ page }) => {
   await page.goto("/trends");
-  await expect(page.locator("[data-mine-key]")).toHaveText(["in the example", "in the example"]);
+  await expect(page.locator("[data-mine-key]")).toHaveText(["in the example"]);
   const movers = await page
     .locator("[data-mover]")
     .evaluateAll((all) =>
@@ -929,15 +926,9 @@ test("marks the example's skills with the field's dot, in the table and on the c
     );
   expect(movers).toEqual(movers.map(([slug]) => [slug, EXAMPLE_SKILLS.includes(slug)]));
   expect(movers.some(([, dotted]) => dotted)).toBe(true);
-  // The default chart has a line the example holds, and its chip says so too.
-  const held = EXAMPLE_SKILLS.includes("python") ? "Python" : null;
-  if (held) {
-    const chip = page
-      .getByRole("list", { name: "Skills on the chart" })
-      .getByRole("listitem")
-      .filter({ hasText: held });
-    await expect(chip.locator("[data-mine]")).toBeVisible();
-  }
+  // A chip has its line's mark, and no second one beside it.
+  await expect(chips(page)).not.toHaveCount(0);
+  await expect(page.locator('ul[aria-label="Skills on the chart"] [data-mine]')).toHaveCount(0);
 });
 
 test("never shows the example's dots to a visitor with skills of their own", async ({ page }) => {

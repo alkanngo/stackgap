@@ -194,18 +194,6 @@ export function Compare({
         <h2 id="movers-title" className="text-base font-bold">
           What rose and what fell
         </h2>
-        {lead && (
-          <p data-lead className="mt-2 border-y border-edge py-2 text-sm">
-            <span className="font-bold">Fastest growing:</span> {nameOf(lead.slug)},{" "}
-            <Metric
-              id="trend.growth.top"
-              params={{ from: before.from, to: before.to }}
-              value={lead.multiple}
-              format={fold}
-            />{" "}
-            its {past} share
-          </p>
-        )}
         <p className="mt-1 flex flex-wrap gap-x-4 text-xs lg:text-sm text-ink-2">
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyStart} /> {past}

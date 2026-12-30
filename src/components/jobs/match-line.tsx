@@ -7,7 +7,7 @@ import { LineName } from "./line-words";
 /**
  * A row's score: the match, how many skills it rests on, and the bar. From `md` it is a column of
  * its own, the bar under the figures, so that the 70 % ticks of the rows stand above each other; on
- * a phone the bar runs between the two figures.
+ * a phone the bar starts at the row's left edge and the figures stand at its right end.
  */
 export function MatchFigure({
   id,
@@ -39,9 +39,7 @@ export function MatchFigure({
   const quiet = percent === 0 || every;
   return (
     <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
-      {quiet && (
-        <span aria-hidden="true" className="order-1 min-w-[4ch] text-lg sm:text-xl md:hidden" />
-      )}
+      {quiet && <span aria-hidden="true" className="order-2 w-12 md:hidden" />}
       <Metric
         id="job.match"
         params={{ id, skills: [...mine].sort() }}
@@ -49,7 +47,9 @@ export function MatchFigure({
         format={formatPercent}
         // One width for every percentage, so that what follows starts at one place.
         className={
-          quiet ? "sr-only" : "narrow order-1 min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
+          quiet
+            ? "sr-only"
+            : "narrow order-2 text-lg leading-none font-bold max-md:w-12 max-md:text-right sm:text-xl md:order-1 md:min-w-[4ch]"
         }
       />
       <span className="sr-only">
@@ -66,7 +66,7 @@ export function MatchFigure({
       >
         {held} of {skills.length} skills
       </span>
-      <div className="order-2 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
+      <div className="order-1 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
     </div>
   );
 }
