@@ -103,11 +103,15 @@ describe("selection", () => {
         skills: ["go", "rust"],
         from: null,
         to: null,
-        all: false,
+        byMonth: false,
         minimums: false,
       },
     );
     expect(parseSelection({ min: "1" }, known, defaults).minimums).toBe(true);
+    // A period, the minimums and the older `all=1` all mean the months.
+    for (const params of [{ view: "month" }, { all: "1" }, { min: "1" }, { to: "2019-12" }]) {
+      expect(parseSelection(params, known, defaults).byMonth).toBe(true);
+    }
     expect(parseSelection({}, known, defaults).skills).toEqual(defaults);
     expect(parseSelection({ skills: "" }, known, defaults).skills).toEqual([]);
     expect(parseSelection({ skills: [...known].join() }, known, defaults).skills).toHaveLength(6);
@@ -115,11 +119,20 @@ describe("selection", () => {
 
   it("writes the shortest URL that means the same", () => {
     expect(
-      toSearch({ skills: defaults, from: null, to: null, all: false, minimums: false }, defaults),
+      toSearch(
+        { skills: defaults, from: null, to: null, byMonth: false, minimums: false },
+        defaults,
+      ),
     ).toBe("");
     expect(
-      toSearch({ skills: [], from: "2020-01", to: null, all: true, minimums: true }, defaults),
+      toSearch({ skills: [], from: "2020-01", to: null, byMonth: true, minimums: true }, defaults),
     ).toBe("?skills=&from=2020-01&min=1");
+    expect(
+      toSearch(
+        { skills: defaults, from: null, to: null, byMonth: true, minimums: false },
+        defaults,
+      ),
+    ).toBe("?view=month");
   });
 
   it("keeps each skill's mark when another leaves", () => {
