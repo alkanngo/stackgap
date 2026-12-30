@@ -278,7 +278,7 @@ export function FieldCanvas({
   useEffect(() => renderer.current?.setSelected(selected, lifted), [selected, lifted, layout]);
   useEffect(() => renderer.current?.setHover(hover), [hover, layout]);
 
-  const at = (e: React.PointerEvent | React.MouseEvent) => {
+  const at = (e: { clientX: number; clientY: number }) => {
     const rect = host.current!.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
@@ -290,6 +290,63 @@ export function FieldCanvas({
   };
   const noted = covered ? -1 : hover >= 0 ? hover : focused ? selected : -1;
   const tip = layout && noted >= 0 && layout.size[noted] ? noted : -1;
+
+  /** A press on the field at a place in the window, by a finger or by a mouse. */
+  const press = (clientX: number, clientY: number, finger: boolean) => {
+    const { x, y } = at({ clientX, clientY });
+    setHover(-1);
+    if (finger) {
+      // dots are too small for a finger: the nearest one, and the sheet steps from there
+      const near = renderer.current?.hitTest(x, y, TAP) ?? -1;
+      const group = near >= 0 && layout?.groups.find((g) => g.ads.includes(near));
+      if (group) {
+        // row by row, as the eye reads them, so that a near miss is one step away
+        const spots = group.ads.map((ad) => {
+          const { x, y } = inWindow(ad);
+          return { ad, x, y: y + window.scrollY };
+        });
+        onTap(
+          near,
+          group.key,
+          spots.sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x),
+        );
+      }
+      return;
+    }
+    const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
+    onSelect(hit);
+    onOpen(hit, hit >= 0 ? inWindow(hit) : undefined);
+  };
+
+  // a dot always wins: a press on the air about a group's words, within a dot's reach, is the
+  // dot's. On the words themselves, or from the keyboard, it is the button's
+  const latestPress = useRef(press);
+  useEffect(() => {
+    latestPress.current = press;
+  });
+  useEffect(() => {
+    const stage = host.current!.parentElement!;
+    let finger = false;
+    const down = (e: PointerEvent) => (finger = e.pointerType !== "mouse");
+    const click = (e: MouseEvent) => {
+      const button = (e.target as Element).closest(".group-open");
+      if (!button || e.detail === 0) return;
+      const words = button.querySelector(".group-head")!.getBoundingClientRect();
+      const { clientX: x, clientY: y } = e;
+      if (x >= words.left && x <= words.right && y >= words.top && y <= words.bottom) return;
+      const from = host.current!.getBoundingClientRect();
+      const reach = finger ? TAP : 10;
+      if ((renderer.current?.hitTest(x - from.left, y - from.top, reach) ?? -1) < 0) return;
+      e.stopPropagation();
+      latestPress.current(x, y, finger);
+    };
+    stage.addEventListener("pointerdown", down, true);
+    stage.addEventListener("click", click, true);
+    return () => {
+      stage.removeEventListener("pointerdown", down, true);
+      stage.removeEventListener("click", click, true);
+    };
+  }, []);
 
   return (
     <>
@@ -315,31 +372,7 @@ export function FieldCanvas({
           setHover(renderer.current?.hitTest(x, y, 8) ?? -1);
         }}
         onPointerLeave={() => setHover(-1)}
-        onClick={(e) => {
-          const { x, y } = at(e);
-          setHover(-1);
-          if (touched.current) {
-            // dots are too small for a finger: the nearest one, and the sheet steps from there
-            const near = renderer.current?.hitTest(x, y, TAP) ?? -1;
-            const group = near >= 0 && layout?.groups.find((g) => g.ads.includes(near));
-            if (group) {
-              // row by row, as the eye reads them, so that a near miss is one step away
-              const spots = group.ads.map((ad) => {
-                const { x, y } = inWindow(ad);
-                return { ad, x, y: y + window.scrollY };
-              });
-              onTap(
-                near,
-                group.key,
-                spots.sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x),
-              );
-            }
-            return;
-          }
-          const hit = renderer.current?.hitTest(x, y, 10) ?? -1;
-          onSelect(hit);
-          onOpen(hit, hit >= 0 ? inWindow(hit) : undefined);
-        }}
+        onClick={(e) => press(e.clientX, e.clientY, touched.current)}
         onKeyDown={(e) => {
           const drawn = (i: number) => !!renderer.current?.current?.size[i];
           // from the pile to the ads nearest the line

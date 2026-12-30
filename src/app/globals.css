@@ -1017,10 +1017,6 @@
     .mass-rows .group-words br {
       display: none;
     }
-    .mass-rows .group-open::after {
-      inset: -0.625rem auto -0.25rem 0;
-      width: 100%;
-    }
     .mass-rows .dots {
       margin-top: 0.25rem;
     }
@@ -2170,13 +2166,13 @@ li.group-label.report-head {
     max-width: 62%;
     font-size: var(--text-xs);
   }
-  /* a finger's height to press a group's head by, which moves nothing */
-  /* down no further than the air over the first row of dots, which keep their own taps */
+  /* 24px of a group's head to press by, which moves nothing: the words and the air about them,
+     never over the dots above or below. A dot always wins (see the field's own press). */
   .mass-rows .group-open {
     display: inline-block;
     min-width: 2.75rem;
-    padding-top: 1.6875rem;
-    margin-top: -1.6875rem;
+    padding-block: 0.1875rem;
+    margin-block: -0.1875rem;
   }
   .mass-rows .group-open::after {
     content: none;
