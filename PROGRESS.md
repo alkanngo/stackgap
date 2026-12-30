@@ -89,3 +89,4 @@ Rounds used: 3.
 - 12-30 04:10 Reviewers 55-57 on 4bcce09: 7, 8, 7 (idea 8-9, motion 8-9). Last step briefed: size follows distance (design), one ranking rule and row format (p-jobs), chart by period (p-trends), English example (docs2).
 - 12-30 04:43 CI green on 4bcce09 (52675488613); main fast-forwarded to it. Viewed design's m1 frames (size by distance): approved, panel words too narrow.
 - 12-30 05:41 Merged p-trends (by period), p-jobs (row format, report pairs). Seen: ranking by weight reads 74/71/90, looks like a fault: new rule 4+ skills by percent first, thin ads after.
+- 12-30 06:10 Merged design a5959d4 (size by distance) and ranking; 8282f27 pushed, CI running, reviewers 58-60 started.
