@@ -304,6 +304,23 @@ test("keeps the note on the dashes under the periods' names, however both wrap",
   expect(note.y).toBeGreaterThanOrEqual(bottom);
 });
 
+test("keeps the longest end name 8 px inside a wide frame", async ({ page }) => {
+  // "Microsoft Configuration Manager" is the longest name the tests' database holds.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/trends?skills=sccm,infrastructure-as-code,kubernetes");
+  await expect(page.locator("[data-end-name]")).toHaveCount(3);
+  await expect(async () => {
+    const clear = await page.locator("[data-periods]").evaluate((chart) => {
+      const frame = chart.querySelector("[data-frame]")!.getBoundingClientRect();
+      const ends = [...chart.querySelectorAll("[data-end-name]")].map(
+        (el) => el.getBoundingClientRect().right,
+      );
+      return frame.right - Math.max(...ends);
+    });
+    expect(clear).toBeGreaterThanOrEqual(8);
+  }).toPass();
+});
+
 test("changes to the months and back without moving the chart", async ({ page }) => {
   await page.goto("/trends");
   const frame = page.locator("[data-frame]");
