@@ -841,8 +841,8 @@ test("without skills the list is just the newest ads, with a way to a match", as
     localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills: [] })),
   );
   await page.goto("/jobs");
-  const add = page.getByRole("link", { name: "Add your skills to see your match" });
-  await expect(add).toHaveAttribute("href", "/");
+  await expect(page.getByText("Add your skills to see your match")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Add a skill" })).toBeVisible();
   await expect(rows(page).locator("[data-skill-line]").first()).toContainText("Asks for");
   await expect(page.locator("main [data-metric='job.match']")).toHaveCount(0);
   await expect(page.locator("[data-bar], [data-line-divider]")).toHaveCount(0);
@@ -1360,3 +1360,62 @@ for (const path of ["/jobs", "/jobs?sort=newest"]) {
     expect(new Set(placed.map((row) => row.width)).size).toBe(1);
   });
 }
+
+for (const width of [390, 768, 1024, 1440]) {
+  test(`at ${width} without skills there is no verdict, and the box to add one is there`, async ({
+    page: opened,
+  }) => {
+    let page = opened;
+    await page.setViewportSize({ width, height: 900 });
+    const ad = (await liveAds(page.request)).find((a) => a.skills.length >= 3)!;
+    await inEveryContext(page.context(), (context) =>
+      context.addInitScript(() => {
+        const key = "stackgap:simulator:v1";
+        if (!localStorage.getItem(key)) localStorage.setItem(key, '{"v":1,"skills":[]}');
+      }),
+    );
+    for (const path of ["/jobs", "/jobs?view=saved", `/jobs/${encodeURIComponent(ad.id)}`]) {
+      page = await freshPage(page);
+      await page.goto(path);
+      await expect(page.getByText("Add your skills to see your match")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Add a skill" })).toBeInViewport();
+      await expect(page.getByRole("main")).not.toContainText(/(^|\D)0%|Below the/);
+      await expect(page.locator("main [data-metric='job.match']")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    // the bar stands unfilled, and a skill typed there is the visitor's everywhere
+    await expect(page.locator("[data-bar] [data-block=held]")).toHaveCount(0);
+    await expect(page.locator("[data-bar] [data-block=missing]")).toHaveCount(ad.skills.length);
+    const box = page.getByRole("combobox", { name: "Add a skill" });
+    await box.click();
+    await box.fill("Python");
+    await page.getByRole("option", { name: /^Python/ }).click();
+    await expect(page.locator("main [data-metric='job.match']")).toHaveCount(1);
+    await expect(page.getByText(/^Your skills: /)).toContainText("Python");
+  });
+}
+
+test("a list emptied by one's skills says so, offers the next step and the closest ads", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await page.goto("/jobs?skills=cobol");
+  await ready(page);
+  await page.getByRole("checkbox", { name: "Only ads I match" }).check();
+  await expect(page.getByRole("heading", { name: "You match none yet" })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("fewer filters");
+  await expect(page.getByRole("main")).toContainText(/\d[\d,]* ads? would match\./);
+  await page.getByRole("link", { name: "Show the closest ads" }).click();
+  await expect(page).not.toHaveURL(/over=/);
+  await expect(rows(page).first()).toContainText("1 of");
+  await page.getByRole("checkbox", { name: "Only ads I match" }).check();
+  await page.getByRole("button", { name: /^Add (?!a skill)/ }).click();
+  await expect(rows(page).first()).toContainText("you match this ad");
+  // where the filters are the reason, they are still named
+  page = await freshPage(page);
+  await page.goto("/jobs?q=zzqqxx-no-such-ad&over=1");
+  await ready(page);
+  await expect(
+    page.getByRole("heading", { name: "No live ad matches these filters" }),
+  ).toBeVisible();
+});

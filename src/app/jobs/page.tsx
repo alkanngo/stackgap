@@ -39,10 +39,7 @@ export default async function JobsPage({ searchParams }: Props) {
     <JobsView
       initial={{ search: toSearch(all), ...list }}
       saved={saved}
-      skills={skills
-        .filter((s) => s.ads > 0)
-        .map(({ slug, name, category }) => ({ slug, name, category }))
-        .sort((a, b) => a.name.localeCompare(b.name, "en"))}
+      skills={skills.filter((s) => s.ads > 0).sort((a, b) => a.name.localeCompare(b.name, "en"))}
       countries={countries}
     />
   );

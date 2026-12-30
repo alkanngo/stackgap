@@ -114,8 +114,6 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
     });
 
     test("ads moved by two skills agree with the library", async () => {
-      const index = createFieldIndex(await getFieldPayload());
-      const before = scoreAll(index, skills).counts.over;
       for (const [i, first] of SLUGS.entries()) {
         const second = SLUGS[(i + 1) % SLUGS.length]!;
         // ad by ad: those that name a skill of the stack and cross the line with both added
