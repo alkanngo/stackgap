@@ -137,3 +137,4 @@ Rounds used: 4.
 - 12-30 14:52 F3 merged: React, TypeScript, JavaScript, Next.js, HTML, CSS, Git; on the snapshot 9 matches, best next C++ +10. Skills not adjusted. design: 548/548 field, report, touch.
 - 12-30 15:04 CI 52769441803 green on 9d11db4 (F1, F2, F5): main fast-forwarded there. F3 job tests merged.
 - 12-30 15:12 F4 merged (1bddd78) and looked at: 390 light and dark, WebKit and Chromium say "Tap a dot", no "Point at"; three best matches under the count; no existing test changed.
+- 12-30 15:34 F6 merged (28e14e5) and looked at. F1 / repeated on the snapshot: webkit field-layout:108 + field-same, 6 times each, 36/36. Early fault-only reviewer started on 9b73d5a.
