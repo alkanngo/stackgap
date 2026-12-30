@@ -3,6 +3,12 @@
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
 Rounds used: 4.
 
+## Final run (owner's extension, from 2026-12-30 13:19 UTC; at most 5 rounds or 5 hours: 18:19 UTC)
+- Owner's decision: the last design scores were 8, 7, 7; the 8/10 goal was not met. The owner accepted the design as it is and dropped that rule. No more design reviews, no redesign of The Field.
+- F1 the two WebKit layout faults of CI run 52752711752. F2 browser tests on a fixed recorded snapshot of ads. F3 a frontend example on /. F4 phone: three best matches above the ads that are short of the line; "Tap a dot" on touch. F5 /trends: chart before the table. F6 desktop: calmer head of /.
+- Then, on one commit on main: CI green twice, all checks, pictures light and dark, a fresh reviewer from a new clone (faults only), DEPLOY.md for Vercel and Supabase.
+- If time runs out: drop F6, then F5, then F4. Never F1 to F3.
+
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
 - After the container restarts: start Postgres, `npm ci`, `npm run db:rebuild`.
@@ -120,4 +126,5 @@ Rounds used: 4.
 - 12-30 12:48 Round 4 on 9f839fc: e2e 898/0/0, data ok (3061=3061), numbers 218 ok, axe 0, layout 0, Lighthouse 95-100. CI 52745075893 green; main = 9f839fc. Design 8,7,7: G4 FAIL.
 - 12-30 12:55 New clone of main 9f839fc: npm ci + db:rebuild + build in 3 min 19 s; data 3061=3061, 218 numbers, axe ok, unit 1037. 
 - 12-30 12:55 ROUND 4 (9f839fc): G1 PASS, G2 PASS (e2e 898/0/0; CI 52745075893 green on this commit; main's own run 52752711752 in progress), G3 PASS, G4 FAIL (design 8, 7, 7; all else passes), G5 PASS. Stop: 48 h limit at 13:13 UTC. Next: on phones, best matches above the far dots (reserve a gap in the canvas); calmer top of / at 1440.
-- 12-30 13:14 CORRECTION: main's own CI run 52752711752 on 9f839fc FAILED: 896 passed, 2 failed (webkit field-layout:108, jobs:1537). Same commit green in 52745075893 and locally (898/0), so these two are flaky: G2 FAIL. Not mended: 48 h limit passed.
+- 12-30 13:14 CORRECTION: main's own CI run 52752711752 on 9f839fc FAILED: 896 passed, 2 failed (webkit field-layout:108, jobs:1537). The same commit was green in 52745075893 and locally (898/0) because those runs held other ads: CI reads the day's live ads. Two layout faults that the data brings out, not flaky tests: G2 FAIL.
+- 12-30 13:20 Final run started.
