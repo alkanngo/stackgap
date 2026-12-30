@@ -241,6 +241,15 @@ describe("a visitor with skills of their own", () => {
     defaults: [],
   };
 
+  it("says what a toggle did, with the way to the chart", () => {
+    address = "skills=";
+    view(moving);
+    expect(screen.queryByRole("link", { name: "View chart" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Add to chart: Go/ }));
+    expect(screen.getByRole("link", { name: "View chart" }).getAttribute("href")).toBe("#chart");
+    expect(screen.getByTestId("chart-notice").textContent).toBe("Go added. View chart");
+  });
+
   it("starts from them, says so, marks them, and can go back to the default", () => {
     address = "";
     const replace = vi.spyOn(window.history, "replaceState");

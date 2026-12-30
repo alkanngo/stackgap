@@ -892,6 +892,58 @@ test("says so when a line cannot be loaded, and retries", async ({ page }) => {
   await expect(page.locator("[data-end-label]")).toHaveCount(2);
 });
 
+test("leads a phone from a toggle to the chart, and gets out of the way", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/trends?skills=java,python,aws,react,docker");
+  const toggle = page.locator('[data-mover="kubernetes"] button');
+  const notice = page.getByTestId("chart-notice");
+  const link = notice.getByRole("link", { name: "View chart" });
+  await expect(notice).toHaveCount(0);
+  // At the foot of the screen, where the bar would be: it keeps clear.
+  await toggle.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const top = () => toggle.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await expect(async () => {
+    if ((await toggle.getAttribute("aria-pressed")) === "false") await toggle.click();
+    await expect(notice).toHaveText("Kubernetes added. The chart is full. View chart", {
+      timeout: 500,
+    });
+  }).toPass();
+  // Said politely: the bar is the content of a status region that was there before it.
+  await expect(page.getByRole("status").filter({ hasText: "View chart" })).toHaveCount(1);
+  expect(await top()).toBe(before);
+  const clear = () =>
+    notice.evaluate((bar) => {
+      const a = bar.getBoundingClientRect();
+      const b = document.querySelector('[data-mover="kubernetes"] button')!.getBoundingClientRect();
+      return a.bottom <= b.top || a.top >= b.bottom;
+    });
+  expect(await clear()).toBe(true);
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await link.click();
+  await expect(page.locator("#chart")).toBeFocused();
+  await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 0.9 });
+  await expect(notice).toHaveCount(0);
+  // Back up and off again; scrolling to the chart by hand also ends the bar.
+  await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await toggle.click();
+  await expect(notice).toHaveText("Kubernetes removed. View chart");
+  expect(await clear()).toBe(true);
+  await page.locator("#chart").evaluate((el) => el.scrollIntoView());
+  await expect(notice).toHaveCount(0);
+});
+
+test("keeps the toggle's bar off a wide screen", async ({ page }) => {
+  await page.goto("/trends");
+  const toggle = page.locator('[data-mover="kubernetes"] button');
+  await expect(async () => {
+    await toggle.click({ timeout: 500 });
+    await expect(page.getByTestId("chart-notice")).toBeAttached({ timeout: 500 });
+  }).toPass();
+  await expect(page.getByTestId("chart-notice")).toBeHidden();
+});
+
 test("fits a phone, with targets a finger can hit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);

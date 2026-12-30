@@ -76,7 +76,14 @@ test("methods explains the rule with a real ad and shows each query", async ({ p
   );
   await expect(picture.locator("[data-bar] [data-block]").first()).toBeVisible();
 
-  const entry = page.locator("details").filter({ hasText: "ads.unscored" });
+  await expect(page.getByRole("heading", { name: "Worked example" })).toBeVisible();
+  // the long parts are folded, the headline accuracy is not
+  const folds = page.locator("details[data-fold]");
+  await expect(folds).toHaveCount(2);
+  for (const fold of await folds.all()) await expect(fold).not.toHaveAttribute("open", /.*/);
+  await expect(page.getByTestId("evaluation").getByText("Recall", { exact: true })).toBeVisible();
+  await page.getByText("Each query, with its SQL").click();
+  const entry = page.locator("#numbers details details").filter({ hasText: "ads.unscored" });
   await entry.locator("summary").click();
   await expect(entry.getByRole("region", { name: /SQL for/ })).toContainText("select count(*)");
 
@@ -136,4 +143,16 @@ test("the contents stand under the intro, before the example, on a phone and wid
       }
     }
   }
+});
+
+test("a link to a folded section opens it", async ({ page }) => {
+  await page.goto("/methods#numbers");
+  await expect(page.locator("#numbers details[data-fold]")).toHaveAttribute("open", "");
+  const accuracy = page.locator("#accuracy details[data-fold]");
+  await expect(accuracy).not.toHaveAttribute("open", /.*/);
+  await page
+    .getByRole("navigation", { name: "On this page" })
+    .getByRole("link", { name: "Accuracy" })
+    .click();
+  await expect(accuracy).toHaveAttribute("open", "");
 });
