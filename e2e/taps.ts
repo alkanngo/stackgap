@@ -71,6 +71,8 @@ export async function dotsTake(
   /** Where there are many rows to press, one test takes every nth of the presses. */
   [part, parts]: [number, number] = [0, 1],
 ) {
+  // a press that ends in the error page looks like a lost press: say what was thrown
+  page.on("console", (m) => m.type() === "error" && console.log(`page error: ${m.text()}`));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, skills ? `/?skills=${skills.join(",")}` : "/");
   const all = await spots(page);
