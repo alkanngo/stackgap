@@ -101,3 +101,4 @@ Rounds used: 3.
 - 12-30 08:51 Merged wt/design 49afb90 (2fdc555). CI 826041a red 10 of 724: promise of a pair (8) differs from result (13): real fault, p-jobs fixes counting; rings not contiguous: design.
 - 12-30 09:01 11b0791 pushed (check=0): rings packed, promise equals result, reports explained. /r panel height to p-jobs; design runs the full suite.
 - 12-30 09:10 c43b6a1 pushed and on 3150; reviewers 67-69 started.
+- 12-30 09:18 Reviewers 67-69 on c43b6a1: 7, 8, 8. Last short list briefed, deadline 09:55; final round from about 10:20.
