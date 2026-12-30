@@ -92,3 +92,5 @@ Rounds used: 3.
 - 12-30 06:10 Merged design a5959d4 (size by distance) and ranking; 8282f27 pushed, CI running, reviewers 58-60 started.
 - 12-30 06:18 Reviewers 58-60 on 8282f27: 8, 7, 7. Shared faults briefed (tap opens the ad, chips wrap, 1024 titles, panel, month gaps, unrelated pairs); deadline 07:40.
 - 12-30 06:44 CI 52692321932 on 8282f27 red: 2 of 674, trends labels at 320 leave the frame by 3 px (briefed). Design n1 frames approved except a hole at 1440.
+- 12-30 07:03 Merged p-jobs bbf21ea, p-trends 67fdfca, docs2 e60836d; snapshot 2be2521 with design 0f710d8 on 3150, reviewers 61-63 started.
+- 12-30 07:10 Reviewers 62, 63: 7, 7; shared fault: rows overlap with no match at 1440 (fixed heights). Briefed: natural heights, sweep over 462 skills, key at the dots, next step as button.
