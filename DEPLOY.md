@@ -18,7 +18,7 @@ Tested on one machine, with PostgreSQL 16 and PgBouncer 1.22 (not Supabase's own
   30 s after the first save.
 
 Not tested: anything on Vercel, Supabase or GitHub Actions; PostgreSQL 17, which new Supabase
-projects may run; Node 26, which Vercel would pick (step 3).
+projects may run.
 
 ## 1. Supabase project
 
@@ -64,9 +64,8 @@ instance opens at most 10.
    database.
 2. Settings, Functions, Function Regions: `arn1` (Stockholm). The default is `iad1` (Washington),
    an ocean away from the database. The free plan allows one region.
-3. Node version: `package.json` says `"node": ">=22.22.2"`, which makes Vercel use its newest
-   major, 26. CI and every test here use 22. To run what was tested, set `engines.node` to `"22.x"`
-   and commit before the first deploy.
+3. Node version: nothing to set. `package.json` says `"node": "22.x"`, so Vercel builds and runs
+   on Node 22, as CI and every test here do.
 4. Settings, Environment Variables (below), then deploy. A changed variable takes effect only in a
    new deployment.
 
