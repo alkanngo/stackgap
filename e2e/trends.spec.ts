@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
-import { blockWebFont, freshPage, inEveryContext } from "./pages";
+import { blockWebFont, freshPage, inEveryContext, wideFallback } from "./pages";
 
 const slider = (page: import("@playwright/test").Page) =>
   page.getByRole("slider", { name: "Month shown in the readout" });
@@ -398,7 +398,7 @@ test("opens the true timeline with minimums: every month as wide, today at the e
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`writes no word of the month chart over another at ${width}`, async ({ page: opened }) => {
     let page = opened;
-    await blockWebFont(page.context());
+    await wideFallback(page);
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["view=month", "min=1", "from=2022-01", "from=2016-01&to=2023-06"]) {
       page = await freshPage(page);
@@ -984,7 +984,7 @@ for (const width of [320, 390, 1440]) {
     page: opened,
   }) => {
     let page = opened;
-    await blockWebFont(page.context());
+    await wideFallback(page);
     await page.setViewportSize({ width, height: 900 });
     const all = ["infrastructure-as-code", "java", "python", "kubernetes", "aws", "react"];
     for (const n of [1, 2, 3, 4, 5, 6]) {
@@ -1017,6 +1017,39 @@ for (const width of [320, 390, 1440]) {
     }
   });
 }
+
+test("keeps the longest values inside the frame on the narrowest phone", async ({ page }) => {
+  await wideFallback(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/trends?skills=infrastructure-as-code,java,python");
+  await expect(page.locator("[data-mark]")).toHaveCount(18);
+  // Longer than any share can be written, at both ends of every line.
+  await page.locator("[data-end]").evaluateAll((all) => {
+    for (const el of all) el.querySelector("[data-metric]")!.textContent = "100.0%";
+  });
+  await expect(async () => {
+    const out = await page.locator("[data-periods]").evaluate((chart) => {
+      const frame = chart.querySelector("[data-frame]")!.getBoundingClientRect();
+      const marks = [...chart.querySelectorAll("[data-mark] svg")].map((m) =>
+        m.getBoundingClientRect(),
+      );
+      return [...chart.querySelectorAll("[data-end]")]
+        .map((el) => el.getBoundingClientRect())
+        .filter(
+          (a) =>
+            a.left < frame.left ||
+            a.right > frame.right ||
+            marks.some(
+              (b) =>
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5,
+            ),
+        ).length;
+    });
+    expect(out).toBe(0);
+  }).toPass();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
 
 test("writes only the first and last values when more than three lines share the columns", async ({
   page: opened,

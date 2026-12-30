@@ -233,7 +233,7 @@
 .leader {
   position: absolute;
   top: 0;
-  width: 0.375rem;
+  width: 0.25rem;
   height: 100%;
   overflow: visible;
 }

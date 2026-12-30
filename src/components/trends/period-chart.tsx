@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Comparison } from "@/app/trends/data";
@@ -18,6 +19,45 @@ import styles from "./trends.module.css";
 const VALUE = 0.056;
 /** From the middle of a mark to the nearest a value's middle may come. */
 const CLEAR = VALUE / 2 + 0.026;
+
+/** From a mark's middle to its value beside it, and a pixel before the frame. */
+const BESIDE = 7;
+
+/**
+ * Widens the room beside the first and the last column to the widest value there, as this font
+ * sets it, so that none leaves the frame; and again when one changes its width.
+ */
+function makeRoom(chart: HTMLElement): (() => void) | undefined {
+  if (typeof ResizeObserver === "undefined") return;
+  const frame = chart.querySelector("[data-frame]")!;
+  const columns = chart.querySelector("[data-columns]")!;
+  const count = chart.querySelectorAll("[data-period]").length;
+  const first = [...chart.querySelectorAll<HTMLElement>('[data-end="first"]')];
+  const last = [...chart.querySelectorAll<HTMLElement>('[data-end="last"]')];
+  const fit = () => {
+    chart.style.removeProperty("--before");
+    chart.style.removeProperty("--past");
+    const all = frame.getBoundingClientRect();
+    const own = columns.getBoundingClientRect();
+    const least = { before: own.left - all.left, past: all.right - own.right };
+    const widest = (values: HTMLElement[]) =>
+      Math.max(0, ...values.map((v) => v.getBoundingClientRect().width));
+    const need = { before: widest(first) + BESIDE, past: widest(last) + BESIDE };
+    let { before, past } = least;
+    // The columns narrow as the sides widen: a few rounds settle it.
+    for (let round = 0; round < 4; round++) {
+      const half = (all.width - before - past) / count / 2;
+      before = Math.max(least.before, need.before - half);
+      past = Math.max(least.past, need.past - half);
+    }
+    if (before > least.before) chart.style.setProperty("--before", `${Math.ceil(before)}px`);
+    if (past > least.past) chart.style.setProperty("--past", `${Math.ceil(past)}px`);
+  };
+  const observer = new ResizeObserver(fit);
+  for (const el of [chart, ...first, ...last]) observer.observe(el);
+  fit();
+  return () => observer.disconnect();
+}
 
 type Column = { key: string; label: readonly string[]; range: { from: string; to: string } | null };
 
@@ -56,6 +96,8 @@ export function PeriodChart({
   /** Lines already there; the others are drawn in. */
   still: ReadonlySet<string>;
 }) {
+  const chart = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => makeRoom(chart.current!));
   const columns = periodColumns(comparison);
   const n = columns.length;
   const last = n - 1;
@@ -101,7 +143,7 @@ export function PeriodChart({
 
   return (
     <div className="@container">
-      <div className={styles.chart} data-periods>
+      <div ref={chart} className={styles.chart} data-periods>
         <div
           aria-hidden="true"
           data-number-source="axis scale"
@@ -126,7 +168,7 @@ export function PeriodChart({
         </div>
         <div aria-hidden="true" data-frame className={styles.frame} />
 
-        <div aria-hidden="true" className={`${styles.columns} @container`}>
+        <div aria-hidden="true" data-columns className={`${styles.columns} @container`}>
           {lines.map(({ series, slot }, l) => (
             <div
               key={series.slug}
@@ -178,7 +220,7 @@ export function PeriodChart({
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
                   className={styles.leader}
-                  style={{ left: `calc(${x(i)}% ${i ? "+ 0.125rem" : "- 0.5rem"})` }}
+                  style={{ left: `calc(${x(i)}% ${i ? "+ 0.125rem" : "- 0.375rem"})` }}
                 >
                   <line
                     x1={0}
@@ -198,18 +240,22 @@ export function PeriodChart({
               const params = c.range ? { skill: series.slug, ...c.range } : { skill: series.slug };
               const place =
                 i === 0
-                  ? { left: `calc(${x(i)}% - 0.5rem)`, translate: "-100% -50%" }
+                  ? { left: `calc(${x(i)}% - 0.375rem)`, translate: "-100% -50%" }
                   : i === last
-                    ? { left: `calc(${x(i)}% + 0.5rem)`, translate: "0 -50%" }
+                    ? { left: `calc(${x(i)}% + 0.375rem)`, translate: "0 -50%" }
                     : { left: `${x(i)}%`, translate: "-50% -50%" };
               return share == null ? null : (
                 <span
                   key={`${series.slug} ${c.key}`}
                   data-value-label={series.slug}
+                  data-end={i === 0 ? "first" : undefined}
                   className={`${styles.value} absolute leading-none ${i === 0 || i === last ? "" : between} ${i === last ? styles.named : "whitespace-nowrap"}`}
                   style={{ ...place, top: top(places[i]!.get(l)!) }}
                 >
-                  <span className="font-semibold whitespace-nowrap">
+                  <span
+                    data-end={i === last ? "last" : undefined}
+                    className="font-semibold whitespace-nowrap"
+                  >
                     <Metric
                       id={c.range ? "trend.period.share" : "trend.live.share"}
                       params={params}
