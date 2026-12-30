@@ -22,6 +22,7 @@ import {
   toSearch,
   type Month,
   type Series,
+  clearOfMarks,
 } from "./model";
 
 /** Hand-written months: o = complete, p = incomplete, g = gap. */
@@ -253,5 +254,20 @@ describe("drawing", () => {
   it("signs a change in percentage points", () => {
     expect(points(0.0951)).toBe("+9.5");
     expect(points(-0.042)).toBe("−4.2");
+  });
+});
+
+describe("clearOfMarks", () => {
+  it("keeps every label off every mark and off the other labels, in order", () => {
+    const marks = [0.5, 0.52, 0.54, 0.9];
+    const at = clearOfMarks(marks, 0.06, 0.05);
+    for (const [i, y] of at.entries()) {
+      for (const m of marks) expect(Math.abs(y - m)).toBeGreaterThanOrEqual(0.05 - 1e-6);
+      if (i) expect(y - at[i - 1]!).toBeGreaterThanOrEqual(0.06 - 1e-6);
+    }
+  });
+
+  it("leaves labels at their marks where there is no room for all", () => {
+    expect(clearOfMarks([0.1, 0.2, 0.3], 0.5, 0.3)).toEqual([0.1, 0.2, 0.3]);
   });
 });

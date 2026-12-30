@@ -375,8 +375,9 @@ export function TrendChart({
         <span
           aria-hidden="true"
           data-today
-          className="absolute pb-1.5 pl-1 leading-tight font-semibold"
-          style={{ left: "calc(100% - var(--labels))", bottom: "calc(100% - var(--top))" }}
+          // On the time axis, under the frame: the chart starts right under its controls.
+          className="absolute pt-1.5 pl-1 leading-tight font-semibold"
+          style={{ left: "calc(100% - var(--labels))", top: "calc(100% - var(--bottom))" }}
         >
           Today
         </span>
