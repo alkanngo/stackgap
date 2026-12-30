@@ -201,16 +201,19 @@ export function Code({ label, children }: { label: string; children: string }) {
 
 export function Disclosure({
   summary,
+  fold = false,
   children,
 }: {
   summary: React.ReactNode;
+  /** A section's own folded part: a link to the section opens it. */
+  fold?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <details className="group border-b border-hairline">
+    <details data-fold={fold || undefined} className="group/fold border-b border-hairline">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 wrap-break-word">{summary}</span>
-        <span aria-hidden="true" className="text-lg text-ink-3 group-open:rotate-45">
+        <span aria-hidden="true" className="text-lg text-ink-3 group-open/fold:rotate-45">
           +
         </span>
       </summary>

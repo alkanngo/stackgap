@@ -1,6 +1,6 @@
 import { EXTRACTOR_VERSION } from "@/lib/extract";
 import { formatPercent } from "@/lib/format";
-import { DocSection, Entry, Ledger } from "./layout";
+import { Disclosure, DocSection, Entry, Ledger } from "./layout";
 import type { Quality } from "./quality";
 import { Metric } from "@/components/metric";
 import { Fixed, formatDay } from "./values";
@@ -34,80 +34,88 @@ export function Evaluation({ quality }: { quality: Quality }) {
       id="accuracy"
       title="Accuracy"
       wide={
-        <Ledger testId="evaluation">
-          <Entry
-            term="Precision"
-            value={
-              summary?.precision == null ? (
-                NOT_MEASURED
-              ) : (
-                <Metric
-                  id="quality.precision"
-                  value={summary.precision}
-                  format={(v) => percent(Number(v))}
-                />
-              )
-            }
-          >
-            Of the skills found, how many are right.
-            <Fixed source={fromSummary}>
-              <Range range={summary?.precisionInterval ?? null} />
-            </Fixed>
-          </Entry>
-          <Entry
-            term="Recall"
-            value={
-              summary?.recall == null ? (
-                NOT_MEASURED
-              ) : (
-                <Metric
-                  id="quality.recall"
-                  value={summary.recall}
-                  format={(v) => percent(Number(v))}
-                />
-              )
-            }
-          >
-            Of the skills asked for, how many are found.
-            <Fixed source={fromSummary}>
-              <Range range={summary?.recallInterval ?? null} />
-            </Fixed>
-          </Entry>
-          <Entry
-            term="Requirement class"
-            value={
-              results?.requirement.accuracy == null ? (
-                NOT_MEASURED
-              ) : (
-                <Fixed source={fromResults}>{percent(results.requirement.accuracy)}</Fixed>
-              )
-            }
-          >
-            Must-have, nice to have or not marked: how often the class agrees with the reference.
-            <Fixed source={fromResults}>
-              <Range range={results?.requirement.accuracyInterval ?? null} />
-            </Fixed>
-          </Entry>
-          <Entry
-            term="Agreement between the two agents"
-            value={
-              results?.agreement.presence.f1 == null ? (
-                NOT_MEASURED
-              ) : (
-                <Fixed source={fromResults}>{percent(results.agreement.presence.f1)}</Fixed>
-              )
-            }
-          >
-            F1 on which skills each ad asks for, before they were settled. Both labellers are
-            instances of the same model, so their agreement overstates how reliable the labels are.
-          </Entry>
-          <Entry
-            term="Ads in the sample"
-            value={summary ? <Fixed source={fromSummary}>{summary.n}</Fixed> : NOT_MEASURED}
-          >
-            {summary && <>Scored on {formatDay(summary.date)}.</>}
-          </Entry>
-        </Ledger>
+        <div data-testid="evaluation">
+          <Ledger>
+            <Entry
+              term="Precision"
+              value={
+                summary?.precision == null ? (
+                  NOT_MEASURED
+                ) : (
+                  <Metric
+                    id="quality.precision"
+                    value={summary.precision}
+                    format={(v) => percent(Number(v))}
+                  />
+                )
+              }
+            >
+              Of the skills found, how many are right.
+              <Fixed source={fromSummary}>
+                <Range range={summary?.precisionInterval ?? null} />
+              </Fixed>
+            </Entry>
+            <Entry
+              term="Recall"
+              value={
+                summary?.recall == null ? (
+                  NOT_MEASURED
+                ) : (
+                  <Metric
+                    id="quality.recall"
+                    value={summary.recall}
+                    format={(v) => percent(Number(v))}
+                  />
+                )
+              }
+            >
+              Of the skills asked for, how many are found.
+              <Fixed source={fromSummary}>
+                <Range range={summary?.recallInterval ?? null} />
+              </Fixed>
+            </Entry>
+          </Ledger>
+          <Disclosure fold summary="Requirement class, agreement between the agents and the sample">
+            <Ledger>
+              <Entry
+                term="Requirement class"
+                value={
+                  results?.requirement.accuracy == null ? (
+                    NOT_MEASURED
+                  ) : (
+                    <Fixed source={fromResults}>{percent(results.requirement.accuracy)}</Fixed>
+                  )
+                }
+              >
+                Must-have, nice to have or not marked: how often the class agrees with the
+                reference.
+                <Fixed source={fromResults}>
+                  <Range range={results?.requirement.accuracyInterval ?? null} />
+                </Fixed>
+              </Entry>
+              <Entry
+                term="Agreement between the two agents"
+                value={
+                  results?.agreement.presence.f1 == null ? (
+                    NOT_MEASURED
+                  ) : (
+                    <Fixed source={fromResults}>{percent(results.agreement.presence.f1)}</Fixed>
+                  )
+                }
+              >
+                F1 on which skills each ad asks for, before they were settled. Both labellers are
+                instances of the same model, so their agreement overstates how reliable the labels
+                are.
+              </Entry>
+              <Entry
+                term="Ads in the sample"
+                value={summary ? <Fixed source={fromSummary}>{summary.n}</Fixed> : NOT_MEASURED}
+              >
+                {summary && <>Scored on {formatDay(summary.date)}.</>}
+              </Entry>
+            </Ledger>
+          </Disclosure>
+        </div>
       }
       after={
         <>
