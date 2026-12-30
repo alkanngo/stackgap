@@ -1152,7 +1152,9 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* none at all, not a very short one: the field sets sizes and reads the page back at once, and
+       under a transition of 0.01ms it read back the size before */
+    transition-property: none !important;
     scroll-behavior: auto !important;
   }
 }
