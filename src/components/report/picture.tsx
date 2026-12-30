@@ -4,7 +4,7 @@
  * ads pile up, a little larger.
  */
 import { Metric } from "@/components/metric";
-import { labelTracks, mass, pile, rowCell, rows } from "@/lib/dot-grid";
+import { labelTracks, mass, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -153,64 +153,119 @@ export function Mass({ groups }: { groups: Group[] }) {
   );
 }
 
-/** The dots that the next skill would add: rings in the places they would take. */
-function Rings({ from, n, cols }: { from: number; n: number; cols: number }) {
-  return (
-    <g data-rings fill="none" stroke="var(--over-dot)" strokeWidth={0.14}>
-      {Array.from({ length: n }, (_, i) => {
-        const [cx, cy] = rowCell(from + i, cols);
-        return <circle key={i} cx={cx} cy={cy} r={0.3} />;
-      })}
-    </g>
+/** Where the mass beside the line puts its dots: the matches and the rest follow the same grid. */
+function gridOf(groups: Group[]) {
+  const layout = mass(
+    groups.map((g) => g.n),
+    SHAPES[0],
+    true,
   );
+  const block = layout.blocks.find((b) => b.n > 0) ?? layout.blocks[0]!;
+  return { width: layout.width, rows: block.rows, pitch: block.pitch };
+}
+
+/** How much of the mass's width the matches' columns take, with room for fourteen. */
+export function pileShare(all: number, groups: Group[]) {
+  const grid = gridOf(groups);
+  return (Math.max(14, Math.ceil(all / grid.rows)) * grid.pitch) / grid.width;
 }
 
 /**
- * The matching ads, past the line: from just under the total downwards, and after them the rings of
- * the `more` that the next skill would add, as the front page shows them.
+ * The matching ads, past the line, at the size of the mass's dots: beside it in columns of its
+ * rows, turned in rows of its width, filled from the line outwards. After them the rings of the
+ * `more` that the next skill would add, as the front page shows them.
  */
 export function Pile({ n, more, groups }: { n: number; more: number; groups: Group[] }) {
   const all = n + more;
   if (all === 0) return null;
-  // across the line: beside the words, never much higher than two fifths of its own width
-  const cols = Math.max(20, Math.ceil(Math.sqrt(all * 2.5)));
-  const turned = (
-    <svg
-      key="across"
-      aria-hidden="true"
-      viewBox={`0 0 ${cols} ${Math.ceil(all / cols)}`}
-      className="block w-full max-w-60 lg:hidden"
-    >
-      {n > 0 && <Path d={rows(n, cols).d} stroke="var(--over-dot)" />}
-      <Rings from={n} n={more} cols={cols} />
-    </svg>
-  );
-  const beside = SHAPES.map(({ name, show, heap, ...shape }) => {
-    const layout = mass(
-      groups.map((g) => g.n),
-      shape,
-      true,
+  const grid = gridOf(groups);
+  const columns = Math.ceil(all / grid.rows);
+  const place = (k: number) => [Math.floor(k / grid.rows) + 0.5, (k % grid.rows) + 0.5] as const;
+  const dot = (k: number, at: (k: number) => readonly [number, number]) => {
+    const [cx, cy] = at(k);
+    return k < n ? (
+      <circle key={k} cx={cx} cy={cy} r={0.37} fill="var(--over-dot)" />
+    ) : (
+      <circle
+        key={k}
+        cx={cx}
+        cy={cy}
+        r={0.3}
+        fill="none"
+        stroke="var(--over-dot)"
+        strokeWidth={0.14}
+      />
     );
-    // three tenths of the width against the mass's seven
-    const width = (layout.width * 3) / 7;
-    const dots = pile(all, width, layout.height, heap * layout.blocks[2]!.pitch);
-    const across = Math.max(1, Math.floor(width / dots.cell));
-    return (
-      <svg
-        key={name}
-        aria-hidden="true"
-        viewBox={`0 0 ${width / dots.cell} ${dots.height}`}
-        className={`block w-full ${show}`}
-      >
-        {n > 0 && <Path d={rows(n, across).d} stroke="var(--over-dot)" />}
-        <Rings from={n} n={more} cols={across} />
-      </svg>
-    );
-  });
+  };
   return (
     <>
-      {beside}
-      {turned}
+      <svg
+        aria-hidden="true"
+        data-rings
+        viewBox={`0 0 ${columns} ${grid.rows}`}
+        className="block max-lg:hidden"
+        // the mass is 13 of 20 parts of the report less its gutter: one unit of it, on this side too
+        style={{
+          width: `calc((65cqw - 0.75rem - 3px) * ${(columns * grid.pitch) / grid.width})`,
+        }}
+      >
+        {Array.from({ length: all }, (_, k) => dot(k, place))}
+      </svg>
+      {ACROSS.map(({ name, show, cols }) => {
+        const high = Math.ceil(all / cols);
+        const up = (k: number) => {
+          const [x, y] = rowCell(k, cols);
+          return [x, high - y] as const;
+        };
+        return (
+          <svg
+            key={name}
+            aria-hidden="true"
+            data-rings
+            viewBox={`0 0 ${cols} ${high}`}
+            className={`block w-full ${show}`}
+          >
+            {Array.from({ length: all }, (_, k) => dot(k, up))}
+          </svg>
+        );
+      })}
+    </>
+  );
+}
+
+/** Every live ad is a dot: those without a score under the field, as thin outlines. */
+export function Unscored({ n, groups }: { n: number; groups: Group[] }) {
+  if (n === 0) return null;
+  const grid = gridOf(groups);
+  const wide = {
+    name: "wide",
+    show: "max-lg:hidden",
+    cols: Math.floor((grid.width * 20) / 13 / grid.pitch),
+  };
+  return (
+    <>
+      {[wide, ...ACROSS].map(({ name, show, cols }) => {
+        const { d, height } = rows(n, cols);
+        return (
+          <svg
+            key={name}
+            aria-hidden="true"
+            viewBox={`0 0 ${cols} ${height}`}
+            className={`mt-1 block w-full ${show}`}
+          >
+            <Path d={d} stroke="var(--dot-faint)" />
+            {/* the middle left open */}
+            <path
+              d={d}
+              fill="none"
+              stroke="var(--surface)"
+              strokeWidth={0.46}
+              strokeLinecap="round"
+              strokeDasharray="0 1"
+            />
+          </svg>
+        );
+      })}
     </>
   );
 }

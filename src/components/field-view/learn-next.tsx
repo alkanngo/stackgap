@@ -6,6 +6,9 @@ import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
 
 /** One button of the row under the field: a skill, or two that only count together. */
+/** How long rows that have changed places do not take a tap. */
+const SETTLE_MS = 600;
+
 export type Step = {
   key: string;
   name: string;
@@ -63,8 +66,6 @@ export function LearnNext({
   });
   /** Where the last click was: a pointer that has not moved since is not asking anything. */
   const clicked = useRef<{ x: number; y: number } | null>(null);
-  /** Rows that have just changed places would take a tap meant for another skill. */
-  const moved = useRef({ order: "", at: -Infinity });
   /**
    * How wide each slot was when a step was taken: held for as long as the slot says so, so that a
    * longer name ranked into a neighbour's place moves nothing.
@@ -75,12 +76,19 @@ export function LearnNext({
     window.addEventListener("resize", release);
     return () => window.removeEventListener("resize", release);
   }, []);
+  /**
+   * Rows that have just changed places would take a tap meant for another skill. For that long they
+   * say that they cannot be taken: a tap is never dropped by one that looks ready for it.
+   */
   const order = steps.map((step) => step.key).join();
-  useLayoutEffect(() => {
-    if (moved.current.order === order) return;
-    moved.current = { order, at: moved.current.order ? performance.now() : -Infinity };
-  }, [order]);
-  const tooSoon = (e: React.MouseEvent) => e.detail > 0 && e.timeStamp - moved.current.at < 600;
+  const [offers, setRow] = useState({ order, settling: false });
+  if (offers.order !== order) setRow({ order, settling: offers.order !== "" });
+  useEffect(() => {
+    if (!offers.settling) return;
+    const later = window.setTimeout(() => setRow({ ...offers, settling: false }), SETTLE_MS);
+    return () => window.clearTimeout(later);
+  }, [offers]);
+  const { settling } = offers;
 
   /** The first skill on offer that has ads of its own to show. */
   const first = steps.flatMap((step) =>
@@ -142,11 +150,12 @@ export function LearnNext({
       type="button"
       className="field-pill"
       data-ringed={step.key === ringed || undefined}
-      aria-disabled={busy ? true : undefined}
+      aria-disabled={busy || settling ? true : undefined}
       onClick={(e) => {
         clicked.current = { x: e.clientX, y: e.clientY };
         onPoint(null);
-        if (busy || tooSoon(e)) return;
+        // the keyboard stands on the row it chose: only a pointer can be meant for another
+        if (busy || (settling && e.detail > 0)) return;
         pressed.current = true;
         const slots = e.currentTarget.closest("section")!.querySelectorAll("li[data-slot]");
         setWidths([...slots].map((slot) => slot.getBoundingClientRect().width));
@@ -196,7 +205,10 @@ export function LearnNext({
             >
               <Metric id={step.metric.id} params={step.metric.params} value={step.count} />
             </span>{" "}
-            <span className="text-ink-2">more {plural(step.count, "ad", "ads")}</span>
+            <span className="text-ink-2">
+              <span className="next-more">more </span>
+              {plural(step.count, "ad", "ads")}
+            </span>
           </>
         ) : (
           <span className="text-ink-3">none on its own</span>
@@ -230,7 +242,8 @@ export function LearnNext({
           <button
             type="button"
             className="field-see"
-            onClick={(e) => !busy && !tooSoon(e) && onSee(first)}
+            aria-disabled={busy || settling ? true : undefined}
+            onClick={(e) => !busy && !(settling && e.detail > 0) && onSee(first)}
           >
             See which ads
           </button>

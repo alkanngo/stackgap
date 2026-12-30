@@ -1,57 +1,60 @@
 /**
- * What moves when a skill is added or taken away: only the ads that change group, and the few that
- * fill the holes they leave. The rest stand still, or slide with their whole block.
+ * What moves when a skill is added or taken away: the ads that cross the line fly straight over it,
+ * each block short of the line stays or slides as one, gaining and losing dots one by one, and
+ * every number is that of the dots drawn, at every frame looked at.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { asked, landed, open, startWithMine } from "./field-helpers";
 
+const BLOCKS = ["one", "two", "more"] as const;
+
 interface Sample {
-  x: number[];
-  y: number[];
-  group: number[];
-  lineX: number;
+  dots: { x: number; y: number; group: number; ad: number }[];
+  offsets: { x: number; y: number }[];
   total: number;
   heads: number[];
 }
 
 /** Draws of the dots and the numbers beside them, about every 50ms from now on. */
 const record = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((blocks) => {
     const canvas = document.querySelector("[data-field] canvas") as HTMLCanvasElement & {
-      snapshot: () => Omit<Sample, "total" | "heads">;
+      drawn: () => Omit<Sample, "total" | "heads">;
     };
     const read = (): Sample => {
-      const number = (e: Element | null) => Number(e!.textContent!.replace(/\D/g, ""));
-      const list = [...document.querySelectorAll(".group-labels")].find(
-        (e) => getComputedStyle(e).display !== "none",
-      )!;
+      // a group without an ad has no head
+      const number = (e: Element | null) => Number(e?.textContent!.replace(/\D/g, "") ?? 0);
+      const head = (key: string) =>
+        number(
+          [...document.querySelectorAll(`.group-label[data-group="${key}"] .group-count`)].find(
+            (e) => e.checkVisibility(),
+          ) ?? null,
+        );
       return {
-        ...canvas.snapshot(),
+        ...canvas.drawn(),
         total: number(document.querySelector('main p [data-metric="stack.over"]')),
-        // those without a score are in no number beside the line
-        heads: [
-          ...list.querySelectorAll('.group-label:not([data-group="unscored"]) .group-count'),
-        ].map(number),
+        heads: blocks.map(head),
       };
     };
     const w = window as unknown as { samples: Sample[]; stop: boolean };
     w.samples = [read()];
     w.stop = false;
     let last = performance.now();
-    const look = () => {
-      // after the frame's drawing, and after the page has followed it
-      setTimeout(() => {
-        if (w.stop) return;
-        if (performance.now() - last >= 50) {
-          last = performance.now();
-          w.samples.push(read());
-        }
-        requestAnimationFrame(look);
-      });
+    // the page writes its numbers in a task that the frame's drawing posts: a message posted after
+    // that one is answered after it, so dots and numbers are read as they stand together
+    const later = new MessageChannel();
+    later.port1.onmessage = () => {
+      if (w.stop) return;
+      if (performance.now() - last >= 50) {
+        last = performance.now();
+        w.samples.push(read());
+      }
+      requestAnimationFrame(look);
     };
+    const look = () => setTimeout(() => later.port2.postMessage(null));
     requestAnimationFrame(look);
-  });
+  }, BLOCKS);
 
 const samplesOf = (page: Page) =>
   page.evaluate(() => {
@@ -61,59 +64,64 @@ const samplesOf = (page: Page) =>
   });
 
 /** Half a pixel and a little: places are laid on the device's grid. */
-const NEAR = 0.75;
-const same = (a: number, b: number) => Math.abs(a - b) <= NEAR;
+const at = (x: number, y: number) => `${Math.round(x / 1.5)} ${Math.round(y / 1.5)}`;
+/** A place and those next to it, so that rounding never tells two apart. */
+const around = (x: number, y: number) =>
+  [-0.75, 0, 0.75].flatMap((dx) => [-0.75, 0, 0.75].map((dy) => at(x + dx, y + dy)));
 
 /** Holds every sample against where the dots started and where they ended. */
-function faults(samples: Sample[]) {
+function faults(samples: Sample[], phone: boolean) {
   const first = samples[0]!;
   const last = samples.at(-1)!;
   const found: string[] = [];
-  const ads = first.x.map((_, i) => i).filter((i) => first.x[i]! >= 0 && last.x[i]! >= 0);
-  const movers = ads.filter((i) => first.group[i] !== last.group[i]);
 
-  for (const group of new Set(ads.map((i) => last.group[i]!))) {
-    const stayers = ads.filter((i) => first.group[i] === group && last.group[i] === group);
-    if (!stayers.length) continue;
-    // the block's own slide: what most of its dots do
-    const slides = new Map<string, number>();
-    const slide = (i: number) =>
-      `${Math.round(last.x[i]! - first.x[i]!)} ${Math.round(last.y[i]! - first.y[i]!)}`;
-    for (const i of stayers) slides.set(slide(i), (slides.get(slide(i)) ?? 0) + 1);
-    const common = [...slides].sort((a, b) => b[1] - a[1])[0]![0];
-    const rigid = stayers.filter((i) => slide(i) === common);
-    const holes = movers.filter((i) => first.group[i] === group).length;
-    const alone = stayers.length - rigid.length;
-    if (alone > holes) found.push(`group ${group}: ${alone} move alone for ${holes} holes`);
-    // and on the way they stay one block, never sheared
-    for (const [at, s] of samples.entries()) {
-      const dx = s.x[rigid[0]!]! - first.x[rigid[0]!]!;
-      const dy = s.y[rigid[0]!]! - first.y[rigid[0]!]!;
-      const torn = rigid.filter(
-        (i) => !same(s.x[i]! - first.x[i]!, dx) || !same(s.y[i]! - first.y[i]!, dy),
-      );
-      if (torn.length) {
-        found.push(`group ${group}: ${torn.length} of ${rigid.length} torn off at sample ${at}`);
-        break;
-      }
+  // the numbers are those of the dots drawn, each group's and the matches', at every sample
+  for (const [n, s] of samples.entries()) {
+    const drawn = (group: number) => s.dots.filter((d) => d.group === group).length;
+    if (s.total !== drawn(-1)) found.push(`sample ${n}: ${s.total} said, ${drawn(-1)} matches`);
+    for (const [k, key] of BLOCKS.entries()) {
+      if (s.heads[k] !== drawn(k))
+        found.push(`sample ${n}: ${s.heads[k]} ${key}, ${drawn(k)} drawn`);
     }
   }
 
-  // the numbers are those of the dots on each side, at every sample
-  // those without a score lie apart, and are in no number
-  const scored = ads.filter((i) => last.group[i] !== -2);
-  for (const [at, s] of samples.entries()) {
-    // one on its way, or waiting to cross, is counted on neither side
-    const standing = scored.filter((i) => s.group[i] !== -3);
-    // a dot astride the line may be counted on either side: no dot is wider than twice ten
-    const beyond = standing.filter((i) => s.x[i]! >= s.lineX + 10).length;
-    const touching = standing.filter((i) => s.x[i]! > s.lineX - 10).length;
-    if (s.total < beyond || s.total > touching) {
-      found.push(`sample ${at}: ${s.total} said, ${beyond} to ${touching} drawn over the line`);
+  // a dot on its way flies straight over the line: along its row, or on a phone its column
+  const paths = new Map<number, number[]>();
+  for (const s of samples) {
+    for (const d of s.dots) {
+      if (d.group === -3) paths.set(d.ad, [...(paths.get(d.ad) ?? []), phone ? d.x : d.y]);
     }
-    const sum = s.total + s.heads.reduce((a, b) => a + b, 0);
-    if (sum !== standing.length)
-      found.push(`sample ${at}: the numbers add to ${sum}, the dots to ${standing.length}`);
+  }
+  for (const [ad, along] of paths) {
+    const off = Math.max(...along) - Math.min(...along);
+    if (off >= 1) found.push(`ad ${ad} strays ${off}px on its way`);
+  }
+
+  // every other dot stands at a place of its block, but for the one slide of the whole block
+  for (const [k, key] of BLOCKS.entries()) {
+    // where the dots stood and stand, and where those of before are once the block has slid
+    const far = samples.reduce(
+      (most, s) => {
+        const slide = s.offsets[k]!;
+        return Math.hypot(slide.x, slide.y) > Math.hypot(most.x, most.y) ? slide : most;
+      },
+      { x: 0, y: 0 },
+    );
+    const here = (s: Sample) => s.dots.filter((d) => d.group === k);
+    const places = new Set([
+      ...[first, last].flatMap((s) => here(s).flatMap((d) => around(d.x, d.y))),
+      ...here(first).flatMap((d) => around(d.x - far.x, d.y - far.y)),
+    ]);
+    for (const [n, s] of samples.entries()) {
+      const slide = s.offsets[k]!;
+      const astray = s.dots.filter(
+        (d) => d.group === k && !places.has(at(d.x - slide.x, d.y - slide.y)),
+      );
+      if (astray.length) {
+        found.push(`sample ${n}: ${astray.length} of ${key} off their places`);
+        break;
+      }
+    }
   }
   return found.slice(0, 6);
 }
@@ -126,7 +134,7 @@ async function move(page: Page, act: () => Promise<unknown>) {
   await page.waitForTimeout(500);
   const samples = await samplesOf(page);
   expect(samples.length).toBeGreaterThan(8);
-  expect(faults(samples)).toEqual([]);
+  expect(faults(samples, page.viewportSize()!.width < 1024)).toEqual([]);
   // nothing changes after the end
   const end = samples.at(-1)!;
   expect(samples.at(-4)).toEqual(end);
@@ -138,7 +146,7 @@ for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ] as const) {
-  test(`only the ads that change group move, and the numbers count with them, at ${width}`, async ({
+  test(`the crossing is straight, blocks move as one, and the numbers count the dots, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -149,7 +157,9 @@ for (const [width, height] of [
     await move(page, () => page.getByRole("button", { name: "Remove Python" }).click());
   });
 
-  test(`from no skills only the ads that change group move, at ${width}`, async ({ page }) => {
+  test(`from no skills the crossing is straight and the numbers count the dots, at ${width}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     await startWithMine(page);

@@ -118,11 +118,8 @@ function Dots({ group }: { group: BoxKey }) {
   return <div aria-hidden="true" data-dots={group} className={`dots dots-${group}`} />;
 }
 
-/** The groups under the line, far to near, the ads without a score the farthest. */
-const GROUPS = [
-  ["unscored", "no score:", "they name fewer than two skills"],
-  ...SHORT_GROUPS,
-] as const;
+/** The groups short of the line, far to near. */
+const GROUPS = SHORT_GROUPS;
 
 /**
  * The columns of the heads, each ending where its dots do: the layout's own grid, in fractions, so
@@ -162,8 +159,6 @@ function nearerBy(was: FieldModel, model: FieldModel) {
 }
 
 type Held = {
-  /** The stack has changed since: the slot lets go once the ads that left are back. */
-  ended?: boolean;
   /** The step taken, which says so in its slot. */
   taken: Step;
   at: number;
@@ -218,44 +213,21 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
    * the finger that pressed it; the other slots are ranked anew once the dots are in.
    */
   const [held, setHeld] = useState<Held | null>(null);
-  /**
-   * The change in steps. While ads only leave, the page stays as it was (`held`) until they have
-   * gone back over the line; else it is laid out anew at once, and they cross into it.
-   */
-  const [track, setTrack] = useState<{
-    model: FieldModel | null;
-    was: FieldModel | null;
-    held: FieldModel | null;
-  }>({ model, was: null, held: null });
-  /** The model whose dots have landed, and the one for which those leaving have left. */
+  /** The model before this one, for what the change did. */
+  const [track, setTrack] = useState<{ model: FieldModel | null; was: FieldModel | null }>({
+    model,
+    was: null,
+  });
+  /** The model whose dots have landed. */
   const [landedOn, setLandedOn] = useState<FieldModel | null>(null);
-  const [leftFor, setLeftFor] = useState<FieldModel | null>(null);
   if (model && track.model !== model) {
-    const was = track.model;
-    // a departure still on its way is cut short: the field goes on to where things now are
-    const cut = track.held !== null && leftFor !== was;
-    // emptying the stack is a fresh start: nothing goes back
-    const loss =
-      !cut &&
-      was !== null &&
-      model.owned.length > 0 &&
-      was.n === model.n &&
-      model.over.length < was.over.length &&
-      model.over.every((i) => was.zone[i] === ZONE.over);
-    setTrack({ model, was, held: loss ? was : null });
+    setTrack({ model, was: track.model });
     // any other change ends the hold of a slot, and nothing brings it back
-    if (held && held.owned !== model.owned.join()) {
-      setHeld(loss ? { ...held, ended: true } : null);
-    }
+    if (held && held.owned !== model.owned.join()) setHeld(null);
     setLandedOn(null);
-    setLeftFor(null);
   }
-  const placed = model && track.held && leftFor !== model ? track.held : model;
-  /** True while ads are on their way back over the line, before the page follows. */
-  const leaving = placed !== model;
   /** True from a change until its dots are where they belong. */
   const busy = track.was !== null && landedOn !== model;
-  if (held?.ended && track.model === model && !leaving) setHeld(null);
 
   const [selected, setSelected] = useState(-1);
   const [opened, setOpened] = useState(-1);
@@ -386,19 +358,15 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   };
 
   const best = useMemo(() => {
-    if (!payload || !placed) return shown.best.map((ad) => ({ ...ad, fresh: false, openings: 1 }));
-    const isNew = new Set(leaving ? NONE : change?.fresh);
-    return bestAds(payload, placed, BEST_SHOWN).map((i) => ({
-      ...adLine(payload, placed, i),
+    if (!payload || !model) return shown.best.map((ad) => ({ ...ad, fresh: false, openings: 1 }));
+    const isNew = new Set(change?.fresh);
+    return bestAds(payload, model, BEST_SHOWN).map((i) => ({
+      ...adLine(payload, model, i),
       fresh: isNew.has(i),
-      openings: openings(payload, placed, i),
+      openings: openings(payload, model, i),
     }));
-  }, [payload, placed, leaving, change, shown]);
-  // while ads are leaving, everything written around the dots is as it was before the change
-  const view = useMemo(
-    () => (payload && placed && leaving ? summarize(payload, placed) : shown),
-    [payload, placed, leaving, shown],
-  );
+  }, [payload, model, change, shown]);
+  const view = shown;
 
   // when no single skill moves an ad, the nearest step that does
   const stuck = view.rows.length === 0;
@@ -406,7 +374,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   // pairing every skill with every other takes a while: in a task of its own, and only when the
   // single skills offer little
   const [paired, setPaired] = useState<{ steps: Closest; owned: string[] } | null>(null);
-  const basis = placed;
+  const basis = model;
   useEffect(() => {
     if (!payload || !basis || !thin) return;
     const later = window.setTimeout(() =>
@@ -438,8 +406,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const asked = [...options].sort((a, b) => b.ads - a.ads).slice(0, ASKED);
   // when no skill alone moves an ad over: which bring the most to one skill short
   const near = useMemo(
-    () => (payload && placed && placed.owned.length > 0 ? closers(payload, placed) : null),
-    [payload, placed],
+    () => (payload && model && model.owned.length > 0 ? closers(payload, model) : null),
+    [payload, model],
   );
   const closer = (slug: string, name: string, count: number): Step => ({
     key: slug,
@@ -496,7 +464,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
     step.count > 0 &&
     !done.includes(step.key) &&
-    !step.added.some((slug) => placed?.owned.includes(slug));
+    !step.added.some((slug) => model?.owned.includes(slug));
   const offered = !model
     ? undefined
     : pointed && brings(pointed)
@@ -563,20 +531,27 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
 
   const params = { skills: view.owned };
   /** Nothing matches: the column past the line says what would, instead of a nought. */
-  const none = (placed ? placed.over.length : shown.over) === 0;
-  const unmatched = (placed ? placed.over.length : shown.over) === 0;
+  const none = (model ? model.over.length : shown.over) === 0;
+  const unmatched = (model ? model.over.length : shown.over) === 0;
   // where there are fewer matches than rows for them, the ads that come nearest take the rest
   const spare = MATCHES_NAMED - Math.min(MATCHES_NAMED, unmatched ? 0 : best.length);
   const closest = useMemo(
     () =>
-      payload && placed && spare > 0 && placed.owned.length > 0
-        ? closestAds(payload, placed, spare)
+      payload && model && spare > 0 && model.owned.length > 0
+        ? closestAds(payload, model, spare)
         : [],
-    [payload, placed, spare],
+    [payload, model, spare],
   );
+  /** At least this many skills are named by most of the scored ads. */
+  const typical = useMemo(() => {
+    if (!model) return 0;
+    const named = [...model.skillCount].filter((_, i) => model.zone[i] !== ZONE.unscored);
+    return named.sort((a, b) => b - a)[Math.floor(named.length / 2)] ?? 0;
+  }, [model]);
   const further = view.rest.two + view.rest.more;
   const oneAway = view.short - further;
-  const counts = GROUPS.map(([key]) => (key === "unscored" ? view.unscored : view.rest[key]));
+  const counts = GROUPS.map(([key]) => view.rest[key]);
+  const scored = view.live - view.unscored;
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
     step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
@@ -603,19 +578,21 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       ? change
       : null;
   // the newly near stand out for a moment; newcomers over the line stand as their own block
-  const marked = onlyNearer ? onlyNearer.oneAway : NONE;
+  const marked = onlyNearer ? onlyNearer.oneAway : gained && change.delta > 0 ? change.fresh : NONE;
 
   /** A group's head: how many ads it holds, and how far they are. */
   const head = (key: (typeof GROUPS)[number][0], words: readonly string[], count: number) => (
     <>
       <span className="group-count">
-        {key === "one" ? (
-          <Metric id="stack.reach.one" params={{ skills: view.owned }} value={oneAway} />
-        ) : key === "unscored" ? (
-          <Metric id="ads.unscored" value={count} />
-        ) : (
-          <span data-number-source="/api/field">{formatCount(count)}</span>
-        )}
+        <Live tallies={tallies} of={model} landed={landed} pick={(t) => t[key]}>
+          {(n) =>
+            key === "one" ? (
+              <Metric id="stack.reach.one" params={{ skills: view.owned }} value={n ?? oneAway} />
+            ) : (
+              <span data-number-source="/api/field">{formatCount(n ?? count)}</span>
+            )
+          }
+        </Live>
       </span>{" "}
       {/* broken between the two only, where the column is narrow */}
       <span data-number-source="definition" className="group-words">
@@ -645,6 +622,27 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     ) : (
       head(key, words, count)
     );
+
+  /** The skill on offer, named at the places its ads would take. */
+  const ring = (
+    <p
+      data-testid="preview"
+      className="ring-label"
+      // it names the rings, which are not drawn while ads are crossing
+      style={busy ? { visibility: "hidden" } : undefined}
+    >
+      {offered && (
+        <>
+          <span aria-hidden="true" className="ring-mark" />
+          <span className="font-bold text-over">
+            +
+            <Metric {...offered.metric} value={offered.count} />
+          </span>{" "}
+          with {offered.name}
+        </>
+      )}
+    </p>
+  );
 
   const starter = (
     <Starter
@@ -721,11 +719,9 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
 
       <div className="stage">
         {/* first, so that the words are painted over it where they take a pointer */}
-        {model && placed && (
+        {model && (
           <FieldCanvas
             model={model}
-            placed={placed}
-            onLeft={setLeftFor}
             marked={marked}
             preview={preview ?? NONE}
             ghost={ghost}
@@ -799,7 +795,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   <ul
                     className="group-labels"
                     style={{
-                      gridTemplateColumns: headTracks(counts, view.live),
+                      gridTemplateColumns: headTracks(counts, scored),
                     }}
                   >
                     {GROUPS.map(([key, ...words], at) => ({ key, words, at }))
@@ -820,7 +816,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   aria-hidden="true"
                   data-dots="mass"
                   className="dots dots-mass"
-                  style={{ aspectRatio: massAspect(counts, view.live) }}
+                  style={{ aspectRatio: massAspect(counts, scored) }}
                 />
               </div>
               {/* on a phone: the nearest group first, under the line that lies across */}
@@ -859,116 +855,131 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               data-empty={empty || undefined}
               className="goal"
             >
-              {/* the line's name and what it means, together: at its head, or over its band */}
+              {/* the line's name and what it means: on the line, or on a phone under it */}
               <p className="line-label">
-                <strong>
+                <span className="line-name">
                   <span data-number-source="definition">{formatPercent(70)}</span> match line
-                </strong>{" "}
+                </span>{" "}
                 <span className="line-rule">
-                  <span data-number-source="definition">{formatPercent(70)}</span> of an ad&apos;s
-                  skills is a match. Must-haves weigh most.
+                  You match an ad when you cover{" "}
+                  <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
+                  <span className="line-weigh">Must-haves weigh most.</span>
                 </span>
               </p>
-              <h2 className="sr-only">Ads you match</h2>
-              <p
-                // said to a screen reader only where the eye has words instead of a nought
-                className={none ? "sr-only" : "reach-total"}
-                style={{ "--chars": formatCount(view.over).length } as React.CSSProperties}
-              >
-                <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
-                  {(n) => <Metric id="stack.over" params={params} value={n ?? view.over} />}
-                </Live>
+              <p aria-hidden="true" className="match-head">
+                <span className="group-count">&nbsp;</span>
+                <span className="group-words">you match</span>
               </p>
-              <p className={none ? "sr-only" : "goal-name"}>
-                {plural(view.over, "ad you match", "ads you match")}
-              </p>
-              {/* on a phone the list is far below: the way to it stands by the number too */}
-              {!empty && (
-                // kept in its place with nothing to see, so that the band is as high either way
-                <button
-                  style={view.over ? undefined : { visibility: "hidden" }}
-                  type="button"
-                  className="field-see goal-see"
-                  onClick={() => openList("over")}
+              <div className="answer">
+                <h2 className="sr-only">Ads you match</h2>
+                <p
+                  // said to a screen reader only where the eye has words instead of a nought
+                  className={none ? "sr-only" : "reach-total"}
+                  style={{ "--chars": formatCount(view.over).length } as React.CSSProperties}
                 >
                   <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
-                    {(n) => (
-                      <>
-                        See all{" "}
-                        <span data-number-source="stack">{formatCount(n ?? view.over)}</span>
-                      </>
-                    )}
+                    {(n) => <Metric id="stack.over" params={params} value={n ?? view.over} />}
                   </Live>
-                </button>
-              )}
-              {empty && roomy && starter}
-              {none && !empty && <p className="none-title">No match yet</p>}
-              <div className="goal-said">
-                <p role="status" className={none ? "sr-only" : "goal-delta"}>
-                  {onlyNearer ? (
-                    <span data-testid="done">
-                      {onlyNearer.nearer > 0 ? (
-                        <span data-testid="nearer">
-                          <span data-number-source="difference" className="font-bold">
-                            {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
-                          </span>{" "}
-                          {onlyNearer.oneAway.length > 0
-                            ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
-                            : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
-                        </span>
-                      ) : (
-                        `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
+                </p>
+                <p className={none ? "sr-only" : "goal-name"}>
+                  {plural(view.over, "ad you match", "ads you match")}
+                </p>
+                {!empty && (
+                  <button
+                    style={view.over ? undefined : { visibility: "hidden" }}
+                    type="button"
+                    className="field-see goal-see"
+                    onClick={() => openList("over")}
+                  >
+                    <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
+                      {(n) => (
+                        <>
+                          See all{" "}
+                          <span data-number-source="stack">{formatCount(n ?? view.over)}</span>
+                        </>
                       )}
-                    </span>
-                  ) : (
-                    gained &&
-                    (change.delta === 0 ? (
-                      <span data-testid="done">As many ads match as before</span>
-                    ) : (
-                      // a figure without its cause says nothing
-                      moved(change).words && (
-                        <span data-testid="done">
-                          <span data-testid="delta" className="goal-gain">
-                            {moved(change).figure.slice(0, 1)}
-                            <span data-number-source="difference">
-                              {moved(change).figure.slice(1)}
-                            </span>
-                          </span>{" "}
-                          {moved(change).words}
-                        </span>
-                      )
-                    ))
-                  )}
-                </p>
-                {none && !empty && oneAway > 0 && (
-                  <p className="none-near">
-                    <span data-number-source="/api/field" className="font-bold">
-                      {formatCount(oneAway)}
-                    </span>{" "}
-                    {plural(oneAway, "ad is", "ads are")} 1 skill away
-                  </p>
+                    </Live>
+                  </button>
                 )}
-              </div>
-              <div className="over-slot">
-                <Dots group="over" />
-                {/* the skill on offer, named at the places its ads would take */}
-                <p
-                  data-testid="preview"
-                  className="ring-label"
-                  // it names the rings, which are not drawn while ads are crossing
-                  style={busy ? { visibility: "hidden" } : undefined}
-                >
-                  {offered && (
-                    <>
-                      <span aria-hidden="true" className="ring-mark" />
-                      <span className="font-bold text-over">
-                        +
-                        <Metric {...offered.metric} value={offered.count} />
+                {empty && roomy && starter}
+                {none && !empty && <p className="none-title">No match yet</p>}
+                {none && !empty && ring}
+                <div className="goal-said">
+                  <p role="status" className={none ? "sr-only" : "goal-delta"}>
+                    {onlyNearer ? (
+                      <span data-testid="done">
+                        {onlyNearer.nearer > 0 ? (
+                          <span data-testid="nearer">
+                            <span data-number-source="difference" className="font-bold">
+                              {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
+                            </span>{" "}
+                            {onlyNearer.oneAway.length > 0
+                              ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
+                              : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
+                          </span>
+                        ) : (
+                          `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
+                        )}
+                      </span>
+                    ) : (
+                      gained &&
+                      (change.delta === 0 ? (
+                        <span data-testid="done">As many ads match as before</span>
+                      ) : (
+                        // a figure without its cause says nothing
+                        moved(change).words && (
+                          <span data-testid="done">
+                            <span data-testid="delta" className="goal-gain">
+                              {moved(change).figure.slice(0, 1)}
+                              <span data-number-source="difference">
+                                {moved(change).figure.slice(1)}
+                              </span>
+                            </span>{" "}
+                            {moved(change).words}
+                          </span>
+                        )
+                      ))
+                    )}
+                  </p>
+                  {none && !empty && oneAway > 0 && (
+                    <p className="none-near">
+                      <span data-number-source="/api/field" className="font-bold">
+                        {formatCount(oneAway)}
                       </span>{" "}
-                      with {offered.name}
-                    </>
+                      {plural(oneAway, "ad is", "ads are")} 1 skill away
+                    </p>
                   )}
-                </p>
+                </div>
+                {none && !empty && view.owned.length <= 2 && typical > 0 && (
+                  <div className="few">
+                    <p>
+                      Half of the scored ads name{" "}
+                      <span data-number-source="/api/field">{formatCount(typical)}</span> skills or
+                      more. Add a few:
+                    </p>
+                    <ul aria-label="Most asked for" className="few-list">
+                      {asked
+                        .filter((skill) => !owned.has(skill.slug))
+                        .slice(0, 6)
+                        .map((skill) => (
+                          <li key={skill.slug}>
+                            <button
+                              type="button"
+                              className="starter-skill"
+                              onClick={() => addSkill(skill.slug)}
+                            >
+                              <span className="sr-only">Add </span>
+                              {skill.name}
+                            </button>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+                {!none && ring}
+              </div>
+              <div className="over-slot" data-line-across>
+                <Dots group="over" />
               </div>
             </div>
 
@@ -1005,8 +1016,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                     {closest.map(({ ad, missing }) => (
                       <li key={ad} className="border-b border-hairline">
                         <AdLink
-                          ad={adLine(payload!, placed!, ad)}
-                          openings={openings(payload!, placed!, ad)}
+                          ad={adLine(payload!, model!, ad)}
+                          openings={openings(payload!, model!, ad)}
                           best
                           note={
                             <span className="result-missing">
@@ -1026,7 +1037,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               )}
               <div className="result-actions">
                 {view.over > 0 && (
-                  <Button variant="quiet" onClick={() => openList("over")} className="-ml-3.5">
+                  <Button
+                    variant="quiet"
+                    onClick={() => openList("over")}
+                    className="result-all -ml-3.5"
+                  >
                     <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
                       {(n) => (
                         <span>
@@ -1040,6 +1055,15 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                 <ShareButton skills={skills} className="share" />
               </div>
             </section>
+          </div>
+
+          {/* every live ad is a dot: those with nothing to score, under the field */}
+          <div data-flow className="far-all">
+            <p>
+              <Metric id="ads.unscored" value={view.unscored} /> more ads name fewer than two
+              skills, so they have no score
+            </p>
+            <Dots group="unscored" />
           </div>
         </div>
 

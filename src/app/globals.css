@@ -593,16 +593,40 @@
   .tools .tools-back {
     display: none;
   }
-  .line-label strong {
-    display: block;
+  .line-name {
+    font-weight: 800;
     color: var(--ink);
   }
-  .line-rule {
-    display: block;
-    text-wrap: balance;
+  .match-head {
+    display: none;
   }
-  .group-label[data-group="unscored"] .group-words > span {
-    white-space: normal;
+  /* every live ad is a dot: those without a score under the field, quiet */
+  .far-all {
+    grid-area: far;
+    padding-top: 0.75rem;
+    font-size: var(--text-xs);
+    color: var(--ink-2);
+  }
+  .far-all > p {
+    padding-bottom: 0.375rem;
+  }
+  .dots-unscored {
+    height: var(--h-unscored, 3rem);
+  }
+  .few {
+    font-size: var(--text-sm);
+    padding-top: 0.25rem;
+  }
+  .few-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    padding-top: 0.375rem;
+  }
+  .few-list .starter-skill {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-weight: 700;
   }
   @media (min-width: 1024px) {
     .goal .goal-see {
@@ -629,6 +653,12 @@
     line-height: 1.25;
   }
   /* every row as tall as the tallest, so that no title is cut and the rows stay even */
+  /* equal rows: a title of one line stands in the middle of the room that one of two takes */
+  .best-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
   .best-list {
     display: grid;
     grid-auto-rows: 1fr;
@@ -738,10 +768,75 @@
     /* the matches in a column of their own past the line: however long it is, the mass and the
        next steps under it stand still */
     .on-field {
+      grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
       grid-template-areas:
         "mass side"
-        "next side";
-      grid-template-rows: auto 1fr auto;
+        "next side"
+        "far side";
+      grid-template-rows: auto auto 1fr;
+      /* the line's name stands on the line, over everything */
+      padding-top: 1.5rem;
+    }
+    /* those without a score in the room under the steps, their foot level with the panel's */
+    .far-all {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-right: var(--gap);
+      border-right: 3px solid var(--ink);
+    }
+    /* right of the line the matches stand in columns, and the words beside them */
+    .stage .goal,
+    .stage .result {
+      padding-left: var(--h-match, 9rem);
+    }
+    .stage .goal {
+      padding-left: var(--h-match, 9rem);
+    }
+    /* no box: the name stands on the line's top, what it means quietly beside it */
+    .goal .line-label {
+      position: absolute;
+      bottom: calc(100% + 0.25rem);
+      left: 0;
+      right: 0;
+      margin: 0;
+      padding: 0;
+      font-size: var(--text-xs);
+      font-weight: 400;
+      line-height: 1.25rem;
+    }
+    .goal .line-name {
+      position: absolute;
+      left: -1.5px;
+      translate: -50% 0;
+      white-space: nowrap;
+    }
+    .goal .line-weigh {
+      display: none;
+    }
+    .goal .line-rule {
+      white-space: nowrap;
+      display: block;
+      padding-left: 4.25rem;
+      color: var(--ink-2);
+    }
+    /* the matches' dots stand on the mass's rows: the box for them is a phone's */
+    .goal .over-slot {
+      display: none;
+    }
+    .goal .match-head {
+      display: block;
+      margin-left: calc(var(--gap) - var(--h-match, 9rem));
+      padding-bottom: 0.375rem;
+      line-height: 1.25;
+    }
+    .goal .match-head .group-words {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .goal .ring-label {
+      padding: 0;
     }
     .side {
       grid-area: side;
@@ -749,7 +844,7 @@
       flex-direction: column;
       min-width: 0;
       /* the room a step's dots and words take, so that taking it moves nothing under the field */
-      min-height: 39rem;
+      min-height: 41rem;
     }
     /* its steps stay at its top, whatever the side column grows by */
     .next {
@@ -795,95 +890,103 @@
      quarter. The next steps in one row on top, then the matches in their band, the line across, and
      under it the groups as blocks of rows, the nearest first. */
   @media (max-width: 1023.98px) {
+    /* one column, in the order it is read: the answer, the next skill, the matches, the line,
+       the nearest ads, the matches by name, and then the rest of the field */
     .on-field {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "next"
-        "goal"
-        "mass"
-        "result";
+      display: flex;
+      flex-direction: column;
     }
-    /* the number beside the pile, and under both what the last change did and the line's name:
-       every row has its height, so that the groups under the line stand still */
-    .goal {
-      display: grid;
-      grid-template-columns: minmax(min(6.5rem, 34vw), max-content) minmax(0, 1fr);
-      grid-template-rows: auto auto auto 1fr minmax(1.75rem, auto);
-      column-gap: 0.75rem;
-      padding: 0.25rem 0.5rem 0;
+    .reach,
+    .side,
+    .goal,
+    .mass,
+    .mass-rows {
+      display: contents;
     }
-    .goal > * {
-      grid-column: 1;
-    }
-    .goal .reach-total {
-      --big: min(3.25rem, 20cqw);
-      grid-row: 2;
-      margin-block: 0.25rem;
-    }
-    .goal .goal-name,
-    .goal .none-title {
-      grid-row: 3;
-      /* with very large text the words break, and the pile keeps its room */
-      max-width: min(7.5rem, 38vw);
-    }
-    .goal .over-slot {
-      grid-area: 2 / 2 / 6 / 3;
-      flex-direction: column-reverse;
-      justify-content: flex-end;
-      align-self: start;
-    }
-    .goal .dots-over {
-      height: var(--h-over, 3.75rem);
-    }
-    /* very large text on a narrow screen: the pile under the number, as wide as the field */
-    @container (max-width: 12em) {
-      .goal .over-slot {
-        grid-area: 4 / 1 / 5 / 3;
-      }
-    }
-    /* with no skills there is nothing to pile */
-    .goal[data-empty] .over-slot {
+    .mass-columns {
       display: none;
     }
-    .goal .ring-label {
-      padding: 0 0 0.25rem;
+    .answer {
+      order: 1;
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      align-items: center;
+      column-gap: 0.5rem;
+      min-width: 0;
     }
-    .goal .goal-said {
-      grid-area: 5 / 1 / 6 / 3;
-      align-self: end;
-      align-content: end;
-      min-height: 0;
-      padding-bottom: 0.125rem;
-      font-size: var(--text-sm);
-      line-height: 1.25rem;
+    .answer > * {
+      grid-column: 1 / -1;
     }
-    .goal .goal-gain {
+    .answer .reach-total {
+      --big: 2.25rem;
+      grid-area: 1 / 1;
+      margin-block: 0.25rem;
+      font-size: var(--big);
+    }
+    .answer .goal-name {
+      grid-area: 1 / 2;
+    }
+    .answer .goal-see {
+      grid-area: 1 / 3;
+      min-height: 2.75rem;
+    }
+    .answer .goal-said {
+      min-height: 1.5rem;
+    }
+    .answer .goal-gain {
       font-size: 1.25rem;
       line-height: 1.25rem;
     }
-    .goal .goal-see {
-      grid-row: 4;
-      align-self: start;
-      justify-self: start;
-      min-height: 2.75rem;
+    /* what the next step would bring, where the last one then says what it brought */
+    .answer .goal-said,
+    .answer .goal-said ~ .ring-label {
+      grid-row: 2;
+      align-self: center;
     }
-    /* the band begins under the words that say what it is */
-    .stage .goal::before {
-      grid-area: 2 / 1 / -1 / -1;
-      margin: 0 calc(-1 * var(--gap)) 0 -0.5rem;
+    .answer:has([data-testid="delta"]) .goal-said ~ .ring-label {
+      visibility: hidden;
+    }
+    .next {
+      order: 2;
+    }
+    /* the matches, filled from the line upwards */
+    .over-slot {
+      order: 4;
+      padding-top: 0.375rem;
+      border-bottom: 3px solid var(--ink);
+      margin-bottom: 0.25rem;
+    }
+    .dots-over {
+      height: var(--h-over, 2rem);
     }
     .goal .line-label {
-      grid-area: 1 / 1 / 2 / 3;
-      margin: 0 -0.5rem;
-      padding: 0 0 0.375rem;
-      font-size: var(--text-xs);
+      order: 3;
+      margin: 0;
+      padding: 0.25rem 0;
+      font-size: 0.6875rem;
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--ink);
     }
-    /* with no skills there is no line yet, and no band */
-    main[data-empty] .goal .line-label {
+    .mass-rows > li {
+      order: 5;
+      margin-bottom: 0.625rem;
+    }
+    .mass-rows > li[data-group="more"] {
+      order: 7;
+    }
+    .stage .side > .result {
+      order: 6;
+      padding-block: 0.25rem 0.75rem;
+    }
+    .far-all {
+      order: 8;
+      /* the rows that this split of the ads does not need, so that no step moves what follows */
+      padding: 0 0 calc(0.5rem + var(--h-slack, 0px));
+    }
+    /* with no skills there is no line yet */
+    main[data-empty] :is(.goal .line-label, .over-slot) {
       display: none;
-    }
-    main[data-empty] .mass {
-      border-top-color: transparent;
     }
     main[data-empty] .tools[data-back] .skills-history {
       display: none;
@@ -891,34 +994,14 @@
     main[data-empty] .tools .tools-back {
       display: inline-flex;
     }
-    /* as high as the matches by name can come to be, so that what follows stays put */
-    .stage .side > .result {
-      min-height: 22rem;
-    }
-    /* what stands under those about to cross gives way to them */
-    main[data-own-line] :is(.mass-rows > li + li, .stage .result, .best) {
-      translate: 0 var(--shift, 0px);
-    }
-    .mass {
-      padding: 0.375rem 0 0;
-      border-right: 0;
-      border-top: 3px solid var(--ink);
-    }
-    .mass-columns {
-      display: none;
-    }
-    .mass-rows {
-      display: grid;
-      gap: 0.625rem;
-      /* the rows that this split of the ads does not need, so that no step moves what follows */
-      padding-bottom: calc(0.5rem + var(--h-slack, 0px));
-    }
     .mass-rows .group-label[data-none] {
       visibility: hidden;
     }
     .mass-rows .group-label {
       padding: 0;
       text-align: left;
+      width: auto;
+      min-width: 0;
     }
     .mass-rows .group-label :is(.group-count, .group-words) {
       display: inline;
@@ -935,18 +1018,12 @@
     .mass-rows .dots {
       margin-top: 0.25rem;
     }
-    /* the words over the dots that fly past them, on a patch of the ground they stand on */
+    /* those crossing pass behind a group's words */
     .mass-rows :is(.group-count, .group-words) {
+      position: relative;
+      z-index: 1;
       padding-inline: 0.1875rem;
       background: var(--surface);
-    }
-    .mass-rows .group-count {
-      margin-right: 0;
-    }
-    .goal .goal-said > * {
-      width: fit-content;
-      padding-inline: 0.1875rem;
-      background: var(--match-tint);
     }
     /* one row, which scrolls sideways */
     .next {
@@ -1014,7 +1091,7 @@
       color: var(--over);
       font-weight: 700;
     }
-    .next-scroll .next-count > :nth-child(2),
+    .next-scroll .next-more,
     .next-scroll .next-best {
       position: absolute;
       width: 1px;
@@ -1164,12 +1241,6 @@
 .stage .goal::before {
   background: var(--match-tint);
 }
-/* on a phone with no skills there is no line yet, and no band */
-@media (max-width: 1023.98px) {
-  main[data-empty] .stage .goal::before {
-    background: none;
-  }
-}
 @media (min-width: 1024px) {
   .stage .result {
     padding-left: var(--gap);
@@ -1289,17 +1360,14 @@
     width: max-content;
   }
 }
-/* a long head: its words wrap in its group's columns, and ask them for no width */
-.group-labels .group-label[data-group="unscored"] {
-  width: 0;
-}
 
 /* A frozen report, composed as the front page. Turned: the skills, the offers in one row, the
    matches' band, the line across, the groups under it and then the matches by name. */
 .report {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "title" "next" "band" "mass" "matches" "actions" "notes";
+  grid-template-areas: "title" "next" "band" "pile" "mass" "far" "matches" "actions" "notes";
 }
 .report-title {
   grid-area: title;
@@ -1308,28 +1376,31 @@
   grid-area: next;
   min-width: 0;
 }
+.report-far {
+  grid-area: far;
+  padding-block: 0.75rem;
+}
 .report-band {
   grid-area: band;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 5.5rem;
-  padding: 0.5rem;
-  background: var(--match-tint);
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-block: 0.25rem;
 }
-.report-figure {
-  flex: none;
-  max-width: 50%;
+.report-line {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+.report-head-match {
+  padding-bottom: 0.375rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 .report-pile {
-  flex: 1;
+  grid-area: pile;
   min-width: 0;
-}
-.report-total {
-  display: block;
-  font-size: 3.25rem;
-  font-weight: 850;
-  line-height: 0.95;
+  padding-top: 0.375rem;
+  background: var(--match-tint);
 }
 .report-mass {
   grid-area: mass;
@@ -1375,19 +1446,22 @@
 }
 @media (min-width: 1024px) {
   .report {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
     /* the empty last row takes what the mass has more than the panel: no blank tint */
-    grid-template-rows: auto auto auto 1fr auto auto auto;
+    grid-template-rows: auto auto auto 1fr auto auto auto auto;
     grid-template-areas:
       "title title"
       "mass band"
       "mass matches"
       "mass ."
+      "far far"
       "next next"
       "actions actions"
       "notes notes";
   }
   .report-mass {
+    /* the line starts under its name */
+    margin-top: 1.5rem;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -1395,15 +1469,53 @@
     border-top: 0;
     border-right: 3px solid var(--ink);
   }
+  /* right of the line the columns of matches, as high as the mass, and the words beside them */
+  /* the line's name on its top, what it means beside it */
   .report-band {
-    display: block;
-    padding: 0.5rem 0.75rem;
+    position: relative;
+    min-height: 2.75rem;
   }
-  .report-total {
-    font-size: 6rem;
+  .report-line {
+    position: absolute;
+    inset: 0.25rem 0.5rem auto 0;
+    font-size: var(--text-xs);
+  }
+  .report-line .line-name {
+    position: absolute;
+    left: 0;
+    translate: -50% 0;
+    padding-inline: 0.25rem;
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .report-rule .line-weigh {
+    display: none;
+  }
+  .report-rule {
+    white-space: nowrap;
+    display: block;
+    padding-left: 4.25rem;
+  }
+  .report-band,
+  .report-matches {
+    justify-content: flex-start;
+    padding-left: calc((65cqw - 0.75rem - 3px) * var(--pile) + 1.25rem);
+  }
+  .report-pile {
+    grid-column: 2;
+    grid-row: 2 / 5;
+    align-self: end;
+    justify-self: start;
+    z-index: 1;
+    padding: 0 0 0 8px;
+    background: none;
+  }
+  .report-band .report-figure {
+    width: 100%;
   }
   .report-matches {
-    padding: 0.5rem 0.75rem 0.75rem;
+    padding-block: 0.5rem 0.75rem;
+    padding-right: 0.75rem;
     background: var(--match-tint);
   }
   .report-next {
@@ -1718,5 +1830,81 @@ li.group-label.report-head {
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+  }
+}
+
+/* where the screen is narrow the five steps still keep one row, each as wide as a finger needs */
+@media (min-width: 1024px) and (max-width: 1099.98px) {
+  .on-field {
+    grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+  }
+  .next .next-list {
+    gap: 0.25rem;
+  }
+  .next .next-list .field-row {
+    flex-basis: 7.5rem;
+    min-width: 7.5rem;
+  }
+  /* a long name takes a second line in its box */
+  .next .field-pill .next-head {
+    max-width: 100%;
+  }
+  .next .next-list li.field-row .next-name {
+    white-space: normal;
+  }
+  /* the rule takes a second line, and the line's name keeps to its foot */
+  .on-field {
+    padding-top: 2.75rem;
+  }
+  .goal .line-rule {
+    white-space: normal;
+  }
+  .goal .line-name {
+    bottom: 0;
+  }
+}
+
+/* unlayered, to win over the rules of the tint and of the button */
+@media (min-width: 1024px) {
+  .stage .goal,
+  .stage .result {
+    padding-left: var(--h-match, 9rem);
+  }
+}
+@media (max-width: 1023.98px) {
+  /* turned, every block starts at one edge: one grid of columns for them all */
+  .mass-rows li.group-label {
+    padding-left: 0;
+  }
+  .stage .goal::before,
+  .stage .result::before {
+    content: none;
+  }
+  /* a phone's tint is behind the matches alone, and under the canvas */
+  .stage .over-slot {
+    position: relative;
+  }
+  .stage .over-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0 -0.5rem;
+    z-index: -1;
+    background: var(--match-tint);
+  }
+  .result .result-all {
+    display: none;
+  }
+}
+
+/* air between the last ad's rule and what can be pressed under it */
+.result .result-actions {
+  padding-top: 0.75rem;
+}
+
+/* turned, a report's band is the front page's: the matches alone */
+@media (max-width: 1023.98px) {
+  .report-pile .ring-label,
+  .report-pile .report-head-match {
+    display: none;
   }
 }

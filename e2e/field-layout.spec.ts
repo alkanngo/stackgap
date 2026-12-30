@@ -141,10 +141,12 @@ for (const dpr of [1, 2]) {
           const canvas = document.querySelector<HTMLCanvasElement>(".stage canvas")!;
           const origin = canvas.getBoundingClientRect();
           const scale = canvas.width / origin.width;
-          const line = document.querySelector("[data-line]")!.getBoundingClientRect();
-          const heads = [...document.querySelectorAll<HTMLElement>(".group-count")]
+          const line = document.querySelector("[data-line-across]")!.getBoundingClientRect();
+          // those without a score are named by a sentence of their own
+          const heads = [...document.querySelectorAll<HTMLElement>(".group-count, .far-all p")]
             .filter((e) => e.checkVisibility())
-            .map((e) => e.getBoundingClientRect());
+            .map((e) => e.getBoundingClientRect())
+            .sort((a, b) => a.top - b.top);
           return ["one", "two", "more", "unscored"].map((key) => {
             const box = document.querySelector(`[data-dots="${key}"]`)!.getBoundingClientRect();
             const w = Math.round(box.width * scale);
@@ -170,7 +172,7 @@ for (const dpr of [1, 2]) {
               left: box.left + left / scale - head.left,
               right: line.right - (box.left + (right + 1) / scale),
               under: box.top + top / scale - head.bottom,
-              fromLine: head.top - line.top,
+              fromLine: head.top - line.bottom,
             };
           });
         });
@@ -221,7 +223,7 @@ for (const dpr of [1, 2]) {
             line: document.querySelector("[data-line]")!.getBoundingClientRect().right - at.at(-1)!,
           };
         });
-        expect(found.gaps).toHaveLength(4);
+        expect(found.gaps).toHaveLength(3);
         for (const gap of found.gaps) {
           expect(Math.abs(gap), `${width}: ${JSON.stringify(found)}`).toBeLessThanOrEqual(4);
         }

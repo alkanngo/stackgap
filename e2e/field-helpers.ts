@@ -59,65 +59,95 @@ export async function startWithMine(page: Page) {
 }
 
 /**
+ * Where the dots of the matches are drawn, in the viewport: on a phone their own box under the line;
+ * on a wide screen the panel past the line, on the rows of the mass.
+ */
+export const pileBox = (page: Page) =>
+  page.evaluate(() => {
+    const turned = window.matchMedia("(max-width: 1023.98px)").matches;
+    if (turned) {
+      const { x, y, width, height } = document
+        .querySelector('[data-dots="over"]')!
+        .getBoundingClientRect();
+      return { x, y, width, height };
+    }
+    const line = document.querySelector("[data-line]")!.getBoundingClientRect();
+    const mass = document.querySelector('[data-dots="mass"]')!.getBoundingClientRect();
+    // as wide as its columns, which the page is told
+    const goal = document.querySelector(".goal")!;
+    const width = Number.parseFloat(getComputedStyle(goal).getPropertyValue("--h-match"));
+    return { x: line.right, y: mass.top, width, height: mass.height };
+  });
+
+/**
  * The dots of the pile as they are painted (in the light scheme): how many filled dots its box
  * holds, how many rings, and how many of its pixels are in the accent.
  */
-export const painted = (page: Page) =>
-  page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
-    const box = document.querySelector('[data-dots="over"]')!.getBoundingClientRect();
-    const from = canvas.getBoundingClientRect();
-    const scale = canvas.width / from.width;
-    const { data, width, height } = canvas
-      .getContext("2d")!
-      .getImageData(
-        Math.round((box.left - from.left) * scale) - 2,
-        Math.round((box.top - from.top) * scale) - 2,
-        Math.round(box.width * scale) + 4,
-        Math.round(box.height * scale) + 4,
-      );
-    // any trace of the accent, so that a thin ring stays whole
-    const accent = new Uint8Array(width * height);
-    const solid = new Uint8Array(width * height);
-    let area = 0;
-    for (let k = 0; k < accent.length; k++) {
-      const [r, g, , a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
-      if (a! < 48 || r! <= 150 || r! - g! <= 40) continue;
-      accent[k] = 1;
-      if (a! < 128) continue;
-      solid[k] = 1;
-      area++;
-    }
-    // a ring is a dot not yet there: nowhere is its line as thick as the core of a dot
-    const reach = Math.ceil(scale);
-    const core = (k: number) => {
-      for (let y = -reach; y <= reach; y++) {
-        for (let x = -reach; x <= reach; x++) if (!solid[k + y * width + x]) return false;
+export const painted = async (page: Page) =>
+  page.evaluate(
+    (box) => {
+      const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
+      const from = canvas.getBoundingClientRect();
+      const scale = canvas.width / from.width;
+      const { data, width, height } = canvas
+        .getContext("2d")!
+        .getImageData(
+          Math.round((box.x - from.left) * scale) - 2,
+          Math.round((box.y - from.top) * scale) - 2,
+          Math.round(box.width * scale) + 4,
+          Math.round(box.height * scale) + 4,
+        );
+      // any trace of the accent, so that a thin ring stays whole
+      const accent = new Uint8Array(width * height);
+      const solid = new Uint8Array(width * height);
+      let area = 0;
+      for (let k = 0; k < accent.length; k++) {
+        const [r, g, , a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
+        if (a! < 48 || r! <= 150 || r! - g! <= 40) continue;
+        accent[k] = 1;
+        if (a! < 128) continue;
+        solid[k] = 1;
+        area++;
       }
-      return true;
-    };
-    let blobs = 0;
-    let rings = 0;
-    for (let k = 0; k < accent.length; k++) {
-      if (!accent[k]) continue;
-      let filled = false;
-      const open = [k];
-      accent[k] = 0;
-      while (open.length) {
-        const at = open.pop()!;
-        filled ||= core(at);
-        for (const next of [at - 1, at + 1, at - width, at + width]) {
-          if (accent[next]) {
-            accent[next] = 0;
-            open.push(next);
-          }
+      // a ring is a dot not yet there: nowhere is its line as thick as the core of a dot
+      const reach = Math.ceil(scale);
+      const core = (k: number) => {
+        for (let y = -reach; y <= reach; y++) {
+          for (let x = -reach; x <= reach; x++) if (!solid[k + y * width + x]) return false;
         }
-      }
-      if (filled) blobs++;
-      else rings++;
-    }
-    return { blobs, rings, area };
-  });
+        return true;
+      };
+      // dots a pixel apart smear into each other: the filled ones are told apart by their cores
+      const cores = new Uint8Array(width * height);
+      for (let k = 0; k < cores.length; k++) if (solid[k] && core(k)) cores[k] = 1;
+      /** How many pieces `mask` falls into, and whether each holds a core. Clears it. */
+      const pieces = (mask: Uint8Array, seen: (cored: boolean) => void) => {
+        for (let k = 0; k < mask.length; k++) {
+          if (!mask[k]) continue;
+          let cored = false;
+          const open = [k];
+          mask[k] = 0;
+          while (open.length) {
+            const at = open.pop()!;
+            cored ||= core(at);
+            for (const next of [at - 1, at + 1, at - width, at + width]) {
+              if (mask[next]) {
+                mask[next] = 0;
+                open.push(next);
+              }
+            }
+          }
+          seen(cored);
+        }
+      };
+      let blobs = 0;
+      let rings = 0;
+      pieces(cores, () => blobs++);
+      pieces(accent, (cored) => !cored && rings++);
+      return { blobs, rings, area };
+    },
+    await pileBox(page),
+  );
 
 /**
  * Presses `button` and looks at every frame while the newly moved dots of one box stand out, which

@@ -84,18 +84,12 @@ for (const [width, height] of [
     // the same words beside the same rings
     await expect(page.locator(".report-pile .ring-label")).toHaveText(offered);
     const pile = page.locator(".report-pile svg:visible");
-    await expect(pile.locator("circle")).toHaveCount(more);
-    // and one filled dot for each match: each run of a row draws its length and one
-    const filled = await pile
-      .locator("path")
-      .evaluate((path) =>
-        [...path.getAttribute("d")!.matchAll(/h([\d.]+)/g)].reduce(
-          (sum, run) => sum + Math.round(Number(run[1])) + 1,
-          0,
-        ),
-      );
+    await expect(pile.locator('circle[fill="none"]')).toHaveCount(more);
+    // and one filled dot for each match
     const over = page.locator('[data-metric="report.count"]').first();
-    expect(filled).toBe(Number(await over.getAttribute("data-value")));
+    await expect(pile.locator('circle:not([fill="none"])')).toHaveCount(
+      Number(await over.getAttribute("data-value")),
+    );
 
     // the farthest dots start where the text does
     const left = await page

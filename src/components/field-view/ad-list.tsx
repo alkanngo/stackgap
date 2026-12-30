@@ -51,10 +51,10 @@ export function AdLink({
     >
       <span className="min-w-0 flex-1">
         <span
-          className={`block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm ${
+          className={`text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm ${
             // one line each among the matches by name, so that the list keeps its height
             // on a phone two lines, used or not
-            best ? "max-sm:min-h-[2lh] sm:truncate" : "sm:line-clamp-1"
+            best ? "max-sm:block sm:line-clamp-2" : "block sm:line-clamp-1"
           }`}
         >
           {ad.title}
