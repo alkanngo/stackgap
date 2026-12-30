@@ -678,6 +678,8 @@
   .best-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    /* every row as high as the highest: a title is never cut, so one may take a third line */
+    grid-auto-rows: 1fr;
   }
   @media (min-width: 640px) {
     .field-title {
