@@ -149,7 +149,7 @@ export function JobDetail({
             >
               {job.title}
             </h1>
-            <p className="mt-2 text-ink-2" data-number-source="ad">
+            <p className="mt-2 break-words text-ink-2" data-number-source="ad">
               <span className="font-semibold text-ink">{job.company}</span>
               {placeOf(job) && ` · ${placeOf(job)}`}
             </p>

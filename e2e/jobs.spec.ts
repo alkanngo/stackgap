@@ -1533,23 +1533,88 @@ test("at 390 a row's words wrap in their own column, never under the segment", a
   }
 });
 
-for (const width of [1024, 1440]) {
+// The snapshot's made-up ads and the one whose line ran out in WebKit.
+const AWKWARD = [1, 2, 3, 4, 5].map((n) => `platsbanken:edge-${n}`).concat("platsbanken:31911685");
+
+/** Words cut short or running out of their line or the window, anywhere in the page. */
+const faults = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const wide = document.documentElement.clientWidth;
+    const found: string[] = [];
+    if (document.documentElement.scrollWidth > wide) found.push("the page scrolls sideways");
+    for (const e of document.querySelectorAll<HTMLElement>("main *")) {
+      const words = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent!.trim());
+      if (!words.length || e.closest("select, svg")) continue;
+      // words for a screen reader only are clipped to a point on purpose
+      let hidden: HTMLElement | null = e;
+      while (hidden && getComputedStyle(hidden).clipPath !== "inset(50%)")
+        hidden = hidden.parentElement;
+      if (hidden) continue;
+      let block = e;
+      while (getComputedStyle(block).display === "inline") block = block.parentElement!;
+      const range = document.createRange();
+      const out = words.some((n) => {
+        range.selectNodeContents(n);
+        const edge = block.getBoundingClientRect().right;
+        return [...range.getClientRects()].some(
+          (r) => r.width > 0 && (r.right > edge + 0.5 || r.right > wide + 0.5),
+        );
+      });
+      const cut =
+        getComputedStyle(block).textOverflow === "ellipsis" ||
+        (block.clientWidth > 0 && block.scrollWidth > block.clientWidth);
+      if (out || cut)
+        found.push(`${e.tagName}.${e.className}: ${e.textContent!.trim().slice(0, 60)}`);
+    }
+    return found;
+  });
+
+/** Every row's title and line at every width down to a phone's: a fault can need one exact width. */
+const squeezed = (page: Page) =>
+  rows(page).evaluateAll((items) =>
+    items.flatMap((li) =>
+      [...li.querySelectorAll<HTMLElement>("h2, h2 + p, [data-skill-line]")].flatMap((e) => {
+        const out: string[] = [];
+        for (let w = Math.ceil(e.getBoundingClientRect().width); w >= 200; w--) {
+          e.style.width = `${w}px`;
+          if (e.scrollWidth > e.clientWidth) out.push(`${w}px: ${e.textContent!.slice(0, 60)}`);
+        }
+        e.style.width = "";
+        return out.slice(0, 3);
+      }),
+    ),
+  );
+
+for (const width of [320, 390, 768, 1024, 1440, 1920]) {
   test(`at ${width} no row's title or the line under it is cut`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/jobs?sort=newest");
-    await ready(page);
-    await expect(rows(page).first()).toBeVisible();
-    const cut = await rows(page).evaluateAll((items) =>
-      items.flatMap((li) =>
-        [...li.querySelectorAll<HTMLElement>("h2, h2 a, h2 + p")].flatMap((e) =>
-          getComputedStyle(e).textOverflow === "ellipsis" || e.scrollWidth > e.clientWidth + 1
-            ? e.clientWidth > 0
-              ? [e.textContent]
-              : []
-            : [],
-        ),
-      ),
-    );
-    expect(cut).toEqual([]);
+    for (const search of ["", "&q=Sigma+Technology+Software", "&q=Test+case&skills=python"]) {
+      await page.goto(`/jobs?sort=newest${search}`);
+      await ready(page);
+      await expect(rows(page).first()).toBeVisible();
+      await expect(rows(page).locator("h2").first()).toBeVisible();
+      expect(await faults(page), search).toEqual([]);
+      expect(await squeezed(page), search).toEqual([]);
+    }
+  });
+
+  test(`at ${width} awkward names run out of no ad page and no saved row`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const id of AWKWARD) {
+      await page.goto(`/jobs/${encodeURIComponent(id)}?skills=python`);
+      await expect(page.locator("[data-skill-row]").first()).toBeVisible();
+      expect(await faults(page), id).toEqual([]);
+      const save = page.getByRole("button", { name: /^Saved?($|:)/ }).first();
+      const answered = page.waitForResponse((r) => r.url().endsWith("/api/graphql"));
+      await save.click();
+      await answered;
+      await expect(save).toHaveAttribute("aria-pressed", "true");
+    }
+    await page.goto("/jobs?view=saved&skills=python");
+    await expect(rows(page)).toHaveCount(AWKWARD.length);
+    await expect(rows(page).locator("[data-skill-line]").first()).toBeVisible();
+    expect(await faults(page)).toEqual([]);
+    expect(await squeezed(page)).toEqual([]);
   });
 }
