@@ -166,11 +166,13 @@ What the figures and checks do not cover:
   for.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
-- Playwright's WebKit test browser can crash on its own (libsoup, `page.goto: WebKit encountered
-  an internal error`): about 1 in 300 page loads when several loads shared a browser context, and 0
-  of 484 with a fresh context each, which `e2e/pages.ts` now uses. That is suggestive, not proof.
-  Not a fault of the site, and no retry hides it (`retries: 0`). Tests that go back or reload can
-  still meet it.
+- Playwright's WebKit test browser on Linux can crash its network process (heap corruption; a use
+  after free in libsoup), and `page.goto` may then say `WebKit encountered an internal error`. On
+  `/jobs`: 15 core dumps in 3,300 loads, one failed load. A longer keep-alive, a fresh browser
+  every three loads, no prefetch and no web font did not stop it; a site without our code showed
+  none in 600 loads. Waiting 1.5 s before leaving a page gave none in 600, too few to prove a cure.
+  Safari does not use these libraries. No retry hides it (`retries: 0`); `e2e/pages.ts` gives
+  each load in a loop its own context.
 
 ## How it was built
 
