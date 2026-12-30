@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Comparison, Mover, TrendsData } from "@/app/trends/data";
 import { formatDate } from "@/components/jobs/model";
 import { Metric } from "@/components/metric";
@@ -36,11 +37,13 @@ type Props = {
   full: boolean;
   onAdd: (slug: string, toggle: Element) => void;
   onRemove: (slug: string, toggle: Element) => void;
+  /** The chart over time, which comes between the headline and its proof. */
+  children: ReactNode;
 };
 
 /**
- * The head of the page: what grew by the largest multiple, and under it, as the proof, what rose
- * and fell from the first complete period to the ads open today. The latest complete months are
+ * The page's order: what grew by the largest multiple, the chart over time (`children`), and
+ * then, as the proof, what rose and fell from the first complete period to the ads open today. The latest complete months are
  * a column of figures between, where there is room.
  */
 export function Compare({
@@ -55,12 +58,16 @@ export function Compare({
   full,
   onAdd,
   onRemove,
+  children,
 }: Props) {
   if (!comparison) {
     return (
-      <header className="pt-8 pb-6 md:pt-12">
-        <h1 className={PAGE_TITLE}>What Swedish IT job ads ask for</h1>
-      </header>
+      <>
+        <header className="pt-8 md:pt-12">
+          <h1 className={PAGE_TITLE}>What Swedish IT job ads ask for</h1>
+        </header>
+        {children}
+      </>
     );
   }
   const { before, after } = comparison;
@@ -192,7 +199,9 @@ export function Compare({
         )}
       </header>
 
-      <section id="movers" aria-labelledby="movers-title" className="mt-4 md:mt-8">
+      {children}
+
+      <section id="movers" aria-labelledby="movers-title" className="mt-10">
         <h2 id="movers-title" className="text-base font-bold">
           What rose and what fell
         </h2>

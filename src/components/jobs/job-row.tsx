@@ -88,8 +88,8 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
               {rest.length > 0 && (
                 <>
                   <span className="sr-only">, {names(rest)}</span>
-                  <span aria-hidden="true" className="whitespace-nowrap">
-                    {" "}
+                  {/* The space outside the box, the box its own: see the date below. */}{" "}
+                  <span aria-hidden="true" className="inline-block whitespace-nowrap">
                     +{rest.length} more
                   </span>
                 </>
@@ -171,7 +171,9 @@ export function JobRowItem({
               {!several && job.publishedAt && (
                 <>
                   {" · "}
-                  <time dateTime={job.publishedAt} className="whitespace-nowrap">
+                  {/* A box of its own: WebKit does not wrap before an inline `nowrap` that is over
+                      by no more than the space before it, and the line runs out. */}
+                  <time dateTime={job.publishedAt} className="inline-block whitespace-nowrap">
                     {formatDate(job.publishedAt)}
                   </time>
                 </>

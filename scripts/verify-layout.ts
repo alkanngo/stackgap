@@ -1,9 +1,10 @@
 /**
  * Text that overlaps, is covered (also by the dots of a canvas) or is cut off, and pages that
  * scroll sideways, on every page of a running production build. No list of accepted faults.
- * LAYOUT_WIDTHS=390,1440 narrows the run.
+ * LAYOUT_WIDTHS=390,1440 narrows the run; LAYOUT_BROWSER=webkit runs it in WebKit; LAYOUT_SWEEP=0
+ * leaves out the sweep of the front page over likely stacks.
  */
-import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, webkit, type BrowserContext, type Page } from "@playwright/test";
 import { blockWebFont } from "../e2e/pages";
 import { crowdedButtons, misshapenButtons, SWEEP_WIDTHS, sweptStacks } from "../e2e/stacks";
 import { findFaults, KINDS, prepare, scrollThrough, type Fault } from "./verify-layout-check";
@@ -16,6 +17,9 @@ const WIDTHS = (process.env.LAYOUT_WIDTHS ?? "320,390,640,768,1024,1280,1440,192
 /** Also seen with the web font refused, so that the fallback font's metrics are covered. */
 const BLOCKED_WIDTHS = [390, 1440].filter((w) => WIDTHS.includes(w));
 const STACK_KEY = "stackgap:simulator:v1";
+const ENGINE = process.env.LAYOUT_BROWSER === "webkit" ? webkit : chromium;
+/** The made-up ads of the e2e snapshot (e2e/README.md): checked where the database has them. */
+const EDGE_ADS = [1, 2, 3, 4, 5].map((n) => `platsbanken:edge-${n}`);
 
 /** The dots have arrived and nothing is still moving. */
 async function settle(page: Page) {
@@ -37,6 +41,17 @@ interface State {
   act?: (page: Page) => Promise<unknown>;
 }
 
+/** The edge ads that this database holds; none outside the tests' own. */
+async function edgeAds(): Promise<string[]> {
+  const found = await Promise.all(
+    EDGE_ADS.map(async (id) => {
+      const response = await fetch(`${BASE_URL}/jobs/${encodeURIComponent(id)}`);
+      return response.ok ? id : null;
+    }),
+  );
+  return found.filter((id) => id !== null);
+}
+
 async function states(pages: PagePath[]): Promise<State[]> {
   const response = await fetch(`${BASE_URL}/api/graphql`, {
     method: "POST",
@@ -48,6 +63,10 @@ async function states(pages: PagePath[]): Promise<State[]> {
   const slugs = top.map((s) => s.slug);
   return [
     ...pages.map(({ name, path }) => ({ name, path })),
+    ...(await edgeAds()).map((id, i) => ({
+      name: `/jobs edge-${i + 1}`,
+      path: `/jobs/${encodeURIComponent(id)}`,
+    })),
     { name: "/ empty", path: "/", stack: [] },
     { name: "/ 1 skill", path: "/", stack: slugs.slice(0, 1) },
     { name: "/ 12 skills", path: "/", stack: slugs.slice(0, 12) },
@@ -63,7 +82,7 @@ async function states(pages: PagePath[]): Promise<State[]> {
   ];
 }
 
-/** Gives the context's visitor three saved ads, so that the saved view has rows. */
+/** Gives the context's visitor saved ads, so that the saved view has rows: three, and edge ads. */
 async function saveAds(context: BrowserContext) {
   const post = async (query: string, variables?: Record<string, unknown>) => {
     const response = await context.request.post(`${BASE_URL}/api/graphql`, {
@@ -76,13 +95,13 @@ async function saveAds(context: BrowserContext) {
   const { jobs } = (await post("{ jobs(first: 3) { edges { node { id } } } }")) as {
     jobs: { edges: { node: { id: string } }[] };
   };
-  for (const { node } of jobs.edges) {
-    await post("mutation ($id: ID!) { saveJob(id: $id) { id } }", { id: node.id });
+  for (const id of [...jobs.edges.map((edge) => edge.node.id), ...(await edgeAds())]) {
+    await post("mutation ($id: ID!) { saveJob(id: $id) { id } }", { id });
   }
 }
 
 const started = Date.now();
-const browser = await chromium.launch();
+const browser = await ENGINE.launch();
 let total = 0;
 try {
   const wrong = await selfTest(browser);
@@ -154,7 +173,7 @@ try {
   console.log(reports.flat().join("\n"));
 
   // the page with each likely stack: the four kinds of fault, and buttons that lose their shape
-  const stacks = await sweptStacks(BASE_URL);
+  const stacks = process.env.LAYOUT_SWEEP === "0" ? [] : await sweptStacks(BASE_URL);
   const sweep = async (width: number) => {
     const context = await browser.newContext({
       viewport: { width, height: width < 640 ? 844 : 900 },

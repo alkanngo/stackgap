@@ -40,9 +40,9 @@ Git: a frontend profile, not chosen for the numbers it gives.
 
 Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`.
 
-![The front page on a wide screen](docs/screenshots/field-1440.png)
+![The front page on a wide screen](docs/screenshots/field-1440-light.png)
 
-![The trends page on a wide screen](docs/screenshots/trends-1440.png)
+![The trends page on a wide screen](docs/screenshots/trends-1440-light.png)
 
 ![The front page on a phone, dark](docs/screenshots/field-390-dark.png)
 
@@ -50,7 +50,7 @@ Every page at both widths is in [docs/screenshots/](docs/screenshots/).
 
 ## Set up
 
-You need Node 22.22 or newer and PostgreSQL 16 with the `pg_trgm` extension.
+You need Node 22 (22.22 or newer) and PostgreSQL 16 with the `pg_trgm` extension.
 
     cp .env.example .env      # point DATABASE_URL at your PostgreSQL
     npm ci && npm run db:rebuild

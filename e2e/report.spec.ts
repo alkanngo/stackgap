@@ -141,6 +141,7 @@ for (const [name, skills] of Object.entries(STACKS)) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(await reportOf(request, skills));
+    await expect(page.locator(".report-mass")).toBeVisible();
     const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
     const [title, mass, band, matches, next, notes] = await Promise.all(
       ["title", "mass", "band", "matches", "next", "notes"].map((part) => box(`.report-${part}`)),
@@ -175,6 +176,7 @@ for (const [name, skills] of Object.entries(STACKS)) {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(await reportOf(request, skills));
+    await expect(page.locator(".report-mass")).toBeVisible();
     const tops: number[] = [];
     for (const part of ["title", "next", "band", "mass", "matches", "notes"])
       tops.push((await page.locator(`.report-${part}`).boundingBox())!.y);
@@ -382,6 +384,7 @@ for (const width of [768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     for (const skills of [["cobol"], ["react"], ...AMOUNTS]) {
       await page.goto(await reportOf(request, skills));
+      await expect(page.locator(".report-title")).toBeVisible();
       const widths = await page
         .locator(".report-matches li > div")
         .evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().width)));

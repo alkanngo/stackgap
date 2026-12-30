@@ -9,6 +9,7 @@ test("an example query runs against the live API and can be edited", async ({ pa
   await page.goto("/data");
   const reply = page.getByRole("region", { name: "Reply" });
   // The default example's reply is there before anything is run, and agrees with the page.
+  await expect(page.locator('header [data-metric="ads.live"]')).toBeVisible();
   const live = await page.locator('header [data-metric="ads.live"]').getAttribute("data-value");
   await expect(reply).toContainText(`"liveAds": ${live}`);
   await page.getByRole("button", { name: "Run query" }).click();
@@ -67,6 +68,7 @@ test("methods explains the rule with a real ad and shows each query", async ({ p
     picture
       .locator(`[data-sum] [data-metric="${id}"]`)
       .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-value"))));
+  await expect(picture.locator('[data-sum] [data-metric="job.weight"]').first()).toBeVisible();
   const held = (await values("job.weight")).reduce((a, b) => a + b, 0);
   const [total] = await values("job.weight.total");
   const [percent] = await values("job.match");
@@ -136,6 +138,8 @@ test("the contents stand under the intro, before the example, on a phone and wid
       await page.goto(path);
       const nav = page.getByRole("navigation", { name: "On this page" });
       const example = first === "query" ? page.locator("#query") : page.getByTestId(first);
+      await expect(nav.getByRole("link").first()).toBeVisible();
+      await expect(example).toBeVisible();
       const above = (await nav.boundingBox())!;
       expect(above.y + above.height).toBeLessThanOrEqual((await example.boundingBox())!.y);
       for (const link of await nav.getByRole("link").all()) {

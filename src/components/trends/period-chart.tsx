@@ -22,6 +22,8 @@ const CLEAR = VALUE / 2 + 0.026;
 
 /** From a mark's middle to its value beside it, and a pixel before the frame. */
 const BESIDE = 7;
+/** The same after the last mark where its name is written: the value's offset, and 8 px clear. */
+const NAMED = 16;
 
 /**
  * Makes the room beside the first and the last column what the widest value there takes, as this
@@ -46,7 +48,7 @@ function makeRoom(chart: HTMLElement): (() => void) | undefined {
     const named = last.some((v) => v.nextElementSibling?.checkVisibility());
     const need = {
       before: widest(first) + BESIDE,
-      past: widest(named ? last.map((v) => v.parentElement!) : last) + BESIDE,
+      past: named ? widest(last.map((v) => v.parentElement!)) + NAMED : widest(last) + BESIDE,
     };
     // Without names the stylesheet's room is the least: the period under the column needs it.
     const floor = named ? BESIDE : least.past;

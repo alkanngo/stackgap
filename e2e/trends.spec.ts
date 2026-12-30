@@ -203,6 +203,7 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/trends");
   const list = page.getByRole("list", { name: "Skills on the chart" });
+  await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
   for (const chip of await list.getByRole("listitem").all()) {
     await expect(chip.locator('[data-metric="trend.live.share"]')).toBeVisible();
   }
@@ -304,10 +305,28 @@ test("keeps the note on the dashes under the periods' names, however both wrap",
   expect(note.y).toBeGreaterThanOrEqual(bottom);
 });
 
+test("keeps the longest end name 8 px inside a wide frame", async ({ page }) => {
+  // "Microsoft Configuration Manager" is the longest name the tests' database holds.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/trends?skills=sccm,infrastructure-as-code,kubernetes");
+  await expect(page.locator("[data-end-name]")).toHaveCount(3);
+  await expect(async () => {
+    const clear = await page.locator("[data-periods]").evaluate((chart) => {
+      const frame = chart.querySelector("[data-frame]")!.getBoundingClientRect();
+      const ends = [...chart.querySelectorAll("[data-end-name]")].map(
+        (el) => el.getBoundingClientRect().right,
+      );
+      return frame.right - Math.max(...ends);
+    });
+    expect(clear).toBeGreaterThanOrEqual(8);
+  }).toPass();
+});
+
 test("changes to the months and back without moving the chart", async ({ page }) => {
   await page.goto("/trends");
   const frame = page.locator("[data-frame]");
   const top = () => frame.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  await expect(frame).toBeVisible();
   const before = await top();
   await expect(async () => {
     await page.getByRole("button", { name: "By month" }).click({ timeout: 500 });
@@ -336,6 +355,7 @@ test("writes nothing under 14px on a wide screen", async ({ page: opened }) => {
     page = await freshPage(page);
     if (path === "/trends") await page.goto(path);
     else await open(page, path);
+    await expect(page.locator("main h1")).toBeVisible();
     const small = await page
       .locator("main")
       .evaluate((main) =>
@@ -368,6 +388,7 @@ test("closes the lost stretches to breaks in the axis, and dates them", async ({
     await page.goto("/trends?view=month");
     const rects = (selector: string) =>
       page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    await expect(page.locator("[data-run]")).toHaveCount(4);
     const [four, first, five, second] = await rects("[data-run]");
     for (const lost of [first!, second!]) expect(lost.width, `at ${width}`).toBeCloseTo(band, 0);
     expect(five!.width, `at ${width}`).toBeGreaterThanOrEqual(run - 0.5);
@@ -420,6 +441,7 @@ test("opens the true timeline with minimums: every month as wide, today at the e
     await page.goto("/trends?min=1");
     const rects = (selector: string) =>
       page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    await expect(page.locator('[data-band="partial"]').nth(1)).toBeAttached();
     const [frame] = await rects("[data-frame]");
     const [first, second] = await rects('[data-band="partial"]');
     // 31 months and 45 months, on an axis that starts in January 2016.
@@ -498,6 +520,8 @@ test("keeps today's marks and names apart when two shares are all but equal", as
     await page.setViewportSize({ width, height: 844 });
     page = await freshPage(page);
     await page.goto("/trends?skills=kubernetes,java,python,aws,react&view=month");
+    for (const selector of ["[data-point]", "[data-end-label]"])
+      await expect(page.locator(selector)).toHaveCount(5);
     for (const selector of ["[data-point]", "[data-end-label]"]) {
       const boxes = await page
         .locator(selector)
@@ -522,6 +546,7 @@ test("keeps today's marks and names apart when two shares are all but equal", as
 test("shows the chart on a phone's first screen under its heading", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/trends?skills=kubernetes,java,python,aws,react&view=month");
+  await expect(page.locator("[data-frame]")).toBeVisible();
   await page.locator("#timeline").evaluate((el) => el.scrollIntoView());
   await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 1 });
 });
@@ -627,14 +652,22 @@ test("compares what moved with today", async ({ page }) => {
   await expect(row.locator('[data-metric="trend.live.change"]')).toHaveCount(1);
 });
 
-test("puts the headline and the first comparisons on a phone's first screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/trends");
-  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-  for (const i of [0, 1, 2]) {
-    await expect(page.locator("#movers li").nth(i)).toBeInViewport({ ratio: 1 });
-  }
-});
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`puts the headline and then the chart on the first screen at ${width}, the proof after`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/trends");
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 1 });
+    const chart = (await page.locator("#chart").boundingBox())!;
+    const movers = (await page.locator("#movers").boundingBox())!;
+    expect(movers.y).toBeGreaterThan(chart.y + chart.height);
+  });
+}
 
 test("lays text out without overlap or cut at every width", async ({ page: opened }) => {
   let page = opened;
@@ -644,6 +677,8 @@ test("lays text out without overlap or cut at every width", async ({ page: opene
     await page.goto(
       "/trends?skills=kubernetes,python,java,javascript,typescript,docker&view=month",
     );
+    await expect(page.locator("#movers li").first()).toBeVisible();
+    await expect(page.locator("[data-live]").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const clashes = await page.evaluate(() => {
       const texts: { text: string; box: DOMRect; row: Element }[] = [];
@@ -722,6 +757,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
     await page.goto(
       "/trends?skills=kubernetes,python,java,javascript,typescript,docker&view=month",
     );
+    await expect(page.locator("[data-end-label]").first()).toBeVisible();
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
       all
         .map((el) => el.getBoundingClientRect())
@@ -736,6 +772,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
   // One skill alone: its largest figure comes close to the top of the scale.
   page = await freshPage(page);
   await page.goto("/trends?skills=kubernetes&view=month");
+  await expect(page.locator('[data-point="kubernetes"]')).toBeVisible();
   const plot = (await page.locator('[data-line="kubernetes"]').boundingBox())!;
   const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
   expect((point.y + point.height / 2 - plot.y) / plot.height).toBeLessThan(0.2);
@@ -900,6 +937,7 @@ test("keeps a row in the chart as tall as the others, its bar ending at the arro
     page = await freshPage(page);
     await page.goto("/trends?skills=java,python&view=month");
     const rows = page.locator("#movers li");
+    await expect(rows.first()).toBeVisible();
     const heights = await rows.evaluateAll((all) =>
       all.map((li) => Math.round(li.getBoundingClientRect().height)),
     );
@@ -956,7 +994,12 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/trends?skills=java,python,aws,react,docker");
-  const toggle = page.locator('[data-mover="kubernetes"] button');
+  // A row far enough down the table that the chart, above it, is off the screen: the last one
+  // that is not on the chart.
+  const row = page.locator("#movers li").filter({ has: page.locator('[aria-pressed="false"]') });
+  const slug = (await row.last().getAttribute("data-mover"))!;
+  const toggle = page.locator(`[data-mover="${slug}"] button`);
+  const name = (await page.locator(`[data-mover="${slug}"] [data-name]`).textContent())!;
   const notice = page.getByTestId("chart-notice");
   const link = notice.getByRole("link", { name: "View chart" });
   await expect(notice).toHaveCount(0);
@@ -966,19 +1009,19 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   const before = await top();
   await expect(async () => {
     if ((await toggle.getAttribute("aria-pressed")) === "false") await toggle.click();
-    await expect(notice).toHaveText("Kubernetes added. The chart is full. View chart", {
+    await expect(notice).toHaveText(`${name} added. The chart is full. View chart`, {
       timeout: 500,
     });
   }).toPass();
   // Said politely: the bar is the content of a status region that was there before it.
   await expect(page.getByRole("status").filter({ hasText: "View chart" })).toHaveCount(1);
-  expect(await top()).toBe(before);
-  const clear = () =>
-    notice.evaluate((bar) => {
-      const a = bar.getBoundingClientRect();
-      const b = document.querySelector('[data-mover="kubernetes"] button')!.getBoundingClientRect();
-      return a.bottom <= b.top || a.top >= b.bottom;
-    });
+  // The chart above grew a line: the row stays where it was, to the whole pixel a page scrolls by.
+  expect(await top()).toBeCloseTo(before, 0);
+  const clear = async () => {
+    const bar = (await notice.boundingBox())!;
+    const used = (await toggle.boundingBox())!;
+    return bar.y + bar.height <= used.y || bar.y >= used.y + used.height;
+  };
   expect(await clear()).toBe(true);
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await link.click();
@@ -988,7 +1031,7 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   // Back up and off again; scrolling to the chart by hand also ends the bar.
   await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await toggle.click();
-  await expect(notice).toHaveText("Kubernetes removed. View chart");
+  await expect(notice).toHaveText(`${name} removed. View chart`);
   expect(await clear()).toBe(true);
   await page.locator("#chart").evaluate((el) => el.scrollIntoView());
   await expect(notice).toHaveCount(0);
@@ -1205,6 +1248,7 @@ test("keeps today's names whole inside the frame, long ones on a second line", a
     await page.goto(
       "/trends?view=month&skills=azure,infrastructure-as-code,test-automation,java,python,kubernetes",
     );
+    await expect(page.locator("[data-end-label]").first()).toBeVisible();
     const frame = (await page.locator("[data-frame]").boundingBox())!;
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
       all

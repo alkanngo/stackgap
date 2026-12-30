@@ -71,7 +71,9 @@ export function ReportView({ report }: { report: Report }) {
                         skills match
                       </>
                     )}{" "}
-                    <span className="whitespace-nowrap">
+                    {/* A box of its own: WebKit does not wrap before an inline `nowrap` that is over
+                        by no more than the space before it. */}
+                    <span className="inline-block whitespace-nowrap">
                       <Metric {...count("over")} className="text-[length:1.75em] text-over" /> of{" "}
                       <Metric {...count("scored")} />
                     </span>{" "}

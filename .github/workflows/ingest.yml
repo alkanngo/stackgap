@@ -5,6 +5,11 @@ on:
     # Daily at 03:17 UTC: an odd minute, away from the queue at the top of the hour.
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "First data load: run db:rebuild against the DATABASE_URL secret"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,8 +27,13 @@ jobs:
     steps:
       - name: Check for a database
         id: config
+        env:
+          REBUILD: ${{ inputs.rebuild }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then
+          if [ -z "$DATABASE_URL" ] && [ "$REBUILD" = "true" ]; then
+            echo "::error title=No database to load::The DATABASE_URL secret is not set. See DEPLOY.md."
+            exit 1
+          elif [ -z "$DATABASE_URL" ]; then
             echo "::notice title=Ingest skipped::The DATABASE_URL secret is not set, so there is no database to update. See DEPLOY.md."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -38,12 +48,16 @@ jobs:
           cache: npm
       - run: npm ci
         if: steps.config.outputs.ready == 'true'
+      # By hand, once: migrations, taxonomy, history, live ads and verify:data. Safe to run again.
+      - run: npm run db:rebuild
+        if: steps.config.outputs.ready == 'true' && inputs.rebuild
+      # The daily run, on the schedule or started by hand with the box unticked.
       - run: npm run db:migrate
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && !inputs.rebuild
       # Idempotent. It brings a newly committed history quarter into the database.
       - run: npm run history -- load
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && !inputs.rebuild
       - run: npm run ingest
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && !inputs.rebuild
       - run: npm run verify:data
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && !inputs.rebuild
