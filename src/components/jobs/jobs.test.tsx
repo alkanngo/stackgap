@@ -209,8 +209,8 @@ describe("job page", () => {
   it("says whose skills these are, and offers the visitor to start with their own", () => {
     page(<JobDetail job={job} saved={[]} />);
     expect(screen.getByText(/^Example stack:/).textContent).toContain("Python");
-    // The sixth skill of the example stack is counted on a phone and still read out.
-    expect(screen.getByText(/^Example stack:/).textContent).toContain("Test automation +3");
+    // The last skill of the example stack is counted on a phone and still read out.
+    expect(screen.getByText(/^Example stack:/).textContent).toContain("Python +4");
     fireEvent.click(screen.getByRole("button", { name: "Start with mine" }));
     expect(push).toHaveBeenCalledWith("/");
     expect(screen.getByText(/^Your skills:/).textContent).toContain("none yet");

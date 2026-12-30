@@ -162,11 +162,16 @@ test("until something matches, the column past the line says what would", async 
   // right under the words and the rings they tell of, and each with its count
   const box = async (part: string) => (await page.locator(part).boundingBox())!;
   const title = await box(".none-title");
+  const near = await box(".none-near");
   const said = await box(".ring-label");
   const few = await box(".few");
   const list = await box(".result");
-  expect(said.y - (title.y + title.height)).toBeLessThan(8);
+  // one column of words with no hole: the heading, what is near, the next step, what to do
+  expect(near.y - (title.y + title.height)).toBeLessThan(8);
+  expect(said.y - (near.y + near.height)).toBeLessThan(8);
   expect(list.y - (few.y + few.height)).toBeLessThan(32);
+  // one next action: the steps under the field, and no second row of buttons here
+  await expect(page.locator(".few button")).toHaveCount(0);
   await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(3);
   // the field to add in follows the last chip
   const [chip, field] = await Promise.all(

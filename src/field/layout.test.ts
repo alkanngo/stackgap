@@ -5,6 +5,7 @@ import {
   blockSizes,
   blockSlot,
   layoutField,
+  mateOf,
   MASS_SHAPE,
   ROW_PITCH,
   type Box,
@@ -159,16 +160,26 @@ describe.each(screens)("layout at $name", (screen) => {
         expect(rows[k]! - rows[k - 1]!).toBeCloseTo(layout.step, 3);
       }
     }
+    // a match is two cells by two of the same grid: twice the dot on twice the pitch
     const few = place(["a", "b"], screen);
     expect(few.model.over.length).toBeGreaterThan(0);
     const near = restGroups(few.model).one[0]!;
-    expect(few.layout.size[few.model.over[0]!]).toBe(few.layout.size[near]!);
+    const { cells } = few.layout.mate;
+    expect(few.layout.size[few.model.over[0]!]).toBe(cells * few.layout.size[near]!);
     const pile = few.layout.pile;
     const along = screen.mode === "phone" ? few.layout.x : few.layout.y;
     const gaps = [...new Set(pile.map((i) => along[i]!))].sort((a, b) => a - b);
     for (let k = 1; k < gaps.length; k++) {
-      expect(gaps[k]! - gaps[k - 1]!).toBeCloseTo(few.layout.step, 3);
+      expect(gaps[k]! - gaps[k - 1]!).toBeCloseTo(cells * few.layout.step, 3);
     }
+  });
+
+  it("draws a match large while the matches fit so, else as large as any ad", () => {
+    const { layout } = place(["a", "b"], screen);
+    const { lines, step, dot, mode } = layout;
+    const room = Math.floor(lines / 2) * (mode === "phone" ? 8 : 7);
+    expect(mateOf(mode, lines, step, dot, room)).toMatchObject({ cells: 2, pitch: 2 * step });
+    expect(mateOf(mode, lines, step, dot, room + 1)).toMatchObject({ cells: 1, pitch: step });
   });
 
   it("stands the groups by their nearness to the line, the nearest next to it", () => {
@@ -198,7 +209,8 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(Math.min(...xs(rest.unscored)) - mass.left).toBeLessThan(layout.step);
     // the matches against the line from the other side, on the mass's rows
     expect(Math.min(...xs(model.over)) - layout.lineX).toBeLessThan(10 + layout.step);
-    expect(Math.min(...ys(model.over))).toBeCloseTo(Math.min(...ys(rest.more)), 3);
+    const larger = ((layout.mate.cells - 1) * layout.step) / 2;
+    expect(Math.min(...ys(model.over))).toBeCloseTo(Math.min(...ys(rest.more)) + larger, 3);
   });
 
   /** Of a match, along its column (row) and outwards from the line. */

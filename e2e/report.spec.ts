@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 
 test("share as report: a frozen page with a copyable link that leads back", async ({ page }) => {
   await page.goto("/");
@@ -123,10 +124,9 @@ async function reportOf(request: APIRequestContext, skills: string[]) {
   return `/r/${data.createReport.id}`;
 }
 
-const EXAMPLE = ["python", "linux", "java", "ci-cd", "agile", "test-automation"];
 // One skill matches nothing (an ad needs two to be scored, and one of two is under the line);
 // two cloud platforms match a handful.
-const STACKS = { many: EXAMPLE, few: ["aws", "azure"], none: ["python"] };
+const STACKS = { many: [...EXAMPLE_SKILLS], few: ["aws", "azure"], none: ["python"] };
 
 for (const [name, skills] of Object.entries(STACKS)) {
   test(`at 1440 the report of ${name} matches is the front page's picture, with no blank tint`, async ({
@@ -188,3 +188,64 @@ for (const scheme of ["light", "dark"] as const) {
     expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   });
 }
+
+// Stacks that match no ad, one, a few, dozens and hundreds on the live data.
+const AMOUNTS = [
+  ["react"],
+  ["c", "linux", "git"],
+  ["aws", "azure"],
+  [...EXAMPLE_SKILLS],
+  [...EXAMPLE_SKILLS, "cpp", "java", "kubernetes", "docker", "sql", "aws", "test-automation"],
+];
+
+test("no words of a report's picture print over other words or over its dots", async ({
+  page,
+  request,
+}) => {
+  for (const skills of AMOUNTS) {
+    const path = await reportOf(request, skills);
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const hits = await page.evaluate(() => {
+        // words by the ink of their lines, not by the box with its padding
+        const boxes = (el: Element) => {
+          if (el.matches("svg")) return [el.getBoundingClientRect()];
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()];
+        };
+        const parts = [
+          ".report-line .line-name",
+          ".report-rule",
+          ".report-none p",
+          ".ring-label",
+          ".report-head-match",
+          ".report-pile svg",
+          ".report-matches h2",
+          ".report-matches li",
+          ".report-mass svg",
+        ].flatMap((selector) =>
+          [...document.querySelectorAll(selector)].flatMap((el, n) =>
+            boxes(el)
+              .filter((box) => box.width > 1 && box.height > 1)
+              .map((box) => ({ selector, n, box })),
+          ),
+        );
+        return parts.flatMap((a, k) =>
+          parts
+            .slice(k + 1)
+            .filter(
+              (b) =>
+                (a.selector !== b.selector || a.n !== b.n) &&
+                Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+                Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1,
+            )
+            .map((b) => `${a.selector} over ${b.selector}`),
+        );
+      });
+      expect(hits, `${skills.join(",")} at ${width}`).toEqual([]);
+    }
+  }
+});

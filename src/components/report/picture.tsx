@@ -164,33 +164,49 @@ function gridOf(groups: Group[]) {
   return { width: layout.width, rows: block.rows, pitch: block.pitch };
 }
 
-/** How much of the mass's width the matches' columns take, with room for fourteen. */
+/**
+ * A match is two cells by two of the mass's grid, as on the front page, while the matches and the
+ * rings fit the room for them so; else one cell. `along` is how many large ones there is room for
+ * across the rows (or columns) of `lines` cells.
+ */
+function mate(all: number, lines: number, along: number) {
+  const cells = all <= Math.floor(lines / 2) * along ? 2 : 1;
+  return { cells, lines: Math.floor(lines / cells) };
+}
+
+/** How much of the mass's width the matches' columns take, with room for fourteen cells. */
 export function pileShare(all: number, groups: Group[]) {
   const grid = gridOf(groups);
-  return (Math.max(14, Math.ceil(all / grid.rows)) * grid.pitch) / grid.width;
+  const { cells, lines } = mate(all, grid.rows, 7);
+  return (Math.max(14, Math.ceil(all / lines) * cells) * grid.pitch) / grid.width;
 }
 
 /**
- * The matching ads, past the line, at the size of the mass's dots: beside it in columns of its
- * rows, turned in rows of its width, filled from the line outwards. After them the rings of the
+ * The matching ads, past the line, on the mass's grid: beside it in columns of its rows, turned in
+ * rows of its width, filled from the line outwards. After them the rings of the
  * `more` that the next skill would add, as the front page shows them.
  */
 export function Pile({ n, more, groups }: { n: number; more: number; groups: Group[] }) {
   const all = n + more;
   if (all === 0) return null;
   const grid = gridOf(groups);
-  const columns = Math.ceil(all / grid.rows);
-  const place = (k: number) => [Math.floor(k / grid.rows) + 0.5, (k % grid.rows) + 0.5] as const;
-  const dot = (k: number, at: (k: number) => readonly [number, number]) => {
+  const beside = mate(all, grid.rows, 7);
+  const columns = Math.ceil(all / beside.lines) * beside.cells;
+  const place = (k: number) =>
+    [
+      (Math.floor(k / beside.lines) + 0.5) * beside.cells,
+      ((k % beside.lines) + 0.5) * beside.cells,
+    ] as const;
+  const dot = (k: number, at: (k: number) => readonly [number, number], size: number) => {
     const [cx, cy] = at(k);
     return k < n ? (
-      <circle key={k} cx={cx} cy={cy} r={0.37} fill="var(--over-dot)" />
+      <circle key={k} cx={cx} cy={cy} r={0.37 * size} fill="var(--over-dot)" />
     ) : (
       <circle
         key={k}
         cx={cx}
         cy={cy}
-        r={0.3}
+        r={0.37 * size - 0.07}
         fill="none"
         stroke="var(--over-dot)"
         strokeWidth={0.14}
@@ -209,13 +225,14 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
           width: `calc((65cqw - 0.75rem - 3px) * ${(columns * grid.pitch) / grid.width})`,
         }}
       >
-        {Array.from({ length: all }, (_, k) => dot(k, place))}
+        {Array.from({ length: all }, (_, k) => dot(k, place, beside.cells))}
       </svg>
       {ACROSS.map(({ name, show, cols }) => {
-        const high = Math.ceil(all / cols);
+        const across = mate(all, cols, 8);
+        const high = Math.ceil(all / across.lines) * across.cells;
         const up = (k: number) => {
-          const [x, y] = rowCell(k, cols);
-          return [x, high - y] as const;
+          const [x, y] = rowCell(k, across.lines);
+          return [x * across.cells, high - y * across.cells] as const;
         };
         return (
           <svg
@@ -225,7 +242,7 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
             viewBox={`0 0 ${cols} ${high}`}
             className={`block w-full ${show}`}
           >
-            {Array.from({ length: all }, (_, k) => dot(k, up))}
+            {Array.from({ length: all }, (_, k) => dot(k, up, across.cells))}
           </svg>
         );
       })}

@@ -198,7 +198,7 @@ describe("a change on the canvas", () => {
   ];
 
   describe.each(screens)("in $mode", (screen) => {
-    it.each(changes)("flies every dot that crosses straight over the line, $name", (c) => {
+    it.each(changes)("flies every dot that crosses almost level over the line, $name", (c) => {
       const paths = new Map<number, { x: number; y: number }[]>();
       const { before, after } = change(c.from, c.to, screen, ({ dots }) =>
         dots.group.forEach((group, i) => {
@@ -210,7 +210,8 @@ describe("a change on the canvas", () => {
       expect(paths.size).toBe(Math.abs(after.pile.length - before.pile.length));
       for (const path of paths.values()) {
         const across = path.map((at) => (screen.mode === "phone" ? at.x : at.y));
-        expect(Math.max(...across) - Math.min(...across)).toBeLessThan(1);
+        // two neighbours in the mass take one row of large matches: half a row apart at most
+        expect(Math.max(...across) - Math.min(...across)).toBeLessThanOrEqual(after.step / 2 + 1);
       }
     });
 

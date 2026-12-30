@@ -100,7 +100,7 @@ export function ReportView({ report }: { report: Report }) {
               </span>
             </p>
             {over === 0 ? (
-              <>
+              <div className="report-none">
                 <p className="mt-1 text-lg font-bold">No match yet</p>
                 {named?.groups && named.groups.one > 0 && (
                   <p className="text-sm">
@@ -113,12 +113,15 @@ export function ReportView({ report }: { report: Report }) {
                     {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
                   </p>
                 )}
-              </>
+              </div>
             ) : null}
           </div>
         </section>
 
         <div className="report-pile">
+          <p aria-hidden="true" className="report-head-match">
+            you match
+          </p>
           {offered && (
             <p className="ring-label">
               <span aria-hidden="true" className="ring-mark" />
@@ -129,9 +132,6 @@ export function ReportView({ report }: { report: Report }) {
               with {offered.name}
             </p>
           )}
-          <p aria-hidden="true" className="report-head-match">
-            you match
-          </p>
           <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
         </div>
 

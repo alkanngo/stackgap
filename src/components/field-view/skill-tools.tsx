@@ -28,6 +28,8 @@ export function SkillTools({
             variant="quiet"
             title={label}
             aria-disabled={!can}
+            // nothing to do there, so nothing to stop at; it keeps the focus it already has
+            tabIndex={can ? undefined : -1}
             onClick={() => can && onAction(action)}
             className="aria-disabled:opacity-40"
           >

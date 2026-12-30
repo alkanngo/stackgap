@@ -29,10 +29,17 @@ export const ROW_PITCH = 7.4;
 /** The groups short of the line, the nearest first. */
 export const BLOCKS = ["one", "two", "more"] as const;
 export type BlockKey = (typeof BLOCKS)[number];
-/** The columns kept free right of the line before the words give way. */
-export const MATCH_COLUMNS = 10;
-/** The rows a phone keeps over the line, so that most changes move nothing under it. */
+/**
+ * A match is two cells by two of the same grid, so that both sides of the line share one grid: a
+ * dot twice as wide, where there is room for the matches and the offer as such; else one cell.
+ */
+export const MATCH_CELLS = 2;
+/** The cells kept free right of the line: seven columns of matches. */
+export const MATCH_COLUMNS = 14;
+/** The rows of cells a phone keeps over the line, so that most changes move nothing under it. */
 export const MATCH_ROWS = 4;
+/** Over this many rows of large matches, a phone takes the small. */
+const PHONE_LARGE_ROWS = 8;
 /** The air between the line and the matches beside it, in pixels. */
 export const LINE_AIR = 8;
 
@@ -120,6 +127,8 @@ export type FieldLayout = Frame & {
   dot: number;
   /** Rows to a column beside the line, or on a phone columns to a row. */
   lines: number;
+  /** The same for the matches, whose dots may be larger. */
+  mate: Mate;
   /** Where each block short of the line begins, and how many ads it holds. */
   blocks: Record<BlockKey, Point & { n: number }>;
   /** Where the matches begin: at the line, or on a phone just over it. */
@@ -144,9 +153,26 @@ export function blockSlot(layout: FieldLayout, block: Point, k: number): Point {
   return { x, y: block.y + y };
 }
 
+/** The grid of the matches: cells to a side of one, rows (or columns) of them, pitch and dot. */
+export type Mate = { cells: number; lines: number; pitch: number; dot: number };
+
+/** The grid for `need` matches and rings beside (on a phone over) a mass of `lines` and `step`. */
+export function mateOf(mode: Mode, lines: number, step: number, dot: number, need: number): Mate {
+  const large = Math.floor(lines / MATCH_CELLS);
+  const along = mode === "phone" ? PHONE_LARGE_ROWS : MATCH_COLUMNS / MATCH_CELLS;
+  const cells = large > 0 && need <= large * along ? MATCH_CELLS : 1;
+  return {
+    cells,
+    lines: cells === 1 ? lines : large,
+    pitch: step * cells,
+    dot: Math.min(255, dot * cells),
+  };
+}
+
 /** The place of the `k`th match: the columns, or rows, fill from the line outwards. */
 export function matchSlot(layout: FieldLayout, k: number): Point {
-  const { step, lines, mode, match } = layout;
+  const { mode, match } = layout;
+  const { pitch: step, lines } = layout.mate;
   if (mode === "phone") {
     const [x, y] = rowCell(k, lines);
     return { x: match.x + x * step, y: match.y - y * step };
@@ -203,15 +229,17 @@ export function blockSizes(model: FieldModel, frame: Frame, boxes: readonly Box[
   if (step <= 0) return sizes;
   const rest = restGroups(model);
   const matches = model.over.length + (frame.reserve ?? 0);
+  const mate = mateOf(frame.mode, lines, step, 1, matches);
+  const across = Math.ceil(matches / mate.lines);
   if (frame.mode !== "phone") {
-    sizes.match = Math.max(MATCH_COLUMNS, Math.ceil(matches / lines)) * step + 2 * LINE_AIR;
+    sizes.match = Math.max(MATCH_COLUMNS, across * mate.cells) * step + 2 * LINE_AIR;
   }
   // whole pixels, so that nothing under the field moves by a part of one
   let spare: number | undefined;
   for (const box of boxes) {
     if (box.key === "mass") continue;
     if (box.key === "over") {
-      sizes.over = Math.ceil(Math.max(MATCH_ROWS, Math.ceil(matches / lines)) * step);
+      sizes.over = Math.ceil(Math.max(MATCH_ROWS, across * mate.cells) * step);
       continue;
     }
     const cols = Math.floor(box.width / step);
@@ -244,6 +272,7 @@ export function layoutField(
   const { step, lines } = gridOf(model, mode, boxes);
   const dot = step > 0 ? Math.max(2, Math.round(step * DOT * dpr)) : 0;
   const pile = before?.of === model ? before.pile : piled(model.over, before?.pile ?? []);
+  const mate = mateOf(mode, lines, step, dot, model.over.length + (frame.reserve ?? 0));
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
@@ -252,6 +281,7 @@ export function layoutField(
     step,
     dot,
     lines,
+    mate,
     blocks: { one: { x: 0, y: 0, n: 0 }, two: { x: 0, y: 0, n: 0 }, more: { x: 0, y: 0, n: 0 } },
     match: { x: 0, y: 0 },
     groups: [],
@@ -327,15 +357,18 @@ export function layoutField(
       mode === "phone"
         ? { x: over!.left, y: over!.top + over!.height }
         : { x: frame.lineX + LINE_AIR, y: mass!.top };
-    pile.forEach((i, k) => put(i, matchSlot(layout, k)));
+    pile.forEach((i, k) => {
+      put(i, matchSlot(layout, k));
+      layout.size[i] = mate.dot;
+    });
     for (let k = 0; k < (frame.ghost ?? 0); k++) {
       layout.rings.push(matchSlot(layout, pile.length + k));
     }
     if (mode === "phone") {
       group("over", model.over, over!.left, over!.top, over!.width, over!.height);
     } else {
-      const columns = Math.max(1, Math.ceil(pile.length / lines));
-      group("over", model.over, frame.lineX, mass!.top, columns * step + LINE_AIR, mass!.height);
+      const across = Math.max(1, Math.ceil(pile.length / mate.lines)) * mate.pitch;
+      group("over", model.over, frame.lineX, mass!.top, across + LINE_AIR, mass!.height);
     }
   }
   return layout;

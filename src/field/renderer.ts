@@ -23,19 +23,19 @@ export type FieldColors = {
 
 /*
  * A change of skills is one movement: ads crossing the line. Those about to cross stand in the
- * column(s) nearest the line, in the very rows (on a phone the columns) of the places that wait for
- * them. They turn to the accent there and fly straight over, side by side, one wave from the first
- * row to the last (the columns that fill past the line each a wave of their own, all at once), swelling in flight. Each block stays; it may slide as one, and gains or loses
+ * column(s) nearest the line, in the rows (on a phone the columns) of the places that wait for them:
+ * two neighbours for one row of large matches. They turn to the accent there and fly over, side by
+ * side and almost level, one wave from the first row to the last (the columns that fill past the
+ * line each a wave of their own, all at once), and grow to a match's size as they pass the line,
+ * to stay so. Each block stays; it may slide as one, and gains or loses
  * dots one by one. A loss is the same backwards. The numbers are what the dots on screen add up to,
  * from the first frame to the last.
  */
 export const TURN_MS = 200;
-export const STAGGER_MS = 300;
-export const TRAVEL_MS = 450;
+export const STAGGER_MS = 400;
+export const TRAVEL_MS = 600;
 const SLIDE_MS = 400;
-export const DURATION_MS = 1000;
-/** How much larger a dot is halfway over. */
-const SWELL = 0.8;
+export const DURATION_MS = 1300;
 /**
  * The most one frame moves the animation on. On a slow machine a change takes longer and is still
  * seen step by step: with the wall clock, one long frame would jump from the dots at rest to the
@@ -108,7 +108,15 @@ export type Drawn = {
 };
 
 /** One dot that crosses the line. */
-type Crosser = { i: number; block: BlockKey; from: Point; to: Point; turn: number };
+type Crosser = {
+  i: number;
+  block: BlockKey;
+  from: Point;
+  to: Point;
+  turn: number;
+  /** Where the matches change size, what is left to go once over, in the closing move. */
+  settle: Point;
+};
 
 type Block = {
   key: BlockKey;
@@ -129,9 +137,14 @@ type Move = {
   clock: Clock;
   crossers: Crosser[];
   blocks: Block[];
-  /** The matches that stay, and the ads without a score. */
+  /** The matches that stay, unless their size changes, and the ads without a score. */
   still: HTMLCanvasElement;
   held: Point[];
+  /** Matches that stay but take another size: from where, to where. */
+  resized: { from: Point; to: Point }[];
+  /** A match's width in dots of the mass, past the line: before the move and after it. */
+  large: number;
+  sizes: [number, number];
   slideFrom: number;
 };
 
@@ -341,7 +354,6 @@ export class FieldRenderer {
     for (const key of BLOCKS) for (const i of home[key]) inBlock.set(i, key);
     const movers = BLOCKS.flatMap((key) => moved.filter((i) => inBlock.get(i) === key));
     const stay = Math.min(before.pile.length, layout.pile.length);
-    const phone = layout.mode === "phone";
     const { lines, step } = layout;
     const place = lost ? layout : before;
     // each in the lane of its place past the line, the nearest of that lane in its block first
@@ -353,31 +365,47 @@ export class FieldRenderer {
       BlockKey,
       Set<number>
     >;
+    // past the line the grid the crossing ads have there: before a loss, after a gain
+    const side = lost ? before : layout;
+    const { mate } = side;
+    const resize = before.mate.cells !== layout.mate.cells;
+    // where matches that stay keep their size a while, those arriving land beyond them
+    const beside =
+      resize && !lost
+        ? Math.ceil(
+            (Math.ceil(stay / before.mate.lines) * before.mate.pitch -
+              Math.floor(stay / mate.lines) * mate.pitch) /
+              mate.pitch,
+          ) * mate.lines
+        : 0;
     const flights = movers.map((i, n) => {
       const slot = stay + n;
-      const lane = slot % lines;
+      const lane = slot % mate.lines;
       const block = inBlock.get(i)!;
-      const depth = lanes[block].get(lane) ?? 0;
-      lanes[block].set(lane, depth + 1);
-      vacated[block].add(depth * lines + lane);
-      const far = matchSlot(lost ? before : layout, slot);
-      const near = blockSlot(place, place.blocks[block], depth * lines + lane);
-      // straight over: across the line nothing else moves
-      const start = phone ? { x: far.x, y: near.y } : { x: near.x, y: far.y };
-      return { i, block, near: start, far };
+      const nth = lanes[block].get(lane) ?? 0;
+      lanes[block].set(lane, nth + 1);
+      // a large match takes its row's two (or more) neighbours in the mass, column by column
+      const row = lane * mate.cells + (nth % mate.cells);
+      const source = Math.floor(nth / mate.cells) * lines + row;
+      vacated[block].add(source);
+      const far = matchSlot(side, slot + Math.max(0, beside));
+      const near = blockSlot(place, place.blocks[block], source);
+      const end = matchSlot(side, slot);
+      return { i, block, near, far, settle: { x: end.x - far.x, y: end.y - far.y } };
     });
     // delayed by the place within its own column past the line: where the places wrap, the two
     // parts set out together and the count climbs without a stop
-    const crossers = flights.map(({ i, block, near, far }, n) => {
+    const crossers = flights.map(({ i, block, near, far, settle }, n) => {
       const slot = stay + n;
-      const from = Math.max(stay, slot - (slot % lines));
-      const to = Math.min(stay + movers.length, slot - (slot % lines) + lines);
+      const from = Math.max(stay, slot - (slot % mate.lines));
+      const to = Math.min(stay + movers.length, slot - (slot % mate.lines) + mate.lines);
       return {
         i,
         block,
         from: lost ? far : near,
         to: lost ? near : far,
         turn: to - from > 1 ? (slot - from) / (to - from - 1) : 0,
+        settle,
       };
     });
 
@@ -423,8 +451,12 @@ export class FieldRenderer {
     const still = this.blank();
     const ctx = still.getContext("2d")!;
     const held: Point[] = [];
-    for (let k = 0; k < stay; k++) held.push(matchSlot(layout, k));
-    this.drawPoints(ctx, held, "over");
+    const resized: Move["resized"] = [];
+    for (let k = 0; k < stay; k++) {
+      if (resize) resized.push({ from: matchSlot(before, k), to: matchSlot(layout, k) });
+      else held.push(matchSlot(layout, k));
+    }
+    this.drawPoints(ctx, held, "over", layout.mate.dot);
     this.drawDots(
       ctx,
       rest.unscored.filter((i) => !crossing.has(i)),
@@ -438,6 +470,9 @@ export class FieldRenderer {
       blocks,
       still,
       held,
+      resized,
+      large: mate.cells,
+      sizes: [before.mate.cells, layout.mate.cells],
       slideFrom: lost ? 0 : DURATION_MS - SLIDE_MS,
     };
   }
@@ -456,10 +491,15 @@ export class FieldRenderer {
   }
 
   /** Dots of one tone at `points`. */
-  private drawPoints(ctx: CanvasRenderingContext2D, points: readonly Point[], kind: Kind) {
+  private drawPoints(
+    ctx: CanvasRenderingContext2D,
+    points: readonly Point[],
+    kind: Kind,
+    dot = this.layout!.dot,
+  ) {
     const x = Float32Array.from(points, (p) => p.x);
     const y = Float32Array.from(points, (p) => p.y);
-    const size = new Uint8Array(points.length).fill(this.layout!.dot);
+    const size = new Uint8Array(points.length).fill(dot);
     this.drawDots(
       ctx,
       points.map((_, i) => i),
@@ -553,12 +593,6 @@ export class FieldRenderer {
     return clamp((move.clock.elapsed - start) / TRAVEL_MS);
   }
 
-  private dot(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-    const { dpr } = this.layout!;
-    ctx.moveTo(x * dpr + size / 2, y * dpr);
-    ctx.arc(x * dpr, y * dpr, size / 2, 0, Math.PI * 2);
-  }
-
   /** Every dot of this frame that is not part of a picture drawn whole. */
   private scene(move: Move) {
     const { mode, lineX, lineY } = this.layout!;
@@ -595,11 +629,26 @@ export class FieldRenderer {
       fading(block.goes, false);
       return { x: dx, y: dy };
     });
+    const { step } = this.layout!;
+    const [was, is] = move.sizes;
+    for (const { from, to } of move.resized) {
+      const large = was + (is - was) * slid;
+      const at = between(from, to, slid);
+      loose.push({ ...at, kind: "over", alpha: 1, large, group: OVER, ad: -1 });
+    }
     const turned = ease(clamp(elapsed / TURN_MS));
     for (const crosser of move.crossers) {
       const share = this.gone(move, crosser);
-      const at = between(crosser.from, crosser.to, ease(share));
-      const dot = { ...at, large: 1 + SWELL * Math.sin(Math.PI * share), ad: crosser.i };
+      const flown = between(crosser.from, crosser.to, ease(share));
+      const settled = move.kind === "arrive" ? slid * ease(share) : 0;
+      const at = {
+        x: flown.x + crosser.settle.x * settled,
+        y: flown.y + crosser.settle.y * settled,
+      };
+      // it grows as it passes the line
+      const past = mode === "phone" ? lineY! - at.y : at.x - lineX;
+      const grown = clamp((past + step) / (2 * step));
+      const dot = { ...at, large: 1 + (move.large - 1) * grown, ad: crosser.i };
       const tone = TONE[crosser.block];
       const home = BLOCKS.indexOf(crosser.block);
       if (move.kind === "arrive") {
@@ -609,9 +658,9 @@ export class FieldRenderer {
       } else {
         // no accent on the near side: the dot gives it up as soon as it touches the line
         const reach = ((this.layout!.dot / 2) * dot.large) / this.layout!.dpr;
-        const past = mode === "phone" ? at.y + reach > lineY! : at.x - reach < lineX;
+        const short = mode === "phone" ? at.y + reach > lineY! : at.x - reach < lineX;
         const group = share <= 0 ? OVER : share >= 1 ? home : CROSSING;
-        loose.push({ ...dot, kind: past ? tone : "over", alpha: 1, group });
+        loose.push({ ...dot, kind: short ? tone : "over", alpha: 1, group });
       }
     }
     return { loose, offsets };
@@ -699,15 +748,15 @@ export class FieldRenderer {
     const preview = this.preview.filter((i) => this.layout!.size[i]);
     this.drawRings(
       this.ctx,
-      this.layout.rings.map((at) => ({ ...at, size: this.layout!.dot })),
+      this.layout.rings.map((at) => ({ ...at, size: this.layout!.mate.dot })),
     );
-    // with a skill under the pointer the rest of the mass steps back
-    this.drawRange(0, this.layout.x.length, preview.length > 0);
-    this.drawPreview(preview);
+    this.drawRange(0, this.layout.x.length);
+    // with a skill under the pointer, the ads it would take over turn orange where they stand
+    this.drawDots(this.ctx, preview, this.layout, () => "over");
     this.drawRing();
   }
 
-  private drawRange(from: number, to: number, faded = false) {
+  private drawRange(from: number, to: number) {
     const layout = this.layout!;
     const ads = Array.from({ length: to - from }, (_, k) => from + k);
     let at = layout;
@@ -716,7 +765,7 @@ export class FieldRenderer {
       for (const i of this.marked) size[i] = Math.min(255, size[i]! * (1 + this.swell));
       at = { ...layout, size };
     }
-    this.drawDots(this.ctx, ads, at, (i) => this.kind(layout, this.zone, i), faded);
+    this.drawDots(this.ctx, ads, at, (i) => this.kind(layout, this.zone, i));
   }
 
   /**
@@ -728,17 +777,13 @@ export class FieldRenderer {
     ads: readonly number[],
     at: { x: Float32Array; y: Float32Array; size: Uint8Array },
     kindOf: (i: number) => Kind,
-    faded = false,
-    alpha = 1,
   ) {
     const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
     const outline = Math.max(1, dpr);
     const fill = (kind: Kind, path: Path2D) => {
-      ctx.globalAlpha = faded && kind !== "over" ? alpha / 2 : alpha;
       ctx.fillStyle = this.colors![kind];
       ctx.fill(path);
-      ctx.globalAlpha = 1;
     };
     for (const i of ads) {
       const dot = at.size[i]!;
@@ -784,23 +829,6 @@ export class FieldRenderer {
     ctx.lineWidth = width;
     ctx.strokeStyle = this.colors!.over;
     ctx.stroke(path);
-  }
-
-  private drawPreview(ads: readonly number[]) {
-    if (ads.length === 0) return;
-    const { ctx } = this;
-    const layout = this.layout!;
-    const path = new Path2D();
-    for (const i of ads) {
-      this.dot(
-        path as unknown as CanvasRenderingContext2D,
-        layout.x[i]!,
-        layout.y[i]!,
-        layout.size[i]! + 2 * layout.dpr,
-      );
-    }
-    ctx.fillStyle = this.colors!.ink;
-    ctx.fill(path);
   }
 
   private drawRing() {

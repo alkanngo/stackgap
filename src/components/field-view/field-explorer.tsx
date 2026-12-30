@@ -903,7 +903,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                 )}
                 {empty && roomy && starter}
                 {none && !empty && <p className="none-title">No match yet</p>}
-                {none && !empty && ring}
                 <div className="goal-said">
                   <p role="status" className={none ? "sr-only" : "goal-delta"}>
                     {onlyNearer ? (
@@ -950,33 +949,14 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                     </p>
                   )}
                 </div>
+                {!empty && ring}
                 {none && !empty && view.owned.length <= 2 && typical > 0 && (
-                  <div className="few">
-                    <p>
-                      Half of the scored ads name{" "}
-                      <span data-number-source="/api/field">{formatCount(typical)}</span> skills or
-                      more. Add a few:
-                    </p>
-                    <ul aria-label="Most asked for" className="few-list">
-                      {asked
-                        .filter((skill) => !owned.has(skill.slug))
-                        .slice(0, 6)
-                        .map((skill) => (
-                          <li key={skill.slug}>
-                            <button
-                              type="button"
-                              className="starter-skill"
-                              onClick={() => addSkill(skill.slug)}
-                            >
-                              <span className="sr-only">Add </span>
-                              {skill.name}
-                            </button>
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
+                  <p className="few">
+                    Half of the scored ads name{" "}
+                    <span data-number-source="/api/field">{formatCount(typical)}</span> skills or
+                    more, so add the others you know.
+                  </p>
                 )}
-                {!none && ring}
               </div>
               <div className="over-slot" data-line-across>
                 <Dots group="over" />
@@ -1075,6 +1055,10 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       </div>
 
       <div className="best">
+        <p className="field-cue">
+          <span className="cue-point">Point at a dot to read its ad.</span>
+          <span className="cue-tap">Tap the dots to read their ads.</span>
+        </p>
         <p className="field-source">
           Each dot is one real job ad: <Metric id="ads.live" value={shown.live} /> live on{" "}
           <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
