@@ -32,11 +32,11 @@ export type FieldColors = {
  * dots one by one. A loss is the same backwards. The numbers are what the dots on screen add up to,
  * from the first frame to the last.
  */
-export const TURN_MS = 200;
-export const STAGGER_MS = 400;
-export const TRAVEL_MS = 600;
+export const TURN_MS = 100;
+export const STAGGER_MS = 350;
+export const TRAVEL_MS = 550;
 const SLIDE_MS = 400;
-export const DURATION_MS = 1300;
+export const DURATION_MS = 1050;
 /**
  * The most one frame moves the animation on. On a slow machine a change takes longer and is still
  * seen step by step: with the wall clock, one long frame would jump from the dots at rest to the
