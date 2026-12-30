@@ -191,6 +191,13 @@ export function TrendsView({
         }))
       : []),
   ];
+  // Only months with something to plot can be chosen: the incomplete ones when drawn.
+  const offered = months
+    .filter((m) => m.status === "ok" || (selection.minimums && m.status === "partial"))
+    .map((m) => m.month);
+  const plotted = shown.map((i) => months[i]!.month).filter((m) => offered.includes(m));
+  const firstPlotted = plotted[0] ?? months[shown[0]!]!.month;
+  const lastPlotted = plotted[plotted.length - 1] ?? months[shown[shown.length - 1]!]!.month;
   // "All months", or a range that is none of the named ones.
   const dated = whole || presets.every((p) => !p.pressed);
   const gaps = spans(months).filter((s) => s.status === "gap");
@@ -403,20 +410,30 @@ export function TrendsView({
                           {end}
                           <select
                             className={styles.select}
-                            value={months[shown[end === "From" ? 0 : shown.length - 1]!]!.month}
+                            value={end === "From" ? firstPlotted : lastPlotted}
                             onChange={(e) => {
                               const value = e.target.value;
+                              // The first and last that can be chosen stand for the history's ends,
+                              // so that choosing them again brings the breaks back.
+                              const start = value === offered[0] ? first : value;
+                              const finish = value === offered[offered.length - 1] ? last : value;
                               const a = months[shown[0]!]!.month;
                               const b = months[shown[shown.length - 1]!]!.month;
-                              if (end === "From") setPeriod(value, value > b ? value : b);
-                              else setPeriod(value < a ? value : a, value);
+                              if (end === "From") setPeriod(start, value > b ? finish : b);
+                              else setPeriod(value < a ? start : a, finish);
                             }}
                           >
-                            {months.map((m) => (
-                              <option key={m.month} value={m.month}>
-                                {monthName(m.month)}
-                              </option>
-                            ))}
+                            {months
+                              .filter(
+                                (m) =>
+                                  offered.includes(m.month) ||
+                                  m.month === (end === "From" ? firstPlotted : lastPlotted),
+                              )
+                              .map((m) => (
+                                <option key={m.month} value={m.month}>
+                                  {monthName(m.month)}
+                                </option>
+                              ))}
                           </select>
                         </label>
                       ))}

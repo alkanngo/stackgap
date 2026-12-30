@@ -67,7 +67,7 @@ export function Readout({
         ) : (
           <div className="border-t-2 border-dashed border-ink-3 pt-1.5">
             <p className="font-semibold">
-              {month.status === "gap" ? "No data" : "Lost text: shares are minimums"}
+              {month.status === "gap" ? "No data" : "Archive incomplete: shares are minimums"}
             </p>
             {month.reason && (
               <p

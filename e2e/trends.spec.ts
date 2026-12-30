@@ -71,7 +71,9 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // What is left off the chart is said under it, not in the headline.
-  await expect(page.getByTestId("not-shown")).toHaveText("ad text lost for the months between");
+  await expect(page.getByTestId("not-shown")).toHaveText(
+    "archive incomplete for the months between",
+  );
   await expect(async () => {
     await page.getByRole("button", { name: "By month" }).click({ timeout: 500 });
     await expect(page.getByTestId("month-hint")).toBeVisible({ timeout: 500 });
@@ -146,7 +148,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       // phone leaves that to the caption.
       const labels = page.locator("[data-band-label]:visible");
       if (path !== "/trends?min=1" && width < 768) {
-        await expect(page.getByTestId("lost-caption")).toContainText("Lost ad text:");
+        await expect(page.getByTestId("lost-caption")).toContainText("Archive incomplete,");
         await expect(labels).toHaveCount(0);
       } else {
         // Zoomed to the last years, the first band is too narrow for a word.
@@ -155,7 +157,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       }
       for (const label of await labels.all()) {
         expect(await label.innerText(), `${path} at ${width}`).toMatch(
-          /^Lost\s+(ad\s+)?text\s+(Jan )?20\d\d/,
+          /^(Archive\s+incomplete,?\s+(not plotted\s+)?)?(Jan )?20\d\d/,
         );
       }
       const spilled = await page.locator("[data-band-label]").evaluateAll((all) =>
@@ -183,13 +185,16 @@ test("names the months of a band in full, on three lines where it is closed", as
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/trends?all=1");
   await expect(page.locator("[data-band-label]")).toHaveText(
-    [/^Lost text\s+Jan 2020–\s+Jul 2022$/, /^Lost text\s+Jan 2023–\s+Sep 2026$/],
+    [
+      /^Archive\s+incomplete,\s+not plotted\s+Jan 2020–\s+Jul 2022$/,
+      /^Archive\s+incomplete,\s+not plotted\s+Jan 2023–\s+Sep 2026$/,
+    ],
     { useInnerText: true },
   );
   page = await freshPage(page);
   await page.goto("/trends?min=1");
   await expect(page.locator("[data-band-label]")).toHaveText(
-    [/^Lost ad text\s+Jan 2020–Jul 2022$/, /^Lost ad text\s+Jan 2023–Sep 2026$/],
+    [/^Archive incomplete\s+Jan 2020–Jul 2022$/, /^Archive incomplete\s+Jan 2023–Sep 2026$/],
     { useInnerText: true },
   );
 });
@@ -312,8 +317,8 @@ test("closes the lost stretches to breaks in the axis, and dates them", async ({
   let page = opened;
   await blockWebFont(page.context());
   for (const [width, band, run] of [
-    [390, 28, 48],
-    [1440, 72, 90],
+    [390, 14, 40],
+    [1440, 88, 90],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
@@ -348,7 +353,9 @@ test("closes the lost stretches to breaks in the axis, and dates them", async ({
     }
     // The dates: in the bands where they are wide, else under the chart.
     const caption = page.getByTestId("lost-caption");
-    await expect(caption).toHaveText("Lost ad text: Jan 2020–Jul 2022, Jan 2023–Sep 2026");
+    await expect(caption).toHaveText(
+      "Archive incomplete, not plotted: Jan 2020–Jul 2022, Jan 2023–Sep 2026",
+    );
     if (width < 1440) {
       expect((await caption.boundingBox())!.height, `at ${width}`).toBeGreaterThan(10);
       await expect(page.locator("[data-band-label]:visible")).toHaveCount(0);
@@ -514,8 +521,8 @@ test("reads every month, lost ones too, and says so in words", async ({ page }) 
   await slider(page).press("Home");
   for (let i = 0; i < 4; i++) await slider(page).press("PageUp");
   await expect(heading).toHaveText("Jan 2020");
-  await expect(slider(page)).toHaveAttribute("aria-valuetext", /the archive lost ad text/);
-  await expect(page.getByTestId("month-status")).toContainText("Lost text");
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", /the archive is incomplete/);
+  await expect(page.getByTestId("month-status")).toContainText("Archive incomplete");
   // Its place is marked in its band, with no point of a line there.
   await expect(page.locator("[data-cursor]")).toHaveCount(1);
   // The pointer, in the middle of the first band: a month of that period, where it is in time.
@@ -768,6 +775,14 @@ test("picks a period", async ({ page }) => {
   // Dates of one's own are set from all months.
   await expect(page.getByRole("combobox", { name: "From", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "All months" }).click();
+  // Only months that can be plotted are offered; with the minimums drawn, every month.
+  const offered = page.getByRole("combobox", { name: "To", exact: true }).locator("option");
+  await expect(offered).toHaveCount(53);
+  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2022-12");
+  await page.getByRole("switch").click();
+  await expect(offered).toHaveCount(129);
+  await page.getByRole("switch").click();
+  await expect(offered).toHaveCount(53);
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-01");
   await page.getByRole("combobox", { name: "To", exact: true }).selectOption("2019-12");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
@@ -934,14 +949,23 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   await expect(notice).toHaveCount(0);
 });
 
-test("keeps the toggle's bar off a wide screen", async ({ page }) => {
+test("shows the toggle's bar small, bottom right, on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/trends");
   const toggle = page.locator('[data-mover="kubernetes"] button');
   await expect(async () => {
     await toggle.click({ timeout: 500 });
     await expect(page.getByTestId("chart-notice")).toBeAttached({ timeout: 500 });
   }).toPass();
-  await expect(page.getByTestId("chart-notice")).toBeHidden();
+  const notice = page.getByTestId("chart-notice");
+  await expect(notice).toBeVisible();
+  const box = (await notice.boundingBox())!;
+  expect(box.width).toBeLessThan(480);
+  expect(box.x + box.width).toBeGreaterThan(1440 - 40);
+  expect(box.y + box.height).toBeGreaterThan(900 - 40);
+  await notice.getByRole("link", { name: "View chart" }).click();
+  await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 0.9 });
+  await expect(notice).toHaveCount(0);
 });
 
 test("fits a phone, with targets a finger can hit", async ({ page }) => {
