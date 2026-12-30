@@ -139,3 +139,4 @@ Rounds used: 4.
 - 12-30 15:12 F4 merged (1bddd78) and looked at: 390 light and dark, WebKit and Chromium say "Tap a dot", no "Point at"; three best matches under the count; no existing test changed.
 - 12-30 15:34 F6 merged (28e14e5) and looked at. F1 / repeated on the snapshot: webkit field-layout:108 + field-same, 6 times each, 36/36. Early fault-only reviewer started on 9b73d5a.
 - 12-30 15:41 FREEZE of the final run's round 1: F1-F6 in, pictures retaken with touch. main's own run 52776455606 green on 9d11db4. Results of this round are logged on the work branch, so that main stays on the tested commit.
+- 12-30 15:53 Early fault-only reviewer (9b73d5a): (1) SERIOUS on touch, the group buttons' invisible box covers match and ringed dots, a tap opens the list; confirmed; (2) /jobs heading with no rows of its own. d7d5362 is therefore not final; its CI on main runs on as evidence. ROUND 1 of the final run: FAIL.
