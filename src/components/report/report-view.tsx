@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
+import { AdLink } from "@/components/field-view/ad-list";
+import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
 import { Metric } from "@/components/metric";
 import { formatCount, formatPercent } from "@/lib/format";
-import { NO_ADVICE } from "@/lib/match/advice";
+import { plural } from "@/lib/plural";
+import { noAdvice } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
 import { groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
@@ -20,7 +23,7 @@ export function ReportView({ report }: { report: Report }) {
   const groups = groupsOf(report);
   // the rings, frozen with the rest
   const offered = nextSkills(report)[0];
-  const count = (name: "over" | "unscored") => ({
+  const count = (name: "over" | "scored" | "unscored") => ({
     id: "report.count",
     params: { id, count: name },
     value: payload.counts[name],
@@ -58,12 +61,23 @@ export function ReportView({ report }: { report: Report }) {
                   </>
                 )}{" "}
                 <span className="whitespace-nowrap">
-                  <Metric {...count("over")} className="text-[length:1.75em] text-over" />{" "}
-                  {over === 1 ? "ad" : "ads"}.
-                </span>
+                  <Metric {...count("over")} className="text-[length:1.75em] text-over" /> of{" "}
+                  <Metric {...count("scored")} />
+                </span>{" "}
+                scored ads.
               </>
             )}
           </p>
+          {/* for whoever was sent here */}
+          <p className="mt-2 max-w-3xl text-sm text-ink-2">
+            Stackgap reads live tech job ads and shows which ones a set of skills matches.{" "}
+            <Link href="/" className="font-semibold text-ink underline underline-offset-4">
+              Try your own.
+            </Link>
+          </p>
+          <div className="mt-2 print:hidden">
+            <LinkActions path={`/r/${id}`} />
+          </div>
           <ul
             aria-label="Skills in this report, with the ads asking for each"
             className="mt-3 flex flex-wrap gap-x-5 gap-y-1"
@@ -95,7 +109,7 @@ export function ReportView({ report }: { report: Report }) {
                 <span data-number-source="definition">{formatPercent(70)}</span> match line
               </span>{" "}
               <span className="report-rule">
-                You match an ad when you cover{" "}
+                An ad matches when the skills cover{" "}
                 <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
                 <span className="line-weigh">Must-haves weigh most.</span>
               </span>
@@ -120,7 +134,7 @@ export function ReportView({ report }: { report: Report }) {
 
         <div className="report-pile">
           <p aria-hidden="true" className="report-head-match">
-            you match
+            match
           </p>
           {offered && (
             <p className="ring-label">
@@ -161,7 +175,6 @@ export function ReportView({ report }: { report: Report }) {
         </div>
 
         <div className="report-actions flex flex-wrap items-start gap-2 py-4 print:hidden">
-          <LinkActions path={`/r/${id}`} />
           {/* a full page load: that is when the skills in the address are read */}
           <a href={retry} className={buttonClass("outline")}>
             Try these skills now
@@ -172,9 +185,9 @@ export function ReportView({ report }: { report: Report }) {
           {!next && over > 0 && <p>These skills cover everything the ads ask for.</p>}
           <p className="max-w-prose">
             These numbers do not change. The ads were read on{" "}
-            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. You match an ad
-            when you cover <span data-number-source="definition">{formatPercent(70)}</span> of it.
-            Must-haves weigh most.
+            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
+            when the skills cover <span data-number-source="definition">{formatPercent(70)}</span>{" "}
+            of it. Must-haves weigh most.
             {!named?.groups && " This report did not keep how many skills each ad was short."}
           </p>
           <p className="max-w-prose">
@@ -193,14 +206,6 @@ export function ReportView({ report }: { report: Report }) {
   );
 }
 
-function Heading({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <h2 id={id} className="wide border-b border-ink pb-1 text-base font-bold">
-      {children}
-    </h2>
-  );
-}
-
 function Note({ children }: { children: React.ReactNode }) {
   return <p className="pt-2 text-sm text-ink-3">{children}</p>;
 }
@@ -215,7 +220,9 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
     (none ? named?.closest : named?.matches.slice(0, MATCHES_SHOWN)) ?? [];
   return (
     <section aria-labelledby="matches">
-      <Heading id="matches">{none ? "Closest ads" : "Best matches"}</Heading>
+      <h2 id="matches" className="result-head">
+        {none ? CLOSEST_ADS : BEST_MATCHES}
+      </h2>
       {ads.length === 0 ? (
         <Note>
           {none
@@ -226,56 +233,40 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
         </Note>
       ) : (
         <>
-          <ol>
+          <ul aria-label={none ? CLOSEST_ADS : BEST_MATCHES} className="best-list">
             {ads.map((ad) => (
-              <li key={ad.id} className="flex items-start gap-3 border-b border-hairline py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-snug font-bold wrap-anywhere">
-                    <Link
-                      href={`/jobs/${encodeURIComponent(ad.id)}`}
-                      prefetch={false}
-                      data-number-source="ad title"
-                      className="inline-block py-1 underline-offset-4 hover:underline"
-                    >
-                      {ad.title}
-                    </Link>
-                  </p>
-                  <p className="text-sm text-ink-2 wrap-anywhere" data-number-source="ad">
-                    {ad.company}
-                  </p>
-                  {ad.missing && (
-                    <p className="text-sm text-ink-2">
-                      Missing <span data-number-source="skill names">{ad.missing.join(", ")}</span>
-                    </p>
-                  )}
-                </div>
-                <p className={`text-right ${none ? "text-ink" : "text-over"}`}>
-                  {none ? (
-                    <span
-                      className="narrow block text-lg font-bold"
-                      data-number-source="frozen report"
-                    >
-                      {formatPercent(ad.percent)}
-                    </span>
-                  ) : (
-                    <Metric
-                      id="report.match.percent"
-                      params={{ id, ad: ad.id }}
-                      value={ad.percent}
-                      format={formatPercent}
-                      className="narrow block text-lg font-bold"
-                    />
-                  )}
-                  <span
-                    className="narrow block text-xs whitespace-nowrap text-ink-3"
-                    data-number-source="frozen report"
-                  >
-                    {ad.held} of {ad.skills} skills
-                  </span>
-                </p>
+              <li key={ad.id} className="border-b border-hairline">
+                <AdLink
+                  ad={{
+                    id: ad.id,
+                    title: ad.title,
+                    company: ad.company,
+                    percent: ad.percent,
+                    skills: { matched: ad.held, asked: ad.skills },
+                  }}
+                  best
+                  figure={
+                    none ? undefined : (
+                      <Metric
+                        id="report.match.percent"
+                        params={{ id, ad: ad.id }}
+                        value={ad.percent}
+                        format={formatPercent}
+                      />
+                    )
+                  }
+                  note={
+                    ad.missing && (
+                      <span className="result-missing">
+                        Missing{" "}
+                        <span data-number-source="skill names">{ad.missing.join(", ")}</span>
+                      </span>
+                    )
+                  }
+                />
               </li>
             ))}
-          </ol>
+          </ul>
           <Note>
             {!none && ads.length < over && "The best of the matching ads. "}
             Named as they were when the report was made.
@@ -307,7 +298,14 @@ function NextSkills({ report }: { report: Report }) {
   if (skills.length === 0 && pairs.length === 0) {
     // Reports made before pairs were kept can only speak of single skills.
     if (report.payload.counts.over === 0 && report.named?.pairs) {
-      return <p className="py-3 text-sm font-semibold">{NO_ADVICE}</p>;
+      return (
+        <p className="py-3 text-sm font-semibold" data-number-source="skill names">
+          {noAdvice(
+            report.payload.skills.map((skill) => skill.name),
+            "report",
+          )}
+        </p>
+      );
     }
     return report.payload.nextBest ? (
       <p className="py-3 text-sm font-semibold">
@@ -316,13 +314,18 @@ function NextSkills({ report }: { report: Report }) {
       </p>
     ) : null;
   }
-  const row = (key: string, name: string, gain: React.ReactNode) => (
-    <li key={key}>
-      <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>
-      <span className="narrow font-bold text-over lg:text-lg">
-        +{gain}
-        <span className="sr-only"> more matching ads</span>
-      </span>
+  // each row opens the front page with the report's skills and the ones it names
+  const have = report.payload.skills.map((skill) => skill.slug);
+  const row = (slugs: string[], name: string, count: number, gain: React.ReactNode) => (
+    <li key={slugs.join(" ")}>
+      <a href={`/?skills=${[...have, ...slugs].map(encodeURIComponent).join(",")}`}>
+        <span className="sr-only">Try with </span>
+        <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>{" "}
+        <span className="narrow font-bold lg:text-lg">
+          <span className="text-over">+{gain}</span> <span className="sr-only">more </span>
+          {plural(count, "ad", "ads")}
+        </span>
+      </a>
     </li>
   );
   const group = (id: string, title: string, rows: React.ReactNode) => (
@@ -336,19 +339,25 @@ function NextSkills({ report }: { report: Report }) {
       {skills.length > 0 &&
         group(
           "next",
-          "One skill",
+          LEARN_ONE,
           skills.map((skill) =>
-            row(skill.slug, skill.name, <Metric {...skill.metric} value={skill.adsMoved} />),
+            row(
+              [skill.slug],
+              skill.name,
+              skill.adsMoved,
+              <Metric {...skill.metric} value={skill.adsMoved} />,
+            ),
           ),
         )}
       {pairs.length > 0 &&
         group(
           "together",
-          "Two together",
+          LEARN_TWO,
           pairs.map(({ first, second, adsMoved }) =>
             row(
-              `${first.slug} ${second.slug}`,
+              [first.slug, second.slug],
               `${first.name} and ${second.name}`,
+              adsMoved,
               <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
             ),
           ),

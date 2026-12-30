@@ -20,6 +20,7 @@ export function AdLink({
   reaches,
   note,
   openings = 1,
+  figure,
 }: {
   ad: AdLine;
   /** In a list by missing skill: the match with that skill. */
@@ -38,6 +39,8 @@ export function AdLink({
   note?: React.ReactNode;
   /** How many ads of this title and company the row stands for. */
   openings?: number;
+  /** Among the best matches: what stands for the percentage, where it is a metric of its own. */
+  figure?: React.ReactNode;
 }) {
   return (
     <Link
@@ -92,7 +95,7 @@ export function AdLink({
         >
           {best ? (
             <strong className="block text-base font-bold text-ink">
-              {formatPercent(ad.percent!)}
+              {figure ?? formatPercent(ad.percent!)}
             </strong>
           ) : ad.percent === null ? (
             "No score"

@@ -16,6 +16,22 @@ describe("the closest ads", () => {
     },
   );
 
+  it.each([[["s0"]], [["s2", "s9"]]])(
+    "are read by percentage, falling, then fewest missing, then newest, of %j",
+    (owned) => {
+      const model = fieldModel(data, owned);
+      const read = closestAds(data, model, 40).map(({ ad, missing }) => [
+        -Math.floor((100 * model.have[ad]!) / model.total[ad]!),
+        missing.length,
+        ad,
+      ]);
+      expect(read.length).toBeGreaterThan(1);
+      expect(read).toEqual(
+        [...read].sort((a, b) => a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!),
+      );
+    },
+  );
+
   it("are none with no skills", () => {
     expect(closestAds(data, fieldModel(data, []), 5)).toEqual([]);
   });

@@ -17,5 +17,13 @@ export function countsForAdvice(have: number, { pair, matches, owned }: Advice):
   return have > 0 || owned === 0 || (!pair && matches > 0);
 }
 
-/** Said when no one or two skills reach a match from an ad that names one of the visitor's. */
-export const NO_ADVICE = "No one or two skills bring you a match yet: add the others you know.";
+/**
+ * Said when no one or two skills reach a match from an ad that names one of the visitor's: ads
+ * that name none of them may well be nearer, so it says which ads it speaks of. A report is read
+ * by others, so it calls them "these skills" and asks nothing of its reader.
+ */
+export function noAdvice(names: readonly string[], on: "live" | "report" = "live"): string {
+  const whose = names.length === 1 ? names[0] : `${on === "report" ? "these" : "your"} skills`;
+  const none = `No ad that names ${whose} is within two skills of a match.`;
+  return on === "report" ? none : `${none} Add the others you know.`;
+}

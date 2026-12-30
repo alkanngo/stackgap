@@ -118,9 +118,9 @@ export function bestAds(payload: FieldPayload, model: FieldModel, n: number): nu
 }
 
 /**
- * The scored ads short of the line that come nearest to it, fewest skills away first and then by
- * match, each title of a company once, with what each asks for beyond the stack. An ad that names
- * none of the stack's skills is not close to it, however few it asks for.
+ * The scored ads short of the line that come nearest to it: by match in whole percent, as it is
+ * read, falling; then fewest skills missing; then newest (the payload's order). Each title of a
+ * company once. An ad that names none of the stack's skills is not close to it.
  */
 export function closestAds(payload: FieldPayload, model: FieldModel, n: number) {
   const owned = new Set(model.owned);
@@ -128,8 +128,15 @@ export function closestAds(payload: FieldPayload, model: FieldModel, n: number) 
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] === ZONE.short && model.have[i]! > 0) short.push(i);
   }
-  const share = (i: number) => model.have[i]! / model.total[i]!;
-  short.sort((a, b) => model.need[a]! - model.need[b]! || share(b) - share(a) || a - b);
+  const percent = (i: number) => Math.floor((100 * model.have[i]!) / model.total[i]!);
+  const lacking = (i: number) => {
+    let n = 0;
+    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
+      if (!owned.has(payload.skills[payload.skillIndexes[k]!]!.slug)) n++;
+    }
+    return n;
+  };
+  short.sort((a, b) => percent(b) - percent(a) || lacking(a) - lacking(b) || a - b);
   const seen = new Set<string>();
   const closest: { ad: number; missing: number[] }[] = [];
   for (const ad of short) {
@@ -173,7 +180,7 @@ export function summarize(payload: FieldPayload, model: FieldModel): FieldSummar
 export type Closest = {
   /** Two skills that together take ads over the line, most ads first. */
   pairs: { first: number; second: number; ads: number }[];
-  /** Short ads that lack the fewest skills, for when no two skills do. */
+  /** The closest ads, for when no two skills bring any over the line. */
   ads: { ad: number; missing: number[] }[];
 };
 
@@ -240,10 +247,5 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
     // and are read from the most ads down
     .sort((a, b) => b.ads - a.ads)
     .map(({ first, second, ads }) => ({ first, second, ads }));
-  if (pairs.length > 0) return { pairs, ads: [] };
-  const short = [...model.zone.keys()]
-    .filter((ad) => model.zone[ad] === ZONE.short && model.have[ad]! > 0)
-    .sort((a, b) => model.need[a]! - model.need[b]!)
-    .slice(0, most);
-  return { pairs, ads: short.map((ad) => ({ ad, missing: missingOf(ad).map((m) => m.skill) })) };
+  return { pairs, ads: pairs.length > 0 ? [] : closestAds(payload, model, most) };
 }
