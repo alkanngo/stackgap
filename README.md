@@ -24,7 +24,7 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens. Opens with example skills; "Enter my skills" takes yours |
+| `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens; on a phone the three best matches stand under the count, above the ads that are short of the line. Opens with example skills; "Enter my skills" takes yours |
 | `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more" (ads naming only two or three skills follow as "Too few skills to judge"), then the "70% line". No scores until you add skills |
 | `/trends` | Share of Swedish IT ads per skill since January 2016, the chart first: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks marked "Archive incomplete, not plotted" (to scale with minimums shown) |
 | `/r/[id]` | The front page's picture, frozen, to share: "n of m scored ads" matched, one more skill, best ads by name |
