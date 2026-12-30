@@ -261,6 +261,34 @@ test("compares the complete periods by default: six even columns, every value in
   }
 });
 
+test("fills a wide chart to its end names, the axis broken where time is skipped", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/trends?skills=infrastructure-as-code,java,python");
+  await expect(page.locator("[data-periods] [data-break]")).toHaveCount(2);
+  await expect(async () => {
+    const [frame, ends, marks, periods] = await page.locator("[data-periods]").evaluate((chart) => {
+      const rects = (selector: string) =>
+        [...chart.querySelectorAll(selector)].map((el) => el.getBoundingClientRect().toJSON());
+      return [
+        rects("[data-frame]"),
+        rects('[data-end="last"]').length ? rects("[data-end-name]") : [],
+        rects("[data-break]"),
+        rects("[data-period]"),
+      ];
+    });
+    const end = Math.max(...ends!.map((b) => b.right));
+    expect(end).toBeLessThanOrEqual(frame![0]!.right);
+    expect(end).toBeGreaterThan(frame![0]!.right - 24);
+    // Each break between the two periods it parts.
+    for (const [i, mark] of marks!.entries()) {
+      expect(mark.left).toBeGreaterThan(periods![3 + i]!.left);
+      expect(mark.right).toBeLessThan(periods![4 + i]!.right);
+    }
+  }).toPass();
+});
+
 test("changes to the months and back without moving the chart", async ({ page }) => {
   await page.goto("/trends");
   const frame = page.locator("[data-frame]");
@@ -784,6 +812,8 @@ test("picks a period", async ({ page }) => {
   await page.getByRole("switch").click();
   await expect(offered).toHaveCount(53);
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-01");
+  // Drawn before the other end is chosen: the address changes first, and To keeps the From shown.
+  await expect(slider(page)).toHaveAttribute("aria-valuemax", "92");
   await page.getByRole("combobox", { name: "To", exact: true }).selectOption("2019-12");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
   await page.getByRole("button", { name: "Aug–Dec 2022" }).click();

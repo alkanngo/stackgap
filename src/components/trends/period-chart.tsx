@@ -24,8 +24,9 @@ const CLEAR = VALUE / 2 + 0.026;
 const BESIDE = 7;
 
 /**
- * Widens the room beside the first and the last column to the widest value there, as this font
- * sets it, so that none leaves the frame; and again when one changes its width.
+ * Makes the room beside the first and the last column what the widest value there takes, as this
+ * font sets it, so that none leaves the frame; and again when one changes its width. After the
+ * last, a wide chart names the lines, and there the columns take all that the names leave.
  */
 function makeRoom(chart: HTMLElement): (() => void) | undefined {
   if (typeof ResizeObserver === "undefined") return;
@@ -42,16 +43,22 @@ function makeRoom(chart: HTMLElement): (() => void) | undefined {
     const least = { before: own.left - all.left, past: all.right - own.right };
     const widest = (values: HTMLElement[]) =>
       Math.max(0, ...values.map((v) => v.getBoundingClientRect().width));
-    const need = { before: widest(first) + BESIDE, past: widest(last) + BESIDE };
+    const named = last.some((v) => v.nextElementSibling?.checkVisibility());
+    const need = {
+      before: widest(first) + BESIDE,
+      past: widest(named ? last.map((v) => v.parentElement!) : last) + BESIDE,
+    };
+    // Without names the stylesheet's room is the least: the period under the column needs it.
+    const floor = named ? BESIDE : least.past;
     let { before, past } = least;
     // The columns narrow as the sides widen: a few rounds settle it.
     for (let round = 0; round < 4; round++) {
       const half = (all.width - before - past) / count / 2;
       before = Math.max(least.before, need.before - half);
-      past = Math.max(least.past, need.past - half);
+      past = Math.max(floor, need.past - half);
     }
     if (before > least.before) chart.style.setProperty("--before", `${Math.ceil(before)}px`);
-    if (past > least.past) chart.style.setProperty("--past", `${Math.ceil(past)}px`);
+    if (past !== least.past) chart.style.setProperty("--past", `${Math.ceil(past)}px`);
   };
   const observer = new ResizeObserver(fit);
   for (const el of [chart, ...first, ...last]) observer.observe(el);
@@ -169,6 +176,20 @@ export function PeriodChart({
         <div aria-hidden="true" data-frame className={styles.frame} />
 
         <div aria-hidden="true" data-columns className={`${styles.columns} @container`}>
+          {/* The columns are not to scale in time: the axis is broken before the latest months and
+            before today, as by month. */}
+          {[n - 2, n - 1].map((i) => (
+            <svg
+              key={i}
+              data-break
+              viewBox="0 0 14 12"
+              className={styles.break}
+              style={{ left: `calc(${(i / n) * 100}% - 7px)` }}
+            >
+              <rect x="3" width="8" height="12" />
+              <path d="M1 11 5 1M9 11 13 1" />
+            </svg>
+          ))}
           {lines.map(({ series, slot }, l) => (
             <div
               key={series.slug}

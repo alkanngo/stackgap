@@ -185,7 +185,7 @@
   .chart[data-periods] {
     --bottom: 3.25rem;
     --before: 3.5rem;
-    --past: 11.5rem;
+    --past: 8rem;
   }
 }
 
@@ -234,7 +234,8 @@
   display: flex;
   align-items: baseline;
   gap: 0.25rem;
-  max-width: calc(var(--past) - 0.75rem);
+  width: max-content;
+  max-width: 10.75rem;
 }
 
 .leader {
