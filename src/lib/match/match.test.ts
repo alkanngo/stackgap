@@ -1,3 +1,4 @@
+import { countsForAdvice } from "./advice";
 import { describe, expect, it } from "vitest";
 import {
   HALF_WEIGHT,
@@ -209,8 +210,13 @@ describe("agreement with brute force on random fields", () => {
       .map((slug) => {
         const then = slow([...mine, slug]);
         const crossing = then.flatMap((r, i) => (r.over && !now[i]!.over ? [i] : []));
+        // while nothing matches, only ads that name one of the stack count
+        const advice = { pair: false, matches: scores.counts.over, owned: mine.length };
         const gain = then.reduce(
-          (sum, r, i) => (r.scored ? sum + (r.have - now[i]!.have) * (LCM / r.total) : sum),
+          (sum, r, i) =>
+            r.scored && countsForAdvice(now[i]!.have, advice)
+              ? sum + (r.have - now[i]!.have) * (LCM / r.total)
+              : sum,
           0,
         );
         expect([...previewSkill(index, mine, slug, scores).crossing]).toEqual(crossing);

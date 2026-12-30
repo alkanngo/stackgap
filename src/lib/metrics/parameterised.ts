@@ -126,7 +126,8 @@ where 10 * s.have < 7 * s.total and not ${ONE_MORE}`,
   metric(
     "stack.pair",
     "Ads two more skills move over the line",
-    "Scored live ads that are below the line with the stack and over it with both skills added.",
+    "Scored live ads that name a skill of the stack, are below the line with it and over it with " +
+      "both skills added.",
     z.object({ skills: stack, first: skill, second: skill }),
     `${SCORED},
 added as (
@@ -138,7 +139,8 @@ added as (
 select count(*)::int as value
 from scored s
 join added x on x.ad_id = s.id
-where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total`,
+where 10 * s.have < 7 * s.total and 10 * (s.have + x.weight) >= 7 * s.total
+  and (s.have > 0 or cardinality($1::text::text[]) = 0)`,
   ),
   metric(
     "stack.match.median",

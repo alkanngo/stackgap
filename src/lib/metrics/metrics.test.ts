@@ -118,8 +118,14 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
       const before = scoreAll(index, skills).counts.over;
       for (const [i, first] of SLUGS.entries()) {
         const second = SLUGS[(i + 1) % SLUGS.length]!;
-        const after = scoreAll(index, [...skills, first, second]).counts.over;
-        expect(await runMetric("stack.pair", { skills, first, second })).toBe(after - before);
+        // ad by ad: those that name a skill of the stack and cross the line with both added
+        const added = new Set([...skills, first, second]);
+        const moved = [...ads.values()].filter((ad) => {
+          const now = scoreAd(ad, new Set(skills));
+          const related = skills.length === 0 || now.have > 0;
+          return related && now.scored && !now.over && scoreAd(ad, added).over;
+        });
+        expect(await runMetric("stack.pair", { skills, first, second })).toBe(moved.length);
       }
     });
 

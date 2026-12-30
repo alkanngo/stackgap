@@ -3,6 +3,7 @@
  * a skill are touched: all candidates together cost one pass over the (ad, skill) pairs.
  */
 import type { NextBestSkill } from "../../contract/match";
+import { countsForAdvice } from "./advice";
 import { ownedSkills, scoreAll, type FieldIndex, type FieldScores } from "./field";
 import { isOver } from "./score";
 
@@ -28,6 +29,7 @@ function effectOf(
   index: FieldIndex,
   scores: FieldScores,
   skill: number,
+  owned: number,
   onCross?: (ad: number) => void,
 ): SkillEffect {
   const { totals, scored, postingOffsets, postingAds, postingWeights } = index;
@@ -35,7 +37,8 @@ function effectOf(
   let totalGain = 0;
   for (let k = postingOffsets[skill]!; k < postingOffsets[skill + 1]!; k++) {
     const ad = postingAds[k]!;
-    if (!scored[ad]) continue;
+    const advice = { pair: false, matches: scores.counts.over, owned };
+    if (!scored[ad] || !countsForAdvice(scores.have[ad]!, advice)) continue;
     const weight = postingWeights[k]!;
     totalGain += weight / totals[ad]!;
     if (!scores.over[ad] && isOver(scores.have[ad]! + weight, totals[ad]!)) {
@@ -62,9 +65,8 @@ export function previewSkill(
     return { slug, adsMoved: 0, totalGain: 0, crossing: new Int32Array(0) };
   }
   const crossing: number[] = [];
-  const effect = effectOf(index, scores ?? scoreAll(index, owned), skill, (ad) =>
-    crossing.push(ad),
-  );
+  const current = scores ?? scoreAll(index, owned);
+  const effect = effectOf(index, current, skill, owned.length, (ad) => crossing.push(ad));
   return { slug, ...effect, crossing: Int32Array.from(crossing) };
 }
 
@@ -79,7 +81,7 @@ export function skillEffects(
   const current = scores ?? scoreAll(index, list);
   const effects = new Map<string, SkillEffect>();
   index.skills.forEach((skill, s) => {
-    if (!owned.has(s)) effects.set(skill.slug, effectOf(index, current, s));
+    if (!owned.has(s)) effects.set(skill.slug, effectOf(index, current, s, list.length));
   });
   return effects;
 }

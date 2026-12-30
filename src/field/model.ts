@@ -1,5 +1,12 @@
 import type { FieldPayload } from "../contract/field";
-import { compareBest, isOver, weightsShort, type FieldIndex, type FieldScores } from "../lib/match";
+import {
+  compareBest,
+  countsForAdvice,
+  isOver,
+  weightsShort,
+  type FieldIndex,
+  type FieldScores,
+} from "../lib/match";
 
 export const ZONE = { short: 0, over: 1, unscored: 2 } as const;
 
@@ -110,12 +117,18 @@ export function buildModel(
   };
 }
 
+/** The rule of advice (lib/match `countsForAdvice`) for one ad of the model. */
+export function advisable(model: FieldModel, ad: number, pair: boolean): boolean {
+  const advice = { pair, matches: model.over.length, owned: model.owned.length };
+  return countsForAdvice(model.have[ad]!, advice);
+}
+
 /** The ads short of the line that would be over it with `slugs` added, one skill or several. */
 export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonly string[]) {
   const added = new Set(slugs);
   const moved: number[] = [];
   for (let i = 0; i < model.n; i++) {
-    if (model.zone[i] !== ZONE.short) continue;
+    if (model.zone[i] !== ZONE.short || !advisable(model, i, added.size > 1)) continue;
     let have = model.have[i]!;
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const slug = payload.skills[payload.skillIndexes[k]!]!.slug;
@@ -160,6 +173,7 @@ export function closers(payload: FieldPayload, model: FieldModel) {
   const near = new Map<number, number[]>();
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] !== ZONE.short || model.need[i]! <= 1) continue;
+    if (!advisable(model, i, false)) continue;
     const missing: { skill: number; weight: number }[] = [];
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;
