@@ -317,11 +317,12 @@ export function PeriodChart({
             </span>
           ))}
         </div>
-        <p data-testid="not-shown" className={styles.lost}>
-          <span aria-hidden="true" className={styles.keyBridge} /> archive incomplete for the months
-          between
-        </p>
       </div>
+      {/* After the chart, not in it: however it wraps, it stands under the periods' names. */}
+      <p data-testid="not-shown" className={styles.lost}>
+        <span aria-hidden="true" className={styles.keyBridge} /> archive incomplete for the months
+        between
+      </p>
 
       {/* A table takes no width of one pixel: the box around it does. */}
       <div className="sr-only">

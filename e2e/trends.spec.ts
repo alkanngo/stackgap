@@ -289,6 +289,21 @@ test("fills a wide chart to its end names, the axis broken where time is skipped
   }).toPass();
 });
 
+test("keeps the note on the dashes under the periods' names, however both wrap", async ({
+  page,
+}) => {
+  // The widest words the page has to stand: the note takes two lines, the latest period three.
+  await wideFallback(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/trends");
+  await expect(page.locator("[data-mark]")).toHaveCount(18);
+  const bottom = await page
+    .locator("[data-period] span")
+    .evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().bottom)));
+  const note = (await page.getByTestId("not-shown").boundingBox())!;
+  expect(note.y).toBeGreaterThanOrEqual(bottom);
+});
+
 test("changes to the months and back without moving the chart", async ({ page }) => {
   await page.goto("/trends");
   const frame = page.locator("[data-frame]");
