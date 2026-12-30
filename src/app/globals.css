@@ -2237,3 +2237,19 @@ li.group-label.report-head {
     width: calc(var(--h-match, var(--match-room, 9rem)) - 1.5rem);
   }
 }
+
+/* the best step stands first, wherever it is in the lists */
+@media (min-width: 1024px) {
+  .next-scroll:has(.next-apart ~ .next-list .next-best) .next-apart ~ .next-list,
+  .next .next-list .field-row:has(.next-best) {
+    order: -1;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  /* one skill short is under the matches, and still over the grey of two */
+  :root {
+    --dot-near: #929ba3;
+    --dot-short: #656e76;
+    --dot-far: #4a535b;
+  }
+}
