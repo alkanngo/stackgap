@@ -27,7 +27,8 @@ export type JobsPage = {
   hasNextPage: boolean;
 };
 
-export type Counts = { all: number; over: number; short: number };
+/** `thin` counts the matches that name too few skills to stand with the others. */
+export type Counts = { all: number; over: number; short: number; thin: number };
 
 /** GraphQL enum names are the upper case of the database values. */
 export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {

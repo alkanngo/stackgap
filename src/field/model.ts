@@ -82,6 +82,7 @@ export function buildModel(
     have: scores.have[i]!,
     total: index.totals[i]!,
     scored: true,
+    skillCount: index.skillCounts[i]!,
   });
   over.sort((a, b) => compareBest(standing(a), standing(b)));
 
