@@ -174,7 +174,10 @@ export function TrendChart({
   }
   /** On a phone the names start just past the marks, to have the width. */
   const stacked = Math.max(0, lowest.length - 1) * 0.6875;
-  const tight = `${1.25 + stacked}rem`;
+  const tight = `${(closed ? 1 : 1.25) + stacked}rem`;
+  /** What a closed axis on a phone leaves today's names: what their longest word needs. */
+  const word = Math.max(0, ...lines.flatMap((l) => l.series.name.split(" ").map((w) => w.length)));
+  const names = `${Math.max(4.875, 1 + word * 0.34)}rem`;
   /** A lost period, in words. */
   const span = (s: { from: number; to: number }, dash: string) =>
     s.to > s.from
@@ -207,7 +210,7 @@ export function TrendChart({
     month.status === "ok"
       ? "complete texts"
       : month.status === "partial"
-        ? "the archive lost ad text, shares are minimums"
+        ? "the archive is incomplete, shares are minimums"
         : "no data";
 
   /** The labels of a straight time axis: Januaries, or a few months of a period under three years. */
@@ -223,10 +226,12 @@ export function TrendChart({
         data-chart
         className={styles.chart}
         data-minimums={minimums || undefined}
+        data-closed={closed || undefined}
         style={
           {
             "--after": current ? "0px" : "1.5rem",
             "--stack": `${stacked}rem`,
+            "--names-room": names,
           } as React.CSSProperties
         }
       >
@@ -289,11 +294,7 @@ export function TrendChart({
                     closed ? "@min-[4em]:block" : "@min-[2.6em]:block"
                   } ${minimums ? "absolute bottom-full pb-1" : ""}`}
                 >
-                  <span className="block @min-[4.5em]:hidden">
-                    Lost
-                    <br />
-                    text
-                    <br />
+                  <span className="block @min-[6em]:hidden">
                     {months[s.from]!.month.slice(0, 4)}
                     {months[s.to]!.month.slice(0, 4) !== months[s.from]!.month.slice(0, 4) && (
                       <>
@@ -301,9 +302,17 @@ export function TrendChart({
                       </>
                     )}
                   </span>
-                  <span className="hidden @min-[4.5em]:block @min-[10em]:hidden">
-                    Lost text
+                  <span className={`hidden @min-[6em]:block ${closed ? "" : "@min-[14em]:hidden"}`}>
+                    Archive
                     <br />
+                    incomplete{closed && ","}
+                    <br />
+                    {closed && (
+                      <>
+                        not plotted
+                        <br />
+                      </>
+                    )}
                     {monthName(months[s.from]!.month)}
                     {closed && s.to > s.from && "–"}
                     {s.to > s.from && (
@@ -319,11 +328,13 @@ export function TrendChart({
                       </>
                     )}
                   </span>
-                  <span className="hidden @min-[10em]:block">
-                    Lost ad text
-                    <br />
-                    {span(s, "–")}
-                  </span>
+                  {!closed && (
+                    <span className="hidden @min-[14em]:block">
+                      Archive incomplete
+                      <br />
+                      {span(s, "–")}
+                    </span>
+                  )}
                 </span>
               )}
             </div>
@@ -549,14 +560,11 @@ export function TrendChart({
           />
         </div>
       </div>
-      {/* Under a closed axis on a phone, whose bands are too narrow to say it; elsewhere for who
-        cannot see the bands. */}
+      {/* On a phone, whose bands are too narrow to say it; elsewhere for who cannot see the
+        bands. */}
       {lost.length > 0 && (
-        <p
-          data-testid="lost-caption"
-          className={closed ? "pt-1 text-sm text-ink-2 @min-[40rem]:sr-only" : "sr-only"}
-        >
-          Lost ad text: {lostWords}
+        <p data-testid="lost-caption" className="pt-1 text-sm text-ink-2 @min-[40rem]:sr-only">
+          Archive incomplete, {closed ? "not plotted" : "shares are minimums"}: {lostWords}
         </p>
       )}
     </div>

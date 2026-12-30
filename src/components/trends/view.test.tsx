@@ -83,7 +83,7 @@ describe("a month without data", () => {
     );
     fireEvent.keyDown(slider, { key: "End" });
     expect(slider.getAttribute("aria-valuetext")).toBe(
-      "May 2020, the archive lost ad text, shares are minimums. Go 5.0%",
+      "May 2020, the archive is incomplete, shares are minimums. Go 5.0%",
     );
   });
 });
@@ -110,7 +110,7 @@ describe("incomplete months", () => {
       [...container.querySelectorAll("[data-skill-periods] td")].map((e) => e.textContent),
     ).toEqual(["10.0%", "12.0%", "11.0%"]);
     expect(screen.getByTestId("not-shown").textContent?.trim()).toBe(
-      "ad text lost for the months between",
+      "archive incomplete for the months between",
     );
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
@@ -123,9 +123,10 @@ describe("incomplete months", () => {
   it("take From and To only once a range is the visitor's to set", () => {
     address = "skills=go&all=1";
     const { container } = view();
+    // Only months that can be plotted are offered: the range still runs to the history's end.
     expect([...container.querySelectorAll("select")].map((e) => e.value)).toEqual([
       "2020-01",
-      "2020-05",
+      "2020-02",
     ]);
   });
 
@@ -134,7 +135,7 @@ describe("incomplete months", () => {
     const { container } = view();
     expect(container.querySelectorAll('[data-band="partial"]')).toHaveLength(1);
     expect(container.querySelector("[data-band-label]")!.textContent).toContain(
-      "Lost ad textApr 2020–May 2020",
+      "Archiveincomplete,not plottedApr 2020–May 2020",
     );
     expect(screen.getByRole("switch", { name: "Show minimums" }).getAttribute("aria-checked")).toBe(
       "false",

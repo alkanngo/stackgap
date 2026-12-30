@@ -50,13 +50,13 @@
 
 /* A closed axis: how wide a lost stretch is, and the least a measured one may be. */
 .chart {
-  --band-width: 1.75rem;
-  --run-width: 3rem;
+  --band-width: 0.875rem;
+  --run-width: 2.5rem;
 }
 
 @container (min-width: 40rem) {
   .chart {
-    --band-width: 4.5rem;
+    --band-width: 5.5rem;
     --run-width: 5.625rem;
   }
 }
@@ -148,6 +148,13 @@
   .chart {
     /* Marks that stand side by side take their room from the months, not from the names. */
     --labels: calc(5.75rem + var(--stack, 0rem));
+  }
+}
+
+/* A closed axis on a phone: today's column gives the measured months what it can spare. */
+@container (max-width: 23rem) {
+  .chart[data-closed] {
+    --labels: calc(var(--names-room, 4.875rem) + var(--stack, 0rem));
   }
 }
 
