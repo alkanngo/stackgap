@@ -1,7 +1,7 @@
 # Progress
 
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
-Rounds used: 3.
+Rounds used: 4.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
@@ -117,3 +117,6 @@ Rounds used: 3.
 - 12-30 11:47 FROZEN 52d5e6e (check=0, pushed, on 3150). Reviewers 79-81 started; then round 4 measurement.
 - 12-30 11:49 FOUND: a tap on a search suggestion adds nothing in WebKit (pointerdown preventDefault, skill-combobox:132); tests only clicked. p-jobs mends + touch.spec with taps only, by 12:02. Freeze moves there.
 - 12-30 11:57 Reviewers 79-81 on 52d5e6e: 8, 7, 7: G4 design FAIL. Tap fault mended (4a8ddd8, touch.spec 14/14). FINAL FREEZE; round 4 measured on this code.
+- 12-30 12:48 Round 4 on 9f839fc: e2e 898/0/0, data ok (3061=3061), numbers 218 ok, axe 0, layout 0, Lighthouse 95-100. CI 52745075893 green; main = 9f839fc. Design 8,7,7: G4 FAIL.
+- 12-30 12:55 New clone of main 9f839fc: npm ci + db:rebuild + build in 3 min 19 s; data 3061=3061, 218 numbers, axe ok, unit 1037. 
+- 12-30 12:55 ROUND 4 (9f839fc): G1 PASS, G2 PASS (e2e 898/0/0; CI 52745075893 green on this commit; main's own run 52752711752 in progress), G3 PASS, G4 FAIL (design 8, 7, 7; all else passes), G5 PASS. Stop: 48 h limit at 13:13 UTC. Next: on phones, best matches above the far dots (reserve a gap in the canvas); calmer top of / at 1440.
