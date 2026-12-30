@@ -142,11 +142,17 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     for (const path of ["/trends?all=1", "/trends?min=1", "/trends?from=2022-01"]) {
       page = await freshPage(page);
       await page.goto(path);
-      // Each band says what it is, in as many words as it has room for.
+      // Each band says what it is, in as many words as it has room for. A closed one on a
+      // phone leaves that to the caption.
       const labels = page.locator("[data-band-label]:visible");
-      // Zoomed to the last years, the first band is too narrow for a word.
-      await expect(labels).not.toHaveCount(0);
-      if (path === "/trends?all=1") await expect(labels).toHaveCount(2);
+      if (path !== "/trends?min=1" && width < 768) {
+        await expect(page.getByTestId("lost-caption")).toContainText("Lost ad text:");
+        await expect(labels).toHaveCount(0);
+      } else {
+        // Zoomed to the last years, the first band is too narrow for a word.
+        await expect(labels).not.toHaveCount(0);
+        if (path === "/trends?all=1") await expect(labels).toHaveCount(2);
+      }
       for (const label of await labels.all()) {
         expect(await label.innerText(), `${path} at ${width}`).toMatch(
           /^Lost\s+(ad\s+)?text\s+(Jan )?20\d\d/,
@@ -170,9 +176,18 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   });
 }
 
-test("names the months of a wide band in full", async ({ page }) => {
+test("names the months of a band in full, on three lines where it is closed", async ({
+  page: opened,
+}) => {
+  let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/trends?all=1");
+  await expect(page.locator("[data-band-label]")).toHaveText(
+    [/^Lost text\s+Jan 2020–\s+Jul 2022$/, /^Lost text\s+Jan 2023–\s+Sep 2026$/],
+    { useInnerText: true },
+  );
+  page = await freshPage(page);
+  await page.goto("/trends?min=1");
   await expect(page.locator("[data-band-label]")).toHaveText(
     [/^Lost ad text\s+Jan 2020–Jul 2022$/, /^Lost ad text\s+Jan 2023–Sep 2026$/],
     { useInnerText: true },
@@ -291,7 +306,60 @@ test("writes nothing under 14px on a wide screen", async ({ page: opened }) => {
   }
 });
 
-test("draws time to scale: every month as wide, the lost ones as bands, today at the end", async ({
+test("closes the lost stretches to breaks in the axis, and dates them", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await blockWebFont(page.context());
+  for (const [width, band, run] of [
+    [390, 28, 48],
+    [1440, 72, 90],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
+    await page.goto("/trends?view=month");
+    const rects = (selector: string) =>
+      page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    const [four, first, five, second] = await rects("[data-run]");
+    for (const lost of [first!, second!]) expect(lost.width, `at ${width}`).toBeCloseTo(band, 0);
+    expect(five!.width, `at ${width}`).toBeGreaterThanOrEqual(run - 0.5);
+    expect(four!.width, `at ${width}`).toBeGreaterThan(five!.width);
+    await expect(page.locator("[data-break]")).toHaveCount(2);
+    // Years that were measured, and the five months under their own name.
+    await expect(page.locator("[data-tick]")).toHaveText([
+      "2016",
+      "2017",
+      "2018",
+      "2019",
+      /^Aug–Dec\s?2022$/,
+    ]);
+    // One line of words where there is room.
+    const [own] = await rects('[data-tick="2022-08"]');
+    if (width === 1440) expect(own!.height).toBeLessThan(25);
+    // Lines stop at the bands: none reaches into one.
+    for (const stroke of await rects("[data-line] path")) {
+      for (const box of [first!, second!]) {
+        expect(stroke.right <= box.left + 0.5 || stroke.left >= box.right - 0.5).toBe(true);
+      }
+    }
+    await expect(page.locator("[data-line] path")).toHaveCount(6);
+    for (const mark of await rects("[data-point]")) {
+      expect(mark.left).toBeGreaterThanOrEqual(second!.right - 0.5);
+    }
+    // The dates: in the bands where they are wide, else under the chart.
+    const caption = page.getByTestId("lost-caption");
+    await expect(caption).toHaveText("Lost ad text: Jan 2020–Jul 2022, Jan 2023–Sep 2026");
+    if (width < 1440) {
+      expect((await caption.boundingBox())!.height, `at ${width}`).toBeGreaterThan(10);
+      await expect(page.locator("[data-band-label]:visible")).toHaveCount(0);
+    } else {
+      expect((await caption.boundingBox())!.height).toBeLessThanOrEqual(1);
+      await expect(page.locator("[data-band-label]:visible")).toHaveCount(2);
+    }
+  }
+});
+
+test("opens the true timeline with minimums: every month as wide, today at the end", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -299,7 +367,7 @@ test("draws time to scale: every month as wide, the lost ones as bands, today at
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
-    await page.goto("/trends?all=1");
+    await page.goto("/trends?min=1");
     const rects = (selector: string) =>
       page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
     const [frame] = await rects("[data-frame]");
@@ -317,24 +385,59 @@ test("draws time to scale: every month as wide, the lost ones as bands, today at
       expect(tick.left - ticks[i]!.left).toBeCloseTo(ticks[1]!.left - ticks[0]!.left, 0);
       expect(tick.left, `at ${width}`).toBeGreaterThan(ticks[i]!.right);
     }
-    // Lines stop at the bands: none reaches into one.
-    for (const stroke of await rects("[data-line] path")) {
-      for (const box of [first!, second!]) {
-        expect(stroke.right <= box.left + 0.5 || stroke.left >= box.right - 0.5).toBe(true);
-      }
-    }
-    await expect(page.locator("[data-line] path")).toHaveCount(6);
     // Today's marks stand where the axis ends, after the last band.
     for (const mark of await rects("[data-point]")) {
-      expect(mark.left).toBeGreaterThanOrEqual(second!.right - 0.5);
       // As far past the last band as today is from the last month, on the same scale.
       expect(Math.abs(mark.left - second!.right - 3 * month), `at ${width}`).toBeLessThan(2);
       expect(mark.right).toBeLessThan(frame!.right);
     }
     await expect(page.locator("[data-today]")).toHaveText("Today");
   }
-  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2026-09");
 });
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`writes no word of the month chart over another at ${width}`, async ({ page: opened }) => {
+    let page = opened;
+    await blockWebFont(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["view=month", "min=1", "from=2022-01", "from=2016-01&to=2023-06"]) {
+      page = await freshPage(page);
+      await page.goto(`/trends?${path}&skills=java,python,kubernetes`);
+      await expect(page.locator("[data-end-label]")).toHaveCount(3);
+      const clashes = await page.locator("[data-chart]").evaluate((chart) => {
+        const words = [
+          ...chart.querySelectorAll(
+            "[data-tick], [data-today], [data-band-label], [data-end-label], " +
+              "[data-number-source] span:not([data-gridline])",
+          ),
+        ]
+          .filter((el) => el.checkVisibility())
+          .map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return { text: el.textContent, boxes: [...range.getClientRects()] };
+          });
+        const found: string[] = [];
+        for (const [i, a] of words.entries()) {
+          for (const b of words.slice(i + 1)) {
+            const over = a.boxes.some((p) =>
+              b.boxes.some(
+                (q) =>
+                  Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 &&
+                  // A line box is taller than its letters.
+                  Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2,
+              ),
+            );
+            if (over) found.push(`${a.text} on ${b.text}`);
+          }
+        }
+        return found;
+      });
+      expect(clashes, `${path} at ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
+}
 
 test("keeps today's marks and names apart when two shares are all but equal", async ({
   page: opened,
@@ -622,7 +725,8 @@ test("reads out the month under the pointer or finger", async ({ page }) => {
   const box = (await slider(page).boundingBox())!;
   await page.mouse.click(box.x + 2, box.y + box.height / 2);
   await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Jan 2016/);
-  await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+  // The last lost stretch is closed up: its latest month is its last pixel and a half.
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
   await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Sep 2026/);
 });
 

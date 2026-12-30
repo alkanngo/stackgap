@@ -10,13 +10,14 @@ import {
   percent,
   segments,
   shareAt,
+  shortPeriodName,
   spans,
   spread,
   yearlyFloors,
   type Month,
   type Series,
 } from "./model";
-import { monthsBetween, timeScale } from "./scale";
+import { monthAt, monthsBetween, timeScale } from "./scale";
 import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
@@ -44,6 +45,60 @@ function steps(
       return `${start}H${x(i === floors.length - 1 ? f.last : f.last + 0.5)}`;
     })
     .join("");
+}
+
+/** The labels under one measured stretch of a closed axis. */
+function RunTicks({
+  months,
+  run,
+}: {
+  months: readonly Month[];
+  run: { from: number; to: number; left: string; width: string };
+}) {
+  const size = run.to - run.from + 1;
+  const januaries = Array.from({ length: size }, (_, i) => run.from + i).filter((i) =>
+    months[i]!.month.endsWith("-01"),
+  );
+  const first = months[run.from]!.month;
+  return (
+    <div className="@container absolute top-0 h-full" style={{ left: run.left, width: run.width }}>
+      {size > 12 ? (
+        januaries.map((index, k) => {
+          const left = `${((index - run.from) / size) * 100}%`;
+          // On the narrowest, the first and the last.
+          const room =
+            k === 0
+              ? ""
+              : k === januaries.length - 1
+                ? "hidden @min-[3rem]:block"
+                : "hidden @min-[8rem]:block";
+          return (
+            <Fragment key={index}>
+              <span className="absolute top-0 h-1 w-px bg-edge" style={{ left }} />
+              <span
+                data-tick={months[index]!.month}
+                className={`absolute top-1.5 whitespace-nowrap text-ink-3 ${room}`}
+                style={{ left }}
+              >
+                {months[index]!.month.slice(0, 4)}
+              </span>
+            </Fragment>
+          );
+        })
+      ) : (
+        <span
+          data-tick={first}
+          className="absolute top-1.5 left-1/2 flex -translate-x-1/2 flex-col items-center leading-tight whitespace-nowrap text-ink-3 @min-[5.5rem]:flex-row @min-[5.5rem]:gap-[0.25em]"
+        >
+          {shortPeriodName({ from: first, to: months[run.to]!.month })
+            .split(/ (?=\d{4}$)/)
+            .map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -81,6 +136,7 @@ export function TrendChart({
   const [focused, setFocused] = useState(false);
   const marked = picked || focused;
   const n = to - from + 1;
+  const length = n;
   const all = lines.flatMap(({ series, live }) => [
     live,
     ...shown.map((i) => shareAt(series, months, i) ?? 0),
@@ -88,15 +144,11 @@ export function TrendChart({
   const scale = axis(Math.max(0, ...all));
   const runs = spans(months, from, to);
   const lost = runs.filter((s) => s.status === "partial");
-  // To the end of the history, the axis runs on to today.
+  // To the end of the history, a straight axis runs on to today.
   const current = to === months.length - 1;
   const after =
     current && readOn ? Math.max(0, monthsBetween(months[to]!.month, readOn.slice(0, 7))) : 0;
-  const { at, monthAt } = timeScale(from, to, after);
-  const length = to - from + 1;
-  const x = (index: number) => ((index - from + 0.5) / length) * 100;
-  /** The place `part` of the way across a month, as a CSS length from the plot's left. */
-  const place = (index: number, part: number) => `calc(${at(n)} * ${(index - from + part) / n})`;
+  const { closed, regions, place } = timeScale(runs, after, !minimums);
   const middle = (index: number) => place(index, 0.5);
   const y = (share: number) => (1 - share / scale.max) * 100;
   const top = (share: number) => `${y(share)}%`;
@@ -129,8 +181,16 @@ export function TrendChart({
       ? `${monthName(months[s.from]!.month)}${dash}${monthName(months[s.to]!.month)}`
       : monthName(months[s.from]!.month);
   const move = (clientX: number, slider: HTMLElement) => {
-    const box = slider.getBoundingClientRect();
-    onCursor(monthAt(clientX - box.left, box.width));
+    const boxes = slider.closest("[data-chart]")!.querySelectorAll("[data-run]");
+    onCursor(
+      monthAt(
+        clientX,
+        regions.map((r, i) => {
+          const box = boxes[i]!.getBoundingClientRect();
+          return { from: r.from, to: r.to, left: box.left, width: box.width };
+        }),
+      ),
+    );
   };
   const position = Math.max(0, shown.indexOf(cursor));
   const step = (by: number) =>
@@ -150,14 +210,17 @@ export function TrendChart({
         ? "the archive lost ad text, shares are minimums"
         : "no data";
 
-  /** The labels of the time axis: Januaries, or a few months of a period under three years. */
+  /** The labels of a straight time axis: Januaries, or a few months of a period under three years. */
   const years = Array.from({ length }, (_, i) => from + i).filter((i) =>
     length > 30 ? months[i]!.month.endsWith("-01") : (i - from) % Math.ceil(length / 4) === 0,
   );
+  const units = length + after;
+  const lostWords = lost.map((s) => span(s, "–")).join(", ");
 
   return (
     <div className="@container">
       <div
+        data-chart
         className={styles.chart}
         data-minimums={minimums || undefined}
         style={
@@ -192,67 +255,79 @@ export function TrendChart({
         {/* One frame and one scale, through to today. */}
         <div aria-hidden="true" data-frame className={styles.frame} />
 
-        {/* The periods the archive damaged, at their true width, saying so inside. A gap is
-          shaded without a word: the list below gives its reason. */}
+        {/* The periods the archive damaged: closed up to a break in the axis, or, with the
+          minimums drawn, at their true width. A gap is shaded without a word: the list below
+          gives its reason. */}
         <div aria-hidden="true" className={styles.plot}>
-          {runs.map((s) =>
-            s.status === "ok" ? null : (
-              <div
-                key={s.from}
-                data-band={s.status}
-                className={`@container absolute inset-y-0 flex justify-center ${
-                  minimums ? "items-end" : "items-center"
-                }`}
-                style={{
-                  left: at(s.from - from),
-                  width: at(s.to - s.from + 1),
-                  background: "var(--band)",
-                }}
-              >
-                {/* Over the plot when minimums are drawn in the band, else in its middle. As
-                  many words as the width takes in any font. */}
-                {s.status === "partial" && (
-                  <span
-                    data-band-label
-                    className={`narrow hidden text-center leading-tight whitespace-nowrap text-ink-2 @min-[2.6em]:block ${
-                      minimums ? "absolute bottom-full pb-1" : ""
-                    }`}
-                  >
-                    <span className="block @min-[4.5em]:hidden">
-                      Lost
-                      <br />
-                      text
-                      <br />
-                      {months[s.from]!.month.slice(0, 4)}
-                      {months[s.to]!.month.slice(0, 4) !== months[s.from]!.month.slice(0, 4) && (
-                        <>
-                          <br />–{months[s.to]!.month.slice(2, 4)}
-                        </>
-                      )}
-                    </span>
-                    <span className="hidden @min-[4.5em]:block @min-[10em]:hidden">
-                      Lost text
-                      <br />
-                      {monthName(months[s.from]!.month)}
-                      {s.to > s.from && (
-                        <>
-                          <br />
-                          to
-                          <br />
-                          {monthName(months[s.to]!.month)}
-                        </>
-                      )}
-                    </span>
-                    <span className="hidden @min-[10em]:block">
-                      Lost ad text
-                      <br />
-                      {span(s, "–")}
-                    </span>
+          {regions.map((s) => (
+            <div
+              key={s.from}
+              data-run={s.status}
+              data-band={s.status === "ok" ? undefined : s.status}
+              className={`@container absolute inset-y-0 flex justify-center ${
+                minimums ? "items-end" : "items-center"
+              }`}
+              style={{
+                left: s.left,
+                width: s.width,
+                background: s.status === "ok" ? undefined : "var(--band)",
+              }}
+            >
+              {closed && s.status !== "ok" && (
+                <svg data-break viewBox="0 0 14 12" className={styles.break}>
+                  <rect x="3" width="8" height="12" />
+                  <path d="M1 11 5 1M9 11 13 1" />
+                </svg>
+              )}
+              {/* Over the plot when minimums are drawn in the band, else in its middle. As
+                many words as the width takes in any font; a closed band on a phone has none,
+                and the caption under the chart says them. */}
+              {s.status === "partial" && (
+                <span
+                  data-band-label
+                  className={`narrow hidden text-center leading-tight whitespace-nowrap text-ink-2 ${
+                    closed ? "@min-[4em]:block" : "@min-[2.6em]:block"
+                  } ${minimums ? "absolute bottom-full pb-1" : ""}`}
+                >
+                  <span className="block @min-[4.5em]:hidden">
+                    Lost
+                    <br />
+                    text
+                    <br />
+                    {months[s.from]!.month.slice(0, 4)}
+                    {months[s.to]!.month.slice(0, 4) !== months[s.from]!.month.slice(0, 4) && (
+                      <>
+                        <br />–{months[s.to]!.month.slice(2, 4)}
+                      </>
+                    )}
                   </span>
-                )}
-              </div>
-            ),
-          )}
+                  <span className="hidden @min-[4.5em]:block @min-[10em]:hidden">
+                    Lost text
+                    <br />
+                    {monthName(months[s.from]!.month)}
+                    {closed && s.to > s.from && "–"}
+                    {s.to > s.from && (
+                      <>
+                        <br />
+                        {!closed && (
+                          <>
+                            to
+                            <br />
+                          </>
+                        )}
+                        {monthName(months[s.to]!.month)}
+                      </>
+                    )}
+                  </span>
+                  <span className="hidden @min-[10em]:block">
+                    Lost ad text
+                    <br />
+                    {span(s, "–")}
+                  </span>
+                </span>
+              )}
+            </div>
+          ))}
         </div>
 
         <div aria-hidden="true" className={styles.plot}>
@@ -263,32 +338,47 @@ export function TrendChart({
               className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
               data-line={series.slug}
             >
-              <svg
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                className={styles.svg}
-                style={{ left: 0, width: at(n) }}
-              >
-                {parts
-                  .filter((part) => minimums || part.status === "ok")
-                  .map((part) => (
-                    <path
-                      key={part.points[0]!.index}
-                      className={part.status === "ok" ? styles.line : styles.floor}
-                      data-status={part.status}
-                      stroke={`var(--s${slot})`}
-                      d={
-                        part.status === "partial"
-                          ? steps(yearlyFloors(part.points, months), x, y)
-                          : part.points
-                              .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                              .join("")
-                              // A single month has no length: a zero-length stroke is a dot.
-                              .concat(part.points.length === 1 ? "h0.01" : "")
-                      }
-                    />
-                  ))}
-              </svg>
+              {/* A closed axis has a box for each measured run; a straight one a box for all. */}
+              {(closed
+                ? regions.filter((r) => r.status === "ok")
+                : [{ from, to, left: "0%", width: `${(length / units) * 100}%` }]
+              ).map((box) => {
+                const x = (index: number) =>
+                  ((index - box.from + 0.5) / (box.to - box.from + 1)) * 100;
+                return (
+                  <svg
+                    key={box.from}
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className={styles.svg}
+                    style={{ left: box.left, width: box.width }}
+                  >
+                    {parts
+                      .filter((part) => minimums || part.status === "ok")
+                      .filter((part) => {
+                        const at = part.points[0]!.index;
+                        return at >= box.from && at <= box.to;
+                      })
+                      .map((part) => (
+                        <path
+                          key={part.points[0]!.index}
+                          className={part.status === "ok" ? styles.line : styles.floor}
+                          data-status={part.status}
+                          stroke={`var(--s${slot})`}
+                          d={
+                            part.status === "partial"
+                              ? steps(yearlyFloors(part.points, months), x, y)
+                              : part.points
+                                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                                  .join("")
+                                  // A single month has no length: a zero-length stroke is a dot.
+                                  .concat(part.points.length === 1 ? "h0.01" : "")
+                          }
+                        />
+                      ))}
+                  </svg>
+                );
+              })}
             </div>
           ))}
           {marked && cursor >= from && cursor <= to && (
@@ -387,29 +477,37 @@ export function TrendChart({
           className={`${styles.plot} @container`}
           style={{ top: "auto", bottom: 0, height: "var(--bottom)" }}
         >
-          {years.map((index, k) => {
-            const month = months[index]!.month;
-            // Every year where the plot has room for them, else every second or fourth one.
-            const room =
-              length <= 60 || k % 4 === 0
-                ? ""
-                : k % 2
-                  ? "hidden @min-[19rem]:block"
-                  : "hidden @min-[12rem]:block";
-            const left = place(index, 0);
-            return (
-              <Fragment key={index}>
-                <span className="absolute top-0 h-1 w-px bg-edge" style={{ left }} />
-                <span
-                  data-tick={month}
-                  className={`absolute top-1.5 whitespace-nowrap text-ink-3 ${room}`}
-                  style={{ left }}
-                >
-                  {length > 30 ? month.slice(0, 4) : monthName(month)}
-                </span>
-              </Fragment>
-            );
-          })}
+          {/* A closed axis names the years it measured, and a measured stretch of months. */}
+          {closed
+            ? regions
+                .filter((r) => r.status === "ok")
+                .map((r) => <RunTicks key={r.from} months={months} run={r} />)
+            : years.map((index, k) => {
+                const month = months[index]!.month;
+                // Every year where the plot has room for them, else every second or fourth one;
+                // and none that would run into today's name.
+                const room =
+                  length > 30 && units - (index - from) < 16
+                    ? "hidden @min-[30rem]:block"
+                    : length <= 60 || k % 4 === 0
+                      ? ""
+                      : k % 2
+                        ? "hidden @min-[19rem]:block"
+                        : "hidden @min-[12rem]:block";
+                const left = place(index, 0);
+                return (
+                  <Fragment key={index}>
+                    <span className="absolute top-0 h-1 w-px bg-edge" style={{ left }} />
+                    <span
+                      data-tick={month}
+                      className={`absolute top-1.5 whitespace-nowrap text-ink-3 ${room}`}
+                      style={{ left }}
+                    >
+                      {length > 30 ? month.slice(0, 4) : monthName(month)}
+                    </span>
+                  </Fragment>
+                );
+              })}
         </div>
 
         <div className={styles.plot}>
@@ -451,9 +549,15 @@ export function TrendChart({
           />
         </div>
       </div>
-      {/* For who cannot see the bands. */}
+      {/* Under a closed axis on a phone, whose bands are too narrow to say it; elsewhere for who
+        cannot see the bands. */}
       {lost.length > 0 && (
-        <p className="sr-only">Lost ad text: {lost.map((s) => span(s, " to ")).join(" and ")}.</p>
+        <p
+          data-testid="lost-caption"
+          className={closed ? "pt-1 text-sm text-ink-2 @min-[40rem]:sr-only" : "sr-only"}
+        >
+          Lost ad text: {lostWords}
+        </p>
       )}
     </div>
   );
