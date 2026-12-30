@@ -210,7 +210,9 @@ test("one list to learn next, the ringed step first and a pair said to be two", 
     const list = page.getByRole("region", { name: "Learn next" });
     await expect(page.getByRole("heading", { name: /^Learn/ })).toHaveText(["Learn next"]);
     const first = list.getByRole("listitem").first();
-    const ring = await page.locator(".report-ring").filter({ visible: true }).innerText();
+    const shown = page.locator(".report-ring").filter({ visible: true });
+    await expect(shown).toHaveText(/would\s*cross\s*with/);
+    const ring = await shown.innerText();
     const [, count, name] = ring.replace(/\s+/g, " ").match(/^([\d,]+) would cross with (.+)$/)!;
     await expect(first).toContainText(name!);
     await expect(first).toContainText(`+${count}`);
@@ -272,6 +274,7 @@ for (const [name, skills] of [
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(await reportOf(request, skills));
+      await expect(page.locator(".report-mass")).toBeVisible();
       const box = async (part: string) => (await page.locator(`.report-${part}`).boundingBox())!;
       const mass = await box("mass");
       // under 1280 px the names stand below the picture, and the tint beside the mass is the band's
@@ -288,6 +291,7 @@ test("at 1440 the headline is one line, with what to do about the report right o
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(await reportOf(request, STACKS.many));
   const hero = page.locator(".report-title p.wide");
+  await expect(hero).toBeVisible();
   expect((await hero.boundingBox())!.height).toBeLessThan(100);
   const words = (await hero.boundingBox())!;
   for (const action of [
@@ -417,6 +421,7 @@ for (const skills of BEST_STEPS) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(await reportOf(request, skills));
+    await expect(page.locator(".report-title")).toBeVisible();
     const ring = page.locator(".report-ring").filter({ visible: true });
     const said = (await ring.count()) ? (await ring.innerText()).replace(/\s+/g, " ").trim() : "";
     const promised = Number(said.match(/^([\d,]+)/)?.[1]?.replaceAll(",", "") ?? 0);

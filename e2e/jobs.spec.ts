@@ -1455,8 +1455,9 @@ test("at 390 every skill's button stands in one column at the right", async ({ p
   )!;
   await page.goto(`/jobs/${encodeURIComponent(ad.id)}?skills=python`);
   const rows_ = page.locator("[data-skill-row]");
+  await expect(rows_).toHaveCount(ad.skills.length);
   await expect(rows_.first()).toBeVisible();
-  for (let i = 0; i < (await rows_.count()); i++) {
+  for (let i = 0; i < ad.skills.length; i++) {
     const row = rows_.nth(i);
     const name = (await row.locator("h3").boundingBox())!;
     const button = (await row.getByRole("button").boundingBox())!;
@@ -1478,6 +1479,7 @@ for (const filters of [
     await ready(page);
     await expect(page.getByRole("heading", { name: "You match none yet" })).toBeVisible();
     const offer = page.locator("[data-empty] [data-metric='jobs.count']");
+    await expect(offer).toBeVisible();
     const promised = Number(await offer.getAttribute("data-value"));
     expect(promised).toBeGreaterThan(0);
     await page.getByRole("button", { name: /^Add (?!a skill)/ }).click();
@@ -1494,12 +1496,17 @@ test("a row of an ad says its own weight: a segment as wide as it, filled when h
     (a) => new Set(a.skills.map((s) => s.split(":")[1])).size > 1,
   )!;
   await page.goto(`/jobs/${encodeURIComponent(ad.id)}?skills=${ad.skills[0]!.split(":")[0]}`);
-  await expect(page.locator('[data-skill-row="held"]')).toHaveCount(1);
   const rows_ = page.locator("[data-skill-row]");
   await expect(rows_).toHaveCount(ad.skills.length);
+  // rows are in the page but hidden until the visitor's own skills are read
+  await expect(rows_.first()).toBeVisible();
+  await expect(page.locator('[data-skill-row="held"]')).toHaveCount(1);
   for (let i = 0; i < ad.skills.length; i++) {
     const row = rows_.nth(i);
-    const weight = Number(await row.locator("[data-number-source^='SPEC']").innerText());
+    await expect(row).toBeVisible();
+    const said = row.locator("[data-number-source^='SPEC']");
+    await expect(said).toHaveText(/^(1|1\.5|2)$/);
+    const weight = Number(await said.textContent());
     const segment = row.locator("[data-swatch]");
     expect((await segment.boundingBox())!.width).toBeCloseTo(weight * 24, 0);
     const filled = await segment.evaluate(
