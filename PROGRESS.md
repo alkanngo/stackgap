@@ -84,3 +84,4 @@ Rounds used: 3.
 - 12-30 00:30 Merged p-trends 5627e61 (crash is WebKitGTK/WPE's network process, heap corruption, Linux libraries; no cure proven, no retries), p-jobs f730d57 (trends toggles, range over the chart). Waiting for design's straight crossing.
 - 12-30 02:08 Reviewers 52-54 look at snapshot 46aef60 (HEAD + design's uncommitted state).
 - 12-30 02:16 Reviewers 52-54: 7, 7, 7. Decision: example stack C, Python, Linux, Git, Agile, CI/CD, Embedded systems (42 match, C++ +70, by query); matched ads 2x2 cells of the same grid; phone field whole; one match bar everywhere; fault on /r with 0 matches.
+- 12-30 02:36 Viewed design's k1 frames (ce12f46): matched ads 2x2 cells, wave of 69 at C++; approved; five small faults, then full tests.
