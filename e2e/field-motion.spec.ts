@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  nearBox,
   chips,
   count,
   delta,
@@ -155,7 +156,9 @@ test("until something matches, the column past the line says what would", async 
   await landed(page);
   await expect(page.locator(".none-title")).toHaveText("No match yet");
   // the step that brings the first is named beside its rings
-  await expect(page.getByTestId("preview")).toHaveText(/^\+ \S.* [1-9][\d,]* more ads?$/);
+  await expect(page.getByTestId("preview")).toHaveText(/^[1-9][\d,]* would cross with \S/);
+  // and nothing at all stands past the line: not a dot, not a ring
+  await expect.poll(() => painted(page)).toMatchObject({ blobs: 0, rings: 0 });
   await expect(page.locator(".none-near")).toHaveText(/^[\d,]+ ads? (is|are) 1 skill away$/);
   // the nought is for a screen reader: nothing big says it
   await expect(page.locator(".reach-total")).toHaveCount(0);
@@ -165,13 +168,10 @@ test("until something matches, the column past the line says what would", async 
   const box = async (part: string) => (await page.locator(part).boundingBox())!;
   const title = await box(".none-title");
   const near = await box(".none-near");
-  const said = await box(".goal-next");
   const few = await box(".few");
   const list = await box(".result");
-  // one column of words with no hole: the heading, what is near, the next step, what to do
+  // one column of words with no hole: the heading, what is near, what to do
   expect(near.y - (title.y + title.height)).toBeLessThan(8);
-  // the next step is the second headline, with air over it
-  expect(said.y - (near.y + near.height)).toBeCloseTo(24, -1);
   expect(list.y - (few.y + few.height)).toBeLessThan(32);
   // one next action: the steps under the field, and no second row of buttons here
   await expect(page.locator(".few button")).toHaveCount(0);
@@ -421,6 +421,8 @@ test("the numbers move with the dots: one for each that passes the line, either 
   const before = await count(page);
   const added = await gain(page);
 
+  // those on offer are rings where they are: no dot short of the line is filled with the accent
+  expect((await painted(page, nearBox)).blobs).toBe(0);
   const there = await watch(page, ".field-pill");
   expect(there.start.total).toBe(before);
   for (const at of there.samples) {
@@ -428,26 +430,29 @@ test("the numbers move with the dots: one for each that passes the line, either 
     // the heads count the dots: one leaves its group before it is over the line
     // (each head against its own dots, frame by frame, is held in field-movement)
   }
-  // short of the line the accent is that of those waiting, and none is left there
-  expect(there.start.lit).toBe(0);
-  expect(there.samples.some((at) => at.lit > 0 && at.crossed < added)).toBe(true);
+  // short of the line the accent is that of those waiting, which fill, and none is left filled there
+  expect(there.start.lit).toBeGreaterThan(0);
+  expect(there.samples.some((at) => at.lit > there.start.lit && at.crossed < added)).toBe(true);
   // a stream: many stages, never going back
   const stages = there.samples.map((f) => f.crossed);
   expect(new Set(stages).size).toBeGreaterThan(5);
   expect(stages).toEqual([...stages].sort((a, b) => a - b));
   expect(there.end.total).toBe(before + added);
   expect(there.end.heads).toBe(there.start.heads - added);
-  expect(there.end.lit).toBe(0);
+  expect((await painted(page, nearBox)).blobs).toBe(0);
 
   const back = await watch(page, ".skills-history > button");
   for (const at of back.samples) {
     expect(at.total).toBe(before + added - at.crossed);
-    // over the line a dot gives up the accent
-    expect(at.lit).toBe(0);
+    // over the line a dot gives up the accent: on the way none short of it has any
+    if (at.crossed < added) expect(at.lit).toBe(0);
   }
   expect(new Set(back.samples.map((f) => f.crossed)).size).toBeGreaterThan(5);
   expect(back.end.total).toBe(before);
   expect(back.end.heads).toBe(there.start.heads);
+  // landed, they are rings again, and nothing but rings
+  expect(back.end.lit).toBeGreaterThan(0);
+  expect((await painted(page, nearBox)).blobs).toBe(0);
 });
 
 test("newcomers fill the rings that promised them, and are named until the next change", async ({
@@ -456,7 +461,10 @@ test("newcomers fill the rings that promised them, and are named until the next 
   await open(page);
   const before = await count(page);
   const added = await gain(page);
-  await expect.poll(async () => (await painted(page)).rings).toBe(added);
+  // the rings stand short of the line, with the ads that are a skill away; past it only matches
+  const rings = async () => (await painted(page, nearBox)).rings;
+  await expect.poll(rings).toBe(added);
+  await expect.poll(() => painted(page)).toMatchObject({ blobs: before, rings: 0 });
   await rows(page).first().click();
   await landed(page);
   await expect(done(page)).toHaveText(new RegExp(`^\\+${added} from `));
@@ -468,7 +476,8 @@ test("newcomers fill the rings that promised them, and are named until the next 
   await expect(done(page)).toContainText("without");
   await expect(over(page)).toHaveAttribute("data-value", String(before));
   await expect.poll(async () => (await painted(page)).blobs).toBe(before);
-  await expect.poll(async () => (await painted(page)).rings).toBe(added);
+  await expect.poll(rings).toBe(added);
+  expect((await painted(page)).rings).toBe(0);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await landed(page);
   await expect(done(page)).toContainText("from");
@@ -545,7 +554,7 @@ test("the rings are of the step pointed at, only once the pointer has moved", as
   const of = async (slot: number) => {
     const name = (await pill(page, slot).locator(".next-name").textContent())!.trim();
     const ads = await promised(page, slot);
-    return `+ ${name} ${ads} more ${ads === 1 ? "ad" : "ads"}`;
+    return `${ads} would cross with ${name}`;
   };
   const best = await of(0);
   const second = await of(1);
@@ -557,7 +566,11 @@ test("the rings are of the step pointed at, only once the pointer has moved", as
   await expect(page.locator("[data-ringed]")).toHaveCount(1);
   // beside the total, never over it, and the total as it was
   const [said, total] = await Promise.all([preview.boundingBox(), over(page).boundingBox()]);
-  const apart = said!.y >= total!.y + total!.height || said!.x >= total!.x + total!.width;
+  const apart =
+    said!.y >= total!.y + total!.height ||
+    said!.y + said!.height <= total!.y ||
+    said!.x >= total!.x + total!.width ||
+    said!.x + said!.width <= total!.x;
   expect(apart).toBe(true);
   await expect(over(page)).toHaveAttribute("data-value", String(before));
   await page.mouse.move(0, 0);

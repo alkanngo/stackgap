@@ -800,7 +800,7 @@ for (const mine of [
       best.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
     await expect
       .poll(hrefs)
-      .toEqual(once.slice(0, 3).map((ad) => `/jobs/${encodeURIComponent(ad.id)}`));
+      .toEqual(once.slice(0, 5).map((ad) => `/jobs/${encodeURIComponent(ad.id)}`));
     // and behind them every match, in the same order
     await page.getByRole("button", { name: /^See all/ }).click();
     await expect

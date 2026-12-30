@@ -18,6 +18,8 @@ import {
   seeAds,
   search,
   standOut,
+  nearBox,
+  painted,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -275,7 +277,9 @@ test("an add that takes nothing over says what did move, and marks those ads", a
     page.locator(".starter-skill").filter({ hasText: /^Add Python/ }),
     "mass",
   );
-  expect(mass.everAccent).toBe(0);
+  // the only accent there is that of the rings of the next step, which stand out no more
+  expect(mass.most.accent).toBeLessThanOrEqual(mass.rest.accent);
+  expect((await painted(page, nearBox)).blobs).toBe(0);
   expect(mass.most.ink).toBeGreaterThan(mass.rest.ink * 1.1);
   await landed(page);
   const one = (await groups(page)).at(-1)!;

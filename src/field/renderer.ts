@@ -2,6 +2,7 @@ import { buildHitIndex, neighbour, type Direction, type HitIndex } from "./hit";
 import {
   BLOCKS,
   blockSlot,
+  laneSources,
   matchSlot,
   type BlockKey,
   type FieldLayout,
@@ -367,23 +368,13 @@ export class FieldRenderer {
     const moved = (lost ? before.pile : layout.pile).filter((i) =>
       lost ? zone[i] !== ZONE.over : beforeZone[i] !== ZONE.over,
     );
-    const home = (lost ? layout : before).order;
+    const home = lost ? rest : were;
     const inBlock = new Map<number, BlockKey>();
     for (const key of BLOCKS) for (const i of home[key]) inBlock.set(i, key);
-    const slotIn = new Map<number, number>();
-    for (const key of BLOCKS) home[key].forEach((i, k) => slotIn.set(i, k));
-    // those that were on offer set out from their own rings, and no others' places
-    const offered = moved.some((i) => (lost ? layout : before).ringed.has(i));
     const movers = BLOCKS.flatMap((key) => moved.filter((i) => inBlock.get(i) === key));
-    if (offered) movers.sort((a, b) => slotIn.get(a)! - slotIn.get(b)!);
     const stay = Math.min(before.pile.length, layout.pile.length);
     const { lines, step, grain } = layout;
     const place = lost ? layout : before;
-    // each in the lane of its place past the line, the nearest of that lane in its block first
-    const lanes = { one: new Map(), two: new Map(), more: new Map() } as Record<
-      BlockKey,
-      Map<number, number>
-    >;
     const vacated = { one: new Set(), two: new Set(), more: new Set() } as Record<
       BlockKey,
       Set<number>
@@ -401,27 +392,17 @@ export class FieldRenderer {
               mate.pitch,
           ) * mate.lines
         : 0;
+    const sources = laneSources(
+      movers.map((i) => inBlock.get(i)!),
+      stay,
+      lines,
+      mate,
+      grain,
+    );
     const flights = movers.map((i, n) => {
       const slot = stay + n;
-      const lane = slot % mate.lines;
       const block = inBlock.get(i)!;
-      const nth = lanes[block].get(lane) ?? 0;
-      lanes[block].set(lane, nth + 1);
-      // the rows of the block's own grid that lie within half a cell of the match's row: its two
-      // (or more) neighbours in the mass, or the one in the middle of smaller ones. A match takes
-      // them column by column
-      const own = grain[block].lines;
-      const per = own / lines;
-      const mid = (lane + 0.5) * mate.cells;
-      const rows: number[] = [];
-      for (let r = Math.floor((mid - 0.5) * per); r < Math.ceil((mid + 0.5) * per); r++) {
-        if (r >= 0 && r < own && Math.abs((r + 0.5) / per - mid) <= 0.5 + 1e-9) rows.push(r);
-      }
-      // a match larger than one cell may have no row that near on the finer grid: the nearest
-      if (rows.length === 0) rows.push(Math.min(own - 1, Math.floor(mid * per)));
-      const source = offered
-        ? slotIn.get(i)!
-        : Math.floor(nth / rows.length) * own + rows[nth % rows.length]!;
+      const source = sources[n]!;
       vacated[block].add(source);
       const far = matchSlot(side, slot + Math.max(0, beside));
       const near = blockSlot(place, place.blocks[block], source, block);
@@ -853,7 +834,10 @@ export class FieldRenderer {
     let at = layout;
     if (this.swell) {
       const size = layout.size.slice();
-      for (const i of this.marked) size[i] = Math.min(255, size[i]! * (1 + this.swell));
+      // a ring stays as it is: nothing has happened to it yet
+      for (const i of this.marked) {
+        if (!layout.ringed.has(i)) size[i] = Math.min(255, size[i]! * (1 + this.swell));
+      }
       at = { ...layout, size };
     }
     this.drawDots(this.ctx, ads, at, (i) => this.kind(layout, this.zone, i));

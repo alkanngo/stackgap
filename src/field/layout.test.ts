@@ -486,8 +486,11 @@ describe.each(screens)("the rings at $name", (screen) => {
     for (const key of ["one", "two", "more"] as const) {
       const order = offered.order[key];
       const rings = order.filter((i) => offered.ringed.has(i));
-      // first in the block, and in the same places the block had before
-      expect(order.slice(0, rings.length)).toEqual(rings);
+      // by the line: among the first few columns (rows) of the block, in its own places
+      const own = offered.grain[key].lines;
+      for (const i of rings) {
+        expect(order.indexOf(i)).toBeLessThan((Math.ceil(rings.length / own) + 2) * own);
+      }
       const places = (layout: typeof plain, of: readonly number[]) =>
         new Set(of.map((i) => `${layout.x[i]!.toFixed(2)} ${layout.y[i]!.toFixed(2)}`));
       expect(places(offered, order)).toEqual(places(plain, plain.order[key]));

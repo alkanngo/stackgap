@@ -185,7 +185,7 @@ export type FieldLayout = Frame & {
   groups: Group[];
   /** The ads over the line in the order of their places. */
   pile: number[];
-  /** Each block's ads in the order of their places: those on offer stand nearest the line. */
+  /** Each block's ads in the order of their places: those on offer stand by the line. */
   order: Record<BlockKey, readonly number[]>;
   /** The ads drawn as rings. */
   ringed: ReadonlySet<number>;
@@ -241,6 +241,42 @@ export function matchSlot(layout: FieldLayout, k: number): Point {
     x: match.x + (Math.floor(k / lines) + 0.5) * step,
     y: match.y + ((k % lines) + 0.5) * step,
   };
+}
+
+/**
+ * For ads that cross, in the order they take the places past the line from the `stay`th on: the
+ * place each leaves in its own block. Each sets out in the lane of where it is going, the nearest of
+ * that lane first, so that it flies level.
+ */
+export function laneSources(
+  blocks: readonly BlockKey[],
+  stay: number,
+  lines: number,
+  mate: Mate,
+  grain: Record<BlockKey, Grain>,
+) {
+  const taken = { one: new Map(), two: new Map(), more: new Map() } as Record<
+    BlockKey,
+    Map<number, number>
+  >;
+  return blocks.map((block, n) => {
+    const lane = (stay + n) % mate.lines;
+    const nth = taken[block].get(lane) ?? 0;
+    taken[block].set(lane, nth + 1);
+    // the rows of the block's own grid that lie within half a cell of the match's row: its two
+    // (or more) neighbours in the mass, or the one in the middle of smaller ones. A match takes
+    // them column by column
+    const own = grain[block].lines;
+    const per = own / lines;
+    const mid = (lane + 0.5) * mate.cells;
+    const rows: number[] = [];
+    for (let r = Math.floor((mid - 0.5) * per); r < Math.ceil((mid + 0.5) * per); r++) {
+      if (r >= 0 && r < own && Math.abs((r + 0.5) / per - mid) <= 0.5 + 1e-9) rows.push(r);
+    }
+    // a match larger than one cell may have no row that near on the finer grid: the nearest
+    if (rows.length === 0) rows.push(Math.min(own - 1, Math.floor(mid * per)));
+    return Math.floor(nth / rows.length) * own + rows[nth % rows.length]!;
+  });
 }
 
 /**
@@ -341,9 +377,27 @@ export function layoutField(
     unscored: grainOf("unscored", step, lines, dpr),
   };
   const ringed = new Set(frame.offered);
-  const nearest = (ads: number[]) =>
-    ringed.size ? [...ads.filter((i) => ringed.has(i)), ...ads.filter((i) => !ringed.has(i))] : ads;
-  const order = { one: nearest(rest.one), two: nearest(rest.two), more: nearest(rest.more) };
+  // the ads on offer stand where they would set out from if they were taken now
+  const onOffer = BLOCKS.flatMap((key) => rest[key].filter((i) => ringed.has(i)).map(() => key));
+  const sources = step > 0 ? laneSources(onOffer, pile.length, lines, mate, grain) : [];
+  const placed = (key: BlockKey) => {
+    const ads = rest[key];
+    const rings = ads.filter((i) => ringed.has(i));
+    if (rings.length === 0) return ads;
+    const places = new Array<number | undefined>(ads.length);
+    const from = sources.filter((_, n) => onOffer[n] === key);
+    // a place past the block's end is none: that one takes the first free
+    const unplaced = rings.filter((i, k) => {
+      const at = from[k];
+      if (at === undefined || at >= ads.length || places[at] !== undefined) return true;
+      places[at] = i;
+      return false;
+    });
+    const others = [...unplaced, ...ads.filter((i) => !ringed.has(i))];
+    for (let k = 0, next = 0; k < places.length; k++) places[k] ??= others[next++];
+    return places as number[];
+  };
+  const order = { one: placed("one"), two: placed("two"), more: placed("more") };
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
