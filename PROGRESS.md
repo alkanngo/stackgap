@@ -1,7 +1,7 @@
 # Progress
 
 Start: 2026-12-28 13:13 UTC. Hard limit: 2026-12-30 13:13 UTC, 30 rounds, or 4 rounds without a new PASS.
-Rounds used: 4.
+Rounds used: 4, then 3 in the owner's final run.
 
 ## Final run (owner's extension, from 2026-12-30 13:19 UTC; at most 5 rounds or 5 hours: 18:19 UTC)
 - Owner's decision: the last design scores were 8, 7, 7; the 8/10 goal was not met. The owner accepted the design as it is and dropped that rule. No more design reviews, no redesign of The Field.
@@ -146,3 +146,6 @@ Rounds used: 4.
 - 12-30 16:47 Final reviewer, serious: the share image /r/<id>/opengraph-image prints two labels over each other; confirmed; being mended with a unit test. field-distances:432 rewritten (723c315): the same press opens the ad under it, the words open the list.
 - 12-30 17:05 Final reviewer's faults mended: share image (ebe267d), '1 ads' (35ff476), one rule for ties (f96c339), two false sentences (c471a4d). OPEN: opening a group's list in WebKit rarely (2 of 85) shows 'Something went wrong' (big stack, 390): a page fault, cause sought. Known limit: 'See which ads' lists single skills, not a pair.
 - 12-30 17:08 'Something went wrong' traced: WebKit throws "Attempt to use history.replaceState() more than 100 times per 10 seconds"; a sheet opened and closed is two history calls, so about 50 in 10 s crash the page (shown by a script: crash at the 51st). Only a test presses that fast; it is now paced to 250 ms, all assertions kept. The page itself is unchanged: known limit. FREEZE of round 3; results are logged on the work branch.
+- 12-30 17:45 CI green twice on 7971b91, 1,008 passed, 0 failed, skipped or retried in each: main 52799015656, work branch 52799015931. The rerun asked for could not be started from the session: GitHub answers 403 (no right to re-run workflows).
+- 12-30 17:56 Local on 7971b91: unit 1042; data ok (Platsbanken 3073 = API 3073, 0 duplicates, 0 contacts), numbers 215 ok, axe 0 serious, layout 0 faults, Lighthouse mobile perf 96-100, a11y 100. e2e 1007 passed, 1 FAILED: report.spec:330 in WebKit, "page.goto: WebKit encountered an internal error" (seen once before, under load); being looked into.
+- 12-30 17:57 Final reviewer, new clone of 7971b91: unit, data, numbers, axe, layout pass; earlier faults mended; one fault left: the ad page's README pictures showed an ad without a score. Mended on the work branch only (3d67b3b), so that main stays on the tested commit.
