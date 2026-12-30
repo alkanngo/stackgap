@@ -81,7 +81,7 @@ export function LearnNext({
     step.metric.id === "stack.moved" && step.count > 0 ? [step.metric.params.skill] : [],
   )[0];
 
-  // pairs have a row and a name of their own, unless there is nothing but pairs
+  // pairs have a list and the rest of the row's width, unless there is nothing but pairs
   const pairAt = steps.findIndex((step) => step.metric.id === "stack.pair");
   const apart = pairAt > 0 ? pairAt : steps.length;
 
@@ -136,7 +136,6 @@ export function LearnNext({
           {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
           <span className="next-name">{step.name}</span>
         </span>{" "}
-        {step.metric.id === "stack.pair" && <span className="next-pair">Two together</span>}
         {at === bestAt && (
           // not while another is pointed at, but kept in its place: nothing moves
           <span className="next-best" data-quiet={(ringed && ringed !== step.key) || undefined}>
@@ -172,6 +171,7 @@ export function LearnNext({
         ) : (
           <span className="text-ink-3">none on its own</span>
         )}
+        {step.metric.id === "stack.pair" && <span className="next-pair">Two together</span>}
       </span>
       {gain(step) > 0 && (
         <span
@@ -215,7 +215,7 @@ export function LearnNext({
           <ul
             aria-label="Skills that move ads over the 70% line"
             className="next-list"
-            style={{ "--cards": apart } as React.CSSProperties}
+            style={{ "--cards": pairAt === 0 ? 4 : apart } as React.CSSProperties}
           >
             {steps.slice(0, apart).map(row)}
           </ul>
@@ -226,7 +226,7 @@ export function LearnNext({
             <ul
               aria-label="Two together"
               className="next-list"
-              style={{ "--cards": steps.length - apart } as React.CSSProperties}
+              style={{ "--cards": 4 - apart } as React.CSSProperties}
             >
               {steps.slice(apart).map((step, at) => row(step, apart + at))}
             </ul>
