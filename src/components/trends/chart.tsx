@@ -8,7 +8,6 @@ import {
   axis,
   monthName,
   percent,
-  shortPeriodName,
   segments,
   shareAt,
   spans,
@@ -17,7 +16,7 @@ import {
   type Month,
   type Series,
 } from "./model";
-import { columns, monthInColumns, monthsBetween, timeScale } from "./scale";
+import { monthsBetween, timeScale } from "./scale";
 import styles from "./trends.module.css";
 
 export type Line = { series: Series; slot: number; live: number };
@@ -47,14 +46,6 @@ function steps(
     .join("");
 }
 
-/** Runs that touch, as one. */
-function joined(all: { from: number; to: number }[], run: { from: number; to: number }) {
-  const last = all[all.length - 1];
-  if (last && last.to === run.from - 1) last.to = run.to;
-  else all.push({ from: run.from, to: run.to });
-  return all;
-}
-
 /**
  * Lines are SVG stretched to the box; everything with a shape or a word is HTML placed in
  * percentages. So the chart is complete in the server's HTML and needs no measuring.
@@ -69,7 +60,6 @@ export function TrendChart({
   picked,
   minimums,
   readOn,
-  complete,
   shown,
 }: {
   months: readonly Month[];
@@ -85,8 +75,6 @@ export function TrendChart({
   picked: boolean;
   /** The day the open ads were last read, which is today on the time axis. */
   readOn: string | null;
-  /** Only the complete periods, each in a column; else every month on one axis. */
-  complete: boolean;
   /** The months that have a place on the chart, which the keys step through. */
   shown: readonly number[];
 }) {
@@ -105,16 +93,10 @@ export function TrendChart({
   const after =
     current && readOn ? Math.max(0, monthsBetween(months[to]!.month, readOn.slice(0, 7))) : 0;
   const { at, monthAt } = timeScale(from, to, after);
-  /** What the lines are drawn in: a column each, or the one axis. */
-  const cols = complete
-    ? columns(runs.filter((s) => s.status !== "partial").reduce(joined, []))
-    : [{ from, to, left: "0%", width: at(n) }];
-  const colOf = (index: number) => cols.find((c) => index >= c.from && index <= c.to);
+  const length = to - from + 1;
+  const x = (index: number) => ((index - from + 0.5) / length) * 100;
   /** The place `part` of the way across a month, as a CSS length from the plot's left. */
-  const place = (index: number, part: number) => {
-    const c = colOf(index)!;
-    return `calc(${c.left} + ${c.width} * ${(index - c.from + part) / (c.to - c.from + 1)})`;
-  };
+  const place = (index: number, part: number) => `calc(${at(n)} * ${(index - from + part) / n})`;
   const middle = (index: number) => place(index, 0.5);
   const y = (share: number) => (1 - share / scale.max) * 100;
   const top = (share: number) => `${y(share)}%`;
@@ -141,29 +123,6 @@ export function TrendChart({
   /** On a phone the names start just past the marks, to have the width. */
   const stacked = Math.max(0, lowest.length - 1) * 0.6875;
   const tight = `${1.25 + stacked}rem`;
-  /**
-   * Where a short column's lines end, a mark for each: two that end together stand side by
-   * side, so that both are seen.
-   */
-  const ends = complete
-    ? cols
-        .filter((c) => c !== cols.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a)))
-        .flatMap((c) => {
-          const taken: number[] = [];
-          return lines
-            .flatMap(({ series, slot }) => {
-              const share = shareAt(series, months, c.to);
-              return share === null ? [] : [{ slug: series.slug, slot, share }];
-            })
-            .sort((a, b) => b.share - a.share)
-            .map((end) => {
-              const free = taken.findIndex((last) => y(end.share) - last >= MARK);
-              const beside = free < 0 ? taken.length : free;
-              taken[beside] = y(end.share);
-              return { ...end, index: c.to, beside };
-            });
-        })
-    : [];
   /** A lost period, in words. */
   const span = (s: { from: number; to: number }, dash: string) =>
     s.to > s.from
@@ -171,17 +130,7 @@ export function TrendChart({
       : monthName(months[s.from]!.month);
   const move = (clientX: number, slider: HTMLElement) => {
     const box = slider.getBoundingClientRect();
-    if (!complete) return onCursor(monthAt(clientX - box.left, box.width));
-    const drawn = slider.closest(`.${styles.chart}`)!.querySelectorAll("[data-column]");
-    onCursor(
-      monthInColumns(
-        clientX,
-        cols.map((c, i) => {
-          const { left, right } = drawn[i]!.getBoundingClientRect();
-          return { from: c.from, to: c.to, left, right };
-        }),
-      ),
-    );
+    onCursor(monthAt(clientX - box.left, box.width));
   };
   const position = Math.max(0, shown.indexOf(cursor));
   const step = (by: number) =>
@@ -202,12 +151,8 @@ export function TrendChart({
         : "no data";
 
   /** The labels of the time axis: Januaries, or a few months of a period under three years. */
-  const labelled = complete
-    ? cols.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a))
-    : cols[0]!;
-  const long = labelled.to - labelled.from + 1;
-  const years = Array.from({ length: long }, (_, i) => labelled.from + i).filter((i) =>
-    long > 30 ? months[i]!.month.endsWith("-01") : (i - labelled.from) % Math.ceil(long / 4) === 0,
+  const years = Array.from({ length }, (_, i) => from + i).filter((i) =>
+    length > 30 ? months[i]!.month.endsWith("-01") : (i - from) % Math.ceil(length / 4) === 0,
   );
 
   return (
@@ -215,10 +160,9 @@ export function TrendChart({
       <div
         className={styles.chart}
         data-minimums={minimums || undefined}
-        data-complete={complete || undefined}
         style={
           {
-            "--after": complete || current ? "0px" : "1.5rem",
+            "--after": current ? "0px" : "1.5rem",
             "--stack": `${stacked}rem`,
           } as React.CSSProperties
         }
@@ -252,7 +196,7 @@ export function TrendChart({
           shaded without a word: the list below gives its reason. */}
         <div aria-hidden="true" className={styles.plot}>
           {runs.map((s) =>
-            complete || s.status === "ok" ? null : (
+            s.status === "ok" ? null : (
               <div
                 key={s.from}
                 data-band={s.status}
@@ -312,14 +256,6 @@ export function TrendChart({
         </div>
 
         <div aria-hidden="true" className={styles.plot}>
-          {cols.map((c) => (
-            <div
-              key={c.from}
-              data-column={months[c.from]!.month}
-              className="absolute inset-y-0"
-              style={{ left: c.left, width: c.width }}
-            />
-          ))}
           {drawn.map(({ series, slot, segments: parts }) => (
             // One layer per line, so that a new one can be revealed without touching the rest.
             <div
@@ -327,57 +263,35 @@ export function TrendChart({
               className={`absolute inset-0 ${still.has(series.slug) ? "" : styles.draw}`}
               data-line={series.slug}
             >
-              {/* One drawing per column: no line can reach from one into another. */}
-              {cols.map((c) => {
-                const length = c.to - c.from + 1;
-                const x = (index: number) => ((index - c.from + 0.5) / length) * 100;
-                return (
-                  <svg
-                    key={c.from}
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    className={styles.svg}
-                    style={{ left: c.left, width: c.width }}
-                  >
-                    {parts
-                      .filter((part) => minimums || part.status === "ok")
-                      .filter((part) => colOf(part.points[0]!.index) === c)
-                      .map((part) => (
-                        <path
-                          key={part.points[0]!.index}
-                          className={part.status === "ok" ? styles.line : styles.floor}
-                          data-status={part.status}
-                          stroke={`var(--s${slot})`}
-                          d={
-                            part.status === "partial"
-                              ? steps(yearlyFloors(part.points, months), x, y)
-                              : part.points
-                                  .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
-                                  .join("")
-                                  // A single month has no length: a zero-length stroke is a dot.
-                                  .concat(part.points.length === 1 ? "h0.01" : "")
-                          }
-                        />
-                      ))}
-                  </svg>
-                );
-              })}
+              <svg
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className={styles.svg}
+                style={{ left: 0, width: at(n) }}
+              >
+                {parts
+                  .filter((part) => minimums || part.status === "ok")
+                  .map((part) => (
+                    <path
+                      key={part.points[0]!.index}
+                      className={part.status === "ok" ? styles.line : styles.floor}
+                      data-status={part.status}
+                      stroke={`var(--s${slot})`}
+                      d={
+                        part.status === "partial"
+                          ? steps(yearlyFloors(part.points, months), x, y)
+                          : part.points
+                              .map((p, i) => `${i ? "L" : "M"}${x(p.index)} ${y(p.share)}`)
+                              .join("")
+                              // A single month has no length: a zero-length stroke is a dot.
+                              .concat(part.points.length === 1 ? "h0.01" : "")
+                      }
+                    />
+                  ))}
+              </svg>
             </div>
           ))}
-          {ends.map((end) => (
-            <span
-              key={`${end.slug} ${end.index}`}
-              data-end-mark={end.slug}
-              className="absolute flex -translate-x-1/2 -translate-y-1/2"
-              style={{
-                left: `calc(${middle(end.index)} - ${end.beside * 0.625}rem)`,
-                top: top(end.share),
-              }}
-            >
-              <Mark slot={end.slot} size={9} />
-            </span>
-          ))}
-          {marked && colOf(cursor) && (
+          {marked && cursor >= from && cursor <= to && (
             <>
               <div
                 data-cursor
@@ -458,45 +372,12 @@ export function TrendChart({
             </Fragment>
           ))}
         </div>
-        {/* The columns are apart, and the axis is broken between them: their distance is no time. */}
-        {complete && (
-          <div aria-hidden="true" className={styles.plot}>
-            {cols.map((c) => (
-              <span
-                key={c.from}
-                data-axis-break
-                className={styles.break}
-                style={{ left: `calc(${c.left} + ${c.width} + var(--gap) / 2)` }}
-              />
-            ))}
-            {cols.map((c) => {
-              if (c === labelled) return null;
-              const title = shortPeriodName({
-                from: months[c.from]!.month,
-                to: months[c.to]!.month,
-              });
-              return (
-                <span
-                  key={c.from}
-                  data-panel-title
-                  className="absolute bottom-full flex flex-col items-center pb-1.5 leading-tight font-semibold whitespace-nowrap md:flex-row md:gap-[0.25em]"
-                  // Over its column, but never past the space after it, where today's head begins.
-                  style={{
-                    left: `calc(${c.left} + ${c.width} / 2)`,
-                    translate: "min(-50%, calc(var(--short) / 2 + var(--gap) - 100%))",
-                  }}
-                >
-                  <span>{title.slice(0, -5)}</span> <span>{title.slice(-4)}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
         <span
           aria-hidden="true"
           data-today
-          className="absolute pb-1.5 pl-1 leading-tight font-semibold"
-          style={{ left: "calc(100% - var(--labels))", bottom: "calc(100% - var(--top))" }}
+          // On the time axis, under the frame: the chart starts right under its controls.
+          className="absolute pt-1.5 pl-1 leading-tight font-semibold"
+          style={{ left: "calc(100% - var(--labels))", top: "calc(100% - var(--bottom))" }}
         >
           Today
         </span>
@@ -506,26 +387,11 @@ export function TrendChart({
           className={`${styles.plot} @container`}
           style={{ top: "auto", bottom: 0, height: "var(--bottom)" }}
         >
-          {/* A short column names its first and last month. */}
-          {complete &&
-            cols
-              .filter((c) => c !== labelled)
-              .map((c) => (
-                <span
-                  key={c.from}
-                  data-end-ticks
-                  className="absolute top-1.5 -mx-1.5 flex justify-between whitespace-nowrap text-ink-3"
-                  style={{ left: c.left, width: `calc(${c.width} + 0.75rem)` }}
-                >
-                  <span>{monthName(months[c.from]!.month).slice(0, 3)}</span>
-                  <span>{monthName(months[c.to]!.month).slice(0, 3)}</span>
-                </span>
-              ))}
           {years.map((index, k) => {
             const month = months[index]!.month;
             // Every year where the plot has room for them, else every second or fourth one.
             const room =
-              long <= 60 || k % 4 === 0
+              length <= 60 || k % 4 === 0
                 ? ""
                 : k % 2
                   ? "hidden @min-[19rem]:block"
@@ -539,7 +405,7 @@ export function TrendChart({
                   className={`absolute top-1.5 whitespace-nowrap text-ink-3 ${room}`}
                   style={{ left }}
                 >
-                  {long > 30 ? month.slice(0, 4) : monthName(month)}
+                  {length > 30 ? month.slice(0, 4) : monthName(month)}
                 </span>
               </Fragment>
             );
@@ -586,10 +452,8 @@ export function TrendChart({
         </div>
       </div>
       {/* For who cannot see the bands. */}
-      {!complete && lost.length > 0 && (
-        <p data-testid="not-shown" className="sr-only">
-          Lost ad text: {lost.map((s) => span(s, " to ")).join(" and ")}.
-        </p>
+      {lost.length > 0 && (
+        <p className="sr-only">Lost ad text: {lost.map((s) => span(s, " to ")).join(" and ")}.</p>
       )}
     </div>
   );

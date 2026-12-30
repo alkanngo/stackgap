@@ -74,7 +74,7 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
 }) => {
   await open(page);
   const before = await count(page);
-  // the third step: of the example's three best matches one stays and two are new
+  // the third step: the example's three best matches stay, what it adds names fewer skills
   const added = await promised(page, 2);
   await expect(done(page)).toHaveCount(0);
 

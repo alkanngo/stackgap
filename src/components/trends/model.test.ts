@@ -22,6 +22,7 @@ import {
   toSearch,
   type Month,
   type Series,
+  clearOfMarks,
 } from "./model";
 
 /** Hand-written months: o = complete, p = incomplete, g = gap. */
@@ -103,11 +104,15 @@ describe("selection", () => {
         skills: ["go", "rust"],
         from: null,
         to: null,
-        all: false,
+        byMonth: false,
         minimums: false,
       },
     );
     expect(parseSelection({ min: "1" }, known, defaults).minimums).toBe(true);
+    // A period, the minimums and the older `all=1` all mean the months.
+    for (const params of [{ view: "month" }, { all: "1" }, { min: "1" }, { to: "2019-12" }]) {
+      expect(parseSelection(params, known, defaults).byMonth).toBe(true);
+    }
     expect(parseSelection({}, known, defaults).skills).toEqual(defaults);
     expect(parseSelection({ skills: "" }, known, defaults).skills).toEqual([]);
     expect(parseSelection({ skills: [...known].join() }, known, defaults).skills).toHaveLength(6);
@@ -115,11 +120,20 @@ describe("selection", () => {
 
   it("writes the shortest URL that means the same", () => {
     expect(
-      toSearch({ skills: defaults, from: null, to: null, all: false, minimums: false }, defaults),
+      toSearch(
+        { skills: defaults, from: null, to: null, byMonth: false, minimums: false },
+        defaults,
+      ),
     ).toBe("");
     expect(
-      toSearch({ skills: [], from: "2020-01", to: null, all: true, minimums: true }, defaults),
+      toSearch({ skills: [], from: "2020-01", to: null, byMonth: true, minimums: true }, defaults),
     ).toBe("?skills=&from=2020-01&min=1");
+    expect(
+      toSearch(
+        { skills: defaults, from: null, to: null, byMonth: true, minimums: false },
+        defaults,
+      ),
+    ).toBe("?view=month");
   });
 
   it("keeps each skill's mark when another leaves", () => {
@@ -240,5 +254,20 @@ describe("drawing", () => {
   it("signs a change in percentage points", () => {
     expect(points(0.0951)).toBe("+9.5");
     expect(points(-0.042)).toBe("−4.2");
+  });
+});
+
+describe("clearOfMarks", () => {
+  it("keeps every label off every mark and off the other labels, in order", () => {
+    const marks = [0.5, 0.52, 0.54, 0.9];
+    const at = clearOfMarks(marks, 0.06, 0.05);
+    for (const [i, y] of at.entries()) {
+      for (const m of marks) expect(Math.abs(y - m)).toBeGreaterThanOrEqual(0.05 - 1e-6);
+      if (i) expect(y - at[i - 1]!).toBeGreaterThanOrEqual(0.06 - 1e-6);
+    }
+  });
+
+  it("leaves labels at their marks where there is no room for all", () => {
+    expect(clearOfMarks([0.1, 0.2, 0.3], 0.5, 0.3)).toEqual([0.1, 0.2, 0.3]);
   });
 });

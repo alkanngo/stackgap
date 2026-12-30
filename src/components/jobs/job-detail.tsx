@@ -1,5 +1,6 @@
 "use client";
 
+import { isExampleStack } from "./basis";
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { type Requirement } from "@/contract";
@@ -78,7 +79,15 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
           />
           <span>
             <span className="block text-sm font-semibold sm:text-lg">
-              {match.over ? "You match" : <LineName lead="Below the" />}
+              {match.over ? (
+                isExampleStack(mineList) ? (
+                  "Matches"
+                ) : (
+                  "You match"
+                )
+              ) : (
+                <LineName lead="Below the" />
+              )}
             </span>
             <span className="block text-sm text-ink-3" data-number-source="this ad's skills">
               {job.skills.filter((s) => mine.has(s.slug)).length} of {job.skills.length} skills
@@ -225,7 +234,9 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
                         </blockquote>
                         {crosses(slug, requirement) && (
                           <p className="mt-1 text-sm font-semibold">
-                            Adding it makes this an ad you match.
+                            {isExampleStack(mineList)
+                              ? "Adding it makes this ad match."
+                              : "Adding it makes this an ad you match."}
                           </p>
                         )}
                       </SkillRow>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FULL_SKILLS } from "../lib/match/rank";
 import type { FieldPayload } from "../contract/field";
 import {
   BLOCKS,
@@ -318,11 +319,18 @@ describe("the groups", () => {
     expect(summary.rows[0]!.moved).toBe(Math.max(...summary.rows.map((r) => r.moved)));
   });
 
-  it("list the ads over the line by match, then skills matched, then as they came", () => {
+  it("list the matches naming four skills or more first, each group by match, then weight", () => {
     const many = fieldModel(data, ["a", "b", "c", "d"]);
-    const keys = many.over.map((i) => [many.have[i]! / many.total[i]!, many.matched[i]!, i]);
+    const keys = many.over.map((i) => [
+      Number(many.skillCount[i]! >= FULL_SKILLS),
+      many.have[i]! / many.total[i]!,
+      many.have[i]!,
+      i,
+    ]);
     expect(keys.length).toBeGreaterThan(1);
-    expect(keys).toEqual([...keys].sort((a, b) => b[0]! - a[0]! || b[1]! - a[1]! || a[2]! - b[2]!));
+    expect(keys).toEqual(
+      [...keys].sort((a, b) => b[0]! - a[0]! || b[1]! - a[1]! || b[2]! - a[2]! || a[3]! - b[3]!),
+    );
   });
 });
 

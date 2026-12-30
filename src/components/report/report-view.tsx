@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
-import { formatPercent } from "@/lib/format";
+import { formatCount, formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
 import { groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
@@ -218,7 +218,9 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
       {ads.length === 0 ? (
         <Note>
           {none
-            ? "This report kept no closest ads."
+            ? named?.closest
+              ? "No ad short of the line names any of these skills."
+              : "This report kept no closest ads."
             : "This report was made before reports kept the names of ads, so it lists none."}
         </Note>
       ) : (
@@ -300,7 +302,8 @@ function nextSkills({ id, payload, named }: Report) {
 
 function NextSkills({ report }: { report: Report }) {
   const skills = nextSkills(report);
-  if (skills.length === 0) {
+  const pairs = report.named?.pairs ?? [];
+  if (skills.length === 0 && pairs.length === 0) {
     return report.payload.nextBest ? (
       <p className="py-3 text-sm font-semibold">
         No single skill moves another ad over the{" "}
@@ -308,22 +311,38 @@ function NextSkills({ report }: { report: Report }) {
       </p>
     ) : null;
   }
+  const row = (key: string, name: string, gain: React.ReactNode) => (
+    <li key={key}>
+      <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>
+      <span className="narrow font-bold text-over lg:text-lg">
+        +{gain}
+        <span className="sr-only"> more matching ads</span>
+      </span>
+    </li>
+  );
   return (
     <section aria-labelledby="next">
-      <h2 id="next">One more skill</h2>
+      <h2 id="next">
+        {pairs.length === 0
+          ? "One more skill"
+          : skills.length === 0
+            ? "Two more skills"
+            : "One or two more skills"}
+      </h2>
       <ul>
-        {skills.map((skill) => (
-          <li key={skill.slug}>
-            <span className="min-w-0 text-sm font-bold lg:text-base">{skill.name}</span>
-            <span className="narrow font-bold text-over lg:text-lg">
-              +<Metric {...skill.metric} value={skill.adsMoved} />
-              <span className="sr-only"> more matching ads</span>
-            </span>
-          </li>
-        ))}
+        {skills.map((skill) =>
+          row(skill.slug, skill.name, <Metric {...skill.metric} value={skill.adsMoved} />),
+        )}
+        {pairs.map(({ first, second, adsMoved }) =>
+          row(
+            `${first.slug} ${second.slug}`,
+            `${first.name} and ${second.name}`,
+            <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
+          ),
+        )}
       </ul>
       <p className="sr-only">
-        More ads that would match. Each skill on its own: the gains do not add up.
+        More ads that would match. Each line on its own: the gains do not add up.
       </p>
     </section>
   );

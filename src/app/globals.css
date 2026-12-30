@@ -1505,10 +1505,9 @@
 }
 .report-next ul {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding-block: 0.375rem 0.625rem;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .report-next li {
   /* holds what is for screen readers only, which would else widen the page */

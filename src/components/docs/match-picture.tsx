@@ -57,6 +57,10 @@ export function MatchPicture({
               </Link>
             </span>
           </p>
+          <p className="text-sm text-ink-3">
+            A live ad written in English, with four to seven skills and as many of the three kinds
+            of requirement as such an ad shows.
+          </p>
           <p data-sum className="wide text-xl font-bold">
             {held.length === 0 ? (
               <Fixed source="no skill held">0</Fixed>
