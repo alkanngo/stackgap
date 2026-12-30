@@ -8,7 +8,7 @@ import { plural } from "@/lib/plural";
 import { ShareButton } from "@/components/report/share-button";
 import type { SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
-import { FieldCanvas } from "@/field/field-canvas";
+import { FieldCanvas, type Spot } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
 import { MASS_SHAPE, massGrid, type BoxKey, type GroupKey } from "@/field/layout";
 import { SHORT_GROUPS } from "@/lib/match/short";
@@ -76,11 +76,12 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 /** A group of dots, or all the ads one more skill would move. */
 type ListKey = GroupKey | `skill:${string}`;
 
-const NO_KEYS: string[] = [];
 const NONE: number[] = [];
 
 /** How many of the best matches the result names. */
-const MATCHES_NAMED = 3;
+const MATCHES_NAMED = 5;
+/** The least height of a list docked past the line. */
+const DOCKED = 360;
 
 /** How many next steps the row holds. */
 const STEPS = 4;
@@ -158,14 +159,6 @@ function nearerBy(was: FieldModel, model: FieldModel) {
   return { oneAway, nearer };
 }
 
-type Held = {
-  /** The step taken, which says so in its slot. */
-  taken: Step;
-  at: number;
-  /** The stack it leads to: any other change ends the hold. */
-  owned: string;
-};
-
 /** The Field page body. Needs the providers above it. */
 export function FieldExplorer({ payload, initial, bare, names, failed }: FieldExplorerProps) {
   const dispatch = useAppDispatch();
@@ -208,11 +201,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     [options, names],
   );
 
-  /**
-   * The step last taken from the row keeps its slot, saying so, so that no other skill comes under
-   * the finger that pressed it; the other slots are ranked anew once the dots are in.
-   */
-  const [held, setHeld] = useState<Held | null>(null);
   /** The model before this one, for what the change did. */
   const [track, setTrack] = useState<{ model: FieldModel | null; was: FieldModel | null }>({
     model,
@@ -222,8 +210,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const [landedOn, setLandedOn] = useState<FieldModel | null>(null);
   if (model && track.model !== model) {
     setTrack({ model, was: track.model });
-    // any other change ends the hold of a slot, and nothing brings it back
-    if (held && held.owned !== model.owned.join()) setHeld(null);
     setLandedOn(null);
   }
   /** True from a change until its dots are where they belong. */
@@ -232,8 +218,10 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const [selected, setSelected] = useState(-1);
   const [opened, setOpened] = useState(-1);
   const [list, setList] = useState<ListKey | null>(null);
+  /** The group of the dot a finger came down on, while its sheet is open. */
+  const [tapped, setTapped] = useState<{ group: GroupKey; around: Spot[] } | null>(null);
   /** On a wide screen: where the field's left side is, for a list to stand on it. */
-  const [panel, setPanel] = useState<{ left: number; width: number }>();
+  const [panel, setPanel] = useState<{ left: number; width: number; top?: number }>();
   const sheet = useRef<HTMLElement>(null);
   /** On a wide screen: the top of the column past the line, where one ad's card stands. */
   const [dock, setDock] = useState<Dock>();
@@ -245,12 +233,14 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const closeAd = useSheetHistory(opened >= 0, () => {
     setOpened(-1);
     setSelected(-1);
+    setTapped(null);
   });
   const open = (ad: number, at?: { x: number; y: number }) => {
     if (ad < 0) {
       if (opened >= 0) closeAd();
       return;
     }
+    setTapped(null);
     setDock(
       at && window.matchMedia("(min-width: 1024px)").matches
         ? dockOf(main.current!, at)
@@ -268,8 +258,36 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const openList = (key: ListKey) => {
     const line = main.current!.querySelector("[data-line]")!.getBoundingClientRect();
     const left = main.current!.querySelector(".stage")!.getBoundingClientRect().left;
-    setPanel({ left, width: line.right - left });
+    // a skill's ads are dots on the field: their list takes the matches' list's place, past the
+    // line, so that none of them is covered
+    const best = main.current!.querySelector<HTMLElement>(".side > .result");
+    if (key.startsWith("skill:") && window.matchMedia("(min-width: 1180px)").matches && best) {
+      const box = best.getBoundingClientRect();
+      const top = Math.max(0, Math.min(box.top, window.innerHeight - DOCKED));
+      // past the matches' dots, which stand in the column's first part
+      const dots = parseFloat(getComputedStyle(best).paddingLeft);
+      setPanel({ left: box.left + dots, width: box.width - dots, top });
+    } else setPanel({ left, width: line.right - left });
     setList(key);
+  };
+
+  /** The sheet stands over the foot of the window: the chosen dot has to stay above it. */
+  const inSight = (spot: Spot) =>
+    requestAnimationFrame(() => {
+      const top = sheet.current?.getBoundingClientRect().top ?? window.innerHeight;
+      const y = spot.y - window.scrollY;
+      if (y > top - 24 || y < 24) window.scrollBy({ top: y - top + 72, behavior: "instant" });
+    });
+  const choose = (spot: Spot) => {
+    setSelected(spot.ad);
+    setOpened(spot.ad);
+    inSight(spot);
+  };
+  const tap = (ad: number, group: GroupKey, around: Spot[]) => {
+    setDock(undefined);
+    setTapped({ group, around });
+    choose(around.find((spot) => spot.ad === ad)!);
+    requestAnimationFrame(() => sheet.current?.focus({ preventScroll: true }));
   };
 
   const roomy = useRoomy();
@@ -340,6 +358,21 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     );
   };
   const selectedLine = model && selected >= 0 ? adLine(payload!, model, selected) : null;
+
+  /** To the dot before or after the chosen one, as the tapped group reads. */
+  const step = (by: number) => {
+    if (!tapped) return;
+    const spot = tapped.around[tapped.around.findIndex((s) => s.ad === opened) + by];
+    if (spot) choose(spot);
+  };
+  const listGroup = () => {
+    if (!tapped) return;
+    main.current?.querySelector<HTMLElement>("[role=application]")?.focus({ preventScroll: true });
+    setOpened(-1);
+    setSelected(-1);
+    setTapped(null);
+    openList(tapped.group);
+  };
 
   const slugOf = (skill: number) => payload!.skills[skill]!.slug;
   const groupAds = (key: ListKey): number[] => {
@@ -432,38 +465,28 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
   ).slice(0, STEPS);
 
-  // the step taken stands where it stood; around it, the ranking as it now is
-  const others = held ? listedSteps.filter((step) => step.key !== held.taken.key) : listedSteps;
-  const steps: Step[] = !held
-    ? listedSteps
-    : [...others.slice(0, held.at), held.taken, ...others.slice(held.at, STEPS - 1)];
-  const done = held ? [held.taken.key] : NO_KEYS;
-  const take = (step: Step) => {
-    if (model) {
-      setHeld({
-        taken: step,
-        at: steps.indexOf(step),
-        owned: [...model.owned, ...step.added].join(),
-      });
-    }
+  const steps: Step[] = listedSteps;
+  const take = (step: Step) =>
     dispatch(
       step.added.length === 1
         ? simulatorActions.add(step.added[0]!)
         : simulatorActions.addAll(step.added),
     );
-  };
 
   /** The skill under the pointer or the keyboard. */
   const [pointed, setPointed] = useState<Step | null>(null);
+  // and of the skill whose ads are listed beside the field
+  const docked = list?.startsWith("skill:") && panel?.top !== undefined ? list.slice(6) : undefined;
   const preview =
     !busy && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
       ? movedBy(payload!, model!, pointed.added)
-      : null;
+      : docked && model
+        ? movedBy(payload!, model, [docked])
+        : null;
   // the rings are of the skill pointed at, and else of the best one on offer
   const brings = (step: Step) =>
     (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
     step.count > 0 &&
-    !done.includes(step.key) &&
     !step.added.some((slug) => model?.owned.includes(slug));
   const offered = !model
     ? undefined
@@ -547,7 +570,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const scored = view.live - view.unscored;
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
+    step.metric.id === "stack.moved" && step.count > 0
       ? [
           {
             key: step.key,
@@ -605,11 +628,10 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           ? `without ${listFormat.format(by.removed.map(nameOf))}`
           : "",
   });
-  /** The head of a group; of those one skill away, the way to their list without a finger. */
+  /** The head of a group: the way to the list of its ads. */
   const openable = (key: (typeof GROUPS)[number][0], words: string[], count: number) =>
-    key === "one" && model && oneAway > 0 ? (
-      // the pointer's and the keyboard's way to what a finger gets from the dots
-      <button type="button" className="group-open" onClick={() => openList("one")}>
+    model && count > 0 ? (
+      <button type="button" className="group-open" onClick={() => openList(key)}>
         {head(key, words, count)}
         <span className="sr-only">: list these ads</span>
       </button>
@@ -726,7 +748,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             selected={selected}
             onSelect={setSelected}
             onOpen={open}
-            onGroup={openList}
+            onTap={tap}
+            lifted={tapped !== null}
             onProgress={onProgress}
             covered={opened >= 0 || list !== null}
             describe={describe}
@@ -743,7 +766,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   : "Learn one more"
             }
             steps={empty ? [] : steps}
-            done={done}
             busy={busy}
             onTake={take}
             onSee={(skill) => openList(`skill:${skill}`)}
@@ -859,8 +881,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <p aria-hidden="true" className="match-head">
                 <span className="group-count">&nbsp;</span>
-                {/* the example is nobody's: its ads match, and are not "yours" */}
-                <span className="group-words">{isExample ? "match" : "you match"}</span>
+                <span className="group-words">&nbsp;</span>
               </p>
               <div className="answer">
                 <h2 className="sr-only">{isExample ? "Ads that match" : "Ads you match"}</h2>
@@ -1050,7 +1071,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
 
       <div className="best">
         <p className="field-source">
-          Each dot is one real job ad: <Metric id="ads.live" value={shown.live} /> live on{" "}
+          Each dot is one real job ad, drawn larger the closer it is to a match:{" "}
+          <Metric id="ads.live" value={shown.live} /> live on{" "}
           <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
           <span className="max-sm:sr-only">
             , from{" "}
@@ -1129,6 +1151,18 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           onAdd={addSkill}
           dock={dock}
           onClose={close}
+          tap={
+            tapped
+              ? {
+                  line: adLine(payload!, model, opened),
+                  at: tapped.around.findIndex((s) => s.ad === opened),
+                  around: tapped.around.length,
+                  total: groupAds(tapped.group).length,
+                }
+              : undefined
+          }
+          onStep={step}
+          onAll={listGroup}
         />
       )}
     </main>

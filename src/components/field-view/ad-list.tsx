@@ -59,7 +59,9 @@ export function AdLink({
         >
           {ad.title}
         </span>
-        <span className="block truncate text-xs text-ink-3">
+        <span
+          className={`text-xs text-ink-3 ${best ? "line-clamp-2 wrap-anywhere" : "block truncate"}`}
+        >
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
           {ad.company}
           {openings > 1 && (
@@ -214,8 +216,8 @@ export function AdList({
   /** The n-th ad of the group. */
   ad: (n: number) => AdLine;
   adding?: string;
-  /** On a wide screen the list stands here, left of the line. */
-  panel?: { left: number; width: number };
+  /** On a wide screen the list stands here: left of the line, or in the matches' list's place. */
+  panel?: { left: number; width: number; top?: number };
   onClose: () => void;
 }) {
   return (
@@ -229,6 +231,10 @@ export function AdList({
         ({
           "--panel-left": `${panel.left}px`,
           "--panel-width": `${panel.width}px`,
+          ...(panel.top !== undefined && {
+            "--panel-top": `${panel.top}px`,
+            "--panel-height": `calc(100dvh - ${panel.top}px)`,
+          }),
         } as React.CSSProperties)
       }
     >

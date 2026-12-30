@@ -132,7 +132,13 @@ type Crosser = {
   settle: Point;
 };
 
+/** How wide the dot a finger chose is drawn at least. */
+const LIFTED_PX = 14;
+
 type Block = {
+  /** How many ads it held, and will hold. */
+  n0: number;
+  n1: number;
   key: BlockKey;
   /** How far the whole block is from its new place when the move begins. */
   dx: number;
@@ -187,6 +193,8 @@ export class FieldRenderer {
   private zone: Uint8Array = new Uint8Array(0);
   private later = 0;
   private selected = -1;
+  /** A finger chose it: drawn larger, to be seen round the finger. */
+  private lifted = false;
   private hovered = -1;
   private colors: FieldColors | null = null;
   private move: Move | null = null;
@@ -465,6 +473,8 @@ export class FieldRenderer {
       const slides = n0 > 0 && n1 > 0 && step > 0;
       const box = before.blocks[key];
       return {
+        n0,
+        n1,
         key,
         dx: slides ? from.x - to.x : 0,
         dy: slides ? from.y - to.y : 0,
@@ -552,9 +562,10 @@ export class FieldRenderer {
     this.listeners = {};
   }
 
-  setSelected(i: number) {
+  setSelected(i: number, lifted = false) {
     // every dot is drawn again, so only for a change
-    if (i === this.selected) return;
+    if (i === this.selected && lifted === this.lifted) return;
+    this.lifted = lifted;
     this.selected = i;
     if (!this.move && !this.later) this.draw();
   }
@@ -778,7 +789,6 @@ export class FieldRenderer {
     const tally = { total: move.held.length, crossed: 0, words, one: 0, two: 0, more: 0 };
     move.blocks.forEach((block, at) => {
       ctx.drawImage(block.layer, offsets[at]!.x * dpr, offsets[at]!.y * dpr);
-      tally[block.key] += block.stays.length;
     });
     for (const { x, y, kind, alpha, large, group } of loose) {
       ctx.globalAlpha = alpha;
@@ -788,11 +798,14 @@ export class FieldRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
       if (group === OVER) tally.total++;
-      else if (group !== null && group >= 0) tally[BLOCKS[group]!]++;
     }
     // those that have changed sides, by the same measure as the number
     const past = loose.filter((dot) => dot.ad >= 0 && dot.group === OVER).length;
     tally.crossed = move.kind === "arrive" ? past : move.crossers.length - past;
+    // a group's count goes from what it held to what it will hold, never under both: by how many of
+    // those changing sides have done so
+    const done = move.crossers.length ? tally.crossed / move.crossers.length : 1;
+    for (const { key, n0, n1 } of move.blocks) tally[key] = Math.round(n0 + (n1 - n0) * done);
     this.listeners.onProgress?.(tally);
     // for tests: written after the listener, so that the page has caught up when this is seen
     this.canvas.dataset.crossed = String(tally.crossed);
@@ -870,7 +883,7 @@ export class FieldRenderer {
       batch.path.arc(x, y, dot / 2, 0, Math.PI * 2);
       // those without a score are thin outlines: ads, with nothing in them to score. The middle is
       // wound the other way, out of one fill, which costs a fraction of a stroke
-      const inner = dot / 2 - outline;
+      const inner = dot / 2 - Math.min(outline, dot * 0.4);
       if (kind === "quiet" && inner > 0) {
         batch.path.moveTo(x + inner, y);
         batch.path.arc(x, y, inner, 0, Math.PI * 2, true);
@@ -907,7 +920,20 @@ export class FieldRenderer {
     if (this.hovered !== this.selected) {
       this.circle(this.hovered, 3, [[1, colors!.ink]]);
     }
-    this.circle(this.selected, 4, [
+    const i = this.selected;
+    const layout = this.layout!;
+    let away = 4;
+    if (this.lifted && i >= 0 && i < layout.x.length && layout.size[i]) {
+      // the dot itself, drawn large enough to be seen round a finger
+      const { dpr } = layout;
+      const size = Math.max(layout.size[i]! * 1.8, LIFTED_PX * dpr);
+      this.ctx.beginPath();
+      this.ctx.arc(layout.x[i]! * dpr, layout.y[i]! * dpr, size / 2, 0, Math.PI * 2);
+      this.ctx.fillStyle = colors!.ink;
+      this.ctx.fill();
+      away = (size - layout.size[i]!) / 2 / dpr + 4;
+    }
+    this.circle(i, away, [
       [5, colors!.surface],
       [2, colors!.ink],
     ]);

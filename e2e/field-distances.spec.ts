@@ -26,8 +26,8 @@ test("three groups, the nearest against the line, and the total past it", async 
   const words = page.locator(".group-label:visible");
   // one row: each column says how many ads it holds and how far away they are
   await expect(words).toHaveText([
-    /^[\d,]+\s*3 or more away$/,
-    /^[\d,]+\s*2 skills away$/,
+    /^[\d,]+\s*3 or more away: list these ads$/,
+    /^[\d,]+\s*2 skills away: list these ads$/,
     /^[\d,]+\s*1 skill away/,
   ]);
   // those without a score are no distance from the line: they have their own sentence

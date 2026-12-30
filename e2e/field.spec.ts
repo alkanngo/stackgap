@@ -132,7 +132,7 @@ test("choosing a skill shifts nothing, at phone width too", async ({ page, brows
 test.describe("by touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("a tap on a group of dots lists its ads", async ({ page }) => {
+  test("a tap on a dot opens that ad, and its group's head or sheet the list", async ({ page }) => {
     await open(page);
     const label = page.locator(".group-label:visible").filter({ hasText: "2 skills away" });
     // mid-screen: the dots below the label must be on the screen too
@@ -140,7 +140,25 @@ test.describe("by touch", () => {
     // the dots of the group are the block under its words
     const block = (await page.locator('[data-dots="two"]').boundingBox())!;
     await page.touchscreen.tap(block.x + block.width / 2, block.y + block.height / 2);
+    const sheet = page.getByRole("region", { name: "Selected ad" });
+    await expect(sheet.getByRole("link", { name: "Read the ad" })).toBeVisible();
+    await expect(sheet).toContainText(/\d+% match · \d+ of \d+ skills/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // a near miss is one step away
+    const title = await sheet.getByRole("heading").textContent();
+    const link = await sheet.getByRole("link").getAttribute("href");
+    await sheet.getByRole("button", { name: "Next" }).tap();
+    await expect(sheet.getByRole("link")).not.toHaveAttribute("href", link!);
+    await sheet.getByRole("button", { name: "Previous" }).tap();
+    await expect(sheet.getByRole("heading")).toHaveText(title!);
+    await sheet.getByRole("button", { name: /^All [\d,]+ in this group$/ }).tap();
     const dialog = page.getByRole("dialog", { name: "2 skills away" });
+    await expect(dialog.getByRole("link").first()).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close" }).tap();
+    await expect(dialog).toBeHidden();
+    // the head opens the list at once
+    await label.getByRole("button").tap();
     await expect(dialog.getByRole("link").first()).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).tap();
     await expect(dialog).toBeHidden();

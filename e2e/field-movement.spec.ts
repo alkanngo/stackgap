@@ -93,14 +93,24 @@ function faults(samples: Sample[], phone: boolean) {
   const last = samples.at(-1)!;
   const found: string[] = [];
 
-  // the numbers are those of the dots drawn, each group's and the matches', at every sample
+  // the matches' number is that of the dots drawn at every sample. A group's is at the start and
+  // the end, and between them goes straight from the one to the other: it never dips under both
+  for (const [k, key] of BLOCKS.entries()) {
+    const [from, to] = [first.heads[k]!, last.heads[k]!];
+    for (const [n, s] of samples.entries()) {
+      const before = n ? samples[n - 1]!.heads[k]! : from;
+      const said = s.heads[k]!;
+      if ((said - before) * (to - from) < 0 || (said - from) * (said - to) > 0)
+        found.push(`sample ${n}: ${said} ${key}, on the way from ${from} to ${to}`);
+    }
+    for (const s of [first, last]) {
+      const drawn = s.dots.filter((d) => d.group === k).length;
+      if (s.heads[k] !== drawn) found.push(`${s.heads[k]} ${key}, ${drawn} drawn`);
+    }
+  }
   for (const [n, s] of samples.entries()) {
     const drawn = (group: number) => s.dots.filter((d) => d.group === group).length;
     if (s.total !== drawn(-1)) found.push(`sample ${n}: ${s.total} said, ${drawn(-1)} matches`);
-    for (const [k, key] of BLOCKS.entries()) {
-      if (s.heads[k] !== drawn(k))
-        found.push(`sample ${n}: ${s.heads[k]} ${key}, ${drawn(k)} drawn`);
-    }
   }
 
   // the number is that of the dots seen to be past the line, and no dot of a block is behind words

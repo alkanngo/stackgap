@@ -86,6 +86,12 @@ function readColors(): FieldColors {
   };
 }
 
+/** How far from a dot a finger may come down. */
+const TAP = 24;
+
+/** A dot and where it is on the page. */
+export type Spot = { ad: number; x: number; y: number };
+
 export type FieldCanvasProps = {
   model: FieldModel;
   label: string;
@@ -94,8 +100,10 @@ export type FieldCanvasProps = {
   onSelect: (ad: number) => void;
   /** A click or Enter on one dot: show that ad. `at` is where the dot is in the window. */
   onOpen: (ad: number, at?: { x: number; y: number }) => void;
-  /** A finger on a group of dots, which are too small to pick one by one. */
-  onGroup: (key: GroupKey) => void;
+  /** A finger near a dot: the nearest one, its group, and that group's dots in reading order. */
+  onTap: (ad: number, group: GroupKey, around: Spot[]) => void;
+  /** True where the chosen ad was a finger's: its dot is drawn large. */
+  lifted: boolean;
   /** The ads that crossed with the latest change, set apart until the next. */
   marked: readonly number[];
   /** The ads a skill under the pointer would move. */
@@ -117,7 +125,8 @@ export function FieldCanvas({
   selected,
   onSelect,
   onOpen,
-  onGroup,
+  onTap,
+  lifted,
   marked: ringed,
   preview,
   ghost,
@@ -267,7 +276,7 @@ export function FieldCanvas({
   useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   // the chosen dot keeps its ring while the pointer is elsewhere, which has a mark of its own
-  useEffect(() => renderer.current?.setSelected(selected), [selected, layout]);
+  useEffect(() => renderer.current?.setSelected(selected, lifted), [selected, lifted, layout]);
   useEffect(() => renderer.current?.setHover(hover), [hover, layout]);
 
   const at = (e: React.PointerEvent | React.MouseEvent) => {
@@ -311,10 +320,21 @@ export function FieldCanvas({
           const { x, y } = at(e);
           setHover(-1);
           if (touched.current) {
-            const group = layout?.groups.find(
-              (g) => g.ads.length > 0 && x >= g.left && x < g.right && y >= g.top && y < g.bottom,
-            );
-            if (group) onGroup(group.key);
+            // dots are too small for a finger: the nearest one, and the sheet steps from there
+            const near = renderer.current?.hitTest(x, y, TAP) ?? -1;
+            const group = near >= 0 && layout?.groups.find((g) => g.ads.includes(near));
+            if (group) {
+              // row by row, as the eye reads them, so that a near miss is one step away
+              const spots = group.ads.map((ad) => {
+                const { x, y } = inWindow(ad);
+                return { ad, x, y: y + window.scrollY };
+              });
+              onTap(
+                near,
+                group.key,
+                spots.sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x),
+              );
+            }
             return;
           }
           const hit = renderer.current?.hitTest(x, y, 10) ?? -1;

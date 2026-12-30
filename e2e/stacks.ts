@@ -34,7 +34,10 @@ export async function sweptStacks(base: string): Promise<string[][]> {
   ];
 }
 
-/** Names under the field on more than one line, and bars that run into words. */
+/**
+ * Names under the field on more lines than they may take, or out of their box, and bars that run
+ * into words. In the four equal columns beside the line a long name takes a second line.
+ */
 export async function crowdedButtons(page: Page): Promise<string[]> {
   return page.locator(".field-pill").evaluateAll((pills) =>
     pills.flatMap((pill) => {
@@ -43,10 +46,15 @@ export async function crowdedButtons(page: Page): Promise<string[]> {
       const words = [...pill.querySelectorAll(":scope > span:not(.next-bar)")].map((span) =>
         span.getBoundingClientRect(),
       );
+      const edge = pill.getBoundingClientRect().right;
       return [
         // the drawn plus may be a box of its own: it is the tops that tell the lines
-        ...(new Set([...name.getClientRects()].map((box) => Math.round(box.top / 4))).size > 1
-          ? [`name on two lines: ${pill.textContent}`]
+        ...(new Set([...name.getClientRects()].map((box) => Math.round(box.top / 4))).size >
+        (innerWidth >= 1024 ? 2 : 1)
+          ? [`name on too many lines: ${pill.textContent}`]
+          : []),
+        ...([...name.getClientRects()].some((box) => box.right > edge)
+          ? [`name out of its box: ${pill.textContent}`]
           : []),
         ...(bar && words.some((box) => box.bottom > bar.top + 0.5)
           ? [`bar on words: ${pill.textContent}`]

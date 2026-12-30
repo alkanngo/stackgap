@@ -101,26 +101,23 @@ for (const [width, height] of [
         await page.keyboard.press("Escape");
         if (await search.isVisible()) await search.blur();
         await expect.poll(() => faults(page)).toEqual([]);
-        // all of them, none folded away behind a count
-        await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);
-        // on a phone in one row, with what adds one always in sight at its end
-        if (width < 640) {
-          const rows = await page
-            .locator(".chips li[data-chip]")
-            .evaluateAll((all) => new Set(all.map((li) => li.getBoundingClientRect().top)).size);
-          expect(rows).toBe(1);
-          const add = page.getByRole("button", { name: "Add a skill" });
-          await expect(add).toBeInViewport({ ratio: 1 });
-          const [button, chip] = await Promise.all(
-            [add, page.locator(".chips li[data-chip]").first()].map(async (part) => {
-              const box = (await part.boundingBox())!;
-              return box.y + box.height / 2;
-            }),
-          );
-          // at the row's end, not under it
-          expect(Math.abs(button! - chip!)).toBeLessThan(2);
+        // two rows at most, with what adds one after the last: the rest wait behind a count
+        // the button on a phone, the box to type in elsewhere
+        await expect(page.locator(".chips [data-add]")).toBeInViewport({ ratio: 1 });
+        const shown = page.locator(".chips li[data-chip]:visible");
+        const rows = await shown.evaluateAll(
+          (all) => new Set(all.map((li) => li.getBoundingClientRect().top)).size,
+        );
+        expect(rows).toBeLessThanOrEqual(2);
+        const more = page.getByRole("button", { name: /^\+\d+ more$/ });
+        const folded = count - (await shown.count());
+        if (folded) {
+          await expect(more).toHaveText(`+${folded} more`);
+          await more.click();
         }
-        await expect(page.getByRole("button", { name: /\bmore$/ })).toHaveCount(0);
+        await expect(more).toHaveCount(0);
+        await expect(shown).toHaveCount(count);
+        await expect.poll(() => faults(page)).toEqual([]);
 
         // and each row's words keep off the edges of its box
         const tight = await page.locator(".field-row").evaluateAll((all) =>
