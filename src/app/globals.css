@@ -2330,3 +2330,68 @@ li.group-label.report-head {
     margin-top: 1.5rem;
   }
 }
+
+/* Stacked, the words beside the rings have what the group's head leaves of its line. Where a
+   name is too long for that, the words stop at "would cross" (for two skills "with both"): the
+   card that is ringed, above, names it, and the whole words are still there to be heard. Nothing
+   is cut short. The widths are those from which a name of that length fits. */
+@media (max-width: 389.98px) {
+  .mass-rows .ring-key[data-fit="m"] .ring-with {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mass-rows .ring-key[data-fit="m"][data-pair]::after {
+    content: " with both";
+    content: " with both" / "";
+    white-space: pre;
+  }
+}
+@media (max-width: 479.98px) {
+  .mass-rows .ring-key[data-fit="l"] .ring-with {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mass-rows .ring-key[data-fit="l"][data-pair]::after {
+    content: " with both";
+    content: " with both" / "";
+    white-space: pre;
+  }
+}
+@media (max-width: 619.98px) {
+  .mass-rows .ring-key[data-fit="xl"] .ring-with {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mass-rows .ring-key[data-fit="xl"][data-pair]::after {
+    content: " with both";
+    content: " with both" / "";
+    white-space: pre;
+  }
+}
+@media (max-width: 799.98px) {
+  .mass-rows .ring-key[data-fit="xxl"] .ring-with {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mass-rows .ring-key[data-fit="xxl"][data-pair]::after {
+    content: " with both";
+    content: " with both" / "";
+    white-space: pre;
+  }
+}
