@@ -23,58 +23,6 @@
   }
 }
 
-/*
- * On a phone: chart, the month being read, the controls, the figures. Wider: the chart and its
- * controls in one column, the reading and the figures beside them.
- */
-.board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.side {
-  display: contents;
-}
-
-.plotted {
-  order: 1;
-}
-
-.reading {
-  order: 2;
-}
-
-.figures {
-  order: 4;
-}
-
-.details {
-  order: 5;
-}
-
-@media (min-width: 48rem) {
-  .board {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "plotted side"
-      "details side";
-  }
-
-  .plotted {
-    grid-area: plotted;
-  }
-
-  .side {
-    display: block;
-    grid-area: side;
-  }
-
-  .details {
-    grid-area: details;
-  }
-}
-
 .chart {
   --y: 2rem;
   --labels: 8.25rem;
@@ -86,14 +34,6 @@
 }
 
 /* Room over the plot for what a band says, when minimums are drawn inside it. */
-/* The complete periods: room for the heads of the short columns, which take little width. */
-.chart[data-complete] {
-  --y: 1.75rem;
-  --top: 2.25rem;
-  --short: 2.125rem;
-  --gap: 0.5rem;
-}
-
 .chart[data-minimums] {
   --top: 4.5rem;
   height: 25rem;
@@ -106,31 +46,6 @@
     height: 24rem;
     font-size: 0.875rem;
   }
-
-  .chart[data-complete] {
-    --y: 2.75rem;
-    --top: 2rem;
-    --short: 5rem;
-    --gap: 1.75rem;
-  }
-}
-
-/* Two slanted strokes through the axis. */
-.break {
-  position: absolute;
-  bottom: -0.3125rem;
-  width: 0.625rem;
-  height: 0.625rem;
-  transform: translateX(-50%);
-  background: linear-gradient(
-      115deg,
-      transparent 20%,
-      var(--edge) 20% 32%,
-      transparent 32% 68%,
-      var(--edge) 68% 80%,
-      transparent 80%
-    )
-    var(--surface);
 }
 
 .plot,
@@ -208,6 +123,81 @@
   .chart[data-minimums] {
     --top: 3.5rem;
   }
+}
+
+/*
+ * By period: the same frame as the months, with its columns under the axis. A wide chart keeps
+ * room past the last column for the lines' names.
+ */
+.chart[data-periods] {
+  --bottom: 4.5rem;
+  --names: 0rem;
+}
+
+@container (min-width: 40rem) {
+  .chart[data-periods] {
+    --bottom: 3.25rem;
+    --names: 7rem;
+  }
+}
+
+.columns,
+.under {
+  position: absolute;
+  left: var(--y);
+  right: var(--names);
+}
+
+.columns {
+  top: var(--top);
+  bottom: var(--bottom);
+}
+
+.under {
+  bottom: 0;
+  height: var(--bottom);
+}
+
+.wide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Across months whose text was lost: the same line, broken. */
+.bridge {
+  fill: none;
+  stroke-width: 2px;
+  stroke-dasharray: 3 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A value stays readable over a line. */
+.value {
+  text-shadow:
+    0 0 2px var(--surface),
+    0 0 2px var(--surface),
+    0 0 4px var(--surface);
+}
+
+.lost {
+  position: absolute;
+  right: var(--names);
+  bottom: 0;
+  left: var(--y);
+  text-align: right;
+  line-height: 1.25;
+  color: var(--ink-2);
+}
+
+.keyBridge {
+  display: inline-block;
+  width: 1.5rem;
+  vertical-align: middle;
+  border-top: 2px dashed var(--ink-2);
 }
 
 .draw {

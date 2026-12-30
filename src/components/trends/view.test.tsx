@@ -89,26 +89,34 @@ describe("a month without data", () => {
 });
 
 describe("incomplete months", () => {
-  it("are left out of the chart by default, and named, with the way to all months", () => {
+  const compared: TrendsData = {
+    ...data,
+    comparison: {
+      before: { from: "2020-01", to: "2020-01", months: 1 },
+      after: { from: "2020-02", to: "2020-02", months: 1 },
+    },
+  };
+
+  it("are not in the comparison by period, which is shown first and says so", () => {
     const replace = vi.spyOn(window.history, "replaceState");
-    const { container } = view();
+    const { container } = view(compared);
+    // A column for each complete year, the latest complete months and today.
+    expect([...container.querySelectorAll("[data-period]")].map((e) => e.textContent)).toEqual([
+      "2020",
+      "Feb–Feb2020",
+      "Today",
+    ]);
     expect(
-      [...container.querySelectorAll('[data-line="go"] path')].map((p) =>
-        p.getAttribute("data-status"),
-      ),
-    ).toEqual(["ok"]);
-    // A column for what is complete, no band, and a sentence for what is left out.
-    expect(container.querySelectorAll("[data-column]")).toHaveLength(1);
-    expect(container.querySelector("[data-band]")).toBeNull();
-    expect(screen.getByTestId("not-shown").textContent).toBe(
-      "Ad text was lost in Apr 2020 to May 2020, so those months are left out. Show all months",
+      [...container.querySelectorAll("[data-skill-periods] td")].map((e) => e.textContent),
+    ).toEqual(["10.0%", "12.0%", "11.0%"]);
+    expect(screen.getByTestId("not-shown").textContent?.trim()).toBe(
+      "ad text lost for the months between",
     );
+    expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
-    // No dates to set here, and the keys stay among the months drawn.
     expect(container.querySelectorAll("select")).toHaveLength(0);
-    expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("2");
-    fireEvent.click(screen.getByRole("button", { name: "Show all months" }));
-    expect(replace).toHaveBeenCalledWith(null, "", "/trends?all=1");
+    fireEvent.click(screen.getByRole("button", { name: "By month" }));
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?view=month");
     replace.mockRestore();
   });
 
@@ -198,6 +206,7 @@ describe("the head of the page and the month shown", () => {
   });
 
   it("shows no month until one is picked, and then as one of the history", () => {
+    address = "skills=go&view=month";
     const { container } = view(complete);
     expect(screen.queryByTestId("month-status")).toBeNull();
     expect(container.querySelector("[data-cursor]")).toBeNull();
@@ -254,7 +263,7 @@ describe("a visitor with skills of their own", () => {
   it("is nobody, for someone who has only the example", () => {
     address = "";
     view(moving);
-    expect(screen.getByTestId("whose").textContent).toBe("Share of each month’s ads.");
+    expect(screen.getByTestId("whose").textContent).toBe("Share of each period’s ads.");
     expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("in my skills");
   });
 });

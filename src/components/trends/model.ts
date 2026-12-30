@@ -244,8 +244,8 @@ export type Selection = {
   skills: string[];
   from: string | null;
   to: string | null;
-  /** Every month on one axis; else, with no period chosen, only the complete ones are drawn. */
-  all: boolean;
+  /** Every month on one time axis; else the complete periods are compared. */
+  byMonth: boolean;
   /** Whether the incomplete months are drawn, as minimums. */
   minimums: boolean;
 };
@@ -255,7 +255,7 @@ type Params = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * `?skills=a,b&from=YYYY-MM&to=YYYY-MM&min=1`. Unknown skills and months are dropped. No `skills` at all
+ * `?skills=a,b&view=month&from=YYYY-MM&to=YYYY-MM&min=1`; a period or `min` implies the months. Unknown skills and months are dropped. No `skills` at all
  * means the default comparison; `skills=` means none.
  */
 export function parseSelection(
@@ -270,22 +270,28 @@ export function parseSelection(
     skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
     from: month(first(params.from)),
     to: month(first(params.to)),
-    all: first(params.all) === "1" || first(params.min) === "1",
+    byMonth:
+      first(params.view) === "month" ||
+      // As the address said it before there were two views.
+      first(params.all) === "1" ||
+      first(params.min) === "1" ||
+      month(first(params.from)) !== null ||
+      month(first(params.to)) !== null,
     minimums: first(params.min) === "1",
   };
 }
 
 export function toSearch(
-  { skills, from, to, all, minimums }: Selection,
+  { skills, from, to, byMonth, minimums }: Selection,
   defaults: readonly string[],
 ): string {
   const parts: string[] = [];
   if (skills.join() !== defaults.join()) parts.push(`skills=${skills.join(",")}`);
   if (from) parts.push(`from=${from}`);
   if (to) parts.push(`to=${to}`);
-  // A period or the minimums already say that the axis is the whole one.
+  // A period or the minimums already say that the months are shown.
   if (minimums) parts.push("min=1");
-  else if (all && !from && !to) parts.push("all=1");
+  else if (byMonth && !from && !to) parts.push("view=month");
   return parts.length ? `?${parts.join("&")}` : "";
 }
 

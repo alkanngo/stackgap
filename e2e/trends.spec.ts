@@ -8,8 +8,11 @@ const slider = (page: import("@playwright/test").Page) =>
 const chips = (page: import("@playwright/test").Page) =>
   page.getByRole("list", { name: "Skills on the chart" }).getByRole("button");
 
-/** The islands are interactive once React has hydrated: a key press moves the readout. */
-async function open(page: import("@playwright/test").Page, path = "/trends") {
+/**
+ * The month view. The islands are interactive once React has hydrated: a key press moves the
+ * readout.
+ */
+async function open(page: import("@playwright/test").Page, path = "/trends?view=month") {
   await page.goto(path);
   await expect(async () => {
     await slider(page).press("Home");
@@ -65,12 +68,13 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   // Three lines, the headline's among them, and no month beside today until one is picked.
   await expect(chips(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
-  await expect(page.getByTestId("month-hint")).toBeVisible();
   await expect(page.getByTestId("month-status")).toHaveCount(0);
   await expect(page.locator("[data-cursor]")).toHaveCount(0);
   // What is left off the chart is said under it, not in the headline.
-  await expect(page.getByTestId("not-shown")).toContainText("so those months are left out");
+  await expect(page.getByTestId("not-shown")).toHaveText("ad text lost for the months between");
   await expect(async () => {
+    await page.getByRole("button", { name: "By month" }).click({ timeout: 500 });
+    await expect(page.getByTestId("month-hint")).toBeVisible({ timeout: 500 });
     await page.getByRole("button", { name: "Read a month" }).click({ timeout: 500 });
     await expect(page.getByTestId("month-role")).toHaveText("A month of the history", {
       timeout: 500,
@@ -79,7 +83,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
 });
 
 test("leaves the lines on the chart alone when one is added", async ({ page }) => {
-  await open(page, "/trends?skills=java,python");
+  await open(page, "/trends?view=month&skills=java,python");
   const path = (slug: string) => page.locator(`[data-line="${slug}"] path`).first();
   const before = await path("java").getAttribute("d");
   await expect(page.locator('[data-line="java"]')).toHaveCSS("animation-name", "none");
@@ -185,7 +189,7 @@ test("names each line's share today beside its name on a phone", async ({ page }
   await expect(list.locator('[data-metric="trend.live.share"]')).toHaveCount(3);
 });
 
-test("draws the complete periods by default: columns apart, nothing grey, and says what is left out", async ({
+test("compares the complete periods by default: six even columns, every value in the frame", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -196,52 +200,70 @@ test("draws the complete periods by default: columns apart, nothing grey, and sa
     await page.goto("/trends");
     const rects = (selector: string) =>
       page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()));
+    await expect(page.locator("[data-period]")).toHaveText([
+      "2016",
+      "2017",
+      "2018",
+      "2019",
+      /^Aug–Dec\s?2022$/,
+      "Today",
+    ]);
+    const heads = await rects("[data-period]");
+    const centres = heads.map((b) => b.x + b.width / 2);
+    for (const [i, at] of centres.slice(1).entries()) {
+      expect(at - centres[i]!, `at ${width}`).toBeCloseTo(centres[1]! - centres[0]!, 0);
+      expect(heads[i + 1]!.left, `at ${width}`).toBeGreaterThan(heads[i]!.right);
+    }
     await expect(page.locator("[data-band]")).toHaveCount(0);
-    await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
-    await expect(page.locator("[data-panel-title]")).toHaveText([/Aug–Dec\s?2022/]);
-    await expect(page.locator("[data-today]")).toHaveText("Today");
+    // Three connected lines of five stretches, the last two across lost text.
+    await expect(page.locator("[data-line] > svg path")).toHaveCount(15);
+    await expect(page.locator("[data-line] > svg path[data-lost]")).toHaveCount(6);
+    await expect(page.locator("[data-mark]")).toHaveCount(18);
+    // Three lines have room for every value from 390 px; on the narrowest, first and last.
+    await expect(page.locator("[data-value-label]:visible")).toHaveCount(width < 390 ? 6 : 18);
     const [frame] = await rects("[data-frame]");
-    const [main, short] = await rects("[data-column]");
-    const [today] = await rects("[data-live]");
-    // Most of the width to the four years; on a phone about six tenths of it.
-    expect(main!.width / frame!.width, `at ${width}`).toBeGreaterThan(
-      { 320: 0.45, 390: 0.55, 1440: 0.6 }[width]!,
-    );
-    expect(main!.width).toBeGreaterThan(short!.width * 3);
-    // Plain space between, with the axis broken in it: no distance there is a time.
-    const breaks = await rects("[data-axis-break]");
-    for (const [i, [left, right]] of [
-      [main!, short!],
-      [short!, today!],
-    ].entries()) {
-      expect(right!.left - left!.right, `at ${width}`).toBeGreaterThanOrEqual(7);
-      expect(breaks[i]!.left).toBeGreaterThanOrEqual(left!.right - 2);
-      expect(breaks[i]!.right).toBeLessThanOrEqual(right!.left + 2);
+    const labels = await rects("[data-value-label]:visible");
+    for (const [i, a] of labels.entries()) {
+      expect(a.left, `at ${width}`).toBeGreaterThanOrEqual(frame!.left);
+      expect(a.right, `at ${width}`).toBeLessThanOrEqual(frame!.right);
+      expect(a.top, `at ${width}`).toBeGreaterThanOrEqual(frame!.top);
+      expect(a.bottom, `at ${width}`).toBeLessThanOrEqual(frame!.bottom + 0.5);
+      for (const b of labels.slice(i + 1)) {
+        const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        expect(across > 1 && down > 2, `at ${width}`).toBe(false);
+      }
     }
-    // Each line in each column, none from one into another.
-    await expect(page.locator("[data-line] path")).toHaveCount(6);
-    for (const stroke of await rects("[data-line] path")) {
-      expect(
-        [main!, short!].some((c) => stroke.left >= c.left - 0.5 && stroke.right <= c.right + 0.5),
-      ).toBe(true);
-    }
-    const [head] = await rects("[data-panel-title]");
-    const [now] = await rects("[data-today]");
-    expect(head!.right, `at ${width}`).toBeLessThan(now!.left + 4);
-    expect(head!.bottom).toBeLessThanOrEqual(main!.top + 0.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    // No range to set here, and no month to read.
+    await expect(page.getByRole("combobox")).toHaveCount(1);
+    await expect(slider(page)).toHaveCount(0);
   }
-  // A range that is named needs no dates.
-  await expect(page.getByRole("combobox")).toHaveCount(1);
-  const line = page.getByTestId("not-shown");
-  await expect(line).toHaveText(
-    "Ad text was lost in Jan 2020 to Jul 2022 and Jan 2023 to Sep 2026, " +
-      "so those months are left out. Show all months",
-  );
+});
+
+test("changes to the months and back without moving the chart", async ({ page }) => {
+  await page.goto("/trends");
+  const frame = page.locator("[data-frame]");
+  const top = () => frame.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await top();
   await expect(async () => {
-    await line.getByRole("button", { name: "Show all months" }).click({ timeout: 500 });
-    await expect(page).toHaveURL(/all=1/, { timeout: 500 });
+    await page.getByRole("button", { name: "By month" }).click({ timeout: 500 });
+    await expect(page).toHaveURL(/\/trends\?view=month$/, { timeout: 500 });
   }).toPass();
   await expect(page.locator('[data-band="partial"]')).toHaveCount(2);
+  expect(await top()).toBe(before);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "By month" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(async () => {
+    await page.getByRole("button", { name: "By period" }).click({ timeout: 500 });
+    await expect(page).toHaveURL(/\/trends$/, { timeout: 500 });
+  }).toPass();
+  // The address changes first: wait for the columns before measuring them.
+  await expect(page.locator("[data-periods]")).toBeVisible();
+  expect(await top()).toBe(before);
 });
 
 test("writes nothing under 14px on a wide screen", async ({ page: opened }) => {
@@ -249,7 +271,8 @@ test("writes nothing under 14px on a wide screen", async ({ page: opened }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const path of ["/trends", "/trends?min=1"]) {
     page = await freshPage(page);
-    await open(page, path);
+    if (path === "/trends") await page.goto(path);
+    else await open(page, path);
     const small = await page
       .locator("main")
       .evaluate((main) =>
@@ -304,7 +327,8 @@ test("draws time to scale: every month as wide, the lost ones as bands, today at
     // Today's marks stand where the axis ends, after the last band.
     for (const mark of await rects("[data-point]")) {
       expect(mark.left).toBeGreaterThanOrEqual(second!.right - 0.5);
-      expect(mark.left - second!.right, `at ${width}`).toBeLessThan(20);
+      // As far past the last band as today is from the last month, on the same scale.
+      expect(Math.abs(mark.left - second!.right - 3 * month), `at ${width}`).toBeLessThan(2);
       expect(mark.right).toBeLessThan(frame!.right);
     }
     await expect(page.locator("[data-today]")).toHaveText("Today");
@@ -320,7 +344,7 @@ test("keeps today's marks and names apart when two shares are all but equal", as
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     page = await freshPage(page);
-    await page.goto("/trends?skills=kubernetes,java,python,aws,react");
+    await page.goto("/trends?skills=kubernetes,java,python,aws,react&view=month");
     for (const selector of ["[data-point]", "[data-end-label]"]) {
       const boxes = await page
         .locator(selector)
@@ -344,7 +368,7 @@ test("keeps today's marks and names apart when two shares are all but equal", as
 
 test("shows the chart on a phone's first screen under its heading", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/trends?skills=kubernetes,java,python,aws,react");
+  await page.goto("/trends?skills=kubernetes,java,python,aws,react&view=month");
   await page.locator("#timeline").evaluate((el) => el.scrollIntoView());
   await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 1 });
 });
@@ -358,12 +382,12 @@ test("puts the month being read directly under the chart on a phone", async ({ p
   };
   const [, chart] = await bottom(page.getByRole("region", { name: "Chart" }));
   const [reading, readingEnd] = await bottom(page.locator("#readout-title").locator("../.."));
-  const [, controlsEnd] = await bottom(page.getByRole("group", { name: "Period" }));
-  const [frame] = await bottom(page.locator("[data-frame]"));
+  const [controls] = await bottom(page.getByRole("group", { name: "Period" }));
+  const [, frameEnd] = await bottom(page.locator("[data-frame]"));
   expect(reading - chart).toBeLessThan(40);
   expect(readingEnd).toBeGreaterThan(reading);
-  // The range stands over the chart it sets.
-  expect(controlsEnd).toBeLessThanOrEqual(frame);
+  // The range stands under the chart it sets, which so stays put when the view changes.
+  expect(controls).toBeGreaterThanOrEqual(frameEnd);
 });
 
 test("shows the whole axis with step lines when minimums are on", async ({ page }) => {
@@ -405,7 +429,7 @@ test("names each line at today's mark on a phone, in any font", async ({ page: o
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     page = await freshPage(page);
-    await page.goto("/trends");
+    await page.goto("/trends?view=month");
     for (const [slug, name] of [
       ["kubernetes", "Kubernetes"],
       ["java", "Java"],
@@ -424,13 +448,21 @@ test("names each line at today's mark on a phone, in any font", async ({ page: o
   }
 });
 
-test("puts the figures of the complete periods beside the chart", async ({ page }) => {
+test("says the same in a table for who cannot see the chart", async ({ page }) => {
   await page.goto("/trends");
-  const table = page.getByTestId("periods");
-  await expect(table.locator("thead th")).toHaveText(["2016", "2019", "Aug–Dec 2022", "Today"]);
+  const table = page.getByRole("table", { name: "Share of ads naming each skill, by period" });
+  await expect(table.locator("thead th")).toHaveText([
+    "Skill",
+    "2016",
+    "2017",
+    "2018",
+    "2019",
+    "Aug–Dec 2022",
+    "Today",
+  ]);
   const rows = table.locator("[data-skill-periods]");
   await expect(rows).toHaveCount(3);
-  await expect(rows.first().locator('[data-metric="trend.period.share"]')).toHaveCount(3);
+  await expect(rows.first().locator('[data-metric="trend.period.share"]')).toHaveCount(5);
   await expect(rows.first().locator('[data-metric="trend.live.share"]')).toHaveCount(1);
 });
 
@@ -456,7 +488,9 @@ test("lays text out without overlap or cut at every width", async ({ page: opene
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
-    await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
+    await page.goto(
+      "/trends?skills=kubernetes,python,java,javascript,typescript,docker&view=month",
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     const clashes = await page.evaluate(() => {
       const texts: { text: string; box: DOMRect; row: Element }[] = [];
@@ -532,7 +566,9 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
-    await page.goto("/trends?skills=kubernetes,python,java,javascript,typescript,docker");
+    await page.goto(
+      "/trends?skills=kubernetes,python,java,javascript,typescript,docker&view=month",
+    );
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
       all
         .map((el) => el.getBoundingClientRect())
@@ -546,7 +582,7 @@ test("fits the chart to its skills and keeps today's labels apart", async ({ pag
   }
   // One skill alone: its largest figure comes close to the top of the scale.
   page = await freshPage(page);
-  await page.goto("/trends?skills=kubernetes");
+  await page.goto("/trends?skills=kubernetes&view=month");
   const plot = (await page.locator('[data-line="kubernetes"]').boundingBox())!;
   const point = (await page.locator('[data-point="kubernetes"]').boundingBox())!;
   expect((point.y + point.height / 2 - plot.y) / plot.height).toBeLessThan(0.2);
@@ -587,11 +623,11 @@ test("reads out the month under the pointer or finger", async ({ page }) => {
   await page.mouse.click(box.x + 2, box.y + box.height / 2);
   await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Jan 2016/);
   await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
-  await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Dec 2022/);
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Sep 2026/);
 });
 
 test("adds and removes skills, and keeps them in the URL", async ({ page }) => {
-  await open(page, "/trends?skills=python");
+  await open(page, "/trends?skills=python&view=month");
   await expect(chips(page)).toHaveCount(1);
   const box = page.getByRole("combobox", { name: "Add a skill" });
   await box.click();
@@ -607,7 +643,7 @@ test("adds and removes skills, and keeps them in the URL", async ({ page }) => {
     await page.getByRole("button", { name: "Remove Python", exact: true }).click();
     await expect(chips(page)).toHaveCount(1, { timeout: 500 });
   }).toPass();
-  await expect(page).toHaveURL(/skills=docker$/);
+  await expect(page).toHaveURL(/skills=docker&view=month$/);
 });
 
 test("stops at six skills", async ({ page }) => {
@@ -634,14 +670,15 @@ test("picks a period", async ({ page }) => {
   await page.getByRole("button", { name: "Aug–Dec 2022" }).click();
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "4");
   await page.getByRole("button", { name: "All months" }).click();
-  await expect(page).toHaveURL(/\/trends\?all=1$/);
-  await page.getByRole("button", { name: "Complete months" }).click();
+  await expect(page).toHaveURL(/\/trends\?view=month$/);
+  await expect(slider(page)).toHaveAttribute("aria-valuemax", "128");
+  await page.getByRole("button", { name: "By period" }).click();
   await expect(page).toHaveURL(/\/trends$/);
-  await expect(slider(page)).toHaveAttribute("aria-valuemax", "52");
+  await expect(slider(page)).toHaveCount(0);
 });
 
 test("keeps the choice when coming back", async ({ page }) => {
-  await open(page, "/trends?skills=python");
+  await open(page, "/trends?skills=python&view=month");
   await page.getByRole("button", { name: "2016 to 2019" }).click();
   await page.getByRole("link", { name: "Stackgap", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -668,7 +705,7 @@ test("offers the chart as a table and as CSV", async ({ page, request }) => {
 });
 
 test("puts a riser on the chart without moving, and takes it off again", async ({ page }) => {
-  await open(page, "/trends?skills=java");
+  await open(page, "/trends?view=month&skills=java");
   const add = page.getByRole("button", { name: /^Add to chart: / }).first();
   // The control's name may end in what the dot says of the skill; the chip has the skill alone.
   const name = (await add.getAttribute("aria-label"))!.replace(/^Add to chart: /, "");
@@ -697,7 +734,7 @@ test("keeps a row in the chart as tall as the others, its bar ending at the arro
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
-    await page.goto("/trends?skills=java,python");
+    await page.goto("/trends?skills=java,python&view=month");
     const rows = page.locator("#movers li");
     const heights = await rows.evaluateAll((all) =>
       all.map((li) => Math.round(li.getBoundingClientRect().height)),
@@ -738,7 +775,7 @@ test("keeps a row in the chart as tall as the others, its bar ending at the arro
 });
 
 test("says so when a line cannot be loaded, and retries", async ({ page }) => {
-  await open(page, "/trends?skills=java");
+  await open(page, "/trends?view=month&skills=java");
   await page.route("**/api/graphql", (route) => route.fulfill({ status: 500, body: "{}" }));
   await page
     .getByRole("button", { name: /^Add to chart: / })
@@ -838,28 +875,25 @@ test("lets an address that names skills win, and keeps the visitor's own as they
   );
 });
 
-test("names a short column's first and last month, and marks both lines where they end", async ({
+test("writes only the first and last values when more than three lines share the columns", async ({
   page: opened,
 }) => {
   let page = opened;
+  await blockWebFont(page.context());
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
-    await page.goto("/trends?skills=java,python");
-    await expect(page.locator("[data-end-ticks] > span")).toHaveText(["Aug", "Dec"]);
-    const [first, last] = await page
-      .locator("[data-end-ticks] > span")
-      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
-    expect(last!.left - first!.right, `at ${width}`).toBeGreaterThanOrEqual(1);
-    // Java and Python end all but equal: the marks stand side by side.
-    const [java, python] = await Promise.all(
-      ["java", "python"].map(
-        async (s) => (await page.locator(`[data-end-mark=${s}]`).boundingBox())!,
-      ),
-    );
-    const clear =
-      Math.abs(java!.x - python!.x) >= 8.5 || Math.abs(java!.y - python!.y) >= java!.height;
-    expect(clear, `at ${width}`).toBe(true);
+    await page.goto("/trends?skills=kubernetes,java,python,aws,react");
+    await expect(page.locator("[data-mark]")).toHaveCount(30);
+    await expect(page.locator("[data-value-label]:visible")).toHaveCount(10);
+    // A wide chart names each line at its end, inside the frame.
+    const names = page.locator("[data-end-name]:visible");
+    await expect(names).toHaveCount(width > 390 ? 5 : 0);
+    const frame = (await page.locator("[data-frame]").boundingBox())!;
+    for (const name of await names.all()) {
+      const box = (await name.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
+    }
   }
 });
 
@@ -872,7 +906,7 @@ test("keeps today's names whole inside the frame, long ones on a second line", a
     await page.setViewportSize({ width, height: 900 });
     page = await freshPage(page);
     await page.goto(
-      "/trends?skills=azure,infrastructure-as-code,test-automation,java,python,kubernetes",
+      "/trends?view=month&skills=azure,infrastructure-as-code,test-automation,java,python,kubernetes",
     );
     const frame = (await page.locator("[data-frame]").boundingBox())!;
     const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
