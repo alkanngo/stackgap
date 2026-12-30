@@ -5,6 +5,9 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 const port = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${port}`;
+// The tests' own database, filled from e2e/snapshot (see e2e/README.md). Never DATABASE_URL.
+const database =
+  process.env.E2E_DATABASE_URL || "postgres://stackgap:stackgap@localhost:5432/stackgap_e2e";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -20,11 +23,12 @@ export default defineConfig({
   ],
   // Runs the production build: `npm run build` first.
   webServer: {
-    command: "npm start",
+    // The setup is part of this command: Playwright starts the server before any globalSetup.
+    command: "node --import tsx scripts/e2e-db.ts && npm start",
     // e2e/fixtures.ts gives each test its own x-forwarded-for, so rate limits do not add up.
-    env: { PORT: String(port), TRUST_PROXY: "1" },
+    env: { PORT: String(port), TRUST_PROXY: "1", DATABASE_URL: database },
     url: baseURL,
     reuseExistingServer: false,
-    timeout: 60_000,
+    timeout: 120_000,
   },
 });
