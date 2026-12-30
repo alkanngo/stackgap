@@ -116,3 +116,4 @@ Rounds used: 3.
 - 12-30 11:38 CI e445cc8: 835 passed, 1 red (racy read in webkit, jobs:1489); p-jobs mends.
 - 12-30 11:47 FROZEN 52d5e6e (check=0, pushed, on 3150). Reviewers 79-81 started; then round 4 measurement.
 - 12-30 11:49 FOUND: a tap on a search suggestion adds nothing in WebKit (pointerdown preventDefault, skill-combobox:132); tests only clicked. p-jobs mends + touch.spec with taps only, by 12:02. Freeze moves there.
+- 12-30 11:57 Reviewers 79-81 on 52d5e6e: 8, 7, 7: G4 design FAIL. Tap fault mended (4a8ddd8, touch.spec 14/14). FINAL FREEZE; round 4 measured on this code.
