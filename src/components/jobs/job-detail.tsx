@@ -1,5 +1,7 @@
 "use client";
 
+import type { SkillOption } from "@/components/skill-combobox";
+import { AddPrompt } from "./add-prompt";
 import { isExampleStack } from "./basis";
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
@@ -7,6 +9,7 @@ import { type Requirement } from "@/contract";
 import { isOver } from "@/lib/match";
 import {
   selectCanUndo,
+  selectHydrated,
   selectSkills,
   simulatorActions,
   useAppDispatch,
@@ -31,10 +34,22 @@ export type JobDetailData = Omit<JobRow, "skills"> & {
   skills: (JobRow["skills"][number] & { snippet: string })[];
 };
 
-export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] }) {
+export function JobDetail({
+  job,
+  saved,
+  skills,
+}: {
+  job: JobDetailData;
+  saved: JobRow[];
+  /** Every tracked skill, for the box a visitor without skills types into. */
+  skills: readonly SkillOption[];
+}) {
   useUndoRedoShortcuts();
   const dispatch = useAppDispatch();
   const stack = useAppSelector(selectSkills);
+  const hydrated = useAppSelector(selectHydrated);
+  // Without skills there is no match to show: not a nought, and no verdict.
+  const none = hydrated && stack.length === 0;
   const canUndo = useAppSelector(selectCanUndo);
   const mine = new Set(stack);
   const mineList = [...stack].sort();
@@ -63,7 +78,11 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
   // One place for every ad: the column beside the title, on a phone under the company.
   const score = (
     <div data-score className="flex basis-full flex-col items-start">
-      {match.percent !== null ? (
+      {match.percent !== null && none ? (
+        <div data-match>
+          <AddPrompt skills={skills} />
+        </div>
+      ) : match.percent !== null ? (
         <p
           data-match
           className={`flex flex-col items-start max-sm:flex-row max-sm:items-center max-sm:gap-3 ${
@@ -156,14 +175,14 @@ export function JobDetail({ job, saved }: { job: JobDetailData; saved: JobRow[] 
             )}
           </div>
           <div className="short-side self-start pt-2 pb-5 max-sm:pt-0 max-sm:pr-0 max-sm:pb-1">
-            {match.percent !== null && <Basis />}
+            {match.percent !== null && !none && <Basis />}
           </div>
         </div>
 
         {match.percent !== null && (
           <section aria-labelledby="match-heading" className="border-t border-ink">
             <h2 id="match-heading" className="sr-only">
-              Your match
+              {none ? "Its skills by weight" : "Your match"}
             </h2>
             <div data-match className="pt-8 pb-4 max-sm:bg-surface">
               <SkillBar skills={job.skills} mine={mine} over={match.over} />

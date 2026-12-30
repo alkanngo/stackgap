@@ -143,7 +143,7 @@ describe("repeated ads", () => {
 
 describe("job page", () => {
   it("says that a removed ad is gone", () => {
-    page(<JobDetail job={{ ...job, closedAt: "2026-12-21T00:00:00Z" }} saved={[]} />);
+    page(<JobDetail job={{ ...job, closedAt: "2026-12-21T00:00:00Z" }} saved={[]} skills={[]} />);
     expect(screen.getByRole("note").textContent).toBe(
       "This ad has been removed from Greenhouse. It was last seen there on 20 Dec 2026.",
     );
@@ -152,7 +152,7 @@ describe("job page", () => {
   it("takes an ad over the line when a missing skill is added, and back", async () => {
     // A stack of the test's own: the example stack changes with the data.
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
-    page(<JobDetail job={job} saved={[]} />);
+    page(<JobDetail job={job} saved={[]} skills={[]} />);
     expect(
       screen.getByText("Below the", { exact: false, selector: "[data-score] span span" }),
     ).toBeTruthy();
@@ -164,7 +164,7 @@ describe("job page", () => {
 
   it("lists the skills in the bar's order, held first, and focus follows a change", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["python"] }));
-    const { container } = page(<JobDetail job={job} saved={[]} />);
+    const { container } = page(<JobDetail job={job} saved={[]} skills={[]} />);
     const names = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(names()).toEqual(["Python", "Go"]);
     const list = screen.getByRole("region", { name: "What it asks for" });
@@ -189,7 +189,7 @@ describe("job page", () => {
   });
 
   it("says in which language the evidence is quoted, and does not guess", () => {
-    page(<JobDetail job={job} saved={[]} />);
+    page(<JobDetail job={job} saved={[]} skills={[]} />);
     expect(screen.getByText("Quoted from the ad, in English")).toBeTruthy();
     expect(quotedFrom("sv")).toBe("Quoted from the ad, in Swedish");
     expect(quotedFrom(null)).toBe("Quoted from the ad");
@@ -198,7 +198,7 @@ describe("job page", () => {
 
   it("draws one bar, its segments as wide as their weights, with no legend of its own", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, skills: ["go"] }));
-    const { container } = page(<JobDetail job={job} saved={[]} />);
+    const { container } = page(<JobDetail job={job} saved={[]} skills={[]} />);
     const bar = container.querySelector("[data-bar]")!;
     const blocks = [...bar.querySelectorAll<HTMLElement>("[data-block]")];
     expect(blocks.map((b) => b.dataset.block)).toEqual(
@@ -209,17 +209,19 @@ describe("job page", () => {
   });
 
   it("says whose skills these are, and offers the visitor to start with their own", () => {
-    page(<JobDetail job={job} saved={[]} />);
+    page(<JobDetail job={job} saved={[]} skills={[]} />);
     const names = [...EXAMPLE_SKILLS].sort().map((slug) => SKILLS_BY_SLUG.get(slug)!.name);
     // Those a phone only counts are still read out.
     expect(screen.getByText(/^Example stack:/).textContent).toContain(`${names.join(", ")} +`);
     fireEvent.click(screen.getByRole("button", { name: "Start with mine" }));
     expect(push).toHaveBeenCalledWith("/");
-    expect(screen.getByText(/^Your skills:/).textContent).toContain("none yet");
+    // meanwhile this page says no verdict on nobody
+    expect(screen.getByText("Add your skills to see your match")).toBeTruthy();
+    expect(screen.queryByText(/^Your skills:/)).toBeNull();
   });
 
   it("links the original ad without handing it a window", () => {
-    page(<JobDetail job={job} saved={[]} />);
+    page(<JobDetail job={job} saved={[]} skills={[]} />);
     const link = screen.getByRole("link", {
       name: /^Original ?ad ?on Greenhouse, opens in a new tab$/,
     });

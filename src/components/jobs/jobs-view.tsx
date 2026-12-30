@@ -9,22 +9,17 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
-import type { Skill } from "@/contract";
+import type { SkillOption } from "@/components/skill-combobox";
 import { gqlFetch } from "@/graphql/client";
 import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
 import { JobsQuery } from "@/graphql/operations";
-import {
-  selectHydrated,
-  selectSkills,
-  simulatorActions,
-  useAppDispatch,
-  useAppSelector,
-  useUndoRedoShortcuts,
-} from "@/simulator";
+import { selectHydrated, selectSkills, useAppSelector, useUndoRedoShortcuts } from "@/simulator";
+import { AddPrompt } from "./add-prompt";
 import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { LineName, MatchRule } from "./line-words";
+import { NoneYet } from "./none-yet";
 import { FULL_SKILLS } from "@/lib/match/rank";
 import { Metric } from "@/components/metric";
 import {
@@ -58,7 +53,7 @@ export type JobsViewProps = {
   /** The first page as the server read it, for the filters in `search`. */
   initial: { search: string; page: JobsPage; counts: Counts } | null;
   saved: JobRow[];
-  skills: Skill[];
+  skills: SkillOption[];
   countries: string[];
 };
 
@@ -106,6 +101,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
         mine={mine}
         savedRows={savedRows}
         hydrated={hydrated}
+        skills={skills}
       />
       {savedView ? (
         <SavedList initial={saved} mine={mineSet} />
@@ -172,15 +168,16 @@ function Header({
   mine,
   savedRows,
   hydrated,
+  skills,
 }: {
   params: JobsParams;
   initial: JobsViewProps["initial"];
   mine: string[];
   savedRows: JobRow[];
   hydrated: boolean;
+  skills: SkillOption[];
 }) {
   const counts = useCounts(params, initial, mine);
-  const dispatch = useAppDispatch();
   const none = hydrated && mine.length === 0;
   // Numbers for another stack are not shown, not even dimmed.
   const data = counts.data?.mine.join() === mine.join() ? counts.data : undefined;
@@ -235,14 +232,8 @@ function Header({
         </nav>
       </div>
       {none && (
-        <div data-match className="flex flex-wrap items-center gap-x-4">
-          <Link
-            href="/"
-            className="flex min-h-11 items-center font-bold underline underline-offset-4"
-          >
-            Add your skills to see your match
-          </Link>
-          <Button onClick={() => dispatch(simulatorActions.reset())}>Use the example</Button>
+        <div data-match className="flex basis-full justify-end pt-2 max-md:justify-start">
+          <AddPrompt skills={skills} />
         </div>
       )}
       {!none && params.view === "all" && (
@@ -423,6 +414,13 @@ function List({
   saved: JobRow[];
 }) {
   const counts = useCounts(params, initial, mine).data;
+  // What the other filters leave, and how many of those the skills match.
+  const narrowed = mine.length > 0 && (params.over || params.min !== null);
+  const without = useCounts(
+    narrowed ? { ...params, over: false, min: null } : params,
+    initial,
+    mine,
+  ).data;
   const key = listKey(params);
   const uses = dependsOnSkills(params);
   const seeded = initial?.search === key && (!uses || isExampleStack(mine));
@@ -526,6 +524,9 @@ function List({
     );
   }
   if (jobs.length === 0 && !isPlaceholderData) {
+    if (narrowed && without?.mine.join() === mine.join() && without.over === 0 && without.all > 0) {
+      return <NoneYet params={params} mine={mine} apply={apply} />;
+    }
     return (
       // Nothing to hold against the line, so the page draws none (see OwnStackGuard).
       <div data-empty>

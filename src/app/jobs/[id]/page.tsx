@@ -6,6 +6,7 @@ import { jobPath, placeOf, SOURCE_NAMES } from "@/components/jobs/model";
 import { loadSaved } from "@/components/jobs/server";
 import { metadataBase } from "@/lib/site-url";
 import { findJob, findJobSkills } from "@/server/jobs";
+import { listSkills } from "@/server/skills";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -49,10 +50,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function JobPage({ params }: Props) {
-  const [job, saved] = await Promise.all([load((await params).id), loadSaved()]);
+  const [job, saved, skills] = await Promise.all([
+    load((await params).id),
+    loadSaved(),
+    listSkills(),
+  ]);
   if (!job) notFound();
   return (
     <JobDetail
+      skills={skills}
       job={{
         id: job.id,
         source: job.source,
