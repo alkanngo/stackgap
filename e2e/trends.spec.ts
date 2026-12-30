@@ -627,14 +627,22 @@ test("compares what moved with today", async ({ page }) => {
   await expect(row.locator('[data-metric="trend.live.change"]')).toHaveCount(1);
 });
 
-test("puts the headline and the first comparisons on a phone's first screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/trends");
-  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-  for (const i of [0, 1, 2]) {
-    await expect(page.locator("#movers li").nth(i)).toBeInViewport({ ratio: 1 });
-  }
-});
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`puts the headline and then the chart on the first screen at ${width}, the proof after`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/trends");
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-frame]")).toBeInViewport({ ratio: 1 });
+    const chart = (await page.locator("#chart").boundingBox())!;
+    const movers = (await page.locator("#movers").boundingBox())!;
+    expect(movers.y).toBeGreaterThan(chart.y + chart.height);
+  });
+}
 
 test("lays text out without overlap or cut at every width", async ({ page: opened }) => {
   let page = opened;
@@ -956,7 +964,12 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/trends?skills=java,python,aws,react,docker");
-  const toggle = page.locator('[data-mover="kubernetes"] button');
+  // A row far enough down the table that the chart, above it, is off the screen: the last one
+  // that is not on the chart.
+  const row = page.locator("#movers li").filter({ has: page.locator('[aria-pressed="false"]') });
+  const slug = (await row.last().getAttribute("data-mover"))!;
+  const toggle = page.locator(`[data-mover="${slug}"] button`);
+  const name = (await page.locator(`[data-mover="${slug}"] [data-name]`).textContent())!;
   const notice = page.getByTestId("chart-notice");
   const link = notice.getByRole("link", { name: "View chart" });
   await expect(notice).toHaveCount(0);
@@ -966,19 +979,19 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   const before = await top();
   await expect(async () => {
     if ((await toggle.getAttribute("aria-pressed")) === "false") await toggle.click();
-    await expect(notice).toHaveText("Kubernetes added. The chart is full. View chart", {
+    await expect(notice).toHaveText(`${name} added. The chart is full. View chart`, {
       timeout: 500,
     });
   }).toPass();
   // Said politely: the bar is the content of a status region that was there before it.
   await expect(page.getByRole("status").filter({ hasText: "View chart" })).toHaveCount(1);
-  expect(await top()).toBe(before);
-  const clear = () =>
-    notice.evaluate((bar) => {
-      const a = bar.getBoundingClientRect();
-      const b = document.querySelector('[data-mover="kubernetes"] button')!.getBoundingClientRect();
-      return a.bottom <= b.top || a.top >= b.bottom;
-    });
+  // The chart above grew a line: the row stays where it was, to the whole pixel a page scrolls by.
+  expect(await top()).toBeCloseTo(before, 0);
+  const clear = async () => {
+    const bar = (await notice.boundingBox())!;
+    const used = (await toggle.boundingBox())!;
+    return bar.y + bar.height <= used.y || bar.y >= used.y + used.height;
+  };
   expect(await clear()).toBe(true);
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await link.click();
@@ -988,7 +1001,7 @@ test("leads a phone from a toggle to the chart, and gets out of the way", async 
   // Back up and off again; scrolling to the chart by hand also ends the bar.
   await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await toggle.click();
-  await expect(notice).toHaveText("Kubernetes removed. View chart");
+  await expect(notice).toHaveText(`${name} removed. View chart`);
   expect(await clear()).toBe(true);
   await page.locator("#chart").evaluate((el) => el.scrollIntoView());
   await expect(notice).toHaveCount(0);

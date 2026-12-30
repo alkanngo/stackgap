@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, useCallback } from "react";
+import {
+  useMemo,
+  useState,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { isExampleStack } from "@/components/jobs/basis";
@@ -98,6 +105,24 @@ export function TrendsView({
   // The list of the combobox is only filled once someone goes to it.
   const [searching, setSearching] = useState(false);
   const chosen = selection.skills.join();
+  // The chart stands over the table and may change its height with its skills: the toggle used
+  // is kept where it was on the screen.
+  const held = useRef<{ toggle: Element; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const hold = held.current;
+    held.current = null;
+    if (!hold?.toggle.isConnected) return;
+    const moved = hold.toggle.getBoundingClientRect().top - hold.top;
+    if (moved) window.scrollBy({ top: moved, behavior: "instant" });
+  }, [chosen]);
+  // Next learns of a new address once its own effects have run: a change made before that would
+  // leave the address and the page apart. False for the server and while hydrating; the render
+  // that makes it true comes after those effects.
+  const live = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const [marks, setMarks] = useState(() => ({
     chosen,
     slots: assignSlots(new Map(), selection.skills),
@@ -117,6 +142,7 @@ export function TrendsView({
   });
 
   const change = (next: Selection) => {
+    if (!live) return;
     window.history.replaceState(null, "", `/trends${toSearch(next, start)}`);
   };
   const add = (slug: string) => {
@@ -129,12 +155,17 @@ export function TrendsView({
   };
 
   const nameOf = (slug: string) => names.get(slug) ?? slug;
+  const hold = (toggle: Element) => {
+    held.current = { toggle, top: toggle.getBoundingClientRect().top };
+  };
   const addFrom = (slug: string, toggle: Element) => {
+    hold(toggle);
     add(slug);
     const full = selection.skills.length + 1 === MAX_SKILLS;
     setNotice({ words: `${nameOf(slug)} added.${full ? " The chart is full." : ""}`, toggle });
   };
   const removeFrom = (slug: string, toggle: Element) => {
+    hold(toggle);
     remove(slug);
     setNotice({ words: `${nameOf(slug)} removed.`, toggle });
   };
@@ -218,321 +249,321 @@ export function TrendsView({
         full={selection.skills.length >= MAX_SKILLS}
         onAdd={addFrom}
         onRemove={removeFrom}
-      />
-
-      <div className="mt-12 pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="timeline" className="wide scroll-mt-4 text-xl font-bold">
-            Over time
-          </h2>
-          {comparison && (
-            <div role="group" aria-label="View" className="flex gap-1">
-              {(
-                [
-                  ["By period", false],
-                  ["By month", true],
-                ] as const
-              ).map(([label, month]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={byMonth === month}
-                  onClick={() => {
-                    setPicked(null);
-                    change({
-                      ...selection,
-                      byMonth: month,
-                      from: null,
-                      to: null,
-                      minimums: false,
-                    });
-                  }}
-                  className={CHOICE}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {/* One short line whoever is reading, so that nothing below it moves. */}
-        <p data-testid="whose" className="mt-1 text-sm text-ink-2">
-          {yours ? "Your skills." : `Share of each ${byMonth ? "month" : "period"}’s ads.`}
-          {mine.size > 0 && (
-            <>
-              {" "}
-              <button
-                type="button"
-                onClick={() =>
-                  change({ ...selection, skills: [...(yours ? data.defaults : start)] })
-                }
-                className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
-              >
-                {yours ? "Show the default" : "Show yours"}
-              </button>
-            </>
-          )}
-        </p>
-      </div>
-
-      <section aria-label="Choose what to compare" className="pb-2">
-        <div className="relative">
-          <div className="flex flex-wrap items-center gap-2">
-            <ul aria-label="Skills on the chart" className="contents">
-              {selection.skills.map((slug) => (
-                <li
-                  key={slug}
-                  className="flex min-h-11 items-center gap-1.5 rounded-control border border-edge bg-raised pl-2.5 text-sm font-semibold md:gap-2 md:pl-3"
-                >
-                  <Mark slot={slots.get(slug) ?? 0} />
-                  {names.get(slug)}
-                  {/* A narrow chart has no room for names at today's marks: the chip has both. */}
-                  <span className="font-normal whitespace-nowrap text-ink-2 md:hidden">
-                    <Metric
-                      id="trend.live.share"
-                      params={{ skill: slug }}
-                      value={data.live[slug] ?? 0}
-                      format={percent}
-                    />
-                    <span className="sr-only"> today</span>
-                  </span>
+      >
+        <div className="mt-6 pb-3 md:mt-8">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="timeline" className="wide scroll-mt-4 text-xl font-bold">
+              Over time
+            </h2>
+            {comparison && (
+              <div role="group" aria-label="View" className="flex gap-1">
+                {(
+                  [
+                    ["By period", false],
+                    ["By month", true],
+                  ] as const
+                ).map(([label, month]) => (
                   <button
+                    key={label}
                     type="button"
-                    onClick={() => remove(slug)}
-                    aria-label={`Remove ${names.get(slug)}`}
-                    className="-ml-2 flex h-11 w-9 items-center justify-center md:-ml-2 md:w-11 rounded-control text-base font-normal text-ink-2 hover:text-ink"
+                    aria-pressed={byMonth === month}
+                    onClick={() => {
+                      setPicked(null);
+                      change({
+                        ...selection,
+                        byMonth: month,
+                        from: null,
+                        to: null,
+                        minimums: false,
+                      });
+                    }}
+                    className={CHOICE}
                   >
-                    <span aria-hidden="true">×</span>
+                    {label}
                   </button>
-                </li>
-              ))}
-            </ul>
-            <div
-              className="min-w-36 flex-1 sm:w-56 sm:flex-none"
-              onFocus={() => setSearching(true)}
-              onPointerEnter={() => setSearching(true)}
-            >
-              {selection.skills.length < MAX_SKILLS ? (
-                <SkillCombobox
-                  label="Add a skill"
-                  options={searching ? skills : []}
-                  // A skill no open ad names still has its history.
-                  also={data.historical}
-                  owned={new Set(selection.skills)}
-                  onAdd={add}
-                />
-              ) : (
-                <p className="text-sm text-ink-2">
-                  Six skills is the most. Remove one to add another.
-                </p>
-              )}
-            </div>
-          </div>
-          {/* Over the space under the chips, which so takes none of its own. */}
-          <p role="status" className="absolute top-full text-xs text-ink-2">
-            {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
-          </p>
-          {failed.length > 0 && (
-            <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-              <p className="font-semibold">A line did not load.</p>
-              <Button onClick={() => failed.forEach((q) => void q.refetch())}>Try again</Button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {selection.skills.length === 0 ? (
-        <EmptyState
-          title="Nothing to draw"
-          action={
-            <Button onClick={() => change({ ...selection, skills: [...start] })}>
-              Show the starting skills
-            </Button>
-          }
-        >
-          Add a skill to see its share of ads over time.
-        </EmptyState>
-      ) : (
-        <>
-          <section id="chart" tabIndex={-1} aria-label="Chart" className="min-w-0 scroll-mt-4">
-            {byMonth ? (
-              <>
-                <TrendChart
-                  months={months}
-                  range={[from, to]}
-                  lines={lines}
-                  cursor={cursor}
-                  onCursor={setPicked}
-                  still={still}
-                  picked={cursor === picked}
-                  minimums={selection.minimums}
-                  readOn={data.readOn}
-                  shown={shown}
-                />
-                {/* Under the chart they set, so that the chart stands still between the views. */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-                  <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
-                    {presets.map((p) => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        aria-pressed={p.pressed}
-                        onClick={p.choose}
-                        className={CHOICE}
-                      >
-                        {p.label}
-                        {/* A phone has one row: the rest of the name is still read out. */}
-                        {p.rest && <span className="max-sm:sr-only"> {p.rest}</span>}
-                      </button>
-                    ))}
-                  </div>
-                  {damaged && (
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={selection.minimums}
-                      onClick={() =>
-                        change({ ...selection, byMonth: true, minimums: !selection.minimums })
-                      }
-                      className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
-                    >
-                      <span aria-hidden="true" className={styles.switch} />
-                      Show minimums
-                    </button>
-                  )}
-                  {dated && (
-                    <div className="flex flex-wrap gap-2">
-                      {(["From", "To"] as const).map((end) => (
-                        <label
-                          key={end}
-                          className="flex items-center gap-1.5 text-sm font-semibold"
-                        >
-                          {end}
-                          <select
-                            className={styles.select}
-                            value={end === "From" ? firstPlotted : lastPlotted}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              // The first and last that can be chosen stand for the history's ends,
-                              // so that choosing them again brings the breaks back.
-                              const start = value === offered[0] ? first : value;
-                              const finish = value === offered[offered.length - 1] ? last : value;
-                              const a = months[shown[0]!]!.month;
-                              const b = months[shown[shown.length - 1]!]!.month;
-                              if (end === "From") setPeriod(start, value > b ? finish : b);
-                              else setPeriod(value < a ? start : a, finish);
-                            }}
-                          >
-                            {months
-                              .filter(
-                                (m) =>
-                                  offered.includes(m.month) ||
-                                  m.month === (end === "From" ? firstPlotted : lastPlotted),
-                              )
-                              .map((m) => (
-                                <option key={m.month} value={m.month}>
-                                  {monthName(m.month)}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {damaged && selection.minimums && (
-                  <p data-testid="chart-key" className="pt-2 text-sm text-ink-2">
-                    <span aria-hidden="true" className={styles.keyComplete} /> Complete months{" "}
-                    <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
-                    per year
-                  </p>
-                )}
-              </>
-            ) : (
-              <PeriodChart comparison={comparison!} months={months} lines={lines} still={still} />
-            )}
-          </section>
-          {byMonth && (
-            <div className="mt-4 max-w-xl">
-              {/* No month is shown until one is picked: an old month must not pass for today. */}
-              {cursor === picked ? (
-                <Readout
-                  months={months}
-                  shown={shown}
-                  lines={lines}
-                  cursor={cursor}
-                  onCursor={setPicked}
-                  liveAds={data.liveAds}
-                />
-              ) : (
-                <div data-testid="month-hint" className="text-sm text-ink-2">
-                  <p className="mb-2">Tap or point at the chart to read a month.</p>
-                  <Button onClick={() => setPicked(cursor)}>Read a month</Button>
-                </div>
-              )}
-            </div>
-          )}
-          <div className="mt-4 min-w-0 pb-2">
-            {broken.length > 0 && (
-              <div data-testid="source-note" className="max-w-prose">
-                <p className="text-sm text-ink-2">
-                  The public archive lost sentences in some months.
-                </p>
-                <p data-testid="month-counts" className="text-sm text-ink-2">
-                  <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
-                  complete months,{" "}
-                  <Metric
-                    id="trend.months.status"
-                    params={{ status: "partial" }}
-                    value={counts.partial}
-                  />{" "}
-                  incomplete
-                  {counts.gap > 0 && (
-                    <>
-                      ,{" "}
-                      <Metric
-                        id="trend.months.status"
-                        params={{ status: "gap" }}
-                        value={counts.gap}
-                      />{" "}
-                      without data
-                    </>
-                  )}
-                  .{" "}
-                  <Link
-                    href="/methods"
-                    className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
-                  >
-                    How we checked
-                  </Link>
-                </p>
+                ))}
               </div>
             )}
-            {gaps.length > 0 && (
-              <ul data-testid="gap-list" className="mt-3 text-sm text-ink-2">
-                {gaps.map((s) => (
-                  <li key={s.from} data-number-source="trend_totals.reason">
-                    No line for {monthName(months[s.from]!.month)}
-                    {s.to > s.from && ` to ${monthName(months[s.to]!.month)}`}:{" "}
-                    {months[s.from]!.reason ?? "no data"}.
+          </div>
+          {/* One short line whoever is reading, so that nothing below it moves. */}
+          <p data-testid="whose" className="mt-1 text-sm text-ink-2">
+            {yours ? "Your skills." : `Share of each ${byMonth ? "month" : "period"}’s ads.`}
+            {mine.size > 0 && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    change({ ...selection, skills: [...(yours ? data.defaults : start)] })
+                  }
+                  className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                >
+                  {yours ? "Show the default" : "Show yours"}
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+
+        <section aria-label="Choose what to compare" className="pb-2">
+          <div className="relative">
+            <div className="flex flex-wrap items-center gap-2">
+              <ul aria-label="Skills on the chart" className="contents">
+                {selection.skills.map((slug) => (
+                  <li
+                    key={slug}
+                    className="flex min-h-11 items-center gap-1.5 rounded-control border border-edge bg-raised pl-2.5 text-sm font-semibold md:gap-2 md:pl-3"
+                  >
+                    <Mark slot={slots.get(slug) ?? 0} />
+                    {names.get(slug)}
+                    {/* A narrow chart has no room for names at today's marks: the chip has both. */}
+                    <span className="font-normal whitespace-nowrap text-ink-2 md:hidden">
+                      <Metric
+                        id="trend.live.share"
+                        params={{ skill: slug }}
+                        value={data.live[slug] ?? 0}
+                        format={percent}
+                      />
+                      <span className="sr-only"> today</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => remove(slug)}
+                      aria-label={`Remove ${names.get(slug)}`}
+                      className="-ml-2 flex h-11 w-9 items-center justify-center md:-ml-2 md:w-11 rounded-control text-base font-normal text-ink-2 hover:text-ink"
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            )}
-            <TrendTable months={months} range={[from, to]} lines={lines} />
-            <div className="flex flex-wrap gap-2 pt-2">
-              {csv && (
-                <a href={csv} className={buttonClass("outline")}>
-                  CSV of these skills
-                </a>
-              )}
-              <a href="/trends.csv" className={buttonClass("quiet")}>
-                CSV of everything
-              </a>
+              <div
+                className="min-w-36 flex-1 sm:w-56 sm:flex-none"
+                onFocus={() => setSearching(true)}
+                onPointerEnter={() => setSearching(true)}
+              >
+                {selection.skills.length < MAX_SKILLS ? (
+                  <SkillCombobox
+                    label="Add a skill"
+                    options={searching ? skills : []}
+                    // A skill no open ad names still has its history.
+                    also={data.historical}
+                    owned={new Set(selection.skills)}
+                    onAdd={add}
+                  />
+                ) : (
+                  <p className="text-sm text-ink-2">
+                    Six skills is the most. Remove one to add another.
+                  </p>
+                )}
+              </div>
             </div>
+            {/* Over the space under the chips, which so takes none of its own. */}
+            <p role="status" className="absolute top-full text-xs text-ink-2">
+              {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
+            </p>
+            {failed.length > 0 && (
+              <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                <p className="font-semibold">A line did not load.</p>
+                <Button onClick={() => failed.forEach((q) => void q.refetch())}>Try again</Button>
+              </div>
+            )}
           </div>
-        </>
-      )}
+        </section>
+
+        {selection.skills.length === 0 ? (
+          <EmptyState
+            title="Nothing to draw"
+            action={
+              <Button onClick={() => change({ ...selection, skills: [...start] })}>
+                Show the starting skills
+              </Button>
+            }
+          >
+            Add a skill to see its share of ads over time.
+          </EmptyState>
+        ) : (
+          <>
+            <section id="chart" tabIndex={-1} aria-label="Chart" className="min-w-0 scroll-mt-4">
+              {byMonth ? (
+                <>
+                  <TrendChart
+                    months={months}
+                    range={[from, to]}
+                    lines={lines}
+                    cursor={cursor}
+                    onCursor={setPicked}
+                    still={still}
+                    picked={cursor === picked}
+                    minimums={selection.minimums}
+                    readOn={data.readOn}
+                    shown={shown}
+                  />
+                  {/* Under the chart they set, so that the chart stands still between the views. */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+                    <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
+                      {presets.map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          aria-pressed={p.pressed}
+                          onClick={p.choose}
+                          className={CHOICE}
+                        >
+                          {p.label}
+                          {/* A phone has one row: the rest of the name is still read out. */}
+                          {p.rest && <span className="max-sm:sr-only"> {p.rest}</span>}
+                        </button>
+                      ))}
+                    </div>
+                    {damaged && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={selection.minimums}
+                        onClick={() =>
+                          change({ ...selection, byMonth: true, minimums: !selection.minimums })
+                        }
+                        className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
+                      >
+                        <span aria-hidden="true" className={styles.switch} />
+                        Show minimums
+                      </button>
+                    )}
+                    {dated && (
+                      <div className="flex flex-wrap gap-2">
+                        {(["From", "To"] as const).map((end) => (
+                          <label
+                            key={end}
+                            className="flex items-center gap-1.5 text-sm font-semibold"
+                          >
+                            {end}
+                            <select
+                              className={styles.select}
+                              value={end === "From" ? firstPlotted : lastPlotted}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                // The first and last that can be chosen stand for the history's ends,
+                                // so that choosing them again brings the breaks back.
+                                const start = value === offered[0] ? first : value;
+                                const finish = value === offered[offered.length - 1] ? last : value;
+                                const a = months[shown[0]!]!.month;
+                                const b = months[shown[shown.length - 1]!]!.month;
+                                if (end === "From") setPeriod(start, value > b ? finish : b);
+                                else setPeriod(value < a ? start : a, finish);
+                              }}
+                            >
+                              {months
+                                .filter(
+                                  (m) =>
+                                    offered.includes(m.month) ||
+                                    m.month === (end === "From" ? firstPlotted : lastPlotted),
+                                )
+                                .map((m) => (
+                                  <option key={m.month} value={m.month}>
+                                    {monthName(m.month)}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {damaged && selection.minimums && (
+                    <p data-testid="chart-key" className="pt-2 text-sm text-ink-2">
+                      <span aria-hidden="true" className={styles.keyComplete} /> Complete months{" "}
+                      <span aria-hidden="true" className={`${styles.keyPartial} ml-3`} /> At least,
+                      per year
+                    </p>
+                  )}
+                </>
+              ) : (
+                <PeriodChart comparison={comparison!} months={months} lines={lines} still={still} />
+              )}
+            </section>
+            {byMonth && (
+              <div className="mt-4 max-w-xl">
+                {/* No month is shown until one is picked: an old month must not pass for today. */}
+                {cursor === picked ? (
+                  <Readout
+                    months={months}
+                    shown={shown}
+                    lines={lines}
+                    cursor={cursor}
+                    onCursor={setPicked}
+                    liveAds={data.liveAds}
+                  />
+                ) : (
+                  <div data-testid="month-hint" className="text-sm text-ink-2">
+                    <p className="mb-2">Tap or point at the chart to read a month.</p>
+                    <Button onClick={() => setPicked(cursor)}>Read a month</Button>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="mt-4 min-w-0 pb-2">
+              {broken.length > 0 && (
+                <div data-testid="source-note" className="max-w-prose">
+                  <p className="text-sm text-ink-2">
+                    The public archive lost sentences in some months.
+                  </p>
+                  <p data-testid="month-counts" className="text-sm text-ink-2">
+                    <Metric id="trend.months.status" params={{ status: "ok" }} value={counts.ok} />{" "}
+                    complete months,{" "}
+                    <Metric
+                      id="trend.months.status"
+                      params={{ status: "partial" }}
+                      value={counts.partial}
+                    />{" "}
+                    incomplete
+                    {counts.gap > 0 && (
+                      <>
+                        ,{" "}
+                        <Metric
+                          id="trend.months.status"
+                          params={{ status: "gap" }}
+                          value={counts.gap}
+                        />{" "}
+                        without data
+                      </>
+                    )}
+                    .{" "}
+                    <Link
+                      href="/methods"
+                      className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                    >
+                      How we checked
+                    </Link>
+                  </p>
+                </div>
+              )}
+              {gaps.length > 0 && (
+                <ul data-testid="gap-list" className="mt-3 text-sm text-ink-2">
+                  {gaps.map((s) => (
+                    <li key={s.from} data-number-source="trend_totals.reason">
+                      No line for {monthName(months[s.from]!.month)}
+                      {s.to > s.from && ` to ${monthName(months[s.to]!.month)}`}:{" "}
+                      {months[s.from]!.reason ?? "no data"}.
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <TrendTable months={months} range={[from, to]} lines={lines} />
+              <div className="flex flex-wrap gap-2 pt-2">
+                {csv && (
+                  <a href={csv} className={buttonClass("outline")}>
+                    CSV of these skills
+                  </a>
+                )}
+                <a href="/trends.csv" className={buttonClass("quiet")}>
+                  CSV of everything
+                </a>
+              </div>
+            </div>
+          </>
+        )}
+      </Compare>
       <ChartNotice notice={notice} onSeen={seen} />
     </main>
   );
