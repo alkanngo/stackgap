@@ -31,6 +31,8 @@ const faults = (page: Page) =>
     const found: string[] = [];
     for (const chip of chips) {
       const name = chip.textContent!;
+      // on a phone the chips are one row that scrolls sideways: whole once it is its turn
+      chip.scrollIntoView({ block: "nearest", inline: "nearest" });
       const r = chip.getBoundingClientRect();
       const box = canvas.getBoundingClientRect();
       const scale = canvas.width / box.width;
@@ -99,8 +101,25 @@ for (const [width, height] of [
         await page.keyboard.press("Escape");
         if (await search.isVisible()) await search.blur();
         await expect.poll(() => faults(page)).toEqual([]);
-        // all of them, on as many rows as they take: nothing is folded away behind a count
+        // all of them, none folded away behind a count
         await expect(page.locator(".chips li[data-chip]:visible")).toHaveCount(count);
+        // on a phone in one row, with what adds one always in sight at its end
+        if (width < 640) {
+          const rows = await page
+            .locator(".chips li[data-chip]")
+            .evaluateAll((all) => new Set(all.map((li) => li.getBoundingClientRect().top)).size);
+          expect(rows).toBe(1);
+          const add = page.getByRole("button", { name: "Add a skill" });
+          await expect(add).toBeInViewport({ ratio: 1 });
+          const [button, chip] = await Promise.all(
+            [add, page.locator(".chips li[data-chip]").first()].map(async (part) => {
+              const box = (await part.boundingBox())!;
+              return box.y + box.height / 2;
+            }),
+          );
+          // at the row's end, not under it
+          expect(Math.abs(button! - chip!)).toBeLessThan(2);
+        }
         await expect(page.getByRole("button", { name: /\bmore$/ })).toHaveCount(0);
 
         // and each row's words keep off the edges of its box

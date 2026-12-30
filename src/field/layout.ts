@@ -18,7 +18,7 @@ export type Mode = "phone" | "tablet" | "wide";
  * stand in columns of the same rows, pitch and dot. `aspect` is the box, `gap` the columns left
  * between groups, `min` the columns a group takes at least, which is room for its head.
  */
-export const MASS_SHAPE = { aspect: 2.2, gap: 4, min: 9 } as const;
+export const MASS_SHAPE = { aspect: 1.9, gap: 4, min: 9 } as const;
 
 /**
  * On a phone the field is turned: the line lies across, the matches in rows over it, and under it
@@ -34,8 +34,8 @@ export type BlockKey = (typeof BLOCKS)[number];
  * dot twice as wide, where there is room for the matches and the offer as such; else one cell.
  */
 export const MATCH_CELLS = 2;
-/** The cells kept free right of the line: seven columns of matches. */
-export const MATCH_COLUMNS = 14;
+/** The cells kept free right of the line: ten columns of matches. */
+export const MATCH_COLUMNS = 20;
 /** The rows of cells a phone keeps over the line, so that most changes move nothing under it. */
 export const MATCH_ROWS = 4;
 /** Over this many rows of large matches, a phone takes the small. */
@@ -44,8 +44,17 @@ const PHONE_LARGE_ROWS = 8;
 export const LINE_AIR = 8;
 
 /**
- * The mass in grid units, for groups of `counts` ads, far to near: as few rows as hold `total`,
- * which is every ad, so that the pitch is one in every state. `used` is each group's
+ * Size follows distance, all on the one grid of cell `step`: a match is two cells wide, an ad one
+ * or two skills away one, and one further off (or without a score) two thirds of one.
+ */
+export const FAR = 2 / 3;
+/** How much of all the scored ads' cells the grid is made for, the far ones being small. */
+const ROOM = 0.65;
+
+/**
+ * The mass in grid units, for groups of `counts` ads, far to near, of `total` scored ads in all:
+ * as few rows as make room for them, so that the pitch is one in every state, and more only where
+ * a split of them would not fit. The far group has half as many rows again. `used` is each group's
  * columns of dots and `spans` the columns it takes: the same gap, `between`, lies before each but
  * the first, and a group of a few ads takes more only where its head needs the room.
  */
@@ -54,15 +63,26 @@ export function massGrid(
   total: number,
   { aspect, gap, min }: { aspect: number; gap: number; min: number },
 ) {
+  const columns = (rows: number) => {
+    const farRows = Math.floor(rows / FAR);
+    return counts.map((n, k) =>
+      k === 0 ? (Math.ceil(n / farRows) * rows) / farRows : Math.ceil(n / rows),
+    );
+  };
+  // two cells to a group at least, to tell it from the next
+  const beside = 2 * counts.length;
   let rows = 1;
   let cols = Math.floor(aspect);
-  // room for each group's part column, the gaps, and the head of the nearest group, which may
-  // hold only a few ads
-  while (cols < Math.ceil(total / rows) + counts.length + (gap * (counts.length - 1)) / 2 + min) {
+  let used = columns(rows);
+  const shortOf = (need: number) => cols < need + beside;
+  while (
+    shortOf(Math.ceil((total * ROOM) / rows)) ||
+    shortOf(used.reduce((sum, width) => sum + width, 0) - counts.length)
+  ) {
     rows++;
     cols = Math.floor(rows * aspect);
+    used = columns(rows);
   }
-  const used = counts.map((n) => Math.ceil(n / rows));
   const gaps = Math.max(0, used.filter((width) => width > 0).length - 1);
   const room = (taken: readonly number[]) =>
     gaps ? (cols - taken.reduce((sum, width) => sum + width, 0)) / gaps : 0;
@@ -82,6 +102,25 @@ export function massGrid(
 
 /** The share of a grid step a dot fills. */
 const DOT = 0.78;
+
+/** A block's own grid: from dot to dot, how many to a column (or row), and the diameter. */
+export type Grain = { pitch: number; lines: number; dot: number };
+
+const dotOf = (pitch: number, dpr: number) =>
+  pitch > 0 ? Math.max(2, Math.round(pitch * DOT * dpr)) : 0;
+
+/** The grid of a block, on the mass's grid of `lines` cells of `step`. */
+export function grainOf(
+  key: BlockKey | "unscored",
+  step: number,
+  lines: number,
+  dpr: number,
+): Grain {
+  const far = key === "more" || key === "unscored";
+  const along = far ? Math.floor(lines / FAR) : lines;
+  const pitch = along ? (step * lines) / along : 0;
+  return { pitch, lines: along, dot: dotOf(pitch, dpr) };
+}
 
 export type GroupKey = "over" | BlockKey | "unscored";
 
@@ -127,6 +166,8 @@ export type FieldLayout = Frame & {
   dot: number;
   /** Rows to a column beside the line, or on a phone columns to a row. */
   lines: number;
+  /** The same for each block short of the line and for the ads without a score. */
+  grain: Record<BlockKey | "unscored", Grain>;
   /** The same for the matches, whose dots may be larger. */
   mate: Mate;
   /** Where each block short of the line begins, and how many ads it holds. */
@@ -143,12 +184,13 @@ export type FieldLayout = Frame & {
 };
 
 /** The place of the `k`th dot of a block, counted from the line. */
-export function blockSlot(layout: FieldLayout, block: Point, k: number): Point {
-  const { step, lines, mode } = layout;
+export function blockSlot(layout: FieldLayout, block: Point, k: number, key: BlockKey): Point {
+  const { mode } = layout;
+  const { pitch: step, lines } = layout.grain[key];
   // before the first place: a whole row (or column) further towards the line, never a dot outside one
   const back = k < 0 ? Math.floor(k / lines) : 0;
   if (back) {
-    const at = blockSlot(layout, block, k - back * lines);
+    const at = blockSlot(layout, block, k - back * lines, key);
     return mode === "phone"
       ? { x: at.x, y: at.y + back * step }
       : { x: at.x - back * step, y: at.y };
@@ -243,29 +285,26 @@ export function blockSizes(model: FieldModel, frame: Frame, boxes: readonly Box[
     sizes.match = Math.max(MATCH_COLUMNS, across * mate.cells) * step + 2 * LINE_AIR;
   }
   // whole pixels, so that nothing under the field moves by a part of one
-  let spare: number | undefined;
+  let held = 0;
   for (const box of boxes) {
     if (box.key === "mass") continue;
     if (box.key === "over") {
       sizes.over = Math.ceil(Math.max(MATCH_ROWS, across * mate.cells) * step);
+      held += sizes.over;
       continue;
     }
-    const cols = Math.floor(box.width / step);
-    const rows = Math.ceil(rest[box.key].length / (frame.mode === "phone" ? lines : cols));
-    sizes[box.key] = Math.ceil(rows * step);
-    if (frame.mode !== "phone" || box.key === "unscored") continue;
-    // no split of the scored ads over the blocks needs more rows than all of them in one, and one
-    // part row for every block but one; each block rounds up by less than a pixel
-    spare ??=
-      Math.ceil((Math.ceil((model.n - rest.unscored.length) / lines) + BLOCKS.length - 1) * step) +
-      BLOCKS.length -
-      1;
-    spare -= sizes[box.key]!;
-    sizes.slack = spare;
+    const grain = grainOf(box.key, step, lines, frame.dpr);
+    const cols = Math.floor(box.width / grain.pitch);
+    const rows = Math.ceil(rest[box.key].length / (frame.mode === "phone" ? grain.lines : cols));
+    sizes[box.key] = Math.ceil(rows * grain.pitch);
+    if (box.key !== "unscored") held += sizes[box.key]!;
   }
-  // the matches' band grows with them: the room for its large rows is kept the same way
-  if (sizes.slack !== undefined && sizes.over !== undefined) {
-    sizes.slack += Math.max(0, Math.ceil(PHONE_LARGE_ROWS * MATCH_CELLS * step) - sizes.over);
+  // on a phone what follows the field keeps its place while the band and the blocks together take
+  // no more than the grid is made for, under a band of large matches
+  if (frame.mode === "phone" && sizes.more !== undefined) {
+    const scored = model.n - rest.unscored.length;
+    const usual = (scored * ROOM) / lines + PHONE_LARGE_ROWS * MATCH_CELLS;
+    sizes.slack = Math.max(0, Math.ceil(usual * step) - held);
   }
   return sizes;
 }
@@ -282,9 +321,15 @@ export function layoutField(
   const { dpr, mode } = frame;
   const rest = restGroups(model);
   const { step, lines } = gridOf(model, mode, boxes);
-  const dot = step > 0 ? Math.max(2, Math.round(step * DOT * dpr)) : 0;
+  const dot = dotOf(step, dpr);
   const pile = before?.of === model ? before.pile : piled(model.over, before?.pile ?? []);
   const mate = mateOf(mode, lines, step, dot, model.over.length + (frame.reserve ?? 0));
+  const grain = {
+    one: grainOf("one", step, lines, dpr),
+    two: grainOf("two", step, lines, dpr),
+    more: grainOf("more", step, lines, dpr),
+    unscored: grainOf("unscored", step, lines, dpr),
+  };
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
@@ -293,6 +338,7 @@ export function layoutField(
     step,
     dot,
     lines,
+    grain,
     mate,
     blocks: { one: { x: 0, y: 0, n: 0 }, two: { x: 0, y: 0, n: 0 }, more: { x: 0, y: 0, n: 0 } },
     match: { x: 0, y: 0 },
@@ -303,10 +349,10 @@ export function layoutField(
   };
   if (step <= 0) return layout;
   const box = (key: BoxKey) => boxes.find((other) => other.key === key);
-  const put = (i: number, at: Point) => {
+  const put = (i: number, at: Point, size = dot) => {
     layout.x[i] = at.x;
     layout.y[i] = at.y;
-    layout.size[i] = dot;
+    layout.size[i] = size;
   };
   const group = (key: GroupKey, ads: number[], left: number, top: number, w: number, h: number) => {
     if (!ads.length) return;
@@ -321,7 +367,7 @@ export function layoutField(
   };
   const fill = (key: BlockKey) => {
     const block = layout.blocks[key];
-    rest[key].forEach((i, k) => put(i, blockSlot(layout, block, k)));
+    rest[key].forEach((i, k) => put(i, blockSlot(layout, block, k, key), grain[key].dot));
   };
 
   const mass = box("mass");
@@ -355,10 +401,11 @@ export function layoutField(
 
   const far = box("unscored");
   if (far) {
-    const cols = Math.floor(far.width / step);
+    const { pitch, dot: size } = grain.unscored;
+    const cols = Math.floor(far.width / pitch);
     rest.unscored.forEach((i, k) => {
       const [x, y] = rowCell(k, cols);
-      put(i, { x: far.left + x * step, y: far.top + y * step });
+      put(i, { x: far.left + x * pitch, y: far.top + y * pitch }, size);
     });
     group("unscored", rest.unscored, far.left, far.top, far.width, far.height);
   }
@@ -370,8 +417,7 @@ export function layoutField(
         ? { x: over!.left, y: over!.top + over!.height }
         : { x: frame.lineX + LINE_AIR, y: mass!.top };
     pile.forEach((i, k) => {
-      put(i, matchSlot(layout, k));
-      layout.size[i] = mate.dot;
+      put(i, matchSlot(layout, k), mate.dot);
     });
     for (let k = 0; k < (frame.ghost ?? 0); k++) {
       layout.rings.push(matchSlot(layout, pile.length + k));

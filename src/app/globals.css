@@ -195,10 +195,16 @@
     white-space: nowrap;
   }
   /* every chip is shown, on as many rows as they take; the padding keeps their focus rings whole */
-  .chips {
+  .chip-list {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    min-width: 0;
+    gap: 0.5rem 0.25rem;
+  }
+  .chips {
+    display: flex;
+    align-items: flex-end;
     min-width: 0;
     margin-inline: -0.25rem;
     padding: 0.25rem;
@@ -268,8 +274,10 @@
     color: var(--ink-2);
   }
   /* while a block is on its way, its words go with its dots */
-  .group-label :is(.group-count, .group-words) {
+  .group-head {
+    display: block;
     position: relative;
+    z-index: 1;
     left: var(--words-x, 0px);
     top: var(--words-y, 0px);
   }
@@ -387,15 +395,13 @@
     color: var(--ink-2);
   }
   /* what the dots are for: a pointer reads one ad, a finger the ads of a group */
-  .field-cue {
-    padding-top: 0.5rem;
-    font-size: var(--text-xs);
-    color: var(--ink-2);
-  }
   .cue-tap {
     display: none;
   }
   @media (pointer: coarse) {
+    .field-lede .cue-tap {
+      display: inline;
+    }
     .cue-point {
       display: none;
     }
@@ -800,10 +806,10 @@
     /* right of the line the matches stand in columns, and the words beside them */
     .stage .goal,
     .stage .result {
-      padding-left: var(--h-match, 9rem);
+      padding-left: var(--h-match, var(--match-room, 9rem));
     }
     .stage .goal {
-      padding-left: var(--h-match, 9rem);
+      padding-left: var(--h-match, var(--match-room, 9rem));
     }
     /* no box: the name stands on the line's top, what it means quietly beside it */
     .goal .line-label {
@@ -838,7 +844,7 @@
     }
     .goal .match-head {
       display: block;
-      margin-left: calc(var(--gap) - var(--h-match, 9rem));
+      margin-left: calc(var(--gap) - var(--h-match, var(--match-room, 9rem)));
       padding-bottom: 0.375rem;
       line-height: 1.25;
     }
@@ -855,8 +861,6 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
-      /* the room a step's dots and words take, so that taking it moves nothing under the field */
-      min-height: 41rem;
     }
     /* its steps stay at its top, whatever the side column grows by */
     .next {
@@ -1001,12 +1005,13 @@
     }
     .stage .side > .result {
       order: 7;
-      padding-block: 0.25rem 0.75rem;
+      /* at its end the rows that this split of the ads does not need, so that no step changes the
+         page's height, and the best matches follow the field directly */
+      padding-block: 0.25rem calc(0.75rem + var(--h-slack, 0px));
     }
     .far-all {
       order: 6;
-      /* the rows that this split of the ads does not need, so that no step moves what follows */
-      padding: 0 0 calc(0.5rem + var(--h-slack, 0px));
+      padding: 0 0 0.5rem;
     }
     /* with no skills there is no line yet */
     main[data-empty] :is(.goal .line-label, .over-slot) {
@@ -1043,9 +1048,8 @@
       margin-top: 0.25rem;
     }
     /* those crossing pass behind a group's words */
-    .mass-rows :is(.group-count, .group-words) {
-      position: relative;
-      z-index: 1;
+    .mass-rows .group-head {
+      display: inline-block;
       padding-inline: 0.1875rem;
       background: var(--surface);
     }
@@ -1274,11 +1278,62 @@
   }
   /* right under the pile, and the tint down to where the next steps end */
   /* from nothing, so that WebKit does not carry a stretched height over to the next state */
+  /* with matches, what the column has to spare is shared out around the number, and the list ends
+     where the column does; with none yet, what would help comes right under the words */
   .stage .side > .result {
     flex: 1 0 0px;
   }
+  .stage .side > .goal:not([data-none]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+  .stage .side > .goal:not([data-none]) > .answer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .stage .side > .goal:not([data-none]) ~ .result {
+    flex: none;
+  }
   .stage .side:has(> .result[hidden]) > .goal {
     flex: 1 0 auto;
+  }
+}
+
+/* beside the line the steps stand in four equal columns, two together in two of them each: no
+   step changes a box's width or place. Only a name too long for its column widens it, on the one
+   row and on one line */
+@media (min-width: 1024px) {
+  .next .next-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  }
+  .next .next-apart ~ .next-list > .field-row {
+    grid-column: span 2;
+  }
+  .next .next-list .field-row {
+    min-width: min-content;
+  }
+  .next .next-list .field-row[data-long] .next-name {
+    font-size: var(--text-xs);
+  }
+  /* one height for them all: "Best next" stands on the box's edge, on no line of its own */
+  .next .next-list .field-pill {
+    position: relative;
+    height: 100%;
+    min-height: 4.25rem;
+    padding-inline: 0.375rem;
+  }
+  .next .next-list .next-best {
+    position: absolute;
+    top: 0;
+    right: 0.375rem;
+    translate: 0 -55%;
+    padding-inline: 0.25rem;
+    background: var(--surface);
+    line-height: 1;
   }
 }
 
@@ -1469,6 +1524,7 @@
 }
 @media (min-width: 1024px) {
   .report {
+    --mass: 65cqw;
     grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
     /* the empty last row takes what the mass has more than the panel: no blank tint */
     grid-template-rows: auto auto auto 1fr auto auto auto auto;
@@ -1615,11 +1671,38 @@
     flex-basis: calc(100% + 0.5rem);
     column-gap: 0.25rem;
   }
-  /* what adds one takes what a row has left, and says less where that is little: a chip more
-     then ends the same row, and nothing under the chips moves */
-  .skills > .chips > li:last-child {
-    flex: 1 1 3.5rem;
-    container-type: inline-size;
+  /* one row that scrolls sideways, so that the line stands high and no chip more moves it; what
+     adds one stands at its end, always in sight */
+  .skills > .chips {
+    align-items: center;
+  }
+  .skills .chip-list {
+    flex-wrap: nowrap;
+    scroll-padding-inline: 0.25rem;
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    margin: -0.25rem;
+    padding: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .skills .chip-list > li,
+  .skills .chip-add {
+    flex: none;
+  }
+  .add-open .add-rest {
+    display: none;
+  }
+  /* open, the box and its list need the room: the chips take their rows for that long */
+  .skills > .chips:has([data-open]) {
+    flex-wrap: wrap;
+  }
+  .skills > .chips:has([data-open]) .chip-list {
+    flex-basis: 100%;
+    flex-wrap: wrap;
   }
   /* beside the words and the button, on their one row */
   .skills[data-example] > .skills-keep {
@@ -1628,9 +1711,8 @@
     padding-inline: 0;
     font-size: var(--text-xs);
   }
-  .skills > .chips > li:has([data-open]) {
+  .skills .chip-add:has([data-open]) {
     flex-basis: 100%;
-    container-type: normal;
   }
   .add-open {
     position: relative;
@@ -1645,7 +1727,7 @@
     font-size: var(--text-sm);
     font-weight: 600;
   }
-  .skills > .chips > li:last-child .add-open {
+  .skills .chip-add .add-open {
     padding-inline: 0.375rem;
   }
   .add-open::after {
@@ -1763,11 +1845,6 @@ li.group-label {
 li.group-label.report-head {
   padding-left: 0.5rem;
 }
-@container (max-width: 6.5rem) {
-  .add-open .add-rest {
-    display: none;
-  }
-}
 /* "added" and the way back, on the line under the name */
 .next-done-line {
   display: flex;
@@ -1877,15 +1954,9 @@ li.group-label.report-head {
   .next .next-list {
     gap: 0.25rem;
   }
-  .next .next-list .field-row {
-    flex-basis: 7.5rem;
-  }
-  /* a long name makes its own box wide enough, and the row wraps sooner */
-  .next .next-list .field-row {
-    min-width: min-content;
-  }
-  .next .next-list li.field-row .next-name {
-    white-space: nowrap;
+  .next .field-pill {
+    padding-inline: 0.375rem;
+    font-size: var(--text-xs);
   }
   /* the rule takes a second line, and the line's name keeps to its foot */
   .on-field {
@@ -1903,7 +1974,7 @@ li.group-label.report-head {
 @media (min-width: 1024px) {
   .stage .goal,
   .stage .result {
-    padding-left: var(--h-match, 9rem);
+    padding-left: var(--h-match, var(--match-room, 9rem));
   }
 }
 @media (max-width: 1023.98px) {
@@ -1941,5 +2012,23 @@ li.group-label.report-head {
   .report-pile .ring-label,
   .report-pile .report-head-match {
     display: none;
+  }
+}
+
+/* with the width for it the line stands further left: the words past it take 300px or more */
+@media (min-width: 1180px) {
+  /* the matches' room before the dots are measured: what it comes to on a full page, so that
+     the words beside them do not move when they are */
+  .on-field {
+    --match-room: 12.75rem;
+  }
+  .on-field,
+  .report {
+    --mass: 56.5cqw;
+    grid-template-columns: minmax(0, 56.5fr) minmax(0, 43.5fr);
+  }
+  .report-band,
+  .report-matches {
+    padding-left: max(9.5rem, calc((56.5cqw - 0.75rem - 3px) * var(--pile) + 1.25rem));
   }
 }

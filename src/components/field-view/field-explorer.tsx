@@ -83,7 +83,7 @@ const NONE: number[] = [];
 const MATCHES_NAMED = 3;
 
 /** How many next steps the row holds. */
-const STEPS = 5;
+const STEPS = 4;
 
 const listFormat = new Intl.ListFormat("en-GB");
 
@@ -350,7 +350,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   };
   const groupTitle = (key: ListKey) => {
     if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the 70% line`;
-    if (key === "over") return "Ads you match";
+    if (key === "over") return isExample ? "Ads that match" : "Ads you match";
     if (key === "one") return "1 skill away";
     if (key === "two") return "2 skills away";
     if (key === "more") return "3 or more away";
@@ -522,13 +522,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const extra = skills.filter((slug) => !example.includes(slug));
   const dropped = example.some((slug) => !skills.includes(slug));
   const changed = extra.length > 0 || dropped;
-  /** What was added to or taken from the example, where that can be said in a few words. */
-  const amended = !changed
-    ? ""
-    : !dropped && extra.length <= 2
-      ? `, with ${listFormat.format(extra.map(nameOf))} added`
-      : ", changed";
-
   const params = { skills: view.owned };
   /** Nothing matches: the column past the line says what would, instead of a nought. */
   const none = (model ? model.over.length : shown.over) === 0;
@@ -582,7 +575,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
 
   /** A group's head: how many ads it holds, and how far they are. */
   const head = (key: (typeof GROUPS)[number][0], words: readonly string[], count: number) => (
-    <>
+    // one box: it moves with its block, and what flies over the block passes behind it
+    <span className="group-head">
       <span className="group-count">
         <Live tallies={tallies} of={model} landed={landed} pick={(t) => t[key]}>
           {(n) =>
@@ -598,7 +592,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       <span data-number-source="definition" className="group-words">
         <span>{words[0]}</span> <span>{words[1]}</span>
       </span>
-    </>
+    </span>
   );
 
   /** By how many the total moved, and with what: the figure and the words after it. */
@@ -682,6 +676,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             {" "}
             See which you match, and which skill to learn next.
           </span>
+          <span className="cue-point"> Point at a dot to read its ad.</span>
+          <span className="cue-tap"> Tap a dot to read its ad.</span>
         </p>
         <section
           ref={stack}
@@ -726,7 +722,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             preview={preview ?? NONE}
             ghost={ghost}
             reserve={reserve}
-            label={`Field of live job ads. ${formatCount(model.over.length)} you match, ${formatCount(model.n - model.over.length - initial.unscored)} short of the 70% line, ${formatCount(initial.unscored)} without a score.`}
+            label={`Field of live job ads. ${formatCount(model.over.length)} ${isExample ? "match" : "you match"}, ${formatCount(model.n - model.over.length - initial.unscored)} short of the 70% line, ${formatCount(initial.unscored)} without a score.`}
             selected={selected}
             onSelect={setSelected}
             onOpen={open}
@@ -755,13 +751,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             ringed={offered?.key}
             tools={
               <SkillTools
-                note={
-                  isExample
-                    ? `This is an example${amended}.`
-                    : skills.length === 0
-                      ? ""
-                      : "Saved in this browser."
-                }
+                // the example is named once, over the chips
+                note={isExample || skills.length === 0 ? "" : "Saved in this browser."}
                 actions={[
                   [
                     "Undo",
@@ -868,10 +859,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <p aria-hidden="true" className="match-head">
                 <span className="group-count">&nbsp;</span>
-                <span className="group-words">you match</span>
+                {/* the example is nobody's: its ads match, and are not "yours" */}
+                <span className="group-words">{isExample ? "match" : "you match"}</span>
               </p>
               <div className="answer">
-                <h2 className="sr-only">Ads you match</h2>
+                <h2 className="sr-only">{isExample ? "Ads that match" : "Ads you match"}</h2>
                 <p
                   // said to a screen reader only where the eye has words instead of a nought
                   className={none ? "sr-only" : "reach-total"}
@@ -882,7 +874,9 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   </Live>
                 </p>
                 <p className={none ? "sr-only" : "goal-name"}>
-                  {plural(view.over, "ad you match", "ads you match")}
+                  {isExample
+                    ? plural(view.over, "ad matches", "ads match")
+                    : plural(view.over, "ad you match", "ads you match")}
                 </p>
                 {!empty && (
                   <button
@@ -1055,10 +1049,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       </div>
 
       <div className="best">
-        <p className="field-cue">
-          <span className="cue-point">Point at a dot to read its ad.</span>
-          <span className="cue-tap">Tap the dots to read their ads.</span>
-        </p>
         <p className="field-source">
           Each dot is one real job ad: <Metric id="ads.live" value={shown.live} /> live on{" "}
           <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
@@ -1095,7 +1085,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             Read the field as a table
           </summary>
           <div className="max-w-2xl pt-2">
-            <FieldTable summary={shown} />
+            <FieldTable summary={shown} example={isExample} />
           </div>
         </details>
       </div>

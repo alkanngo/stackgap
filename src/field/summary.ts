@@ -128,12 +128,12 @@ export function closestAds(payload: FieldPayload, model: FieldModel, n: number) 
     if (closest.length >= n) break;
     const key = `${payload.companies[ad]}\n${payload.titles[ad]}`;
     if (seen.has(key)) continue;
-    seen.add(key);
     const missing: number[] = [];
     for (let k = payload.offsets[ad]!; k < payload.offsets[ad + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;
       if (!owned.has(payload.skills[skill]!.slug)) missing.push(skill);
     }
+    seen.add(key);
     closest.push({ ad, missing });
   }
   return closest;

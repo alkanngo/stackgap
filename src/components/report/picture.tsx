@@ -1,9 +1,10 @@
 /**
  * The frozen field, drawn on the server: every scored ad as one dot. Short of the line three
- * groups stand against it, one dot size for all, the nearer the darker; over the line the matching
- * ads pile up, a little larger.
+ * groups stand against it, the nearer the darker and the farthest smaller; over the line the matching
+ * ads pile up, larger.
  */
 import { Metric } from "@/components/metric";
+import { FAR, MATCH_CELLS, MATCH_COLUMNS } from "@/field/layout";
 import { labelTracks, mass, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
@@ -42,9 +43,12 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
   }));
 }
 
+/** Size follows distance, as on the front page: the far group and the unscored are smaller. */
+const sizeOf = (i: number) => (i === 0 ? FAR : 1);
+
 /** Beside the line the mass has a broad box. */
 export const SHAPES = [
-  { name: "wide", show: "max-lg:hidden", aspect: 2.05, gap: 2, scale: [1, 1, 1], heap: 1.7 },
+  { name: "wide", show: "max-lg:hidden", aspect: 1.9, gap: 2, scale: [FAR, 1, 1], heap: 1.7 },
 ] as const;
 
 /** Under the line that lies across, each group is a block of rows: so many to a row. */
@@ -136,10 +140,12 @@ export function Mass({ groups }: { groups: Group[] }) {
             </p>
             <svg
               aria-hidden="true"
-              viewBox={`0 0 ${cols} ${Math.ceil(g.n / cols)}`}
+              viewBox={`0 0 ${cols} ${Math.ceil(g.n / Math.round(cols / sizeOf(g.i))) * (cols / Math.round(cols / sizeOf(g.i)))}`}
               className="mt-1 block w-full"
             >
-              <Path d={rows(g.n, cols).d} stroke={TONES[g.i]!} />
+              <g transform={`scale(${cols / Math.round(cols / sizeOf(g.i))})`}>
+                <Path d={rows(g.n, Math.round(cols / sizeOf(g.i))).d} stroke={TONES[g.i]!} />
+              </g>
             </svg>
           </li>
         ))}
@@ -160,8 +166,8 @@ function gridOf(groups: Group[]) {
     SHAPES[0],
     true,
   );
-  const block = layout.blocks.find((b) => b.n > 0) ?? layout.blocks[0]!;
-  return { width: layout.width, rows: block.rows, pitch: block.pitch };
+  // the grid of the near groups, whose cell is one unit
+  return { width: layout.width, rows: layout.height, pitch: 1 };
 }
 
 /**
@@ -174,11 +180,11 @@ function mate(all: number, lines: number, along: number) {
   return { cells, lines: Math.floor(lines / cells) };
 }
 
-/** How much of the mass's width the matches' columns take, with room for fourteen cells. */
+/** How much of the mass's width the matches' columns take, with room for nine large ones. */
 export function pileShare(all: number, groups: Group[]) {
   const grid = gridOf(groups);
-  const { cells, lines } = mate(all, grid.rows, 7);
-  return (Math.max(14, Math.ceil(all / lines) * cells) * grid.pitch) / grid.width;
+  const { cells, lines } = mate(all, grid.rows, MATCH_COLUMNS / MATCH_CELLS);
+  return (Math.max(MATCH_COLUMNS, Math.ceil(all / lines) * cells) * grid.pitch) / grid.width;
 }
 
 /**
@@ -190,7 +196,7 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
   const all = n + more;
   if (all === 0) return null;
   const grid = gridOf(groups);
-  const beside = mate(all, grid.rows, 7);
+  const beside = mate(all, grid.rows, MATCH_COLUMNS / MATCH_CELLS);
   const columns = Math.ceil(all / beside.lines) * beside.cells;
   const place = (k: number) =>
     [
@@ -220,9 +226,9 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
         data-rings
         viewBox={`0 0 ${columns} ${grid.rows}`}
         className="block max-lg:hidden"
-        // the mass is 13 of 20 parts of the report less its gutter: one unit of it, on this side too
+        // the mass's share of the report less its gutter: one unit of it, on this side too
         style={{
-          width: `calc((65cqw - 0.75rem - 3px) * ${(columns * grid.pitch) / grid.width})`,
+          width: `calc((var(--mass) - 0.75rem - 3px) * ${(columns * grid.pitch) / grid.width})`,
         }}
       >
         {Array.from({ length: all }, (_, k) => dot(k, place, beside.cells))}
@@ -257,11 +263,13 @@ export function Unscored({ n, groups }: { n: number; groups: Group[] }) {
   const wide = {
     name: "wide",
     show: "max-lg:hidden",
-    cols: Math.floor((grid.width * 20) / 13 / grid.pitch),
+    // under mass and matches: the report's width, of which the mass takes 565 of 1000 parts
+    cols: Math.floor((grid.width * 1000) / 565 / grid.pitch / FAR),
   };
+  const small = ACROSS.map((across) => ({ ...across, cols: Math.round(across.cols / FAR) }));
   return (
     <>
-      {[wide, ...ACROSS].map(({ name, show, cols }) => {
+      {[wide, ...small].map(({ name, show, cols }) => {
         const { d, height } = rows(n, cols);
         return (
           <svg

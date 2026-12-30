@@ -9,8 +9,8 @@ import {
   over,
   promised,
   search,
-  note,
   steps as rows,
+  whose,
 } from "./field-helpers";
 
 /** Every scored ad short of the line, as the groups count them. */
@@ -20,7 +20,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   page,
 }) => {
   await open(page);
-  await expect(note(page)).toHaveText("This is an example.", { useInnerText: true });
+  await expect(whose(page)).toHaveText("These are example skills.");
   const before = await count(page);
   const were = await short(page);
   const gain = await promised(page);
@@ -31,7 +31,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await expect.poll(() => short(page)).toBe(were - gain);
   await expect(page.getByRole("status").filter({ hasText: /from / })).toBeAttached();
   // the rest of the stack is still the example's
-  await expect(note(page)).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
+  await expect(whose(page)).toHaveText("Example, edited");
   // the focus goes to the way back from it, which is the tools'
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeFocused();
 
@@ -64,9 +64,8 @@ test("a searched skill is added and remembered", async ({ page }) => {
   await expect(chips(page)).toHaveCount(total + 1);
   await page.reload();
   await expect(chips(page)).toHaveCount(total + 1);
-  await expect(note(page)).toHaveText("This is an example, with Kubernetes added.", {
-    useInnerText: true,
-  });
+  await expect(whose(page)).toHaveText("Example, edited");
+  await expect(page.getByRole("button", { name: "Remove Kubernetes" })).toBeVisible();
 });
 
 test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ page }) => {
@@ -92,7 +91,7 @@ test("arrow keys walk the dots, Enter opens the ad, Escape closes", async ({ pag
 test("the ads over the line can be listed", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: /^See all/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Ads you match" });
+  const dialog = page.getByRole("dialog", { name: "Ads that match" });
   await expect(dialog.getByRole("link").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -104,7 +103,7 @@ test("the table states the same counts", async ({ page }) => {
   await page.getByText("Read the field as a table").click();
   const table = page.getByRole("table", { name: "The groups of dots" });
   await expect(
-    table.getByRole("row", { name: /^Ads you match/ }).locator("[data-metric]"),
+    table.getByRole("row", { name: /^Ads that match/ }).locator("[data-metric]"),
   ).toHaveAttribute("data-value", String(total));
 });
 

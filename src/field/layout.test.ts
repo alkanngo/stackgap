@@ -8,6 +8,8 @@ import {
   layoutField,
   mateOf,
   MASS_SHAPE,
+  MATCH_CELLS,
+  MATCH_COLUMNS,
   ROW_PITCH,
   type Box,
   type Frame,
@@ -18,7 +20,7 @@ import { fieldModel, summarize } from "./summary";
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
 function payload(ads: number): FieldPayload {
-  const skills = ["a", "b", "c", "d", "e", "f", "g", "h"].map((slug) => ({
+  const skills = [..."abcdefghijklmnopqrstuvwx"].map((slug) => ({
     slug,
     name: slug.toUpperCase(),
     category: "languages" as const,
@@ -47,7 +49,12 @@ function payload(ads: number): FieldPayload {
     out.companies.push("Company");
     out.sources.push(1);
     out.workplaces.push(0);
-    const wanted = new Set(Array.from({ length: random(6) }, () => random(skills.length)));
+    // as with real ads, most ask for three skills more than anyone here has
+    // and one in twenty asks for the first two skills only
+    const wanted =
+      i % 20 === 0
+        ? new Set([0, 1])
+        : new Set(Array.from({ length: random(12) }, () => random(skills.length)));
     for (const skill of wanted) {
       out.skillIndexes.push(skill);
       out.halfWeights.push(([4, 3, 2] as const)[random(3)]!);
@@ -146,27 +153,33 @@ describe.each(screens)("layout at $name", (screen) => {
     }
   });
 
-  it("draws every ad with one dot on one pitch, the matches too", () => {
+  it("sizes the dots by distance, on one grid: a match twice, one further off two thirds", () => {
     const { model, layout } = place(["a", "b", "c"], screen);
     const rest = restGroups(model);
-    const mass = [...rest.more, ...rest.two, ...rest.one];
-    expect(new Set(mass.map((i) => layout.size[i])).size).toBe(1);
-    for (const ads of [rest.more, rest.two, rest.one]) {
+    const near = [...rest.two, ...rest.one];
+    expect(new Set(near.map((i) => layout.size[i])).size).toBe(1);
+    // further off and without a score: one smaller dot, on rows half as many again
+    const far = [...rest.more, ...rest.unscored];
+    expect(new Set(far.map((i) => layout.size[i])).size).toBe(1);
+    expect(layout.size[far[0]!]! / layout.size[near[0]!]!).toBeLessThan(0.8);
+    expect(layout.grain.more.lines).toBe(Math.floor(layout.lines * 1.5));
+    for (const [key, ads] of Object.entries({ more: rest.more, two: rest.two, one: rest.one })) {
+      const { pitch } = layout.grain[key as "one"];
       const columns = [...new Set(ads.map((i) => layout.x[i]!))].sort((a, b) => a - b);
       for (let k = 1; k < columns.length; k++) {
-        expect(columns[k]! - columns[k - 1]!).toBeCloseTo(layout.step, 3);
+        expect(columns[k]! - columns[k - 1]!).toBeCloseTo(pitch, 3);
       }
       const rows = [...new Set(ads.map((i) => layout.y[i]!))].sort((a, b) => a - b);
       for (let k = 1; k < rows.length; k++) {
-        expect(rows[k]! - rows[k - 1]!).toBeCloseTo(layout.step, 3);
+        expect(rows[k]! - rows[k - 1]!).toBeCloseTo(pitch, 3);
       }
     }
     // a match is two cells by two of the same grid: twice the dot on twice the pitch
     const few = place(["a", "b"], screen);
     expect(few.model.over.length).toBeGreaterThan(0);
-    const near = restGroups(few.model).one[0]!;
+    const next = restGroups(few.model).one[0]!;
     const { cells } = few.layout.mate;
-    expect(few.layout.size[few.model.over[0]!]).toBe(cells * few.layout.size[near]!);
+    expect(few.layout.size[few.model.over[0]!]).toBe(cells * few.layout.size[next]!);
     const pile = few.layout.pile;
     const along = screen.mode === "phone" ? few.layout.x : few.layout.y;
     const gaps = [...new Set(pile.map((i) => along[i]!))].sort((a, b) => a - b);
@@ -178,7 +191,7 @@ describe.each(screens)("layout at $name", (screen) => {
   it("draws a match large while the matches fit so, else as large as any ad", () => {
     const { layout } = place(["a", "b"], screen);
     const { lines, step, dot, mode } = layout;
-    const room = Math.floor(lines / 2) * (mode === "phone" ? 8 : 7);
+    const room = Math.floor(lines / 2) * (mode === "phone" ? 8 : MATCH_COLUMNS / MATCH_CELLS);
     expect(mateOf(mode, lines, step, dot, room)).toMatchObject({ cells: 2, pitch: 2 * step });
     expect(mateOf(mode, lines, step, dot, room + 1)).toMatchObject({ cells: 1, pitch: step });
   });
@@ -210,8 +223,11 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(Math.min(...xs(rest.unscored)) - mass.left).toBeLessThan(layout.step);
     // the matches against the line from the other side, on the mass's rows
     expect(Math.min(...xs(model.over)) - layout.lineX).toBeLessThan(10 + layout.step);
-    const larger = ((layout.mate.cells - 1) * layout.step) / 2;
-    expect(Math.min(...ys(model.over))).toBeCloseTo(Math.min(...ys(rest.more)) + larger, 3);
+    const top = (ads: number[], pitch: number) => Math.min(...ys(ads)) - pitch / 2;
+    expect(top(model.over, layout.mate.pitch)).toBeCloseTo(
+      top(rest.more, layout.grain.more.pitch),
+      3,
+    );
   });
 
   /** Of a match, along its column (row) and outwards from the line. */
@@ -244,9 +260,9 @@ describe.each(screens)("layout at $name", (screen) => {
       for (let k = 1; k < next.pile.length; k++) {
         const [was, is] = [cell(next, next.pile[k - 1]!), cell(next, next.pile[k]!)];
         if (Math.abs(is.out - was.out) < 0.01) {
-          expect(is.along - was.along).toBeCloseTo(next.step, 2);
+          expect(is.along - was.along).toBeCloseTo(next.mate.pitch, 2);
         } else {
-          expect(is.out - was.out).toBeCloseTo(next.step, 2);
+          expect(is.out - was.out).toBeCloseTo(next.mate.pitch, 2);
           expect(is.along).toBeCloseTo(first.along, 2);
         }
       }
@@ -345,11 +361,12 @@ describe.each(screens)("sizes and newcomers at $name", (screen) => {
     for (const stack of [["a"], ["a", "b"], ["a", "b", "c"], ["a", "b"], []]) {
       const { model, layout } = place(stack, screen);
       const rest = restGroups(model);
-      for (const i of [...rest.one, ...rest.two, ...rest.more]) {
-        seen.add(`${layout.size[i]} ${layout.step.toFixed(3)}`);
+      for (const key of BLOCKS) {
+        for (const i of rest[key]) seen.add(`${key} ${layout.size[i]} ${layout.step.toFixed(3)}`);
       }
     }
-    expect([...seen]).toHaveLength(1);
+    // one size for each group, on one grid
+    expect([...seen]).toHaveLength(BLOCKS.length);
   });
 });
 
@@ -440,7 +457,7 @@ describe.each(screens)("a change at $name", (screen) => {
         expect(new Set(is[key].map((i) => at(layout.x[i]!, layout.y[i]!)))).toEqual(
           new Set(
             is[key].map((_, k) => {
-              const place = blockSlot(layout, layout.blocks[key], k);
+              const place = blockSlot(layout, layout.blocks[key], k, key);
               return at(Math.fround(place.x), Math.fround(place.y));
             }),
           ),

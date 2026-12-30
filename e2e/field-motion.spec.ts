@@ -18,7 +18,7 @@ import {
   adding,
   asked,
   startWithMine,
-  note,
+  whose,
   seeAds,
   steps as rows,
   pills,
@@ -277,7 +277,7 @@ test("the sentence says what a dot is, how many there are, from where and when",
 }) => {
   await open(page);
   await expect(page.locator(".field-lede")).toHaveText(
-    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. See which you match, and which skill to learn next\.$/,
+    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. See which you match, and which skill to learn next\. Point at a dot to read its ad\.$/,
     { useInnerText: true },
   );
   const lede = page.locator(".field-source");
@@ -741,17 +741,21 @@ test.describe("on a phone, at its worst", () => {
       await expect(dots(page)).toHaveAttribute("data-flight", "landed");
       await expect(delta(page)).toHaveText("+70");
 
-      // every chip is in sight, on as many rows as it takes, in the order they were taken
+      // every chip can be read whole, in one row that scrolls, in the order they were taken
       const shown = await chips(page).evaluateAll((all) =>
-        all.map((chip) => ({
-          name: chip.textContent,
-          in:
-            chip.getBoundingClientRect().left >= 0 &&
-            chip.getBoundingClientRect().right <= innerWidth,
-          height: chip.getBoundingClientRect().height,
-          top: chip.getBoundingClientRect().top,
-          target: parseFloat(getComputedStyle(chip, "::after").height),
-        })),
+        all.map((chip) => {
+          chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const list = chip.closest("ul")!;
+          const { left, right } = chip.getBoundingClientRect();
+          const room = list.getBoundingClientRect();
+          return {
+            name: chip.textContent,
+            in: left >= Math.max(0, room.left) && right <= Math.min(innerWidth, room.right),
+            height: chip.getBoundingClientRect().height,
+            top: chip.getBoundingClientRect().top,
+            target: parseFloat(getComputedStyle(chip, "::after").height),
+          };
+        }),
       );
       expect(shown.map((chip) => chip.name)).toEqual([
         ...SKILLS.slice(1).map(([, name]) => name),
@@ -765,9 +769,8 @@ test.describe("on a phone, at its worst", () => {
       }
       // and no chip's target reaches into the row below
       const rowTops = [...new Set(shown.map((chip) => chip.top))].sort((a, b) => a - b);
-      for (let i = 1; i < rowTops.length; i++) {
-        expect(rowTops[i]! - rowTops[i - 1]!).toBeGreaterThanOrEqual(shown[0]!.target);
-      }
+      expect(rowTops).toHaveLength(1);
+      await expect(page.getByRole("button", { name: "Add a skill" })).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       for (const part of [...(await firstScreen(page)), done(page)]) {
         await expect(part).toBeInViewport({ ratio: 1 });
@@ -788,7 +791,7 @@ test.describe("the first five seconds", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
     ).toBeVisible();
-    await expect(note(page)).toHaveText("This is an example.", { useInnerText: true });
+    await expect(whose(page)).toHaveText("These are example skills.");
     await page.getByRole("button", { name: "Enter my skills" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
@@ -1347,9 +1350,11 @@ test.describe("on a narrow screen", () => {
     await open(page);
     const chip = page.getByRole("button", { name: "Add a skill", exact: true });
     await expect(search(page)).toBeHidden();
-    expect(await chip.evaluate((e) => e.closest("li")!.matches(".chips > li:last-child"))).toBe(
-      true,
-    );
+    expect(
+      await chip.evaluate((e) =>
+        e.closest(".chip-add")!.matches(".chips > .chip-list + .chip-add:last-child"),
+      ),
+    ).toBe(true);
     const owned = await chips(page).count();
     await chip.focus();
     await page.keyboard.press("Enter");
