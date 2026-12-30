@@ -28,6 +28,12 @@ Every number in the interface comes from a named query, listed with its SQL on `
 | `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
 | `/data` | A query with its live reply, then the public API, its limits, sources and licences |
 
+## The example skills
+
+The front page and `/methods` start from C, Python, Linux, Git, Agile, CI/CD and Embedded systems.
+They were chosen by query as a plausible embedded developer without C++, because the next best
+skill then moves many ads. The example therefore shows the site at its best and is not typical.
+
 ## Screenshots
 
 Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`.
@@ -53,9 +59,9 @@ history, reads the live ads from their sources and checks the result. It is safe
 | Command | What it does |
 | --- | --- |
 | `npm run build`, `npm start` | Production build and server |
-| `npm run check` | Lint, type check and 975 unit tests (the tests use the database) |
+| `npm run check` | Lint, type check and 997 unit tests (the tests use the database) |
 | `npm run format:check` | Formatting |
-| `npm run e2e` | 313 Playwright tests in each of Chromium and WebKit, against the production build |
+| `npm run e2e` | 331 Playwright tests in each of Chromium and WebKit, against the production build |
 | `npm run ingest` | Read the live ads again |
 | `npm run history -- download` | Fetch the historical ads (several gigabytes); then `aggregate`, `load` |
 | `npm run codegen` | Regenerate the typed GraphQL client |
@@ -144,6 +150,7 @@ What the figures and checks do not cover:
 
 - Skills named only in a company's description of itself can be counted as asked for, a known kind
   of false positive.
+- "Best" ranks by the share of matched weight, not by how well an ad fits a person.
 - All design reviews and all extractor labels were done by AI models, none by people.
 
 ## Known faults
