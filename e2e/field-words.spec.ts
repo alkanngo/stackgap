@@ -1,7 +1,7 @@
 import { fieldModel, closestAds } from "../src/field/summary";
 import type { FieldPayload } from "../src/contract";
 import { expect, test } from "./fixtures";
-import { open } from "./field-helpers";
+import { landed, open, pileBox, steps as rows } from "./field-helpers";
 import { setStack, wordFaults } from "./words";
 
 /** The skills whose closest ads say the most: the longest rows the panel has to hold. */
@@ -34,6 +34,68 @@ for (const width of [390, 1024, 1280, 1440, 1920]) {
       found.push(...(await wordFaults(page)).map((fault) => `${slug}: ${fault}`));
     }
     expect(found).toEqual([]);
+  });
+}
+
+for (const width of [768, 1024, 1280, 1440, 1920]) {
+  test(`every text of the field keeps off the others and off the dots, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    // as it opens, and after an add
+    for (const add of [false, true]) {
+      if (add) await rows(page).first().click();
+      await landed(page);
+      const pile = await pileBox(page);
+      const found = await page.evaluate((pile) => {
+        const texts: { words: string; box: DOMRect }[] = [];
+        const walk = document.createTreeWalker(
+          document.querySelector(".stage")!,
+          NodeFilter.SHOW_TEXT,
+        );
+        while (walk.nextNode()) {
+          const owner = walk.currentNode.parentElement!;
+          const words = walk.currentNode.textContent!.trim();
+          if (!words || owner.closest(".sr-only, [role=listbox]")) continue;
+          // words kept for screen readers alone are clipped away by the style sheet
+          let at: Element | null = owner;
+          while (at && getComputedStyle(at).clipPath === "none") at = at.parentElement;
+          if (at) continue;
+          if (!owner.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const range = document.createRange();
+          range.selectNodeContents(walk.currentNode);
+          // a line cut off by its box (a third line of a title kept to two) is not seen
+          const clip =
+            getComputedStyle(owner).overflowY === "visible" ? null : owner.getBoundingClientRect();
+          for (const box of range.getClientRects()) {
+            if (clip && box.top > clip.bottom - 3) continue;
+            if (box.width > 2 && box.height > 2) texts.push({ words, box });
+          }
+        }
+        // the marks of the keys are part of what they say
+        for (const mark of document.querySelectorAll(".stage :is(.key-dot, .ring-mark)")) {
+          const box = mark.getBoundingClientRect();
+          if (box.width > 0) texts.push({ words: "key mark", box });
+        }
+        const dots = [...document.querySelectorAll('.stage [data-dots="mass"]')]
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.height > 0);
+        if (pile.height > 0) dots.push(new DOMRect(pile.x, pile.y, pile.width, pile.height));
+        const meet = (a: DOMRect, b: DOMRect) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+        const faults: string[] = [];
+        texts.forEach((a, i) => {
+          for (const b of texts.slice(i + 1))
+            if (meet(a.box, b.box)) faults.push(`"${a.words}" on "${b.words}"`);
+          if (dots.some((d) => meet(a.box, d))) faults.push(`"${a.words}" on the dots`);
+        });
+        return faults;
+      }, pile);
+      expect(found).toEqual([]);
+    }
   });
 }
 

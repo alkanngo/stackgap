@@ -895,10 +895,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   <span className="line-weigh">Must-haves weigh most.</span>
                 </span>
               </p>
-              <p aria-hidden="true" className="match-head">
-                <span className="group-count">&nbsp;</span>
-                <span className="group-words match-key">{key}</span>
-              </p>
               <div className="answer">
                 <h2 className="sr-only">{isExample ? "Ads that match" : "Ads you match"}</h2>
                 {none && !empty && <p className="none-title">No match yet</p>}
