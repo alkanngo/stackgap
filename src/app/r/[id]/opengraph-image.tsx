@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { notFound } from "next/navigation";
+import { plural } from "@/lib/plural";
 import { groupsOf, SHAPES } from "@/components/report/picture";
 import { BOX, HEAD, HEIGHT, LINE, WIDTH, ogLayout } from "@/components/report/og-layout";
 import type { TextBox } from "@/components/report/og-layout";
@@ -77,7 +78,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
       number: formatCount(counts.over),
       caption: counts.over === 1 ? "ad matches" : "ads match",
     },
-    footer: `${formatCount(counts.short)} ads short of the line. Frozen on ${longDate(report.createdAt)}.`,
+    footer: `${formatCount(counts.short)} ${plural(counts.short, "ad", "ads")} short of the line. Frozen on ${longDate(report.createdAt)}.`,
   });
   const dotted = { fill: "none", strokeWidth: 0.74, strokeLinecap: "round" } as const;
   return new ImageResponse(

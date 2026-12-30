@@ -111,7 +111,7 @@ export function ReportView({ report }: { report: Report }) {
                     params={{ id, skill: skill.slug }}
                     value={skill.ads}
                   />{" "}
-                  ads
+                  {plural(skill.ads, "ad", "ads")}
                 </span>
               </li>
             ))}
@@ -189,8 +189,12 @@ export function ReportView({ report }: { report: Report }) {
         {payload.counts.unscored > 0 && (
           <section aria-label="Ads without a score" className="report-far">
             <p className="text-xs text-ink-2">
-              <Metric {...count("unscored")} /> more ads name fewer than two skills, so they have no
-              score
+              <Metric {...count("unscored")} />{" "}
+              {plural(
+                payload.counts.unscored,
+                "more ad names fewer than two skills, so it has no score",
+                "more ads name fewer than two skills, so they have no score",
+              )}
             </p>
             <Unscored n={payload.counts.unscored} groups={groups} />
           </section>
@@ -210,14 +214,15 @@ export function ReportView({ report }: { report: Report }) {
             {!named?.groups && " This report did not keep how many skills each ad was short."}
           </p>
           <p className="max-w-prose">
-            Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live ads,{" "}
+            Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live{" "}
+            {plural(payload.totals.liveAds, "ad", "ads")},{" "}
             <Metric
               id="report.count"
               params={{ id, count: "scored" }}
               value={payload.counts.scored}
             />{" "}
-            could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so
-            they got no score.
+            could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so{" "}
+            {plural(payload.counts.unscored, "it", "they")} got no score.
           </p>
         </div>
       </div>

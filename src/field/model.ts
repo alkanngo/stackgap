@@ -1,8 +1,10 @@
 import type { FieldPayload } from "../contract/field";
 import {
   compareBest,
+  compareCandidates,
   countsForAdvice,
   isOver,
+  skillEffects,
   weightsShort,
   type FieldIndex,
   type FieldScores,
@@ -94,11 +96,17 @@ export function buildModel(
   over.sort((a, b) => compareBest(standing(a), standing(b)));
 
   const slug = (skill: number) => payload.skills[skill]!.slug;
+  // ties as the report and /methods break them: by total gain, then name
+  const effects = skillEffects(index, owned, scores);
+  const candidate = (skill: number, ads: number[]) => ({
+    slug: slug(skill),
+    adsMoved: ads.length,
+    totalGain: effects.get(slug(skill))?.totalGain ?? 0,
+  });
   const ranked = [...carriers].sort(
     ([a, x], [b, y]) =>
       Number(slug(b) === best) - Number(slug(a) === best) ||
-      y.length - x.length ||
-      (slug(a) < slug(b) ? -1 : 1),
+      compareCandidates(candidate(a, x), candidate(b, y)),
   );
   const rows: Row[] = ranked
     .slice(0, MAX_ROWS)
