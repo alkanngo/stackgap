@@ -1,57 +1,53 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Requirement } from "@/contract";
-import type { LiveAd } from "@/server/live-ads";
-import { pickExample } from "./worked-example";
+import { getSql } from "@/db/client";
+import { createTestDatabase, insertAd } from "@/server/testing";
+import { findExampleAd } from "./worked-example";
 
-const ad = (id: string, ...skills: [slug: string, requirement: Requirement][]): LiveAd => ({
-  id,
-  newest: 0,
-  title: "A role",
-  company: "A company",
-  source: "platsbanken",
-  workplace: "onsite",
-  skills: skills.map(([slug, requirement]) => ({ slug, requirement })),
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+
+async function ad(id: string, language: string, skills: Record<string, Requirement>) {
+  const full = await insertAd({ id, skills });
+  await getSql()`update ads set language = ${language} where id = ${full}`;
+}
+
+beforeAll(async () => {
+  database = await createTestDatabase();
 });
 
-const stack = ["sql", "git"];
-const match = ad(
-  "b",
-  ["sql", "required"],
-  ["git", "unknown"],
-  ["java", "preferred"],
-  ["docker", "preferred"],
-);
-const short = ad(
-  "a",
-  ["sql", "required"],
-  ["git", "unknown"],
-  ["java", "required"],
-  ["docker", "required"],
-);
+afterAll(() => database?.drop());
 
-describe("pickExample", () => {
-  it("prefers a match that leaves a skill over, then more classes, then the lower id", () => {
-    expect(pickExample([short, match], stack)!.id).toBe("b");
-    const plain = ad(
-      "a",
-      ["sql", "required"],
-      ["git", "required"],
-      ["java", "preferred"],
-      ["go", "preferred"],
-    );
-    expect(pickExample([plain, match], stack)!.id).toBe("b");
-    expect(pickExample([{ ...match, id: "z" }, match], stack)!.id).toBe("b");
-  });
+const pick = () => findExampleAd(getSql(), ["sql", "git", "css"]);
 
-  it("falls back to an ad with a skill held, then to any scored ad", () => {
-    expect(pickExample([short], stack)!.id).toBe("a");
-    expect(pickExample([short], [])!.id).toBe("a");
-    expect(pickExample([ad("c", ["java", "required"], ["go", "required"]), short], stack)!.id).toBe(
-      "a",
-    );
-  });
+describe("findExampleAd", () => {
+  it("takes only English ads with 4 to 7 skills, the most requirement kinds first", async () => {
+    const three = { sql: "required", git: "unknown", java: "preferred" } as const;
+    await ad("swedish", "sv", { ...three, docker: "preferred" });
+    await ad("too-few", "en", three);
+    expect(await pick()).toBeNull();
 
-  it("has nothing to show when no ad has a score", () => {
-    expect(pickExample([ad("d", ["sql", "required"])], stack)).toBeNull();
+    await ad("b-two-kinds", "en", {
+      sql: "required",
+      git: "required",
+      java: "preferred",
+      go: "preferred",
+    });
+    expect(await pick()).toBe("platsbanken:b-two-kinds");
+
+    await ad("c-short", "en", {
+      sql: "preferred",
+      git: "preferred",
+      java: "required",
+      docker: "unknown",
+    });
+    expect(await pick()).toBe("platsbanken:c-short");
+
+    await ad("d-match", "en", {
+      sql: "required",
+      git: "unknown",
+      css: "required",
+      java: "preferred",
+    });
+    expect(await pick()).toBe("platsbanken:d-match");
   });
 });

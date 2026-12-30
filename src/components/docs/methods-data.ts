@@ -8,7 +8,7 @@ import { toFieldPayload } from "@/server/field";
 import { findJob, findJobSkills } from "@/server/jobs";
 import { loadLiveAds } from "@/server/live-ads";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
-import { pickExample } from "./worked-example";
+import { findExampleAd } from "./worked-example";
 
 const count = async (id: string, params?: MetricParams) => Number(await runMetric(id, params));
 
@@ -27,7 +27,8 @@ export async function loadMethodsData() {
     ]),
   ]);
   const next = nextBestSkill(createFieldIndex(toFieldPayload(ads, "")), stack);
-  const example = pickExample(ads, stack);
+  const exampleId = await findExampleAd(getSql(), stack);
+  const example = ads.find((ad) => ad.id === exampleId);
 
   const sources = await Promise.all(
     (["platsbanken", "greenhouse", "ashby"] as const).map(async (source) => ({
