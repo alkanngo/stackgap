@@ -134,3 +134,4 @@ Rounds used: 4.
 - 12-30 14:07 F1 /jobs merged (88d9ff2): WebKit does not wrap before an inline nowrap box that overflows by 1-3 px (537.5 in 536 px).
 - 12-30 14:14 DEPLOY.md for Vercel and Supabase + first load in the Ingest workflow merged (tested with PgBouncer, 34 MB, 171 s).
 - 12-30 14:24 CI 52763313891 on d8576e1 (first on the snapshot): 897 passed, 1 red: exactly the /jobs fault, whose fix came later. The snapshot reproduces it.
+- 12-30 14:52 F3 merged: React, TypeScript, JavaScript, Next.js, HTML, CSS, Git; on the snapshot 9 matches, best next C++ +10. Skills not adjusted. design: 548/548 field, report, touch.
