@@ -9,8 +9,8 @@ either way 1.5. An ad short of the line is "1 skill away" (or 2, or more): that 
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
 
-The best ads are ordered by whether you match, then the match, then how many of your skills they
-name, then newest.
+The best ads are ordered by whether you match; among matches, ads that name four skills or more
+come before those that name two or three; then by the match, the weight of your skills, and newest.
 
 Skills are read from the ad text by rules (extractor version 6) against a list of 462 technologies,
 tools and certifications.
@@ -150,7 +150,8 @@ What the figures and checks do not cover:
 
 - Skills named only in a company's description of itself can be counted as asked for, a known kind
   of false positive.
-- "Best" ranks by the share of matched weight, not by how well an ad fits a person.
+- "Best" ranks by the share of matched weight, with matches that name four skills or more first,
+  not by how well an ad fits a person.
 - All design reviews and all extractor labels were done by AI models, none by people.
 
 ## Known faults

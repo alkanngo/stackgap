@@ -11,6 +11,7 @@ import {
   type Source,
   type Workplace,
 } from "@/contract";
+import { FULL_SKILLS } from "@/lib/match/rank";
 import { AppError } from "./errors";
 import { findSkill, parseSkillSlugs } from "./skills";
 import { isoColumn } from "./sql";
@@ -19,15 +20,13 @@ export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 const MAX_QUERY_LENGTH = 100;
 /**
- * The order of the best ads (src/lib/match `compareBest`) as one integer: the tier, then over the
- * line the weight held and the match, below it the match and the weight held. Exact while an ad's
- * total half-weight stays below 31 000, and always a safe integer.
+ * The order of the best ads (src/lib/match `compareBest`) as one integer: the tier, then the match,
+ * then the weight held. Exact while an ad's total half-weight stays below 31 000, and always a safe
+ * integer.
  */
 const SCORE_SCALE = 1_000_000_000;
-/** Below the line: the match stands above the weight held. */
+/** The match stands above the weight held. */
 const SHARE_STEP = 100_000;
-/** Over the line: the weight held stands above the match (at most `SCORE_SCALE`). */
-const HELD_STEP = 10_000_000_000;
 const TIER_STEP = 1_000_000_000_000_000;
 
 export type Job = {
@@ -59,6 +58,8 @@ export type JobFilter = {
   country?: string | null;
   minMatch?: number | null;
   over?: boolean | null;
+  /** Only scored ads that name fewer than `FULL_SKILLS` skills. Not part of the public API. */
+  thin?: boolean;
 };
 
 export type JobsArgs = {
@@ -204,15 +205,15 @@ export function matchingAds(
   const having: postgres.Fragment[] = [];
   if (minMatch != null) having.push(sql`(${scored} and 100 * have >= ${minMatch}::int * total)`);
   if (filter.over === true) having.push(sql`(${scored} and ${over})`);
+  if (filter.thin) having.push(sql`(${scored} and n < ${FULL_SKILLS}::int)`);
   if (filter.over === false) having.push(sql`(${scored} and not (${over}))`);
 
   return sql`
     select id, published_at,
       case
         when not (${scored}) then have
-        when ${over} then 2 * ${TIER_STEP}::bigint
-          + have * ${HELD_STEP}::bigint + have * ${SCORE_SCALE}::bigint / total
-        else ${TIER_STEP}::bigint
+        else (case when not (${over}) then 1 when n >= ${FULL_SKILLS}::int then 3 else 2 end)
+            * ${TIER_STEP}::bigint
           + have * ${SCORE_SCALE}::bigint / total * ${SHARE_STEP}::bigint + have
       end as rank
     from (

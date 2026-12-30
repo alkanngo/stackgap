@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import { freshPage, inEveryContext } from "./pages";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
-import { compareBest } from "../src/lib/match/rank";
+import { compareBest, FULL_SKILLS } from "../src/lib/match/rank";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
 /** The rows that draw a bar: those with a score. */
@@ -949,11 +949,25 @@ test("the best order: matches by the weight held, the rest by match, page after 
       total += Number(weight);
       if (mine.has(slug!)) have += Number(weight);
     }
-    return { id, have, total, scored: ads.get(id)!.skills.length >= 2 };
+    const skillCount = ads.get(id)!.skills.length;
+    return { id, have, total, skillCount, scored: skillCount >= 2 };
   });
   expect(standings.map((s) => s.id)).toEqual([...standings].sort(compareBest).map((s) => s.id));
-  // One head, however many pages were read.
+  // One head each, however many pages were read.
   await expect(page.locator("[data-group-heading] h2")).toHaveText(["70% or more"]);
+  const thin = standings.findIndex(
+    (s) => s.skillCount < FULL_SKILLS && s.scored && 10 * s.have >= 7 * s.total,
+  );
+  expect(thin, "a match naming two or three skills in the first pages").toBeGreaterThan(0);
+  const head = page.locator("[data-thin-heading]");
+  await expect(head).toHaveCount(1);
+  await expect(head).toContainText(/Name only two or three skills\d[\d,]* ads?/);
+  await expect(rows(page).nth(thin).locator("[data-thin-heading]")).toBeVisible();
+  page = await freshPage(page);
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.locator("[data-thin-heading]")).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) {
