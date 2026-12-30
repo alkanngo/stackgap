@@ -362,3 +362,47 @@ for (const width of [768, 1024, 1280]) {
     }
   });
 }
+
+// The frozen best step is the front page's: a skill or a pair, the same number and the same rings.
+const BEST_STEPS = [
+  ["html"],
+  ["react"],
+  ["cobol"],
+  ["android"],
+  ["python"],
+  ["aws", "azure"],
+  ["c", "linux", "git"],
+  ["kubeflow"],
+  ["css"],
+  ["javascript"],
+  ["java"],
+  ["sql"],
+  ["docker"],
+  ["php"],
+  ["swift"],
+  ["figma"],
+  ["sap"],
+  ["excel"],
+  ["html", "css"],
+  [...EXAMPLE_SKILLS],
+];
+
+for (const skills of BEST_STEPS) {
+  test(`/ and the report ring the same step for ${skills.join(", ")}`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(await reportOf(request, skills));
+    const ring = page.locator(".report-ring").filter({ visible: true });
+    const said = (await ring.count()) ? (await ring.innerText()).replace(/\s+/g, " ").trim() : "";
+    const promised = Number(said.match(/^([\d,]+)/)?.[1]?.replaceAll(",", "") ?? 0);
+    const rings = page.locator(".report-mass [data-ring]").filter({ visible: true });
+    await expect(rings).toHaveCount(promised);
+    await page.goto(`/?skills=${skills.join(",")}`);
+    await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
+    const offered = page.locator('[data-testid="preview"]').filter({ hasText: "would cross" });
+    if (said) await expect(offered.first()).toHaveText(said);
+    else await expect(offered).toHaveCount(0);
+  });
+}

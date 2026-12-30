@@ -1,3 +1,5 @@
+import { bestStep } from "@/field/offer";
+import type { Report } from "@/server/reports";
 /** The report in a sentence or two, shared by the page's title, its social card and image. */
 import type { ReportPayload } from "@/contract";
 import { formatCount } from "@/lib/format";
@@ -23,7 +25,18 @@ export function headline({ counts, skills }: ReportPayload): string {
   return `${formatCount(counts.over)} ${ads} ${skillList(skills)}`;
 }
 
-export function gain({ nextBest }: ReportPayload): string {
-  if (nextBest?.basis !== "line") return "";
-  return `${nextBest.name} would add ${formatCount(nextBest.adsMoved)}.`;
+/** The same step as the report rings: a skill, or two that only count together. */
+export function gain({ payload, named }: Pick<Report, "payload" | "named">): string {
+  const { nextBest } = payload;
+  const best = bestStep([
+    ...(named?.next ?? (nextBest?.basis === "line" ? [nextBest] : [])).map((skill) => ({
+      name: skill.name,
+      count: skill.adsMoved,
+    })),
+    ...(named?.pairs ?? []).map((pair) => ({
+      name: `${pair.first.name} and ${pair.second.name}`,
+      count: pair.adsMoved,
+    })),
+  ]);
+  return best ? `${best.name} would add ${formatCount(best.count)}.` : "";
 }

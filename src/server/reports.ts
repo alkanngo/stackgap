@@ -22,6 +22,8 @@ import {
   summarize,
   topNextSkills,
 } from "@/lib/match";
+import { movedBy } from "@/field/model";
+import { bestStep } from "@/field/offer";
 import { getDataDate } from "./data-date";
 import { AppError } from "./errors";
 import { toFieldPayload } from "./field";
@@ -62,6 +64,8 @@ const namedSchema = z.object({
       }),
     )
     .optional(),
+  /** How many ads of the best step stand in each group short of the line: its rings. */
+  rings: z.object({ one: z.int(), two: z.int() }).optional(),
   /** With no match at all: the ads that come nearest, and what each still asks for. */
   closest: z
     .array(
@@ -151,6 +155,24 @@ function nextPairs(payload: FieldPayload, slugs: string[]): NonNullable<ReportNa
     .map(({ first, second, ads }) => ({ first: name(first), second: name(second), adsMoved: ads }));
 }
 
+/** Where the ads of this stack's best step (`bestStep`) stand: each is ringed there. */
+function ringsOf(
+  payload: FieldPayload,
+  slugs: string[],
+  next: ReportNamed["next"],
+  pairs: NonNullable<ReportNamed["pairs"]>,
+): ReportNamed["rings"] {
+  const best = bestStep([
+    ...next.map((skill) => ({ count: skill.adsMoved, added: [skill.slug] })),
+    ...pairs.map((pair) => ({ count: pair.adsMoved, added: [pair.first.slug, pair.second.slug] })),
+  ]);
+  if (!best) return undefined;
+  const model = fieldModel(payload, slugs);
+  const ringed = movedBy(payload, model, best.added);
+  const two = ringed.filter((ad) => model.need[ad]! > 1).length;
+  return { one: ringed.length - two, two };
+}
+
 function groupsShort(ads: readonly LiveAd[], slugs: string[]): NonNullable<ReportNamed["groups"]> {
   const mine = new Set(slugs);
   const groups = { one: 0, two: 0, more: 0 };
@@ -186,11 +208,14 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
       [...ads].sort((a, b) => a.newest - b.newest),
       field.generatedAt,
     );
+    const next = topNextSkills(index, slugs, NEXT_SKILLS, scores);
+    const pairs = nextPairs(shown, slugs);
     const named = namedSchema.parse({
+      rings: ringsOf(shown, slugs, next, pairs),
       matches: bestMatches(ads, slugs),
-      next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
+      next,
       groups: groupsShort(ads, slugs),
-      pairs: nextPairs(shown, slugs),
+      pairs,
       ...(summary.over === 0 && { closest: closestMatches(shown, slugs) }),
     });
     const payload = reportPayloadSchema.parse({

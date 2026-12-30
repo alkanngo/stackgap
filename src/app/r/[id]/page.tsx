@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!report) return { title: "Report not found", robots: { index: false } };
   const title = headline(report.payload);
   const description = [
-    gain(report.payload),
+    gain(report),
     `Live job ads, counted and frozen on ${longDate(report.createdAt)}.`,
   ]
     .filter(Boolean)
