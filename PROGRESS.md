@@ -120,3 +120,4 @@ Rounds used: 4.
 - 12-30 12:48 Round 4 on 9f839fc: e2e 898/0/0, data ok (3061=3061), numbers 218 ok, axe 0, layout 0, Lighthouse 95-100. CI 52745075893 green; main = 9f839fc. Design 8,7,7: G4 FAIL.
 - 12-30 12:55 New clone of main 9f839fc: npm ci + db:rebuild + build in 3 min 19 s; data 3061=3061, 218 numbers, axe ok, unit 1037. 
 - 12-30 12:55 ROUND 4 (9f839fc): G1 PASS, G2 PASS (e2e 898/0/0; CI 52745075893 green on this commit; main's own run 52752711752 in progress), G3 PASS, G4 FAIL (design 8, 7, 7; all else passes), G5 PASS. Stop: 48 h limit at 13:13 UTC. Next: on phones, best matches above the far dots (reserve a gap in the canvas); calmer top of / at 1440.
+- 12-30 13:14 CORRECTION: main's own CI run 52752711752 on 9f839fc FAILED: 896 passed, 2 failed (webkit field-layout:108, jobs:1537). Same commit green in 52745075893 and locally (898/0), so these two are flaky: G2 FAIL. Not mended: 48 h limit passed.
