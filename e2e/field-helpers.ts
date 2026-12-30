@@ -17,6 +17,8 @@ export const done = (page: Page) => page.getByTestId("done");
 export const delta = (page: Page) => page.getByTestId("delta");
 /** The sentence that says whose the skills are. */
 export const note = (page: Page) => page.locator(".tools-note");
+/** What the chips are said to be: the example, an edited one, or my own. */
+export const whose = (page: Page) => page.locator("#skills-heading");
 export const seeAds = (page: Page) => page.getByRole("button", { name: "See which ads" });
 export const search = (page: Page) => page.getByRole("combobox", { name: "Add a skill" });
 /** The box to type a skill in: on a phone, behind the chip that opens it. */

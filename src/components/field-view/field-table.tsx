@@ -10,12 +10,12 @@ const derived = (value: number) => (
 );
 
 /** The field as text: every group of dots, and the same ads by ten-point match step. */
-export function FieldTable({ summary }: { summary: FieldSummary }) {
+export function FieldTable({ summary, example }: { summary: FieldSummary; example: boolean }) {
   const skills = summary.owned;
   const groups: Row[] = [
     {
       key: "over",
-      label: "Ads you match",
+      label: example ? "Ads that match" : "Ads you match",
       value: <Metric id="stack.over" params={{ skills }} value={summary.over} />,
     },
     {

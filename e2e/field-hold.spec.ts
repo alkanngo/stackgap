@@ -12,6 +12,7 @@ import {
   pills,
   adding,
   note,
+  whose,
 } from "./field-helpers";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 
@@ -72,20 +73,22 @@ test("with reduced motion the new steps are there at once", async ({ page }) => 
 
 test("an example with a skill added is still the example, until kept", async ({ page }) => {
   await open(page);
-  const title = note(page);
-  await expect(title).toHaveText("This is an example.", { useInnerText: true });
+  const title = whose(page);
+  await expect(title).toHaveText("These are example skills.");
   await expect(page.getByRole("button", { name: "Keep this example" })).toBeVisible();
   await pill(page, 0).click();
-  await expect(title).toHaveText(/an example, with .+ added\.$/, { useInnerText: true });
+  await expect(title).toHaveText("Example, edited");
   await expect(page.getByRole("button", { name: "Enter my skills" })).toBeVisible();
-  const said = await title.textContent();
+  const held = await chips(page).allTextContents();
   await page.reload();
-  await expect(title).toHaveText(said!);
+  await expect(title).toHaveText("Example, edited");
+  await expect(chips(page)).toHaveText(held);
   await page.getByRole("button", { name: "Keep this example" }).click();
-  await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
+  await expect(title).toHaveText("My skills");
+  await expect(note(page)).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(page.getByRole("button", { name: "Enter my skills" })).toHaveCount(0);
   await page.reload();
-  await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
+  await expect(note(page)).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
 });
 

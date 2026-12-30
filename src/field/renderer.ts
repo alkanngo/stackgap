@@ -370,7 +370,7 @@ export class FieldRenderer {
     for (const key of BLOCKS) for (const i of home[key]) inBlock.set(i, key);
     const movers = BLOCKS.flatMap((key) => moved.filter((i) => inBlock.get(i) === key));
     const stay = Math.min(before.pile.length, layout.pile.length);
-    const { lines, step } = layout;
+    const { lines, step, grain } = layout;
     const place = lost ? layout : before;
     // each in the lane of its place past the line, the nearest of that lane in its block first
     const lanes = { one: new Map(), two: new Map(), more: new Map() } as Record<
@@ -400,12 +400,22 @@ export class FieldRenderer {
       const block = inBlock.get(i)!;
       const nth = lanes[block].get(lane) ?? 0;
       lanes[block].set(lane, nth + 1);
-      // a large match takes its row's two (or more) neighbours in the mass, column by column
-      const row = lane * mate.cells + (nth % mate.cells);
-      const source = Math.floor(nth / mate.cells) * lines + row;
+      // the rows of the block's own grid that lie within half a cell of the match's row: its two
+      // (or more) neighbours in the mass, or the one in the middle of smaller ones. A match takes
+      // them column by column
+      const own = grain[block].lines;
+      const per = own / lines;
+      const mid = (lane + 0.5) * mate.cells;
+      const rows: number[] = [];
+      for (let r = Math.floor((mid - 0.5) * per); r < Math.ceil((mid + 0.5) * per); r++) {
+        if (r >= 0 && r < own && Math.abs((r + 0.5) / per - mid) <= 0.5 + 1e-9) rows.push(r);
+      }
+      // a match larger than one cell may have no row that near on the finer grid: the nearest
+      if (rows.length === 0) rows.push(Math.min(own - 1, Math.floor(mid * per)));
+      const source = Math.floor(nth / rows.length) * own + rows[nth % rows.length]!;
       vacated[block].add(source);
       const far = matchSlot(side, slot + Math.max(0, beside));
-      const near = blockSlot(place, place.blocks[block], source);
+      const near = blockSlot(place, place.blocks[block], source, block);
       const end = matchSlot(side, slot);
       return { i, block, near, far, settle: { x: end.x - far.x, y: end.y - far.y } };
     });
@@ -429,10 +439,11 @@ export class FieldRenderer {
       const n0 = before.blocks[key].n;
       const n1 = layout.blocks[key].n;
       const gone = vacated[key];
+      const own = grain[key].lines;
       const leave = lost ? 0 : gone.size;
       const join = lost ? gone.size : 0;
       // whole columns (rows) that open or close: the block slides by them
-      const shift = (Math.floor(join / lines) - Math.floor(leave / lines)) * lines;
+      const shift = (Math.floor(join / own) - Math.floor(leave / own)) * own;
       const origin = layout.blocks[key];
       // where the dots that stay end up, and which places of the new block the others leave to them
       const kept = new Set<number>();
@@ -441,16 +452,16 @@ export class FieldRenderer {
       const stays: Point[] = [];
       const comes: Point[] = [];
       const goes: Point[] = [];
-      for (const k of kept) (wanted(k) ? stays : goes).push(blockSlot(layout, origin, k));
+      for (const k of kept) (wanted(k) ? stays : goes).push(blockSlot(layout, origin, k, key));
       for (let k = 0; k < n1; k++) {
-        if (wanted(k) && !kept.has(k)) comes.push(blockSlot(layout, origin, k));
+        if (wanted(k) && !kept.has(k)) comes.push(blockSlot(layout, origin, k, key));
       }
       // they leave from the far end inwards
       goes.reverse();
       const layer = this.blank();
-      this.drawPoints(layer.getContext("2d")!, stays, TONE[key]);
-      const from = blockSlot(before, before.blocks[key], 0);
-      const to = blockSlot(layout, origin, shift);
+      this.drawPoints(layer.getContext("2d")!, stays, TONE[key], grain[key].dot);
+      const from = blockSlot(before, before.blocks[key], 0, key);
+      const to = blockSlot(layout, origin, shift, key);
       const slides = n0 > 0 && n1 > 0 && step > 0;
       const box = before.blocks[key];
       return {
@@ -563,7 +574,8 @@ export class FieldRenderer {
   hitTest(x: number, y: number, radius: number): number {
     if (!this.layout) return -1;
     this.index ??= buildHitIndex(this.layout.x, this.layout.y);
-    return this.index.nearest(x, y, radius);
+    // anywhere on a large match's cell finds it
+    return this.index.nearest(x, y, Math.max(radius, this.layout.mate.pitch * 0.6));
   }
 
   neighbour(from: number, direction: Direction): number {
@@ -653,7 +665,7 @@ export class FieldRenderer {
             y: point.y + dy,
             kind: TONE[block.key],
             alpha,
-            large: 1,
+            large: this.layout!.grain[block.key].dot / size,
             group: alpha >= 0.5 ? at : null,
             ad: -1,
           });
@@ -687,7 +699,8 @@ export class FieldRenderer {
       // it grows as it passes the line
       const past = phone ? lineY! - at.y : at.x - lineX;
       const grown = clamp((past + step) / (2 * step));
-      const dot = { ...at, large: 1 + (move.large - 1) * grown, ad: crosser.i };
+      const small = this.layout!.grain[crosser.block].dot / size;
+      const dot = { ...at, large: small + (move.large - small) * grown, ad: crosser.i };
       const tone = TONE[crosser.block];
       const home = BLOCKS.indexOf(crosser.block);
       // it counts as a match exactly while it is seen to be one: the whole of it past the line
@@ -735,7 +748,11 @@ export class FieldRenderer {
         ...move.held.map((point) => still(point, OVER, layout.mate.dot / 2 / layout.dpr)),
         ...move.blocks.flatMap((block, at) =>
           block.stays.map((point) =>
-            still({ x: point.x + offsets[at]!.x, y: point.y + offsets[at]!.y }, at),
+            still(
+              { x: point.x + offsets[at]!.x, y: point.y + offsets[at]!.y },
+              at,
+              layout.grain[block.key].dot / 2 / layout.dpr,
+            ),
           ),
         ),
         ...loose.flatMap(({ x, y, group, ad, large }) =>

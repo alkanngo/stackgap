@@ -16,15 +16,18 @@ export function SkillChips({
   last: React.ReactNode;
 }) {
   return (
-    <ul aria-label="Skills counted as yours" className="chips">
-      {skills.map((slug, at) => (
-        <li key={slug} data-chip>
-          <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>
-            {nameOf(slug)}
-          </Chip>
-        </li>
-      ))}
-      <li>{last}</li>
-    </ul>
+    // on a phone the chips are one row that scrolls, and what adds one stands beside it
+    <div className="chips">
+      <ul aria-label="Skills counted as yours" className="chip-list">
+        {skills.map((slug, at) => (
+          <li key={slug} data-chip>
+            <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>
+              {nameOf(slug)}
+            </Chip>
+          </li>
+        ))}
+      </ul>
+      <div className="chip-add">{last}</div>
+    </div>
   );
 }

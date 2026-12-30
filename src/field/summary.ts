@@ -125,12 +125,14 @@ export function closestAds(payload: FieldPayload, model: FieldModel, n: number) 
     if (closest.length >= n) break;
     const key = `${payload.companies[ad]}\n${payload.titles[ad]}`;
     if (seen.has(key)) continue;
-    seen.add(key);
     const missing: number[] = [];
     for (let k = payload.offsets[ad]!; k < payload.offsets[ad + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;
       if (!owned.has(payload.skills[skill]!.slug)) missing.push(skill);
     }
+    // an ad that asks for none of my skills is not close to me
+    if (missing.length === payload.offsets[ad + 1]! - payload.offsets[ad]!) continue;
+    seen.add(key);
     closest.push({ ad, missing });
   }
   return closest;

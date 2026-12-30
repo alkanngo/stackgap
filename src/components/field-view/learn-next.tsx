@@ -57,17 +57,6 @@ export function LearnNext({
   /** After a step is pressed the focus goes to the way back: the Undo of the tools. */
   const section = useRef<HTMLElement>(null);
   const pressed = useRef(false);
-  /** The slot that was pressed, and where it then stood in the window. */
-  const anchor = useRef<{ slot: string; top: number } | null>(null);
-  // the new chip may take a line of its own, over the finger: the page goes with what was pressed
-  useLayoutEffect(() => {
-    const held = anchor.current;
-    if (!held) return;
-    const slot = section.current?.querySelector(`li[data-slot="${held.slot}"]`);
-    const off = slot ? slot.getBoundingClientRect().top - held.top : 0;
-    if (off) window.scrollBy({ top: off, behavior: "instant" });
-    if (off || done.length > 0) anchor.current = null;
-  });
   useLayoutEffect(() => {
     if (!pressed.current || done.length === 0) return;
     pressed.current = false;
@@ -168,8 +157,6 @@ export function LearnNext({
         // the keyboard stands on the row it chose: only a pointer can be meant for another
         if (busy || (settling && e.detail > 0)) return;
         pressed.current = true;
-        const own = e.currentTarget.closest<HTMLElement>("li[data-slot]")!;
-        anchor.current = { slot: own.dataset.slot!, top: own.getBoundingClientRect().top };
         const slots = e.currentTarget.closest("section")!.querySelectorAll("li[data-slot]");
         setWidths([...slots].map((slot) => slot.getBoundingClientRect().width));
         onTake(step);

@@ -61,7 +61,7 @@ const colors: FieldColors = {
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
 function payload(ads: number): FieldPayload {
-  const skills = ["a", "b", "c", "d", "e", "f", "g", "h"].map((slug) => ({
+  const skills = [..."abcdefghijklmnopqrstuvwx"].map((slug) => ({
     slug,
     name: slug.toUpperCase(),
     category: "languages" as const,
@@ -90,7 +90,12 @@ function payload(ads: number): FieldPayload {
     out.companies.push("Company");
     out.sources.push(1);
     out.workplaces.push(0);
-    const wanted = new Set(Array.from({ length: random(6) }, () => random(skills.length)));
+    // as with real ads, most ask for three skills more than anyone here has
+    // and one in twenty asks for the first two skills only
+    const wanted =
+      i % 20 === 0
+        ? new Set([0, 1])
+        : new Set(Array.from({ length: random(12) }, () => random(skills.length)));
     for (const skill of wanted) {
       out.skillIndexes.push(skill);
       out.halfWeights.push(([4, 3, 2] as const)[random(3)]!);
