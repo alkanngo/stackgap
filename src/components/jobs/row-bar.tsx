@@ -4,6 +4,7 @@ import { inBarOrder, WEIGHT } from "./skill-bar";
 /**
  * A row's bar: one thin segment per skill, as wide as its weight, yours first and filled, the
  * missing ones hollow, with a tick at 70 %. The same at every width; the names are the text's.
+ * Orange only from the line on, as on the ad's page.
  */
 export function RowBar({
   skills,
@@ -13,6 +14,7 @@ export function RowBar({
   mine: ReadonlySet<string>;
 }) {
   if (matchOf(skills, mine).percent === null) return null;
+  const { over } = matchOf(skills, mine);
   const total = skills.reduce((w, s) => w + WEIGHT[s.requirement], 0);
   return (
     <div data-match className="py-1.5">
@@ -21,7 +23,9 @@ export function RowBar({
           <span
             key={s.slug}
             data-block={mine.has(s.slug) ? "held" : "missing"}
-            className={`min-w-0 ${mine.has(s.slug) ? "bg-over" : "border border-edge"}`}
+            className={`min-w-0 ${
+              mine.has(s.slug) ? (over ? "bg-over" : "bg-ink-2") : "border border-edge"
+            }`}
             style={{ flex: `${WEIGHT[s.requirement] / total} 1 0` }}
           />
         ))}

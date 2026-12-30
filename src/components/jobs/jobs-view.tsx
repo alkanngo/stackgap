@@ -202,6 +202,7 @@ function Header({
     </li>
   );
   const big = "narrow text-xl font-bold";
+  const small = "text-sm font-semibold";
   const figure = "flex flex-wrap items-baseline gap-x-2";
   const label = "text-sm font-semibold";
   const savedCount = savedRows.length;
@@ -256,16 +257,16 @@ function Header({
             )}
             <span className={label}>{plural(data?.over ?? 0, "ad", "ads")} you match</span>
           </p>
-          <p className={`${figure} text-ink-2`}>
+          <p className="flex flex-wrap items-baseline gap-x-1 text-ink-2">
             {data ? (
               <Metric
                 id="jobs.count"
                 params={countParams(false)}
                 value={data.short}
-                className={data.params.over ? `${big} text-ink-3` : big}
+                className={data.params.over ? `${small} text-ink-3` : small}
               />
             ) : (
-              <span aria-hidden="true" className={`${big} text-hairline`}>
+              <span aria-hidden="true" className={`${small} text-hairline`}>
                 –
               </span>
             )}
@@ -288,8 +289,8 @@ function Header({
               of {savedCount} saved {plural(savedCount, "ad", "ads")}
             </span>
           </p>
-          <p className={`${figure} text-ink-2`}>
-            <span className={big} data-number-source="your saved ads">
+          <p className="flex flex-wrap items-baseline gap-x-1 text-ink-2">
+            <span className={small} data-number-source="your saved ads">
               {savedCount - savedOver - savedUnscored}
             </span>
             <span className={label}>

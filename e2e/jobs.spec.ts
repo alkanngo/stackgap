@@ -762,7 +762,7 @@ const byRule = async (page: Page, mine: string[]) => {
 };
 
 for (const mine of [
-  ["agile", "ci-cd", "java", "linux", "python", "test-automation"],
+  [...EXAMPLE_SKILLS].sort(),
   ["aws", "ci-cd", "docker", "git", "kubernetes", "react", "typescript"],
 ]) {
   // Real ads, ordered twice: by the database for the list, in the browser for the front page.
@@ -926,7 +926,7 @@ test("a saved job stands as a row of the list, with its bar and no rule", async 
 });
 
 test("in the best order the percentages only fall, page after page", async ({ page }) => {
-  const mine = ["agile", "ci-cd", "java", "linux", "python", "test-automation"];
+  const mine = [...EXAMPLE_SKILLS].sort();
   await page.goto(`/jobs?skills=${mine.join(",")}`);
   await ready(page);
   // Past the first page of 25 and the second.
@@ -1123,7 +1123,7 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page:
   }
 });
 
-test("the best order heads its full matches, which show their skills and no bar", async ({
+test("the best order heads its full matches, which show their skills and a full bar", async ({
   page: opened,
 }) => {
   let page = opened;
@@ -1151,6 +1151,7 @@ test("the best order heads its full matches, which show their skills and no bar"
       openings: Number(li.getAttribute("data-openings")),
       share: Number(li.querySelector("[data-figure] data")?.getAttribute("data-value")),
       bar: !!li.querySelector("[data-bar]"),
+      missing: li.querySelectorAll("[data-bar] [data-block=missing]").length,
       text: li.querySelector("[data-figure]")?.textContent ?? "",
       words: li.querySelector("[data-skill-line]")!.textContent!,
     })),
@@ -1158,7 +1159,8 @@ test("the best order heads its full matches, which show their skills and no bar"
   const every = all.filter((row) => row.share === 100);
   expect(every.reduce((sum, row) => sum + row.openings, 0)).toBe(full);
   for (const row of every) {
-    expect(row.bar, row.words).toBe(false);
+    expect(row.bar, row.words).toBe(true);
+    expect(row.missing, row.words).toBe(0);
     expect(row.text).toMatch(/(\d+) of \1 skills/);
     expect(row.words).not.toContain("Missing");
   }
@@ -1263,3 +1265,44 @@ for (const path of ["/jobs", "/methods"]) {
     );
   });
 }
+
+test("orange is for 70 % or more: below the line a bar is filled in ink, on the list and the ad", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await page.goto("/jobs?sort=newest");
+  await ready(page);
+  const accent = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--over)";
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  const fills = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll((all) => [...new Set(all.map((el) => getComputedStyle(el).backgroundColor))]);
+  const below = rows(page)
+    .filter({ hasText: "below the" })
+    .filter({ has: page.locator("[data-block=held]") })
+    .first();
+  const href = await below.getByRole("heading").getByRole("link").getAttribute("href");
+  const id = await below.getAttribute("data-job");
+  const inList = await fills(`li[data-job="${id}"] [data-block=held]`);
+  expect(inList).toHaveLength(1);
+  expect(inList).not.toContain(accent);
+  page = await freshPage(page);
+  await page.goto(href!);
+  expect(await fills("[data-bar] [data-block=held]")).toEqual(inList);
+});
+
+test("the head counts your matches large and the ads below the line small", async ({ page }) => {
+  await page.goto("/jobs");
+  await ready(page);
+  const sizes = await page
+    .locator('main [data-metric="jobs.count"]')
+    .evaluateAll((all) => all.slice(0, 2).map((el) => parseFloat(getComputedStyle(el).fontSize)));
+  expect(sizes[1]).toBeLessThanOrEqual(14);
+  expect(sizes[0]).toBeGreaterThanOrEqual(sizes[1]! * 1.4);
+});

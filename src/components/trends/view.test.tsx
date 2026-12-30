@@ -239,7 +239,7 @@ describe("a visitor with skills of their own", () => {
     view(moving, ["go"]);
     expect(screen.getByTestId("whose").textContent).toBe("Your skills. Show the default");
     expect(screen.getByRole("button", { name: "Remove Go" })).toBeTruthy();
-    expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("yours");
+    expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("in my skills: ");
     fireEvent.click(screen.getByRole("button", { name: "Show the default" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
     replace.mockRestore();
@@ -256,6 +256,6 @@ describe("a visitor with skills of their own", () => {
     address = "";
     view(moving);
     expect(screen.getByTestId("whose").textContent).toBe("Share of each month’s ads.");
-    expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("yours");
+    expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("in my skills");
   });
 });

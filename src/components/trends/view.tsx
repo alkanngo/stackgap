@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
+import { isExampleStack } from "@/components/jobs/basis";
 import { Metric } from "@/components/metric";
 import { SkillCombobox } from "@/components/skill-combobox";
 import { EmptyState } from "@/components/states";
@@ -15,6 +16,7 @@ import type { SkillWithAds } from "@/server/skills";
 import { selectHydrated, selectIsExample, selectSkills, useAppSelector } from "@/simulator";
 import { TrendChart, type Line } from "./chart";
 import { Mark } from "./mark";
+import { MineDot, MineKey } from "./mine";
 import {
   assignSlots,
   defaultCursor,
@@ -79,6 +81,9 @@ export function TrendsView({
   const stack = useAppSelector(selectSkills);
   const mine = new Set(hydrated && !isExample ? stack.filter((s) => names.has(s)) : []);
   const start = mine.size ? [...mine].slice(0, 3) : data.defaults;
+  // What gets a dot: the server paints the example's, which is what a new visitor has.
+  const dotted = new Set(stack);
+  const dotWords = isExampleStack(stack) ? "in the example" : "in my skills";
   const selection = parseSelection(Object.fromEntries(searchParams), names, start);
   const yours = mine.size > 0 && selection.skills.join() === start.join();
   const [picked, setPicked] = useState<number | null>(null);
@@ -197,7 +202,8 @@ export function TrendsView({
         lead={data.lead}
         readOn={data.readOn}
         names={names}
-        mine={mine}
+        dotted={dotted}
+        dotWords={dotWords}
         slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
         full={selection.skills.length >= MAX_SKILLS}
         onAdd={add}
@@ -209,23 +215,26 @@ export function TrendsView({
           Month by month
         </h2>
         {/* One short line whoever is reading, so that nothing below it moves. */}
-        <p data-testid="whose" className="mt-1 text-sm text-ink-2">
-          {yours ? "Your skills." : "Share of each month’s ads."}
-          {mine.size > 0 && (
-            <>
-              {" "}
-              <button
-                type="button"
-                onClick={() =>
-                  change({ ...selection, skills: [...(yours ? data.defaults : start)] })
-                }
-                className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
-              >
-                {yours ? "Show the default" : "Show yours"}
-              </button>
-            </>
-          )}
-        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-sm text-ink-2">
+          <p data-testid="whose">
+            {yours ? "Your skills." : "Share of each month’s ads."}
+            {mine.size > 0 && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    change({ ...selection, skills: [...(yours ? data.defaults : start)] })
+                  }
+                  className="-my-3 inline-block py-3 font-semibold underline underline-offset-4"
+                >
+                  {yours ? "Show the default" : "Show yours"}
+                </button>
+              </>
+            )}
+          </p>
+          {dotted.size > 0 && <MineKey words={dotWords} />}
+        </div>
       </div>
 
       <section aria-label="Choose what to compare" className="pb-3">
@@ -238,7 +247,10 @@ export function TrendsView({
                   className="flex min-h-11 items-center gap-1.5 rounded-control border border-edge bg-raised pl-2.5 text-sm font-semibold md:gap-2 md:pl-3"
                 >
                   <Mark slot={slots.get(slug) ?? 0} />
-                  {names.get(slug)}
+                  <span>
+                    {dotted.has(slug) && <MineDot words={dotWords} />}
+                    {names.get(slug)}
+                  </span>
                   {/* A narrow chart has no room for names at today's marks: the chip has both. */}
                   <span className="font-normal whitespace-nowrap text-ink-2 md:hidden">
                     <Metric
