@@ -73,3 +73,19 @@ it("promises the matches after minus before, for 200 stacks, singles and pairs",
   expect(counted.singles).toBeGreaterThan(200);
   expect(counted.pairs).toBeGreaterThan(20);
 }, 60_000);
+
+it("breaks a tie between next skills by total gain, as the report does, not by name", () => {
+  let byGain = 0;
+  for (let a = 0; a < 40; a++) {
+    for (const mine of [[`s${a}`], [`s${a}`, `s${(a + 7) % 40}`, `s${(a + 19) % 40}`]]) {
+      const rows = fieldModel(payload, mine).rows;
+      const slugs = rows.map((row) => payload.skills[row.skill]!.slug);
+      expect(slugs, `${mine}`).toEqual(topNextSkills(index, mine, rows.length).map((s) => s.slug));
+      byGain += rows.filter(
+        (row, i) => i > 0 && row.moved === rows[i - 1]!.moved && slugs[i]! < slugs[i - 1]!,
+      ).length;
+    }
+  }
+  // some ties do go against the names' order
+  expect(byGain).toBeGreaterThan(0);
+});

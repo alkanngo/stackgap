@@ -87,7 +87,10 @@ export function skillEffects(
 }
 
 /** Most ads moved over the line, then largest total gain, then slug A-Z. */
-function compareCandidates(a: NextBestSkill, b: NextBestSkill): number {
+export function compareCandidates(
+  a: Pick<NextBestSkill, "slug" | "adsMoved" | "totalGain">,
+  b: Pick<NextBestSkill, "slug" | "adsMoved" | "totalGain">,
+): number {
   if (a.adsMoved !== b.adsMoved) return b.adsMoved - a.adsMoved;
   if (Math.abs(a.totalGain - b.totalGain) > GAIN_EPSILON) return b.totalGain - a.totalGain;
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
