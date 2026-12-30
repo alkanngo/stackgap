@@ -277,9 +277,15 @@ for (const [name, skills] of Object.entries(STACKS)) {
               const words = [...document.querySelectorAll(".group-label")]
                 .filter((e) => e.checkVisibility())
                 .map((label) => {
-                  const range = document.createRange();
-                  range.selectNodeContents(label);
-                  return [...range.getClientRects()].filter((r) => r.width > 0);
+                  // the words' own boxes: a link's box is a finger high, and reaches past them
+                  const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+                  const rects: DOMRect[] = [];
+                  while (texts.nextNode()) {
+                    const range = document.createRange();
+                    range.selectNodeContents(texts.currentNode);
+                    rects.push(...[...range.getClientRects()].filter((r) => r.width > 0));
+                  }
+                  return rects;
                 });
               for (let i = 1; i < words.length; i++) {
                 // side by side, or one under the other on a narrow screen

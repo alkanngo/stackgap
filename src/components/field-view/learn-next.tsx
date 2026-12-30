@@ -99,6 +99,7 @@ export function LearnNext({
       className="field-row"
       data-first={at === 0 || undefined}
       data-long={step.name.length > 18 || undefined}
+      data-longest={step.name.length > 26 || undefined}
       style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
     >
       {offer(step, at)}
@@ -204,7 +205,7 @@ export function LearnNext({
             aria-disabled={busy || settling ? true : undefined}
             onClick={(e) => !busy && !(settling && e.detail > 0) && onSee(first)}
           >
-            See which ads
+            <span>See which ads</span>
           </button>
         )}
         {tools}

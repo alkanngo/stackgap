@@ -431,6 +431,7 @@ test("on a phone a group's head takes a tap well off its words", async ({ page }
   const head = page.locator(".mass-rows .group-open").first();
   await head.scrollIntoViewIfNeeded();
   const box = (await head.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 18);
   await expect(page.getByRole("dialog")).toBeVisible();
 });

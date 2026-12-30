@@ -996,6 +996,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <div className="over-slot" data-line-across>
                 <Dots group="over" />
+                {none && !empty && <p className="nothing-over">Nothing over the line yet</p>}
               </div>
             </div>
 
