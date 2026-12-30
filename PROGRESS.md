@@ -100,3 +100,4 @@ Rounds used: 3.
 - 12-30 08:33 Seen design p1 frames: rings short of the line, only matches past it: approved. Merged docs2 e1878dc, p-trends 9f700dd.
 - 12-30 08:51 Merged wt/design 49afb90 (2fdc555). CI 826041a red 10 of 724: promise of a pair (8) differs from result (13): real fault, p-jobs fixes counting; rings not contiguous: design.
 - 12-30 09:01 11b0791 pushed (check=0): rings packed, promise equals result, reports explained. /r panel height to p-jobs; design runs the full suite.
+- 12-30 09:10 c43b6a1 pushed and on 3150; reviewers 67-69 started.
