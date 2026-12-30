@@ -53,6 +53,14 @@ async function fetchSeries(slug: string, signal: AbortSignal): Promise<Series> {
   });
 }
 
+/** "Aug–Dec 2022" gives up its year on a phone; "2016 to 2019" is all years. */
+function splitYear(name: string): { label: string; rest?: string } {
+  const year = / (\d{4})$/.exec(name);
+  return year && !name.includes(" to ")
+    ? { label: name.slice(0, year.index), rest: year[1] }
+    : { label: name };
+}
+
 export function TrendsView({
   data,
   skills,
@@ -153,22 +161,30 @@ export function TrendsView({
     ...(canComplete
       ? [
           {
-            label: "Complete months",
+            label: "Complete",
+            rest: "months",
             pressed: complete,
             choose: () =>
               change({ ...selection, from: null, to: null, all: false, minimums: false }),
           },
         ]
       : []),
-    { label: "All months", pressed: !complete && whole, choose: () => setPeriod(first, last) },
+    {
+      label: "All",
+      rest: "months",
+      pressed: !complete && whole,
+      choose: () => setPeriod(first, last),
+    },
     ...(comparison
       ? [comparison.before, comparison.after].map((p) => ({
-          label: shortPeriodName(p),
+          ...splitYear(shortPeriodName(p)),
           pressed: months[from]!.month === p.from && months[to]!.month === p.to,
           choose: () => setPeriod(p.from, p.to),
         }))
       : []),
   ];
+  // "All months", or a range that is none of the named ones.
+  const dated = !complete && (whole || presets.every((p) => !p.pressed));
   const gaps = spans(months).filter((s) => s.status === "gap");
   const damaged = spans(months, from, to).some((s) => s.status === "partial");
   const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
@@ -275,6 +291,64 @@ export function TrendsView({
             </div>
           )}
         </div>
+        {/* The range stands over the chart it sets, with the skills. */}
+        {selection.skills.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={p.pressed}
+                  onClick={p.choose}
+                  className="min-h-11 rounded-control border border-edge px-3 text-sm text-ink-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
+                >
+                  {p.label}
+                  {/* A phone has one row: the rest of the name is still read out. */}
+                  {p.rest && <span className="max-sm:sr-only"> {p.rest}</span>}
+                </button>
+              ))}
+            </div>
+            {damaged && !complete && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={selection.minimums}
+                onClick={() => change({ ...selection, all: true, minimums: !selection.minimums })}
+                className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
+              >
+                <span aria-hidden="true" className={styles.switch} />
+                Show minimums
+              </button>
+            )}
+            {dated && (
+              <div className="flex gap-2">
+                {(["From", "To"] as const).map((end) => (
+                  <label key={end} className="flex items-center gap-1.5 text-sm font-semibold">
+                    {end}
+                    <select
+                      className={styles.select}
+                      value={months[shown[end === "From" ? 0 : shown.length - 1]!]!.month}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const a = months[shown[0]!]!.month;
+                        const b = months[shown[shown.length - 1]!]!.month;
+                        if (end === "From") setPeriod(value, value > b ? value : b);
+                        else setPeriod(value < a ? value : a, value);
+                      }}
+                    >
+                      {months.map((m) => (
+                        <option key={m.month} value={m.month}>
+                          {monthName(m.month)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {selection.skills.length === 0 ? (
@@ -356,59 +430,6 @@ export function TrendsView({
                 <Periods comparison={comparison} months={months} lines={lines} />
               </div>
             )}
-          </div>
-          <div className={`${styles.controls} min-w-0 md:pr-4`}>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-              <div role="group" aria-label="Period" className="flex flex-wrap gap-1">
-                {presets.map((p) => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={p.pressed}
-                    onClick={p.choose}
-                    className="min-h-11 rounded-control border border-edge px-3 text-sm text-ink-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              {damaged && !complete && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={selection.minimums}
-                  onClick={() => change({ ...selection, all: true, minimums: !selection.minimums })}
-                  className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
-                >
-                  <span aria-hidden="true" className={styles.switch} />
-                  Show minimums
-                </button>
-              )}
-              <div className="flex gap-2">
-                {(["From", "To"] as const).map((end) => (
-                  <label key={end} className="flex items-center gap-1.5 text-sm font-semibold">
-                    {end}
-                    <select
-                      className={styles.select}
-                      value={months[shown[end === "From" ? 0 : shown.length - 1]!]!.month}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        const a = months[shown[0]!]!.month;
-                        const b = months[shown[shown.length - 1]!]!.month;
-                        if (end === "From") setPeriod(value, value > b ? value : b);
-                        else setPeriod(value < a ? value : a, value);
-                      }}
-                    >
-                      {months.map((m) => (
-                        <option key={m.month} value={m.month}>
-                          {monthName(m.month)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-            </div>
           </div>
           <div className={`${styles.details} mt-4 min-w-0 pb-2 md:pr-6`}>
             {!complete && broken.length > 0 && (

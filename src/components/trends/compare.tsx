@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import type { Comparison, Mover, TrendsData } from "@/app/trends/data";
 import { formatDate } from "@/components/jobs/model";
 import { Metric } from "@/components/metric";
@@ -54,17 +53,6 @@ export function Compare({
   onAdd,
   onRemove,
 }: Props) {
-  // Adding and removing swap a row's controls: focus goes to the one that took over, once it
-  // is there.
-  const swapped = useRef<{ slug: string; inChart: boolean } | null>(null);
-  useEffect(() => {
-    const want = swapped.current;
-    if (!want || slots.has(want.slug) !== want.inChart) return;
-    swapped.current = null;
-    document
-      .querySelector<HTMLElement>(`[data-mover="${want.slug}"] button`)
-      ?.focus({ preventScroll: true });
-  });
   if (!comparison) {
     return (
       <header className="pt-8 pb-6 md:pt-12">
@@ -96,58 +84,31 @@ export function Compare({
     const name = nameOf(m.slug);
     const slot = slots.get(m.slug);
     const own = mine.has(m.slug);
-    // Under the name, inside the row's height: the list does not move when it is read.
-    const title = (className: string) => (
-      <span className="min-w-0 leading-tight">
-        <span className={`block ${className}`}>{name}</span>
-        {own && (
-          <span className="block text-xs lg:text-sm leading-none font-normal text-ink-3">
-            yours
-          </span>
-        )}
-      </span>
-    );
     return (
       <li key={m.slug} data-mover={m.slug} className={styles.row}>
-        {slot === undefined ? (
-          <button
-            type="button"
-            disabled={full}
-            onClick={() => {
-              swapped.current = { slug: m.slug, inChart: true };
-              onAdd(m.slug);
-            }}
-            aria-label={own ? `Add ${name}, yours, to the chart` : `Add ${name} to the chart`}
-            className={`${styles.name} group flex min-h-11 items-center gap-2 text-left font-semibold`}
-          >
-            <span aria-hidden="true" className="w-2.5 text-ink-3 group-disabled:invisible">
-              +
-            </span>
-            {title("underline-offset-4 group-enabled:group-hover:underline")}
-          </button>
-        ) : (
-          <span className={`${styles.name} flex min-h-11 items-center gap-2 font-semibold`}>
-            <Mark slot={slot} />
-            {title("")}
-            <a
-              href="#timeline"
-              className="inline-flex min-h-11 shrink-0 items-center text-xs lg:text-sm font-normal whitespace-nowrap underline underline-offset-2 max-[359px]:hidden"
-            >
-              In chart
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                swapped.current = { slug: m.slug, inChart: false };
-                onRemove(m.slug);
-              }}
-              aria-label={`Remove ${name} from the chart`}
-              className={styles.remove}
-            >
-              <span aria-hidden="true">×</span>
-            </button>
+        {/* One toggle in one place, in the chart or not: focus stays on it. */}
+        <button
+          type="button"
+          aria-pressed={slot !== undefined}
+          aria-label={`${slot === undefined ? "Add to chart" : "In chart"}: ${name}${own ? ", yours" : ""}`}
+          disabled={slot === undefined && full}
+          onClick={() => (slot === undefined ? onAdd(m.slug) : onRemove(m.slug))}
+          className={styles.toggle}
+        >
+          <span aria-hidden="true" className={styles.box}>
+            {slot === undefined ? "+" : <Mark slot={slot} />}
           </span>
-        )}
+          <span className="max-lg:hidden">{slot === undefined ? "Add to chart" : "In chart"}</span>
+        </button>
+        {/* Under the name, inside the row's height: the list does not move when it is read. */}
+        <span data-name className={`${styles.name} leading-tight font-semibold`}>
+          <span className="block">{name}</span>
+          {own && (
+            <span className="block text-xs leading-none font-normal text-ink-3 lg:text-sm">
+              yours
+            </span>
+          )}
+        </span>
         <span aria-hidden="true" className={styles.track}>
           {/* The bar stops at the arrowhead's base, so that only its tip marks the value. */}
           <span

@@ -211,13 +211,29 @@ export function axis(max: number): { max: number; ticks: number[] } {
   };
 }
 
-/** Moves label centres apart to at least `gap`, inside [lo, hi], keeping their order. */
-export function spread(wanted: readonly number[], gap: number, lo: number, hi: number): number[] {
+/**
+ * Moves label centres apart to at least `gap`, inside [lo, hi], keeping their order. With a
+ * height for each label instead, they are boxes: none overlaps the next or leaves [lo, hi].
+ */
+export function spread(
+  wanted: readonly number[],
+  gap: number | readonly number[],
+  lo: number,
+  hi: number,
+): number[] {
+  const half = (i: number) => (typeof gap === "number" ? 0 : gap[i]! / 2);
+  const apart = (a: number, b: number) => (typeof gap === "number" ? gap : half(a) + half(b));
   const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
   const placed: number[] = [];
-  order.forEach(({ y }, n) => placed.push(Math.max(y, n ? placed[n - 1]! + gap : lo)));
+  order.forEach(({ y, i }, n) =>
+    placed.push(Math.max(y, n ? placed[n - 1]! + apart(order[n - 1]!.i, i) : lo + half(i))),
+  );
   for (let n = placed.length - 1; n >= 0; n--) {
-    placed[n] = Math.min(placed[n]!, n === placed.length - 1 ? hi : placed[n + 1]! - gap);
+    const { i } = order[n]!;
+    placed[n] = Math.min(
+      placed[n]!,
+      n === placed.length - 1 ? hi - half(i) : placed[n + 1]! - apart(i, order[n + 1]!.i),
+    );
   }
   const out = new Array<number>(wanted.length);
   order.forEach(({ i }, n) => (out[i] = placed[n]!));

@@ -104,15 +104,21 @@ describe("incomplete months", () => {
       "Ad text was lost in Apr 2020 to May 2020, so those months are left out. Show all months",
     );
     expect(screen.queryByRole("switch")).toBeNull();
-    // From and To name the months drawn, and the keys stay among them.
-    expect([...container.querySelectorAll("select")].map((e) => e.value)).toEqual([
-      "2020-01",
-      "2020-03",
-    ]);
+    // No dates to set here, and the keys stay among the months drawn.
+    expect(container.querySelectorAll("select")).toHaveLength(0);
     expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("2");
     fireEvent.click(screen.getByRole("button", { name: "Show all months" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?all=1");
     replace.mockRestore();
+  });
+
+  it("take From and To only once a range is the visitor's to set", () => {
+    address = "skills=go&all=1";
+    const { container } = view();
+    expect([...container.querySelectorAll("select")].map((e) => e.value)).toEqual([
+      "2020-01",
+      "2020-05",
+    ]);
   });
 
   it("have their bands at all months, which say so", () => {
@@ -202,14 +208,15 @@ describe("the head of the page and the month shown", () => {
     expect(container.querySelector("[data-cursor]")).not.toBeNull();
   });
 
-  it("links a row in the chart to it, and removes from there", () => {
+  it("has one toggle in a row, pressed when its skill is in the chart", () => {
     view({
       ...complete,
       movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
     });
     const replace = vi.spyOn(window.history, "replaceState");
-    expect(screen.getByRole("link", { name: "In chart" }).getAttribute("href")).toBe("#timeline");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Go from the chart" }));
+    const toggle = screen.getByRole("button", { name: "In chart: Go" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle);
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
     replace.mockRestore();
   });
