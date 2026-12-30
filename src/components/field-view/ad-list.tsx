@@ -65,7 +65,10 @@ export function AdLink({
         {/* a long company name gives way, never the count after it */}
         <span className="flex text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
-          <span className="truncate">{ad.company}</span>
+          {/* whole where the panel is wide: the employer is part of what an ad is */}
+          <span className={best ? "truncate xl:wrap-anywhere xl:whitespace-normal" : "truncate"}>
+            {ad.company}
+          </span>
           {openings > 1 && (
             <span className="shrink-0 whitespace-pre">
               {" · "}

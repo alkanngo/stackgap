@@ -424,3 +424,13 @@ for (const [width, height] of [[1440, 900]] as const) {
     }
   });
 }
+
+test("on a phone a group's head takes a tap well off its words", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const head = page.locator(".mass-rows .group-open").first();
+  await head.scrollIntoViewIfNeeded();
+  const box = (await head.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 18);
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

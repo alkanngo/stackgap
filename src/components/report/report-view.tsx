@@ -154,16 +154,21 @@ export function ReportView({ report }: { report: Report }) {
           }
           className="report-mass"
         >
-          {offered && (
-            <p className="ring-label report-ring">
-              <span aria-hidden="true" className="ring-mark" />
-              <span className="font-bold text-over">
-                <Metric {...offered.metric} value={offered.adsMoved} />
-              </span>{" "}
-              would cross with {offered.name}
-            </p>
-          )}
-          <Mass groups={groups} ringed={offered?.adsMoved ?? 0} />
+          <Mass
+            groups={groups}
+            ringed={offered?.adsMoved ?? 0}
+            label={
+              offered && (
+                <span className="report-ring">
+                  <span aria-hidden="true" className="ring-mark" />
+                  <span className="font-bold text-over">
+                    <Metric {...offered.metric} value={offered.adsMoved} />
+                  </span>{" "}
+                  would cross with {offered.name}
+                </span>
+              )
+            }
+          />
         </section>
 
         {payload.counts.unscored > 0 && (
