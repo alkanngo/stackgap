@@ -106,3 +106,4 @@ Rounds used: 3.
 - 12-30 09:47 CI c43b6a1: 760 passed, 1 test red in both browsers (card name at 1024). Reviewers 70, 72: 7, 8. Final fixes briefed, stop 10:15.
 - 12-30 09:51 Reviewer 71: 8 (idea 9). e8206dd: 7, 8, 8.
 - 12-30 10:08 9e3c82b pushed, check=0, on 3150; reviewers 73-75 started; docs2 renews pictures; design runs the full suite.
+- 12-30 10:15 Reviewers 73, 75 on 9e3c82b: 8, 7 (74 pending). docs2: b0445b0 pictures and texts ready to merge.
