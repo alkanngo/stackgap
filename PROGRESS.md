@@ -94,3 +94,4 @@ Rounds used: 3.
 - 12-30 06:44 CI 52692321932 on 8282f27 red: 2 of 674, trends labels at 320 leave the frame by 3 px (briefed). Design n1 frames approved except a hole at 1440.
 - 12-30 07:03 Merged p-jobs bbf21ea, p-trends 67fdfca, docs2 e60836d; snapshot 2be2521 with design 0f710d8 on 3150, reviewers 61-63 started.
 - 12-30 07:10 Reviewers 62, 63: 7, 7; shared fault: rows overlap with no match at 1440 (fixed heights). Briefed: natural heights, sweep over 462 skills, key at the dots, next step as button.
+- 12-30 07:38 3ead4d3 merged and pushed (natural heights, button for the next step, no verdict without skills); check=0; looked at one-skill and +C++ states; four small slips to design.
