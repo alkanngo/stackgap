@@ -1022,12 +1022,13 @@ for (const [width, height] of [
     for (const option of await page.getByRole("option").all())
       expect((await option.boundingBox())!.height).toBeLessThan(48);
     await page.keyboard.press("Escape");
-    // no hole between what names the pile and the first of it: the key to its dots on a phone, the
-    // head over its columns on a wide screen
-    const named = width < 1024 ? ".goal .phone-key" : ".match-head .group-words";
-    const words = (await page.locator(named).boundingBox())!;
-    const pile = await pileBox(page);
-    expect(pile.y - (words.y + words.height)).toBeLessThan(8);
+    // no hole between what names the pile and the first of it on a phone
+    // (on a wide screen the pile has no key: the number beside it says what its dots are)
+    if (width < 1024) {
+      const words = (await page.locator(".goal .phone-key").boundingBox())!;
+      const pile = await pileBox(page);
+      expect(pile.y - (words.y + words.height)).toBeLessThan(8);
+    }
   });
 }
 
