@@ -36,7 +36,8 @@ export const TURN_MS = 100;
 export const STAGGER_MS = 350;
 export const TRAVEL_MS = 550;
 const SLIDE_MS = 400;
-export const DURATION_MS = 1050;
+// more than one step past the last landing, so that every dot is seen where it lands
+export const DURATION_MS = 1100;
 /**
  * The most one frame moves the animation on. On a slow machine a change takes longer and is still
  * seen step by step: with the wall clock, one long frame would jump from the dots at rest to the

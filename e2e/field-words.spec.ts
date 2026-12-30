@@ -157,8 +157,6 @@ for (const width of [390, 1024, 1440]) {
         await box.fill(skill.source.replace(/[\^\\]|\(.*\)/g, ""));
         await fly(page, () => page.getByRole("option", { name: skill }).first().click());
         const undo = page.getByRole("button", { name: "Undo", exact: true });
-        // out of the box first: on a phone it closes as the focus leaves it, and the tools move up
-        await undo.focus();
         await fly(page, () => undo.click());
       });
     }
