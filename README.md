@@ -59,7 +59,7 @@ history, reads the live ads from their sources and checks the result. It is safe
 | Command | What it does |
 | --- | --- |
 | `npm run build`, `npm start` | Production build and server |
-| `npm run check` | Lint, type check and  unit tests (the tests use the database) |
+| `npm run check` | Lint, type check and 997 unit tests (the tests use the database) |
 | `npm run format:check` | Formatting |
 | `npm run e2e` | 331 Playwright tests in each of Chromium and WebKit, against the production build |
 | `npm run ingest` | Read the live ads again |
