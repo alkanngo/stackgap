@@ -36,3 +36,30 @@ for (const width of [390, 1024, 1280, 1440, 1920]) {
     expect(found).toEqual([]);
   });
 }
+
+test("a moment after a step, the matches are all one size, on their grid", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  // the pointer stays on the card it clicked
+  await page.locator('.field-row[data-slot="0"] .field-pill').click();
+  await page.waitForTimeout(1500);
+  await expect(page.locator("[data-field]")).toHaveAttribute("data-flight", "landed");
+  const piled = await page.locator("[data-field] canvas").evaluate((canvas) => {
+    const { dots } = (
+      canvas as HTMLCanvasElement & {
+        drawn: () => { dots: { x: number; y: number; r: number; group: number }[] };
+      }
+    ).drawn();
+    const over = dots.filter((dot) => dot.group === -1);
+    const places = (of: number[]) => [...new Set(of.map((v) => Math.round(v * 10) / 10))];
+    const gaps = (of: number[]) =>
+      places(of)
+        .sort((a, b) => a - b)
+        .flatMap((v, i, all) => (i ? [Math.round(v - all[i - 1]!)] : []));
+    return {
+      sizes: new Set(over.map((dot) => dot.r)).size,
+      steps: new Set([...gaps(over.map((dot) => dot.x)), ...gaps(over.map((dot) => dot.y))]).size,
+    };
+  });
+  expect(piled).toEqual({ sizes: 1, steps: 1 });
+});

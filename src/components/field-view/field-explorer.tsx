@@ -457,7 +457,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const listedSteps = (
     pairs.length === 0
       ? singles
-      : [...singles.slice(0, STEPS - 2), ...pairs.slice(0, singles.length ? 2 : STEPS)]
+      : // a pair's name is two names: three cards in the row when one stands in it
+        [
+          ...singles.slice(0, STEPS - 1 - Math.min(2, pairs.length)),
+          ...pairs.slice(0, singles.length ? 2 : STEPS - 1),
+        ]
   ).slice(0, STEPS);
 
   const steps: Step[] = listedSteps;

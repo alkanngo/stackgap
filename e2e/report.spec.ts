@@ -78,12 +78,14 @@ for (const [width, height] of [
     await page.goto("/");
     await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
     const offered = (await page.getByTestId("preview").textContent())!;
-    const more = Number(/^\+([\d,]+) with /.exec(offered)![1]!.replaceAll(",", ""));
+    // the next step is a button on the front page, "+ name  n more ads"; the report words it
+    const [, name, ads] = /^\+ (.+?) ([\d,]+) more ads?$/.exec(offered)!;
+    const more = Number(ads!.replaceAll(",", ""));
     await page.getByRole("button", { name: "Share this result" }).click();
     await expect(page).toHaveURL(/\/r\/[\w-]+$/);
 
     // the same words beside the same rings
-    await expect(page.locator(".report-pile .ring-label")).toHaveText(offered);
+    await expect(page.locator(".report-pile .ring-label")).toHaveText(`+${ads} with ${name}`);
     const pile = page.locator(".report-pile svg:visible");
     await expect(pile.locator('circle[fill="none"]')).toHaveCount(more);
     // and one filled dot for each match
