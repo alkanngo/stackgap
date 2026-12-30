@@ -363,12 +363,11 @@ export class FieldRenderer {
     const lost = before.pile.length > layout.pile.length;
     const kind = lost ? "leave" : "arrive";
     const rest = restGroups(layout.of);
-    const were = restGroups(before.of);
     // those that cross, and the places past the line that they leave or take
     const moved = (lost ? before.pile : layout.pile).filter((i) =>
       lost ? zone[i] !== ZONE.over : beforeZone[i] !== ZONE.over,
     );
-    const home = lost ? rest : were;
+    const home = (lost ? layout : before).order;
     const inBlock = new Map<number, BlockKey>();
     for (const key of BLOCKS) for (const i of home[key]) inBlock.set(i, key);
     const movers = BLOCKS.flatMap((key) => moved.filter((i) => inBlock.get(i) === key));
@@ -392,17 +391,34 @@ export class FieldRenderer {
               mate.pitch,
           ) * mate.lines
         : 0;
-    const sources = laneSources(
+    const lanes = laneSources(
       movers.map((i) => inBlock.get(i)!),
       stay,
       lines,
       mate,
       grain,
     );
-    const flights = movers.map((i, n) => {
+    // Rings are packed against the line, and those that were rings set out from their own places:
+    // the higher the place, the higher the lane it takes, so that paths stay near level
+    const fromRings = movers.some((i) => (lost ? layout : before).ringed.has(i));
+    const slotIn = new Map<number, number>();
+    for (const key of BLOCKS) home[key].forEach((i, k) => slotIn.set(i, k));
+    const height = (i: number) => {
+      const own = grain[inBlock.get(i)!].lines;
+      return ((slotIn.get(i)! % own) + 0.5) / own;
+    };
+    const taking = movers.map((i) => i);
+    if (fromRings) {
+      const down = movers.map((_, n) => n);
+      down.sort((a, b) => ((stay + a) % mate.lines) - ((stay + b) % mate.lines) || a - b);
+      [...movers]
+        .sort((a, b) => height(a) - height(b) || slotIn.get(a)! - slotIn.get(b)!)
+        .forEach((i, k) => (taking[down[k]!] = i));
+    }
+    const flights = taking.map((i, n) => {
       const slot = stay + n;
       const block = inBlock.get(i)!;
-      const source = sources[n]!;
+      const source = fromRings ? slotIn.get(i)! : lanes[n]!;
       vacated[block].add(source);
       const far = matchSlot(side, slot + Math.max(0, beside));
       const near = blockSlot(place, place.blocks[block], source, block);

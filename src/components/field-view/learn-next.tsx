@@ -143,7 +143,8 @@ export function LearnNext({
           </span>
         )}
       </span>
-      <span className="next-count">
+      {/* the words for a pair are drawn by the style sheet: the count stays the count */}
+      <span className="next-count" data-pair={step.metric.id === "stack.pair" || undefined}>
         {step.metric.id === "closer" ? (
           step.count > 0 ? (
             <>
@@ -171,7 +172,6 @@ export function LearnNext({
         ) : (
           <span className="text-ink-3">none on its own</span>
         )}
-        {step.metric.id === "stack.pair" && <span className="next-pair">Two together</span>}
       </span>
       {gain(step) > 0 && (
         <span

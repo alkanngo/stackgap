@@ -377,27 +377,10 @@ export function layoutField(
     unscored: grainOf("unscored", step, lines, dpr),
   };
   const ringed = new Set(frame.offered);
-  // the ads on offer stand where they would set out from if they were taken now
-  const onOffer = BLOCKS.flatMap((key) => rest[key].filter((i) => ringed.has(i)).map(() => key));
-  const sources = step > 0 ? laneSources(onOffer, pile.length, lines, mate, grain) : [];
-  const placed = (key: BlockKey) => {
-    const ads = rest[key];
-    const rings = ads.filter((i) => ringed.has(i));
-    if (rings.length === 0) return ads;
-    const places = new Array<number | undefined>(ads.length);
-    const from = sources.filter((_, n) => onOffer[n] === key);
-    // a place past the block's end is none: that one takes the first free
-    const unplaced = rings.filter((i, k) => {
-      const at = from[k];
-      if (at === undefined || at >= ads.length || places[at] !== undefined) return true;
-      places[at] = i;
-      return false;
-    });
-    const others = [...unplaced, ...ads.filter((i) => !ringed.has(i))];
-    for (let k = 0, next = 0; k < places.length; k++) places[k] ??= others[next++];
-    return places as number[];
-  };
-  const order = { one: placed("one"), two: placed("two"), more: placed("more") };
+  // the ads on offer come first in their block: packed against the line, without a hole
+  const first = (ads: number[]) =>
+    ringed.size ? [...ads.filter((i) => ringed.has(i)), ...ads.filter((i) => !ringed.has(i))] : ads;
+  const order = { one: first(rest.one), two: first(rest.two), more: first(rest.more) };
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
