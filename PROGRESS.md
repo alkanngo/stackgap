@@ -80,3 +80,7 @@ Rounds used: 3.
 - 12-29 22:24 Merged p-trends 29e97ff: WebKit crash per 300 loads: as-is 1, unclosed 2, waited 1; fresh context 0 of 484 (suggestive, not proof). CI limit 75 min.
 - 12-29 23:16 Merged design ae2aeac (gather, cross, close; unscored ads as outlined dots), p-jobs 1a63823 (one ad bar, one pair of terms, report as the front page), docs2 9515bea. Reviewers 49-51 next.
 - 12-29 23:25 Reviewers 49-51 on 6300105: 7, 7, 7 (idea 8). Decision, final structure: matched ads stand in the field across the line as the same dots; no cross-fade; 950 below; phone answer first, best matches before the far group.
+- 12-29 23:53 CI 52635150424 (6300105) red 2 of 626: field-distances:99 lost step (chromium, slow machine), field:125 0.26px. Both to design with the new crossing. Merged p-jobs e84dd42.
+- 12-30 00:30 Merged p-trends 5627e61 (crash is WebKitGTK/WPE's network process, heap corruption, Linux libraries; no cure proven, no retries), p-jobs f730d57 (trends toggles, range over the chart). Waiting for design's straight crossing.
+- 12-30 02:08 Reviewers 52-54 look at snapshot 46aef60 (HEAD + design's uncommitted state).
+- 12-30 02:16 Reviewers 52-54: 7, 7, 7. Decision: example stack C, Python, Linux, Git, Agile, CI/CD, Embedded systems (42 match, C++ +70, by query); matched ads 2x2 cells of the same grid; phone field whole; one match bar everywhere; fault on /r with 0 matches.

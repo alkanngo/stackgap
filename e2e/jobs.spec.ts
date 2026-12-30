@@ -587,7 +587,7 @@ for (const [query, side] of [
     const score = (await page.locator("[data-score]").boundingBox())!;
     const bar = (await page.locator("[data-bar]").boundingBox())!;
     expect(bar.y - (score.y + score.height)).toBeLessThan(110);
-    await expect(page.getByText(/^Quoted from the ad(, in \w+)?\./)).toHaveCount(1);
+    await expect(page.getByText(/^Quoted from the ad(, in \w+)?$/)).toHaveCount(1);
   });
 }
 
@@ -1227,5 +1227,39 @@ for (const width of [320, 390, 600]) {
     expect(new Set(boxes.map(([left]) => left)).size, "two left edges").toBe(2);
     const widths = boxes.map(([, w]) => w);
     expect(Math.max(...widths) - Math.min(...widths), "one width").toBeLessThanOrEqual(1);
+  });
+}
+
+for (const [language, name] of [
+  ["sv", "Swedish"],
+  ["en", "English"],
+] as const) {
+  test(`a ${name} ad says so before its quotes, and marks them`, async ({ page: opened }) => {
+    let page = opened;
+    const response = await page.request.post("/api/graphql", {
+      data: { query: "{ jobs(first: 50) { edges { node { id language skills { slug } } } } }" },
+    });
+    const { data } = (await response.json()) as {
+      data: { jobs: { edges: { node: { id: string; language: string; skills: unknown[] } }[] } };
+    };
+    const ad = data.jobs.edges
+      .map((e) => e.node)
+      .find((n) => n.language === language && n.skills.length > 0)!;
+    page = await freshPage(page);
+    await page.goto(`/jobs/${encodeURIComponent(ad.id)}`);
+    const note = page.locator("[data-quoted]");
+    await expect(note).toHaveText(`Quoted from the ad, in ${name}`);
+    const quotes = page.locator("blockquote");
+    await expect(quotes.first()).toHaveAttribute("lang", language);
+    expect((await note.boundingBox())!.y).toBeLessThan((await quotes.first().boundingBox())!.y);
+  });
+}
+
+for (const path of ["/jobs", "/methods"]) {
+  test(`${path} states the match rule in the one sentence`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("main")).toContainText(
+      "You match an ad when you cover 70% of it. Must-haves weigh most.",
+    );
   });
 }

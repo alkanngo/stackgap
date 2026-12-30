@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
 import { blockWebFont, freshPage, inEveryContext } from "./pages";
 
@@ -229,7 +230,8 @@ test("draws the complete periods by default: columns apart, nothing grey, and sa
     expect(head!.right, `at ${width}`).toBeLessThan(now!.left + 4);
     expect(head!.bottom).toBeLessThanOrEqual(main!.top + 0.5);
   }
-  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("2022-12");
+  // A range that is named needs no dates.
+  await expect(page.getByRole("combobox")).toHaveCount(1);
   const line = page.getByTestId("not-shown");
   await expect(line).toHaveText(
     "Ad text was lost in Jan 2020 to Jul 2022 and Jan 2023 to Sep 2026, " +
@@ -356,9 +358,12 @@ test("puts the month being read directly under the chart on a phone", async ({ p
   };
   const [, chart] = await bottom(page.getByRole("region", { name: "Chart" }));
   const [reading, readingEnd] = await bottom(page.locator("#readout-title").locator("../.."));
-  const [controls] = await bottom(page.getByRole("group", { name: "Period" }));
+  const [, controlsEnd] = await bottom(page.getByRole("group", { name: "Period" }));
+  const [frame] = await bottom(page.locator("[data-frame]"));
   expect(reading - chart).toBeLessThan(40);
-  expect(controls).toBeGreaterThanOrEqual(readingEnd);
+  expect(readingEnd).toBeGreaterThan(reading);
+  // The range stands over the chart it sets.
+  expect(controlsEnd).toBeLessThanOrEqual(frame);
 });
 
 test("shows the whole axis with step lines when minimums are on", async ({ page }) => {
@@ -459,7 +464,7 @@ test("lays text out without overlap or cut at every width", async ({ page: opene
       for (const row of document.querySelectorAll(`#movers li, [data-live], ${scale}`)) {
         const words = row.matches(scale)
           ? ":scope > span"
-          : "button > span:last-child, [data-metric]";
+          : "[data-name], button > span:last-child, [data-metric]";
         for (const el of row.querySelectorAll(words)) {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -620,7 +625,11 @@ test("picks a period", async ({ page }) => {
   await expect(page.locator('path[data-status="partial"]')).toHaveCount(0);
   await expect(page.locator("[data-band-label]")).toHaveCount(0);
   await expect(page.getByRole("switch")).toHaveCount(0);
+  // Dates of one's own are set from all months.
+  await expect(page.getByRole("combobox", { name: "From", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "All months" }).click();
   await page.getByRole("combobox", { name: "From", exact: true }).selectOption("2019-01");
+  await page.getByRole("combobox", { name: "To", exact: true }).selectOption("2019-12");
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "11");
   await page.getByRole("button", { name: "Aug–Dec 2022" }).click();
   await expect(slider(page)).toHaveAttribute("aria-valuemax", "4");
@@ -660,20 +669,22 @@ test("offers the chart as a table and as CSV", async ({ page, request }) => {
 
 test("puts a riser on the chart without moving, and takes it off again", async ({ page }) => {
   await open(page, "/trends?skills=java");
-  const add = page.getByRole("button", { name: /^Add .+ to the chart$/ }).first();
-  const name = (await add.getAttribute("aria-label"))!.replace(/^Add (.+) to the chart$/, "$1");
+  const add = page.getByRole("button", { name: /^Add to chart: / }).first();
+  const name = (await add.getAttribute("aria-label"))!.replace(/^Add to chart: /, "");
   await add.scrollIntoViewIfNeeded();
   const at = () => page.evaluate(() => scrollY);
   const before = await at();
+  const place = (await add.boundingBox())!.x;
   await add.click();
-  const remove = page.getByRole("button", { name: `Remove ${name} from the chart` });
-  await expect(remove).toBeFocused();
+  const toggle = page.getByRole("button", { name: `In chart: ${name}` });
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  // The same control, where it was.
+  expect((await toggle.boundingBox())!.x).toBe(place);
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
   expect(Math.abs((await at()) - before)).toBeLessThan(5);
-  const row = page.locator("[data-mover]").filter({ has: remove });
-  await row.getByRole("link", { name: "In chart" }).click();
-  await expect(page.getByRole("heading", { name: "Month by month" })).toBeInViewport();
-  await remove.click();
+  await toggle.click();
+  await expect(page.getByRole("button", { name: `Add to chart: ${name}` })).toBeFocused();
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toHaveCount(0);
 });
 
@@ -694,10 +705,16 @@ test("keeps a row in the chart as tall as the others, its bar ending at the arro
       const own = await page.locator(`[data-mover="${slug}"]`).boundingBox();
       expect(Math.round(own!.height), `${slug} at ${width}`).toBe(Math.min(...heights));
     }
-    const box = await page
-      .getByRole("button", { name: "Remove Java from the chart" })
-      .boundingBox();
-    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(24);
+    // One control a row, all in one place, each big enough for a finger.
+    const boxes = await page.locator("#movers li button").evaluateAll((all) =>
+      all.map((b) => {
+        const { x, width: w, height: h } = b.getBoundingClientRect();
+        return { x: Math.round(x), small: Math.min(w, h) < 44 };
+      }),
+    );
+    expect(boxes).toHaveLength(await rows.count());
+    expect(new Set(boxes.map((b) => b.x)).size).toBe(1);
+    expect(boxes.filter((b) => b.small)).toEqual([]);
     // [bar start, bar end, head left, head right] of a rise and of a fall.
     for (const [slug, up] of [
       ["python", true],
@@ -722,7 +739,7 @@ test("says so when a line cannot be loaded, and retries", async ({ page }) => {
   await open(page, "/trends?skills=java");
   await page.route("**/api/graphql", (route) => route.fulfill({ status: 500, body: "{}" }));
   await page
-    .getByRole("button", { name: /^Add .+ to the chart$/ })
+    .getByRole("button", { name: /^Add to chart: / })
     .first()
     .click();
   const alert = page.getByRole("alert").filter({ hasText: "A line did not load." });
@@ -817,3 +834,81 @@ test("lets an address that names skills win, and keeps the visitor's own as they
     JSON.stringify({ v: 1, skills: ["react", "docker"] }),
   );
 });
+
+test("names a short column's first and last month, and marks both lines where they end", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
+    await page.goto("/trends?skills=java,python");
+    await expect(page.locator("[data-end-ticks] > span")).toHaveText(["Aug", "Dec"]);
+    const [first, last] = await page
+      .locator("[data-end-ticks] > span")
+      .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    expect(last!.left - first!.right, `at ${width}`).toBeGreaterThanOrEqual(1);
+    // Java and Python end all but equal: the marks stand side by side.
+    const [java, python] = await Promise.all(
+      ["java", "python"].map(
+        async (s) => (await page.locator(`[data-end-mark=${s}]`).boundingBox())!,
+      ),
+    );
+    const clear =
+      Math.abs(java!.x - python!.x) >= 8.5 || Math.abs(java!.y - python!.y) >= java!.height;
+    expect(clear, `at ${width}`).toBe(true);
+  }
+});
+
+test("keeps today's names whole inside the frame, long ones on a second line", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await blockWebFont(page.context());
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    page = await freshPage(page);
+    await page.goto(
+      "/trends?skills=azure,infrastructure-as-code,test-automation,java,python,kubernetes",
+    );
+    const frame = (await page.locator("[data-frame]").boundingBox())!;
+    const labels = await page.locator("[data-end-label]").evaluateAll((all) =>
+      all
+        .map((el) => {
+          const box = el.getBoundingClientRect();
+          const words = [...el.children].map((c) => c.getBoundingClientRect());
+          return {
+            name: el.textContent!,
+            top: box.top,
+            bottom: box.bottom,
+            right: Math.max(...words.map((w) => w.right)),
+            cut: [...el.children].some((c) => c.scrollWidth > c.clientWidth + 1),
+          };
+        })
+        .sort((a, b) => a.top - b.top),
+    );
+    expect(labels).toHaveLength(6);
+    for (const [i, label] of labels.entries()) {
+      const at = `${label.name} at ${width}`;
+      expect(label.cut, at).toBe(false);
+      expect(label.right, at).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(label.top, at).toBeGreaterThanOrEqual(frame.y - 0.5);
+      expect(label.bottom, at).toBeLessThanOrEqual(frame.y + frame.height + 0.5);
+      if (i) expect(label.top, at).toBeGreaterThanOrEqual(labels[i - 1]!.bottom - 0.5);
+    }
+  }
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const width of [390, 1440]) {
+    test(`passes axe at ${width}, ${scheme}, with a skill toggled`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await open(page, "/trends?all=1");
+      const options = { page } as unknown as ConstructorParameters<typeof AxeBuilder>[0];
+      const found = await new AxeBuilder(options).analyze();
+      const bad = found.violations.filter((v) => /serious|critical/.test(v.impact ?? ""));
+      expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+    });
+  }
+}
