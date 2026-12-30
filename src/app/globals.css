@@ -2260,3 +2260,16 @@ li.group-label.report-head {
     --dot-far: #4a535b;
   }
 }
+
+/* the words about a change never make their column, and with it the page, wider than the room */
+.number-row .goal-said {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* a wide screen has the number's height beside them: a long skill's name takes a second line
+   instead of being cut short */
+@media (min-width: 1024px) {
+  .number-row .goal-said [data-testid="done"]:has([data-testid="delta"]) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
