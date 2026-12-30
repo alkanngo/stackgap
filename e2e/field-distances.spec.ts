@@ -17,6 +17,7 @@ import {
   startWithMine,
   seeAds,
   search,
+  adding,
   standOut,
   nearBox,
   painted,
@@ -434,4 +435,35 @@ test("on a phone a group's head takes a tap well off its words", async ({ page }
   expect(box.height).toBeGreaterThanOrEqual(44);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 18);
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test.describe("after a skill is added by search on a phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  /** Adds by the box, which stays open with the focus in it: the next tap takes that away. */
+  async function added(page: Page) {
+    await open(page);
+    await (await adding(page)).fill("kubern");
+    // by the keyboard's Go key: Playwright's WebKit sends no click for a tap on an option
+    await search(page).press("Enter");
+    await expect(page.getByRole("button", { name: "Remove Kubernetes" })).toHaveCount(1);
+    await landed(page);
+    await expect(search(page)).toBeFocused();
+  }
+
+  test("the first tap on Undo undoes it", async ({ page }) => {
+    await added(page);
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Remove Kubernetes" })).toHaveCount(0);
+  });
+
+  test("the first tap on a next card takes it", async ({ page }) => {
+    await added(page);
+    const card = page.locator(".field-row .field-pill").first();
+    const name = await card.locator(".next-name").textContent();
+    await card.tap();
+    await expect(
+      page.getByRole("button", { name: `Remove ${name!.split(" and ")[0]}` }),
+    ).toHaveCount(1);
+  });
 });
