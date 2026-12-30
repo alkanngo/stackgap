@@ -5,7 +5,6 @@ import { Evaluation } from "@/components/docs/evaluation";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
 import {
   Code,
-  DocContents,
   DocHeader,
   DocSection,
   Entry,
@@ -67,7 +66,7 @@ export default async function MethodsPage() {
 
   return (
     <main data-own-line>
-      <DocHeader title="Methods">
+      <DocHeader title="Methods" contents={CONTENTS}>
         <p>
           <MatchRule /> What is counted, how a match is computed, where it can be wrong, and the
           query behind every number on this site.
@@ -93,7 +92,6 @@ export default async function MethodsPage() {
           </p>
         )}
       </section>
-      <DocContents contents={CONTENTS} />
 
       <DocSection
         id="definitions"
@@ -111,6 +109,7 @@ export default async function MethodsPage() {
             <Entry term="Skills away">
               How many more skills an ad needs to match, taking its heaviest missing ones first. An
               ad <span data-number-source="definition">1 skill away</span> matches once you add one.
+              On the front page, the further off an ad is, the smaller its dot.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
