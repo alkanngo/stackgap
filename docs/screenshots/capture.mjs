@@ -14,6 +14,9 @@ const view = (width, height, colorScheme) => ({
   suffix: `${width}-${colorScheme}`,
   viewport: { width, height },
   colorScheme,
+  // A phone has no pointer: the page words its hints for touch.
+  isMobile: width < 500,
+  hasTouch: width < 500,
 });
 const wideLight = view(1440, 900, "light");
 const phoneDark = view(390, 844, "dark");
