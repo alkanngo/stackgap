@@ -74,11 +74,11 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
 }) => {
   await open(page);
   const before = await count(page);
-  // the third step: of the example's three best matches one stays and two are new
-  const added = await promised(page, 2);
+  // the first step: of the example's three best matches one stays and two are new
+  const added = await promised(page, 0);
   await expect(done(page)).toHaveCount(0);
 
-  const seen = await watchRow(page, 2);
+  const seen = await watchRow(page, 0);
   expect(seen.kept).toBeGreaterThan(0);
   expect(seen.opacity).toBe(1);
   // counted up with the landing dots, not switched in one step

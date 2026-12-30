@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { isExampleStack } from "./basis";
 import { MatchFigure } from "./match-line";
 import {
   countryName,
@@ -16,20 +17,24 @@ import { RowBar } from "./row-bar";
 import { SaveButton } from "./save-button";
 import { useSavedJobs } from "./use-saved";
 
+/** Names that fit one line from `lg` and two on the narrowest screen; the rest of a longer list is counted. */
+const NAMES_BUDGET = 52;
+
+/** How many of the names a row shows: all that fit the budget, at least one. */
+function fitting(names: readonly string[]) {
+  let count = 1;
+  while (count < names.length && names.slice(0, count + 1).join(", ").length <= NAMES_BUDGET) {
+    count += 1;
+  }
+  return count;
+}
+
 /**
  * The ad's skills by name: the ones you have quietly, the missing ones strong: those to learn.
- * Without skills of your own there is nothing to hold them against.
+ * Without skills of your own there is nothing to hold them against. A name is never cut: a long
+ * list wraps, and what two lines cannot hold is counted.
  */
-export function SkillLine({
-  job,
-  mine,
-  every = false,
-}: {
-  job: JobRow;
-  mine: ReadonlySet<string>;
-  /** The list's head already says these are all yours: the leading words are only read out. */
-  every?: boolean;
-}) {
+export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string> }) {
   const have = job.skills.filter((s) => mine.has(s.slug));
   const missing = job.skills.filter((s) => !mine.has(s.slug));
   const names = (list: JobRow["skills"]) =>
@@ -37,8 +42,7 @@ export function SkillLine({
       <Fragment key={s.slug}>
         {i > 0 && ", "}
         {s.name}
-        {/* With every skill held, nothing weighs against anything. */}
-        {!every && REQUIREMENT_MARK[s.requirement] && (
+        {REQUIREMENT_MARK[s.requirement] && (
           <span className="font-normal text-ink-3">{skillLabel(s).slice(s.name.length)}</span>
         )}
       </Fragment>
@@ -50,32 +54,50 @@ export function SkillLine({
     mine.size === 0
       ? [{ lead: "Asks for", list: job.skills, strong: false }]
       : [
-          { lead: "You have", list: have, strong: false },
+          // The example's skills are nobody's: it matches them, and no one "has" them.
+          {
+            lead: isExampleStack([...mine]) ? "Matched" : "You have",
+            list: have,
+            strong: false,
+          },
           { lead: "Missing", list: missing, strong: true },
         ].filter((g) => g.list.length > 0);
   return (
-    // From `lg` side by side where both fit, else a line each; the leading words are never cut.
+    // From `lg` side by side where both fit, else each on lines of its own.
     <p
       data-match
       data-skill-line
-      className="line-clamp-2 min-w-0 text-sm lg:flex lg:flex-wrap lg:gap-x-3"
+      className="min-w-0 text-sm lg:flex lg:flex-wrap lg:gap-x-3"
       data-number-source="skill names"
     >
-      {groups.map((g) => (
-        <Fragment key={g.lead}>
-          {/* A place to break between the two: else a mark and "Missing" are one word. */}{" "}
-          <span
-            title={`${g.lead} ${g.list.map((s) => (every ? s.name : skillLabel(s))).join(", ")}`}
-            className={`max-lg:mr-2 lg:max-w-full lg:truncate ${
-              g.strong ? "font-semibold text-ink" : "text-ink-2"
-            }`}
-          >
-            {/* A space that holds: the leading word is never left alone at the end of a line. */}
-            <span className={every ? "sr-only" : "font-normal text-ink-3"}>{g.lead}&nbsp;</span>
-            {names(g.list)}
-          </span>
-        </Fragment>
-      ))}
+      {groups.map((g) => {
+        const shown = fitting(g.list.map(skillLabel));
+        const rest = g.list.slice(shown);
+        return (
+          <Fragment key={g.lead}>
+            {/* A place to break between the two: else a mark and "Missing" are one word. */}{" "}
+            <span
+              title={`${g.lead} ${g.list.map(skillLabel).join(", ")}`}
+              className={`block lg:max-w-full ${
+                g.strong ? "font-semibold text-ink" : "text-ink-2"
+              }`}
+            >
+              {/* A space that holds: the leading word is never left alone at the end of a line. */}
+              <span className="font-normal text-ink-3">{g.lead}&nbsp;</span>
+              {names(g.list.slice(0, shown))}
+              {rest.length > 0 && (
+                <>
+                  <span className="sr-only">, {names(rest)}</span>
+                  <span aria-hidden="true" className="whitespace-nowrap">
+                    {" "}
+                    +{rest.length} more
+                  </span>
+                </>
+              )}
+            </span>
+          </Fragment>
+        );
+      })}
     </p>
   );
 }
@@ -93,7 +115,6 @@ export function JobRowItem({
   saved,
   copy = false,
   above,
-  every = false,
 }: {
   /** The row's ad: the first of its openings. */
   job: JobRow;
@@ -105,8 +126,6 @@ export function JobRowItem({
   copy?: boolean;
   /** The head of a group, or the 70 % line, that stands above this row. */
   above?: React.ReactNode;
-  /** You have every skill this ad names, and the group's head says so: no share is shown. */
-  every?: boolean;
 }) {
   const headingId = `job-${job.id}`;
   const several = openings.length > 1;
@@ -191,11 +210,10 @@ export function JobRowItem({
                 id={job.id}
                 mine={mine}
                 skills={job.skills}
-                every={every}
                 bar={<RowBar skills={job.skills} mine={mine} />}
               />
             )}
-            <SkillLine job={job} mine={mine} every={every} />
+            <SkillLine job={job} mine={mine} />
           </div>
           <div className="max-md:absolute max-md:top-2 max-md:right-0 max-md:z-10 md:justify-self-end md:pt-0.5">
             <SaveButton key={toSave.id} job={toSave} initial={saved} iconOnPhone />

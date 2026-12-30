@@ -130,11 +130,12 @@ export default async function MethodsPage() {
           ad exactly on it is a match, with no rounding.
         </p>
         <p>
-          The best ads are ordered: matches first, then by match, then by how many of your skills
-          they name, then newest. So among the full matches five of five stands before two of two.
-          The job list, the best matches on the front page and new reports use this order, and lists
-          show the count behind each figure. The order never changes a figure, and a report made
-          earlier keeps the ads it named.
+          The best ads are ordered: matches first. Among them the ads that use most of your skills
+          lead, counted by weight, then the higher match, then the newer ad, so five of five stands
+          before two of two. Below the line the higher match leads, then the weight of the skills
+          you have. The job list, the best matches on the front page and new reports use this order,
+          and lists show the count behind each figure. The order never changes a figure, and a
+          report made earlier keeps the ads it named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2

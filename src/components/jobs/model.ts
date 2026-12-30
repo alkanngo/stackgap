@@ -27,8 +27,7 @@ export type JobsPage = {
   hasNextPage: boolean;
 };
 
-/** `full` counts the ads of which you have every skill they name. */
-export type Counts = { all: number; over: number; short: number; full: number };
+export type Counts = { all: number; over: number; short: number };
 
 /** GraphQL enum names are the upper case of the database values. */
 export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {

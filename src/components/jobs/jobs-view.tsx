@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { formatCount, formatPercent } from "@/lib/format";
+import { formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -143,7 +143,6 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
           filter,
           overFilter: { ...filter, over: true },
           shortFilter: { ...filter, over: false },
-          fullFilter: { ...filter, minMatch: 100 },
           mySkills: mine,
         },
         { signal },
@@ -152,7 +151,6 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
         all: data.all.totalCount,
         over: data.over.totalCount,
         short: data.short.totalCount,
-        full: data.full.totalCount,
         mine,
         params,
       };
@@ -206,6 +204,8 @@ function Header({
   const figure = "flex flex-wrap items-baseline gap-x-2";
   const label = "text-sm font-semibold";
   const savedCount = savedRows.length;
+  // "You match" is said of the visitor's own skills only.
+  const example = isExampleStack(mine);
   const mineSet = new Set(mine);
   const savedMatches = savedRows.map((job) => matchOf(job.skills, mineSet));
   const savedOver = savedMatches.filter((m) => m.over).length;
@@ -255,7 +255,13 @@ function Header({
                 –
               </span>
             )}
-            <span className={label}>{plural(data?.over ?? 0, "ad", "ads")} you match</span>
+            <span className={label}>
+              {example
+                ? data?.over === 1
+                  ? "ad matches"
+                  : "ads match"
+                : `${plural(data?.over ?? 0, "ad", "ads")} you match`}
+            </span>
           </p>
           <p className="flex flex-wrap items-baseline gap-x-1 text-ink-2">
             {data ? (
@@ -281,12 +287,13 @@ function Header({
       {!none && params.view === "saved" && savedCount > 0 && (
         <div data-match className="flex flex-wrap items-baseline gap-x-4">
           <p className={`${figure} text-over`}>
-            <span className={label}>You match</span>
+            {!example && <span className={label}>You match</span>}
             <span className={big} data-number-source="your saved ads">
               {savedOver}
             </span>
             <span className={label} data-number-source="your saved ads">
               of {savedCount} saved {plural(savedCount, "ad", "ads")}
+              {example && (savedOver === 1 ? " matches" : " match")}
             </span>
           </p>
           <p className="flex flex-wrap items-baseline gap-x-1 text-ink-2">
@@ -312,7 +319,9 @@ function Header({
             {!none && (
               <>
                 {" "}
-                You match <Metric id="jobs.count" params={countParams(true)} value={data.over} />.
+                {!example && "You match "}
+                <Metric id="jobs.count" params={countParams(true)} value={data.over} />
+                {example && " match"}.
               </>
             )}
           </>
@@ -326,45 +335,42 @@ type CountsData = NonNullable<ReturnType<typeof useCounts>["data"]>;
 
 const GROUP = "flex flex-wrap items-baseline gap-x-3 border-b border-ink pt-1.5 pb-1 sm:pt-3";
 
-/** The head of the ads of which you have every skill: their rows need no share and no bar. */
-function FullHeading({ counts }: { counts: CountsData }) {
-  return (
-    <div data-group-heading className={GROUP}>
-      <h2 className="text-base font-bold">You have every skill they name</h2>
-      <p className="text-sm text-ink-2">
-        <Metric
-          id="jobs.count"
-          params={{ ...toFilter(counts.params), minMatch: 100, mySkills: counts.mine }}
-          value={counts.full}
-        />{" "}
-        {plural(counts.full, "ad", "ads")}
-      </p>
-    </div>
-  );
-}
-
-/** The head of the other ads that you match. */
-function RestHeading({ counts }: { counts: CountsData }) {
-  const rest = counts.over - counts.full;
+/** The head of the ads that match. */
+function MatchHeading({ counts }: { counts: CountsData }) {
   return (
     <div data-group-heading className={GROUP}>
       <h2 className="text-base font-bold">
         <span data-number-source="match rule">{formatPercent(70)}</span> or more
       </h2>
       <p className="text-sm text-ink-2">
-        <span data-number-source="difference">{formatCount(rest)}</span> {plural(rest, "ad", "ads")}
+        <Metric
+          id="jobs.count"
+          params={{ ...toFilter(counts.params), over: true, mySkills: counts.mine }}
+          value={counts.over}
+        />{" "}
+        {plural(counts.over, "ad", "ads")}
       </p>
-      {/* The rule where it explains something: why 2 of 3 skills need not be 67 %. */}
-      <p className="text-sm text-ink-2">
-        <MatchRule />
+      {/*
+       * The rule where it explains something: why 2 of 3 skills need not be 67 %. On a phone,
+       * where the list starts with this head, it stands on the line instead.
+       */}
+      <p className="text-sm text-ink-2 max-sm:hidden">
+        <RuleWords />
       </p>
-      <p className="text-sm text-ink-2" data-number-source="definition">
-        Nice-to-haves count less.{" "}
+      <p className="text-sm">
         <Link href="/methods" className="underline underline-offset-4">
           How it works
         </Link>
       </p>
     </div>
+  );
+}
+
+function RuleWords() {
+  return (
+    <>
+      <MatchRule /> <span data-number-source="definition">Nice-to-haves count less.</span>
+    </>
   );
 }
 
@@ -384,9 +390,15 @@ function LineDivider({ counts }: { counts: CountsData }) {
           <LineName lead="" />
         </strong>
         <span className="text-sm text-ink-2">
-          {count(true, counts.over)} {plural(counts.over, "ad", "ads")} you match above,{" "}
+          {count(true, counts.over)}{" "}
+          {isExampleStack(counts.mine)
+            ? `${counts.over === 1 ? "ad matches" : "ads match"} above, `
+            : `${plural(counts.over, "ad", "ads")} you match above, `}
           {count(false, counts.short)} below
         </span>
+      </p>
+      <p className="text-sm text-ink-2 sm:hidden">
+        <RuleWords />
       </p>
     </div>
   );
@@ -456,17 +468,15 @@ function List({
   const copies = useMemo(() => copiesIn(openings.map((ads) => ads[0]!)), [openings]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
-  // In the best order the list reads in groups: every skill, the rest you match, the line, the
-  // others. Each head stands once, however many pages are read.
+  // In the best order the list reads in groups: the ads that match, the line, the others. Each
+  // head stands once, however many pages are read.
   const grouped = params.sort === "match" && mine.length > 0 && !isPlaceholderData;
   const matches = grouped ? openings.map((ads) => matchOf(ads[0]!.skills, mineSet)) : [];
-  const rest = matches.findIndex((m) => m.over && m.percent !== 100);
   const cut = matches.findIndex((m) => !m.over);
   const shown = counts?.mine.join() === mine.join() ? counts : undefined;
   const above = (i: number) => {
     if (!grouped || !shown) return undefined;
-    if (i === 0 && matches[0]!.percent === 100) return <FullHeading counts={shown} />;
-    if (i === rest) return <RestHeading counts={shown} />;
+    if (i === 0 && matches[0]!.over) return <MatchHeading counts={shown} />;
     if (i > 0 && i === cut) return <LineDivider counts={shown} />;
     return undefined;
   };
@@ -531,7 +541,6 @@ function List({
             saved={saved}
             copy={copies.has(ads[0]!.id)}
             above={above(i)}
-            every={grouped && matches[i]!.percent === 100}
           />
         ))}
       </ol>

@@ -81,7 +81,6 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", mine: s })))(
         .map(([id, skills]) => ({
           id,
           ...scoreAd(skills, new Set(mine)),
-          matched: skills.filter((s) => mine.includes(s.slug)).length,
         }))
         .sort(compareBest);
       expect(jobs.map((j) => j.id)).toEqual(expected.map((e) => e.id));

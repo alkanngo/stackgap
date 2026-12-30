@@ -10,7 +10,8 @@ import {
   type ReportPayload,
   type Source,
 } from "@/contract";
-import { adLine, closestAds, fieldModel } from "@/field/summary";
+import { closers } from "@/field/model";
+import { adLine, closestAds, closestSteps, FEW, fieldModel } from "@/field/summary";
 import {
   compareBest,
   createFieldIndex,
@@ -30,6 +31,9 @@ import { findSkill, MAX_REPORT_SKILLS, parseSkillSlugs } from "./skills";
 const NAMED_ADS = 5;
 const CLOSEST_ADS = 3;
 const NEXT_SKILLS = 3;
+/** As the front page: two pairs beside single skills, five when there is no single step. */
+const PAIRS_BESIDE = 2;
+const PAIRS_ALONE = 5;
 
 /** Names kept with a report beside its counts. Reports made before this carry none. */
 const namedSchema = z.object({
@@ -48,6 +52,16 @@ const namedSchema = z.object({
   next: z.array(z.object({ slug: z.string(), name: z.string(), adsMoved: z.int() })),
   /** Ads short of the line, by how many more skills each needs. The first reports lack it. */
   groups: z.object({ one: z.int(), two: z.int(), more: z.int() }).optional(),
+  /** Two skills that move ads together, when single skills move few: as the front page offers. */
+  pairs: z
+    .array(
+      z.object({
+        first: z.object({ slug: z.string(), name: z.string() }),
+        second: z.object({ slug: z.string(), name: z.string() }),
+        adsMoved: z.int(),
+      }),
+    )
+    .optional(),
   /** With no match at all: the ads that come nearest, and what each still asks for. */
   closest: z
     .array(
@@ -87,8 +101,7 @@ function bestMatches(ads: readonly LiveAd[], slugs: string[]): ReportNamed["matc
     if (!score.over) return [];
     return [{ ad, score, held: ad.skills.filter((s) => mine.has(s.slug)).length }];
   });
-  const standing = ({ score, held }: (typeof over)[number]) => ({ ...score, matched: held });
-  over.sort((a, b) => compareBest(standing(a), standing(b)) || a.ad.newest - b.ad.newest);
+  over.sort((a, b) => compareBest(a.score, b.score) || a.ad.newest - b.ad.newest);
   const seen = new Map<string, ReportNamed["matches"][number]>();
   for (const { ad, score, held } of over) {
     const key = JSON.stringify([ad.company, ad.title]).toLowerCase();
@@ -126,6 +139,18 @@ function closestMatches(
   });
 }
 
+/** The pairs the front page offers this stack, frozen. */
+function nextPairs(payload: FieldPayload, slugs: string[]): NonNullable<ReportNamed["pairs"]> {
+  const model = fieldModel(payload, slugs);
+  const best = model.rows[0];
+  if (best && best.moved >= FEW) return [];
+  const single = best !== undefined || closers(payload, model).size > 0;
+  const name = (i: number) => ({ slug: payload.skills[i]!.slug, name: payload.skills[i]!.name });
+  return closestSteps(payload, model)
+    .pairs.slice(0, single ? PAIRS_BESIDE : PAIRS_ALONE)
+    .map(({ first, second, ads }) => ({ first: name(first), second: name(second), adsMoved: ads }));
+}
+
 function groupsShort(ads: readonly LiveAd[], slugs: string[]): NonNullable<ReportNamed["groups"]> {
   const mine = new Set(slugs);
   const groups = { one: 0, two: 0, more: 0 };
@@ -156,11 +181,17 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
     const bySource: Record<Source, number> = { platsbanken: 0, greenhouse: 0, ashby: 0 };
     for (const ad of ads) bySource[ad.source] += 1;
 
+    // As the front page reads the ads, newest first: its ties between ads are broken that way.
+    const shown = toFieldPayload(
+      [...ads].sort((a, b) => a.newest - b.newest),
+      field.generatedAt,
+    );
     const named = namedSchema.parse({
       matches: bestMatches(ads, slugs),
       next: topNextSkills(index, slugs, NEXT_SKILLS, scores),
       groups: groupsShort(ads, slugs),
-      ...(summary.over === 0 && { closest: closestMatches(field, slugs) }),
+      pairs: nextPairs(shown, slugs),
+      ...(summary.over === 0 && { closest: closestMatches(shown, slugs) }),
     });
     const payload = reportPayloadSchema.parse({
       version: REPORT_VERSION,

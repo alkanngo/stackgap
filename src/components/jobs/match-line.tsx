@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
+import { isExampleStack } from "./basis";
 import { matchOf, type JobRowSkill } from "./model";
 import { LineName } from "./line-words";
 
@@ -14,14 +15,11 @@ export function MatchFigure({
   mine,
   skills,
   bar,
-  every = false,
 }: {
   id: string;
   mine: ReadonlySet<string>;
   skills: readonly JobRowSkill[];
   bar?: ReactNode;
-  /** Every skill is yours and the list's head says so: the count and the full bar. */
-  every?: boolean;
 }) {
   const { percent, over } = matchOf(skills, mine);
   const layout = "flex flex-wrap items-center gap-x-2 md:items-baseline";
@@ -34,9 +32,9 @@ export function MatchFigure({
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
-  // Nothing matched, or every skill under a head that says so: the count tells it, and the figure
-  // is only read out. A phone keeps its place, so that every bar starts at one place.
-  const quiet = percent === 0 || every;
+  // Nothing matched: the count tells it, and the figure is only read out. A phone keeps its
+  // place, so that every bar starts at one place.
+  const quiet = percent === 0;
   return (
     <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
       {quiet && <span aria-hidden="true" className="order-2 w-12 md:hidden" />}
@@ -54,13 +52,13 @@ export function MatchFigure({
       />
       <span className="sr-only">
         {" match, "}
-        {over ? "you match this ad" : <LineName />}
+        {over ? isExampleStack([...mine]) ? "a match" : "you match this ad" : <LineName />}
         {", "}
       </span>
       <span
         // On a phone one width, so that every bar ends at one place.
         className={`order-3 text-sm whitespace-nowrap max-md:w-[6.75rem] max-md:text-right md:order-2 ${
-          every ? "font-bold" : percent === 0 ? "text-ink-3" : "font-semibold text-ink-2"
+          quiet ? "text-ink-3" : "font-semibold text-ink-2"
         }`}
         data-number-source="this ad's skills"
       >
