@@ -61,10 +61,27 @@ test("filters live in the address and come back with the back button", async ({ 
 
 test("a search that matches nothing says so", async ({ page }) => {
   await page.goto("/jobs?q=zzqqxx-no-such-ad");
-  await expect(
-    page.getByRole("heading", { name: "No live ad matches these filters" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No ads for “zzqqxx-no-such-ad”" })).toBeVisible();
 });
+
+for (const width of [390, 1440]) {
+  test(`at ${width} an empty search has no counts, a full heading and one way back`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?q=zzqqxx-no-such-ad&skills=python");
+    await ready(page);
+    const heading = page.getByRole("heading", { name: "No ads for “zzqqxx-no-such-ad”" });
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("70% line");
+    expect((await heading.boundingBox())!.width).toBeGreaterThan(width === 390 ? 340 : 700);
+    const empty = page.locator("[data-empty]");
+    await expect(empty.getByRole("link")).toHaveText(["Clear search and filters"]);
+    await empty.getByRole("link").click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(rows(page).first()).toBeVisible();
+  });
+}
 
 test("a visitor's own skills decide the numbers", async ({ page }) => {
   await page.goto("/jobs?skills=python,linux,kubernetes");
@@ -1427,9 +1444,7 @@ test("a list emptied by one's skills says so, offers the next step and the close
   page = await freshPage(page);
   await page.goto("/jobs?q=zzqqxx-no-such-ad&over=1");
   await ready(page);
-  await expect(
-    page.getByRole("heading", { name: "No live ad matches these filters" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No ads for “zzqqxx-no-such-ad”" })).toBeVisible();
 });
 
 test("at 390 every skill's button stands in one column at the right", async ({ page }) => {
@@ -1446,5 +1461,49 @@ test("at 390 every skill's button stands in one column at the right", async ({ p
     const button = (await row.getByRole("button").boundingBox())!;
     expect(button.x + button.width).toBeCloseTo(390 - 16, -1);
     expect(button.y).toBeLessThan(name.y + name.height);
+  }
+});
+
+// The step offered where a list is empty is taken within the filters, and keeps its number.
+for (const filters of [
+  "country=se&skills=cobol",
+  "source=platsbanken&skills=cobol",
+  "source=greenhouse&skills=excel",
+  "country=se&skills=android",
+  "q=engineer&skills=excel",
+]) {
+  test(`an empty list under ${filters} promises what the list then gains`, async ({ page }) => {
+    await page.goto(`/jobs?${filters}&over=1`);
+    await ready(page);
+    await expect(page.getByRole("heading", { name: "You match none yet" })).toBeVisible();
+    const offer = page.locator("[data-empty] [data-metric='jobs.count']");
+    const promised = Number(await offer.getAttribute("data-value"));
+    expect(promised).toBeGreaterThan(0);
+    await page.getByRole("button", { name: /^Add (?!a skill)/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: /ads? pass/ })).toContainText(
+      `You match ${promised.toLocaleString("en-US")}`,
+    );
+  });
+}
+
+test("a row of an ad says its own weight: a segment as wide as it, filled when held", async ({
+  page,
+}) => {
+  const ad = (await liveAds(page.request)).find(
+    (a) => new Set(a.skills.map((s) => s.split(":")[1])).size > 1,
+  )!;
+  await page.goto(`/jobs/${encodeURIComponent(ad.id)}?skills=${ad.skills[0]!.split(":")[0]}`);
+  await expect(page.locator('[data-skill-row="held"]')).toHaveCount(1);
+  const rows_ = page.locator("[data-skill-row]");
+  await expect(rows_).toHaveCount(ad.skills.length);
+  for (let i = 0; i < ad.skills.length; i++) {
+    const row = rows_.nth(i);
+    const weight = Number(await row.locator("[data-number-source^='SPEC']").innerText());
+    const segment = row.locator("[data-swatch]");
+    expect((await segment.boundingBox())!.width).toBeCloseTo(weight * 24, 0);
+    const filled = await segment.evaluate(
+      (e) => getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)",
+    );
+    expect(filled).toBe((await row.getAttribute("data-skill-row")) === "held");
   }
 });

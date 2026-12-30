@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/states";
 import { noAdvice } from "@/lib/match/advice";
 import { simulatorActions, useAppDispatch } from "@/simulator";
 import { findNextStep } from "./next-step";
-import { jobsHref, type JobsParams } from "./params";
+import { jobsHref, toFilter, type JobsParams } from "./params";
 
 /**
  * The list is empty because the skills match none of the ads the other filters leave: it says so,
@@ -24,10 +24,16 @@ export function NoneYet({
   apply: (next: JobsParams) => void;
 }) {
   const dispatch = useAppDispatch();
+  const search = jobsHref(params).split("?")[1] ?? "";
   const step = useQuery({
-    queryKey: ["next-step", mine],
-    queryFn: () => findNextStep(mine),
+    queryKey: ["next-step", search, mine],
+    queryFn: () => findNextStep(search, mine),
   }).data;
+  const filter = toFilter(params);
+  /** Whether filters besides the match narrow the ads the step is taken from. */
+  const filtered = [filter.q, filter.sources, filter.workplace, filter.country, filter.skills].some(
+    Boolean,
+  );
   const closest: JobsParams = { ...params, over: false, min: null, sort: "match" };
   return (
     <div data-empty>
@@ -62,19 +68,22 @@ export function NoneYet({
           <>
             With {step.skills.length === 1 ? "one more skill" : "these two"},{" "}
             <Metric
-              id={step.skills.length === 1 ? "stack.moved" : "stack.pair"}
-              params={
-                step.skills.length === 1
-                  ? { skills: mine, skill: step.skills[0]!.slug }
-                  : { skills: mine, first: step.skills[0]!.slug, second: step.skills[1]!.slug }
-              }
+              id="jobs.count"
+              params={{
+                ...filter,
+                mySkills: [...mine, ...step.skills.map((skill) => skill.slug)],
+              }}
               value={step.ads}
             />{" "}
-            {step.ads === 1 ? "ad" : "ads"} would match.
+            {step.ads === 1 ? "ad" : "ads"} would {filter.over ? "match" : "be listed"}
+            {filtered && " under these filters"}.
           </>
         )}
         {step?.skills.length === 0 && (
-          <span data-number-source="skill names">{noAdvice(step.mine)}</span>
+          <span data-number-source="skill names">
+            {filtered && "Under these filters: "}
+            {noAdvice(step.mine)}
+          </span>
         )}
       </EmptyState>
     </div>
