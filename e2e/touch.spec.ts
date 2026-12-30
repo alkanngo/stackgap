@@ -4,6 +4,7 @@
  */
 import { devices, type Page } from "@playwright/test";
 import { asked, chips, open, search } from "./field-helpers";
+import { dotsTake, STACKS_TAPPED } from "./taps";
 import { expect, test } from "./fixtures";
 
 const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 13"];
@@ -131,4 +132,31 @@ test("adds a skill to the trends chart", async ({ page }) => {
   await expect(page.locator('[data-line="java"]')).toBeVisible();
   await pick(page, "Docker");
   await expect(page.locator('[data-line="docker"]')).toHaveCount(1);
+});
+
+for (const width of [320, 390, 768]) {
+  for (const [name, skills] of Object.entries(STACKS_TAPPED)) {
+    test(`a dot always wins over a group's words, ${name} at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await dotsTake(page, skills, (x, y) => page.touchscreen.tap(x, y));
+    });
+  }
+}
+
+test.describe("with a mouse", () => {
+  test.use({ hasTouch: false, isMobile: false, deviceScaleFactor: 1 });
+  // the columns of a wide screen have many rows: their presses are shared out among four tests
+  const PARTS = 4;
+  for (const width of [1024, 1440]) {
+    for (const [name, skills] of Object.entries(STACKS_TAPPED)) {
+      for (let part = 0; part < PARTS; part++) {
+        test(`a dot always wins over a group's words, ${name} at ${width}, ${part + 1}`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await dotsTake(page, skills, (x, y) => page.mouse.click(x, y), [part, PARTS]);
+        });
+      }
+    }
+  }
 });
