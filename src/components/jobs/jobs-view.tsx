@@ -25,6 +25,7 @@ import { Basis, isExampleStack } from "./basis";
 import { FilterForm } from "./filter-form";
 import { JobRowItem } from "./job-row";
 import { LineName, MatchRule } from "./line-words";
+import { FULL_SKILLS } from "@/lib/match/rank";
 import { Metric } from "@/components/metric";
 import {
   copiesIn,
@@ -36,6 +37,8 @@ import {
   type JobsPage,
 } from "./model";
 import { useRestorePlace } from "./place";
+import { countThinMatches } from "./thin-count";
+import { ThinHeading } from "./thin-heading";
 import {
   dependsOnSkills,
   jobsHref,
@@ -137,6 +140,7 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
   return useQuery({
     queryKey: ["job-counts", toSearch({ ...params, view: "all", sort: "match" }), mine],
     queryFn: async ({ signal }) => {
+      const thin = countThinMatches(toSearch({ ...params, view: "all" }), mine);
       const data = await gqlFetch(
         JobCountsQuery,
         {
@@ -151,6 +155,7 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
         all: data.all.totalCount,
         over: data.over.totalCount,
         short: data.short.totalCount,
+        thin: await thin,
         mine,
         params,
       };
@@ -468,15 +473,25 @@ function List({
   const copies = useMemo(() => copiesIn(openings.map((ads) => ads[0]!)), [openings]);
 
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage, isPlaceholderData } = query;
-  // In the best order the list reads in groups: the ads that match, the line, the others. Each
-  // head stands once, however many pages are read.
+  // In the best order the list reads in groups: the matches, those of them that name only two or
+  // three skills, the line, the others. Each head stands once, however many pages are read.
   const grouped = params.sort === "match" && mine.length > 0 && !isPlaceholderData;
   const matches = grouped ? openings.map((ads) => matchOf(ads[0]!.skills, mineSet)) : [];
   const cut = matches.findIndex((m) => !m.over);
+  const thin = matches.findIndex((m, i) => m.over && openings[i]![0]!.skills.length < FULL_SKILLS);
   const shown = counts?.mine.join() === mine.join() ? counts : undefined;
   const above = (i: number) => {
     if (!grouped || !shown) return undefined;
-    if (i === 0 && matches[0]!.over) return <MatchHeading counts={shown} />;
+    const head = i === 0 && matches[0]!.over && <MatchHeading counts={shown} />;
+    if (i === thin) {
+      return (
+        <>
+          {head}
+          <ThinHeading count={shown.thin} source="matching ads naming two or three skills" />
+        </>
+      );
+    }
+    if (head) return head;
     if (i > 0 && i === cut) return <LineDivider counts={shown} />;
     return undefined;
   };

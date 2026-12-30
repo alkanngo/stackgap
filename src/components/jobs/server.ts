@@ -6,7 +6,8 @@ import { listSavedJobs } from "@/server/saved";
 import { parseVisitorId, VISITOR_COOKIE } from "@/server/visitor";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
 import type { Counts, JobRow, JobsPage } from "./model";
-import { toFilter, type JobsParams } from "./params";
+import { toFilter, toSearch, type JobsParams } from "./params";
+import { countThinMatches } from "./thin-count";
 
 export const PAGE_SIZE = 20;
 
@@ -36,7 +37,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
   const filter = toFilter(p);
   const mySkills = [...EXAMPLE_SKILLS];
   const count = (over: boolean) => findJobs({ filter: { ...filter, over }, mySkills, first: 0 });
-  const [found, over, short] = await Promise.all([
+  const [found, over, short, thin] = await Promise.all([
     findJobs({
       filter,
       mySkills,
@@ -45,6 +46,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
     }),
     count(true),
     count(false),
+    countThinMatches(toSearch(p), mySkills),
   ]);
   return {
     page: {
@@ -57,6 +59,7 @@ export async function loadList(p: JobsParams): Promise<{ page: JobsPage; counts:
       all: found.totalCount,
       over: over.totalCount,
       short: short.totalCount,
+      thin,
     },
   };
 }
