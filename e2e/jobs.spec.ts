@@ -1148,7 +1148,8 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page:
     // Six of these fit under the form: a note that the ad repeats another takes one line more.
     const note = await row.getByText("as an ad above").count();
     expect((await row.boundingBox())!.height, ad.title).toBeLessThanOrEqual(104 + (note ? 20 : 0));
-    await expect(row.getByRole("heading").getByRole("link")).toHaveAttribute("title", ad.title);
+    // the whole title is there to read, on as many lines as it takes
+    await expect(row.getByRole("heading").getByRole("link")).toHaveText(ad.title);
   }
 });
 
@@ -1507,3 +1508,41 @@ test("a row of an ad says its own weight: a segment as wide as it, filled when h
     expect(filled).toBe((await row.getAttribute("data-skill-row")) === "held");
   }
 });
+
+test("at 390 a row's words wrap in their own column, never under the segment", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // the longest name that some ad marks nice to have
+  const nice = (a: { skills: string[] }) =>
+    Math.max(0, ...a.skills.filter((s) => s.endsWith(":2")).map((s) => s.indexOf(":")));
+  const ad = (await liveAds(page.request)).sort((a, b) => nice(b) - nice(a))[0]!;
+  expect(nice(ad)).toBeGreaterThan(10);
+  await page.goto(`/jobs/${encodeURIComponent(ad.id)}?skills=python`);
+  const marked = page.locator("[data-skill-row]").filter({ hasText: "nice to have" });
+  await expect(marked.first()).toBeVisible();
+  for (const row of await marked.all()) {
+    const slot = (await row.locator("[data-swatch]").locator("xpath=..").boundingBox())!;
+    for (const words of await row.locator("h3, h3 ~ span:not(.sr-only)").all())
+      expect((await words.boundingBox())!.x).toBeGreaterThanOrEqual(slot.x + slot.width);
+  }
+});
+
+for (const width of [1024, 1440]) {
+  test(`at ${width} no row's title or the line under it is cut`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?sort=newest");
+    await ready(page);
+    await expect(rows(page).first()).toBeVisible();
+    const cut = await rows(page).evaluateAll((items) =>
+      items.flatMap((li) =>
+        [...li.querySelectorAll<HTMLElement>("h2, h2 a, h2 + p")].flatMap((e) =>
+          getComputedStyle(e).textOverflow === "ellipsis" || e.scrollWidth > e.clientWidth + 1
+            ? e.clientWidth > 0
+              ? [e.textContent]
+              : []
+            : [],
+        ),
+      ),
+    );
+    expect(cut).toEqual([]);
+  });
+}

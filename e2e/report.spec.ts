@@ -201,22 +201,45 @@ for (const [width, height] of [
   });
 }
 
+test("one list to learn next, the ringed step first and a pair said to be two", async ({
+  page,
+  request,
+}) => {
+  for (const skills of [["cobol"], PAIRED, STACKS.many]) {
+    await page.goto(await reportOf(request, skills));
+    const list = page.getByRole("region", { name: "Learn next" });
+    await expect(page.getByRole("heading", { name: /^Learn/ })).toHaveText(["Learn next"]);
+    const first = list.getByRole("listitem").first();
+    const ring = await page.locator(".report-ring").filter({ visible: true }).innerText();
+    const [, count, name] = ring.replace(/\s+/g, " ").match(/^([\d,]+) would cross with (.+)$/)!;
+    await expect(first).toContainText(name!);
+    await expect(first).toContainText(`+${count}`);
+    await expect(first.getByText("Two together")).toHaveCount(name!.includes(" and ") ? 1 : 0);
+  }
+});
+
 for (const [head, stack] of [
-  ["Learn one more", STACKS.many],
-  ["Learn two", PAIRED],
+  ["a skill", STACKS.many],
+  ["two together", PAIRED],
 ] as const) {
-  test(`under "${head}" each row opens the front page with those skills added`, async ({
+  test(`the row of ${head} opens the front page with those skills added`, async ({
     page,
     request,
   }) => {
     await page.goto(await reportOf(request, stack));
-    const rows = page.getByRole("region", { name: head }).getByRole("listitem");
-    const link = rows.first().getByRole("link", { name: /^Try with .+ \+\d+ more ads?$/ });
+    const rows = page
+      .getByRole("region", { name: "Learn next" })
+      .getByRole("listitem")
+      .filter({ has: page.getByText("Two together"), visible: true });
+    const single = page.getByRole("region", { name: "Learn next" }).getByRole("listitem").first();
+    const link = (head === "two together" ? rows.first() : single).getByRole("link", {
+      name: /^Try with .+ \+\d+ more ads?( Two together)?$/,
+    });
     const added = new URL((await link.getAttribute("href"))!, page.url()).searchParams
       .get("skills")!
       .split(",");
     expect(added.slice(0, stack.length)).toEqual(stack);
-    expect(added).toHaveLength(stack.length + (head === "Learn two" ? 2 : 1));
+    expect(added).toHaveLength(stack.length + (head === "two together" ? 2 : 1));
     await link.click();
     await expect(page).toHaveURL(/\/$/);
     await expect

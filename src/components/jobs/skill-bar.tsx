@@ -79,17 +79,18 @@ export function SkillRow({
   return (
     <li data-skill-row={held ? "held" : "missing"} className="border-b border-hairline py-2">
       <div className="flex min-h-11 items-center gap-x-2.5">
+        {/* one slot for every row, so that the names start on one edge */}
+        <span aria-hidden="true" className="w-12 shrink-0">
+          <span
+            data-swatch
+            style={{ width: `${WEIGHT[skill.requirement] * 0.75}rem` }}
+            className={`block h-3.5 ${
+              held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
+            }`}
+          />
+        </span>
+        {/* the words wrap in a column of their own, never under the segment */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
-          {/* one slot for every row, so that the names start on one edge */}
-          <span aria-hidden="true" className="w-12 shrink-0">
-            <span
-              data-swatch
-              style={{ width: `${WEIGHT[skill.requirement] * 0.75}rem` }}
-              className={`block h-3.5 ${
-                held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
-              }`}
-            />
-          </span>
           <h3 className="min-w-0 font-semibold break-words" data-number-source="skill name">
             {skill.name}
           </h3>
