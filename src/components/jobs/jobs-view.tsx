@@ -333,21 +333,36 @@ type CountsData = NonNullable<ReturnType<typeof useCounts>["data"]>;
 
 const GROUP = "flex flex-wrap items-baseline gap-x-3 border-b border-ink pt-1.5 pb-1 sm:pt-3";
 
-/** The head of the ads that match. */
-function MatchHeading({ counts }: { counts: CountsData }) {
+/** How many ads match, traced to its query. */
+function OverCount({ counts }: { counts: CountsData }) {
   return (
-    <div data-group-heading className={GROUP}>
+    <Metric
+      id="jobs.count"
+      params={{ ...toFilter(counts.params), over: true, mySkills: counts.mine }}
+      value={counts.over}
+    />
+  );
+}
+
+/**
+ * The head of the ads that match. Where every one of them names too few skills to judge, this one
+ * head says so: a second would leave it standing over nothing.
+ */
+function MatchHeading({ counts, allThin }: { counts: CountsData; allThin: boolean }) {
+  return (
+    <div data-group-heading data-thin-heading={allThin || undefined} className={GROUP}>
       <h2 className="text-base font-bold">
         <span data-number-source="match rule">{formatPercent(70)}</span> or more
       </h2>
       <p className="text-sm text-ink-2">
-        <Metric
-          id="jobs.count"
-          params={{ ...toFilter(counts.params), over: true, mySkills: counts.mine }}
-          value={counts.over}
-        />{" "}
-        {plural(counts.over, "ad", "ads")}
+        <OverCount counts={counts} /> {plural(counts.over, "ad", "ads")}
       </p>
+      {allThin && (
+        <p className="text-sm text-ink-2">
+          <strong className="font-bold text-ink">Too few skills to judge:</strong>{" "}
+          {counts.over === 1 ? "it names" : "each names"} only two or three.
+        </p>
+      )}
       {/*
        * The rule where it explains something: why 2 of 3 skills need not be 67 %. On a phone,
        * where the list starts with this head, it stands on the line instead.
@@ -482,16 +497,16 @@ function List({
   const shown = counts?.mine.join() === mine.join() ? counts : undefined;
   const above = (i: number) => {
     if (!grouped || !shown) return undefined;
-    const head = i === 0 && matches[0]!.over && <MatchHeading counts={shown} />;
+    if (i === 0 && matches[0]!.over) return <MatchHeading counts={shown} allThin={thin === 0} />;
     if (i === thin) {
       return (
-        <>
-          {head}
-          <ThinHeading count={shown.thin} source="matching ads naming two or three skills" />
-        </>
+        <ThinHeading
+          count={shown.thin}
+          source="matching ads naming two or three skills"
+          of={{ total: shown.over, figure: <OverCount counts={shown} /> }}
+        />
       );
     }
-    if (head) return head;
     if (i > 0 && i === cut) return <LineDivider counts={shown} />;
     return undefined;
   };
