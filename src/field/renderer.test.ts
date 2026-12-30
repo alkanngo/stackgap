@@ -1,35 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FieldLayout } from "./layout";
+import type { FieldPayload } from "../contract/field";
+import { blockSizes, layoutField, MASS_SHAPE, type Box, type Frame, type Mode } from "./layout";
 import { ZONE } from "./model";
-import { DURATION_MS, FADE_MS, FieldRenderer, MAX_STEP_MS, type FieldColors } from "./renderer";
+import { DURATION_MS, FieldRenderer, MAX_STEP_MS, type Dots, type FieldColors } from "./renderer";
+import { fieldModel } from "./summary";
 
-/** One dot as painted: where, and how opaque. */
-type Dot = { x: number; y: number; alpha: number };
+/** One dot as painted: where, how opaque and in what colour. */
+type Dot = { x: number; y: number; alpha: number; color: string };
 
-/** A canvas that only remembers the dots on it, wherever they were drawn first. */
+/** A canvas that only remembers the dots on it, and how opaque each picture was laid on it. */
 function canvas() {
   const dots: Dot[] = [];
+  const pictures: number[] = [];
   let path: { x: number; y: number }[] = [];
   const ctx = {
     globalAlpha: 1,
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 1,
-    clearRect: () => dots.splice(0),
+    clearRect: () => {
+      dots.splice(0);
+      pictures.splice(0);
+    },
     beginPath: () => (path = []),
     moveTo: () => {},
     arc: (x: number, y: number) => path.push({ x, y }),
     fill(given?: { at: { x: number; y: number }[] }) {
-      for (const at of given?.at ?? path) dots.push({ ...at, alpha: ctx.globalAlpha });
+      for (const at of given?.at ?? path) {
+        dots.push({ ...at, alpha: ctx.globalAlpha, color: ctx.fillStyle });
+      }
     },
     stroke: () => {},
     drawImage(source: { dots: Dot[] }, dx: number, dy: number) {
+      pictures.push(ctx.globalAlpha);
       for (const d of source.dots) {
-        dots.push({ x: d.x + dx, y: d.y + dy, alpha: d.alpha * ctx.globalAlpha });
+        dots.push({ ...d, x: d.x + dx, y: d.y + dy, alpha: d.alpha * ctx.globalAlpha });
       }
     },
   };
-  return { dots, width: 0, height: 0, dataset: {}, getContext: () => ctx };
+  return { dots, pictures, width: 0, height: 0, dataset: {}, getContext: () => ctx };
 }
 
 class Path {
@@ -40,27 +49,6 @@ class Path {
   }
 }
 
-const layout = (places: [number, number, number][]): FieldLayout => ({
-  width: 400,
-  height: 300,
-  lineX: 280,
-  clear: 100,
-  dpr: 1,
-  mode: "wide",
-  step: 10,
-  groups: [],
-  pile: [],
-  rings: [],
-  ringSize: 0,
-  near: { x: 280, y: 40, n: 4 },
-  of: {} as FieldLayout["of"],
-  x: Float32Array.from(places, (p) => p[0]),
-  y: Float32Array.from(places, (p) => p[1]),
-  size: Uint8Array.from(places, (p) => p[2]),
-  far: new Uint8Array(places.length),
-  slot: new Int32Array(places.length).fill(-1),
-});
-
 const colors: FieldColors = {
   near: "k",
   two: "g",
@@ -70,6 +58,91 @@ const colors: FieldColors = {
   ink: "k",
   surface: "w",
 };
+
+/** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
+function payload(ads: number): FieldPayload {
+  const skills = ["a", "b", "c", "d", "e", "f", "g", "h"].map((slug) => ({
+    slug,
+    name: slug.toUpperCase(),
+    category: "languages" as const,
+  }));
+  const out: FieldPayload = {
+    v: 1,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    skills,
+    ids: [],
+    titles: [],
+    companies: [],
+    sources: [],
+    workplaces: [],
+    offsets: [0],
+    skillIndexes: [],
+    halfWeights: [],
+  };
+  let seed = 7;
+  const random = (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  };
+  for (let i = 0; i < ads; i++) {
+    out.ids.push(`greenhouse:${i}`);
+    out.titles.push(`Ad ${i}`);
+    out.companies.push("Company");
+    out.sources.push(1);
+    out.workplaces.push(0);
+    const wanted = new Set(Array.from({ length: random(6) }, () => random(skills.length)));
+    for (const skill of wanted) {
+      out.skillIndexes.push(skill);
+      out.halfWeights.push(([4, 3, 2] as const)[random(3)]!);
+    }
+    out.offsets.push(out.skillIndexes.length);
+  }
+  return out;
+}
+
+const data = payload(3800);
+
+const screens: { mode: Mode; width: number }[] = [
+  { mode: "wide", width: 1216 },
+  { mode: "phone", width: 358 },
+];
+
+function place(stack: string[], { mode, width }: (typeof screens)[number]) {
+  const model = fieldModel(data, stack);
+  const frame: Frame = {
+    width,
+    height: 4000,
+    lineX: mode === "phone" ? width : width * 0.7,
+    lineY: mode === "phone" ? 300 : undefined,
+    dpr: 1,
+    mode,
+  };
+  const box = (key: Box["key"], top: number): Box => {
+    const made = { key, left: 0, top, width, height: 0 };
+    made.height = blockSizes(model, frame, [made])[key as "one"]!;
+    return made;
+  };
+  const boxes: Box[] =
+    mode === "phone"
+      ? [
+          { ...box("over", 0), top: 300 - box("over", 0).height },
+          box("one", 320),
+          box("two", 700),
+          box("more", 1400),
+          box("unscored", 3000),
+        ]
+      : [
+          {
+            key: "mass",
+            left: 0,
+            top: 40,
+            width: width * 0.7,
+            height: (width * 0.7) / MASS_SHAPE.aspect,
+          },
+          box("unscored", 600),
+        ];
+  return { layout: layoutField(model, frame, boxes), zone: model.zone };
+}
 
 describe("a change on the canvas", () => {
   let now = 0;
@@ -86,80 +159,88 @@ describe("a change on the canvas", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("draws every dot once and solid: added up in the fade, and one of each after it", () => {
-    const screen = canvas();
-    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
+  /** Runs a change from one stack to another, looking at the canvas every `every` ms. */
+  function change(
+    from: string[],
+    to: string[],
+    screen: (typeof screens)[number],
+    look: (frame: { dots: Dots; painted: Dot[]; pictures: number[]; total: number }) => void,
+    every = 16,
+  ) {
+    const surface = canvas();
+    const field = new FieldRenderer(surface as unknown as HTMLCanvasElement);
+    const snapshot = () => (surface as unknown as { snapshot: () => Dots }).snapshot();
     field.setColors(colors);
-    // two ads over the line, three short of it
-    const zone = Uint8Array.from([1, 1, 0, 0, 0].map((z) => (z ? ZONE.over : ZONE.short)));
-    field.setLayout(
-      layout([
-        [300, 120, 12],
-        [320, 120, 12],
-        [260, 40, 5],
-        [250, 40, 5],
-        [240, 40, 5],
-      ]),
-      zone,
-      false,
-    );
-    // one more crosses; the pile closes up and the mass moves a column
-    const after = Uint8Array.from(zone);
-    after[2] = ZONE.over;
-    field.setLayout(
-      layout([
-        [295, 118, 10],
-        [308, 118, 10],
-        [321, 118, 10],
-        [270, 40, 5],
-        [260, 40, 5],
-      ]),
-      after,
-      true,
-    );
+    const [before, after] = [place(from, screen), place(to, screen)];
+    field.setLayout(before.layout, before.zone, false);
+    let total = before.layout.pile.length;
+    let landed = 0;
+    field.setLayout(after.layout, after.zone, true, {
+      onProgress: (tally) => (total = tally.total),
+      onLand: () => landed++,
+    });
     let frames = 0;
-    for (now = 0; next && now <= DURATION_MS + 50; now += 10, frames++) {
-      // the two pictures of the fade make one field between them
-      expect(screen.dots.reduce((sum, d) => sum + d.alpha, 0)).toBeCloseTo(5);
-      if (now > FADE_MS + 10) {
-        expect(screen.dots).toHaveLength(5);
-        expect(screen.dots.every((d) => d.alpha === 1)).toBe(true);
-      }
+    for (now = 0; next; now += every, frames++) {
+      look({ dots: snapshot(), painted: surface.dots, pictures: surface.pictures, total });
       const run: (time: number) => void = next;
       next = null;
       run(now);
     }
-    expect(frames).toBeGreaterThan(50);
-    expect(screen.dots).toHaveLength(5);
-  });
+    expect(landed).toBe(1);
+    return { surface, before: before.layout, after: after.layout, frames };
+  }
 
-  it("fills a place left empty by fading in there and out where the dot was", () => {
-    const screen = canvas();
-    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
-    field.setColors(colors);
-    const zone = new Uint8Array(2).fill(ZONE.short);
-    const at = (x: number, slot: number) => {
-      const made = layout([
-        [x, 40, 5],
-        [100, 40, 5],
-      ]);
-      made.slot.set([slot, 0]);
-      return made;
-    };
-    field.setLayout(at(200, 3), zone, false);
-    field.setLayout(at(120, 1), zone, true);
-    const seen = new Set<number>();
-    for (now = 0; next && now <= DURATION_MS + 50; now += 50) {
-      const moving = screen.dots.filter((d) => d.x !== 100);
-      // never on the way between: at the old place and the new, which make one dot together
-      for (const d of moving) expect([120, 200]).toContain(d.x);
-      expect(moving.reduce((sum, d) => sum + d.alpha, 0)).toBeCloseTo(1);
-      moving.forEach((d) => seen.add(d.x));
-      const run: (time: number) => void = next;
-      next = null;
-      run(now);
-    }
-    expect([...seen].sort((a, b) => a - b)).toEqual([120, 200]);
+  const changes = [
+    { name: "adds", from: ["a", "b"], to: ["a", "b", "c"] },
+    { name: "removes", from: ["a", "b", "c"], to: ["a", "b"] },
+    { name: "adds hundreds", from: ["a"], to: ["a", "b", "c", "d", "e"] },
+    { name: "starts from none", from: [], to: ["a", "b"] },
+  ];
+
+  describe.each(screens)("in $mode", (screen) => {
+    it.each(changes)("flies every dot that crosses almost level over the line, $name", (c) => {
+      const paths = new Map<number, { x: number; y: number }[]>();
+      const { before, after } = change(c.from, c.to, screen, ({ dots }) =>
+        dots.group.forEach((group, i) => {
+          if (group !== -3) return;
+          const path = paths.get(i) ?? [];
+          paths.set(i, path.concat({ x: dots.x[i]!, y: dots.y[i]! }));
+        }),
+      );
+      expect(paths.size).toBe(Math.abs(after.pile.length - before.pile.length));
+      for (const path of paths.values()) {
+        const across = path.map((at) => (screen.mode === "phone" ? at.x : at.y));
+        // two neighbours in the mass take one row of large matches: half a row apart at most
+        expect(Math.max(...across) - Math.min(...across)).toBeLessThanOrEqual(after.step / 2 + 1);
+      }
+    });
+
+    it.each(changes)("says the number of matches that have landed, $name", (c) => {
+      const totals: number[] = [];
+      const { after, before } = change(c.from, c.to, screen, ({ dots, total }) => {
+        expect(total).toBe(dots.group.filter((group) => group === -1).length);
+        totals.push(total);
+      });
+      expect(totals.at(-1)).toBeGreaterThanOrEqual(Math.min(before.pile.length, after.pile.length));
+      // counted a few at a time, one way
+      const up = after.pile.length > before.pile.length;
+      expect(totals).toEqual([...totals].sort((a, b) => (up ? a - b : b - a)));
+      expect(new Set(totals).size).toBeGreaterThan(5);
+    });
+
+    it.each(changes)("never fades one picture of the field into another, $name", (c) => {
+      const { surface, after } = change(c.from, c.to, screen, ({ painted, pictures }) => {
+        // the blocks and those that stay are solid pictures, only single dots come and go
+        expect(pictures.every((alpha) => alpha === 1)).toBe(true);
+        const fading = painted.filter((d) => d.alpha < 1 && d.color !== colors.over);
+        expect(fading.length).toBeLessThan(painted.length / 4);
+      });
+      // and at the end every ad is drawn once and solid
+      const quiet = surface.dots.filter((d) => d.color === colors.quiet).length / 2;
+      // one dot each, but for the outlines, which are two arcs
+      expect(surface.dots).toHaveLength(after.x.filter(Number.isFinite).length + quiet);
+      expect(surface.dots.every((d) => d.alpha === 1)).toBe(true);
+    });
   });
 
   it("takes between 1.0 and 1.4 seconds for a crossing", () => {
@@ -168,72 +249,31 @@ describe("a change on the canvas", () => {
   });
 
   it("goes through every stage however long a frame takes", () => {
-    const screen = canvas();
-    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
-    field.setColors(colors);
-    const places = Array.from({ length: 20 }, (_, k): [number, number, number] => [k * 8, 40, 5]);
-    const zone = new Uint8Array(20).fill(ZONE.short);
-    field.setLayout(layout(places), zone, false);
-    const crossed: number[] = [];
-    field.setLayout(
-      layout(places.map(([x]) => [x + 300, 200, 8])),
-      new Uint8Array(20).fill(ZONE.over),
-      true,
-      {
-        onProgress: (tally) => {
-          // those waiting to cross are not counted over it
-          expect(tally.total).toBe(tally.crossed);
-          crossed.push(tally.crossed);
-        },
-      },
-    );
+    const totals: number[] = [];
     // half a second between frames, as on a machine that can hardly keep up
-    const there: number[] = [];
-    let frames = 0;
-    for (now = 0; next; now += 500, frames++) {
-      const run: (time: number) => void = next;
-      next = null;
-      run(now);
-      there.push(screen.dots.filter((d) => d.y === 200).length);
-    }
+    const { frames, before, after } = change(
+      ["a", "b"],
+      ["a", "b", "c"],
+      screens[0]!,
+      ({ total }) => totals.push(total),
+      500,
+    );
     expect(frames).toBeGreaterThanOrEqual(DURATION_MS / MAX_STEP_MS);
-    // together at the line first, lit, before the first of them flies
-    expect(there.slice(0, 3)).toEqual([0, 0, 0]);
-    expect(crossed.slice(0, 3)).toEqual([0, 0, 0]);
+    // lit at the line first, before the first of them has landed
+    expect(totals.slice(0, 3)).toEqual(Array(3).fill(before.pile.length));
     // counted a few at a time
-    expect(new Set(crossed).size).toBeGreaterThan(5);
-    expect(crossed).toEqual([...crossed].sort((a, b) => a - b));
-    expect(crossed.at(-1)).toBe(20);
+    expect(new Set(totals).size).toBeGreaterThan(5);
+    expect(totals.at(-1)).toBe(after.pile.length);
   });
 
-  it("sends those leaving back over the line before the page follows", () => {
-    const screen = canvas();
-    const field = new FieldRenderer(screen as unknown as HTMLCanvasElement);
-    field.setColors(colors);
-    const made = layout([
-      [300, 120, 12],
-      [320, 120, 12],
-      [260, 40, 5],
-    ]);
-    made.pile.push(0, 1);
-    field.setLayout(made, Uint8Array.from([ZONE.over, ZONE.over, ZONE.short]), false);
-    const totals: number[] = [];
-    let left = 0;
-    expect(
-      field.leave([1], {
-        onProgress: (tally) => totals.push(tally.total),
-        onLeft: () => left++,
-      }),
-    ).toBe(true);
-    for (now = 0; next; now += 50) {
-      expect(screen.dots).toHaveLength(3);
-      const run: (time: number) => void = next;
-      next = null;
-      run(now);
-    }
-    expect(left).toBe(1);
-    expect([totals[0], totals.at(-1)]).toEqual([2, 1]);
-    // against the line again, where the nearest group stands
-    expect(screen.dots.filter((d) => d.x < made.lineX)).toHaveLength(2);
+  it("leaves the ads without a score where they are", () => {
+    const zoneOf = (stack: string[]) => fieldModel(data, stack).zone;
+    const quiet = zoneOf(["a"]).filter((zone) => zone === ZONE.unscored).length;
+    change(["a", "b"], ["a", "b", "c"], screens[0]!, ({ painted }) =>
+      expect(painted.filter((d) => d.color === colors.quiet && d.alpha === 1)).toHaveLength(
+        // an outline is two arcs
+        quiet * 2,
+      ),
+    );
   });
 });

@@ -26,18 +26,20 @@ test("three groups, the nearest against the line, and the total past it", async 
   const words = page.locator(".group-label:visible");
   // one row: each column says how many ads it holds and how far away they are
   await expect(words).toHaveText([
-    /^[\d,]+\s*no score: they name fewer than two skills$/,
     /^[\d,]+\s*3 or more away$/,
     /^[\d,]+\s*2 skills away$/,
     /^[\d,]+\s*1 skill away/,
   ]);
+  // those without a score are no distance from the line: they have their own sentence
+  await expect(page.locator(".far-all p")).toHaveText(
+    /^[\d,]+ more ads name fewer than two skills, so they have no score$/,
+  );
   const boxes = await Promise.all((await words.all()).map((e) => e.boundingBox()));
   const line = (await page.locator("[data-line]").boundingBox())!;
   const total = (await over(page).boundingBox())!;
   expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
   expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
-  expect(boxes[2]!.x).toBeLessThan(boxes[3]!.x);
-  expect(line.x + line.width - (boxes[3]!.x + boxes[3]!.width)).toBeLessThanOrEqual(14);
+  expect(line.x + line.width - (boxes[2]!.x + boxes[2]!.width)).toBeLessThanOrEqual(14);
   expect(total.x).toBeGreaterThan(line.x + line.width);
   // the total is by far the largest figure
   const size = (selector: string) =>
@@ -122,6 +124,33 @@ test("starting with one's own is no loss, and every first step leads on", async 
     await page.getByRole("button", { name: `Remove ${name}` }).click();
     await landed(page);
   }
+});
+
+test("a pair just shown takes the tap once it says it can", async ({ page }) => {
+  await open(page);
+  await startWithMine(page);
+  // the moment the pair's button stops saying it cannot be taken, it is tapped
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      const pair = document.querySelector<HTMLButtonElement>(
+        '.field-row .field-pill:has([data-metric="stack.pair"])',
+      );
+      if (!pair || pair.hasAttribute("aria-disabled")) return;
+      seen.disconnect();
+      document.body.dataset.tapped = pair
+        .querySelector("[data-metric]")!
+        .getAttribute("data-value")!;
+      pair.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    seen.observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+  await search(page).fill("airflow");
+  await search(page).press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-tapped");
+  const promised = Number(await page.locator("body").getAttribute("data-tapped"));
+  expect(promised).toBeGreaterThan(0);
+  await expect(chips(page)).toHaveCount(3);
+  await expect(over(page)).toHaveAttribute("data-value", String(promised));
 });
 
 test("a pair takes exactly the ads it names over the line", async ({ page }) => {
@@ -268,6 +297,9 @@ test("few skills rank the next steps by what they bring closer, in words", async
 test("a long name has room on one line on a wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
+  // taken out of the example, so that it is offered back
+  await page.getByRole("button", { name: "Remove Embedded systems" }).click();
+  await landed(page);
   const name = pills(page)
     .filter({ hasText: "Embedded systems" })
     .locator(":scope > span:first-child");
@@ -372,7 +404,7 @@ for (const [width, height] of [[1440, 900]] as const) {
         await pill(page, 0).click();
         await landed(page);
       }
-      await expect.poll(ends, { message: step }).toEqual(Array(4).fill("true false"));
+      await expect.poll(ends, { message: step }).toEqual(Array(3).fill("true false"));
     }
   });
 }

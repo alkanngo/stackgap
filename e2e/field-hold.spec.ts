@@ -13,20 +13,20 @@ import {
   adding,
   note,
 } from "./field-helpers";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 
-/** The words of the steps and the numbers over the groups. */
-const written = async (page: Page) => [
-  ...(await page.locator(".field-row .next-count, .field-see").allTextContents()),
-  ...(await groups(page)),
-];
+/** The words of the steps and of the links to the lists. */
+const written = (page: Page) =>
+  page.locator(".field-row .next-count, .field-see").allTextContents();
 const name = async (page: Page, slot: number) =>
   (await pill(page, slot).locator(".next-name").textContent())!;
 
-test("what is written changes once: at once for a gain, when they have left for a loss", async ({
+test("what is written changes once, at once, whether the step is taken or undone", async ({
   page,
 }) => {
   await open(page);
   const before = await written(page);
+  const heads = await groups(page);
   const skill = await name(page, 0);
   const total = await count(page);
   const promised = Number(await pill(page, 0).locator("[data-metric]").getAttribute("data-value"));
@@ -34,7 +34,9 @@ test("what is written changes once: at once for a gain, when they have left for 
   await expect(pill(page, 0)).toContainText(`${skill} added`);
   // counted anew at once, while the dots are still on their way, and then left alone
   await expect(dots(page)).toHaveAttribute("data-flight", "flying");
-  const offered = (all: readonly unknown[]) => all.filter((t) => !String(t).startsWith("See"));
+  // "See all" counts with the total; the heads over the groups count their dots as they leave and
+  // arrive, which field-movement holds frame by frame
+  const offered = (all: readonly string[]) => all.filter((t) => !t.startsWith("See"));
   const anew = offered(await written(page));
   expect(anew).not.toEqual(offered(before).slice(1));
   // the difference comes with the landing, not ahead of the total
@@ -45,15 +47,17 @@ test("what is written changes once: at once for a gain, when they have left for 
   expect(await count(page)).toBe(total + promised);
   // nothing more changes with the landing
   expect(offered(await written(page))).toEqual(anew);
-  await expect(chips(page)).toHaveCount(7);
+  expect(await groups(page)).not.toEqual(heads);
+  await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
   await expect(pill(page, 0)).toContainText(`${skill} added`);
-  // backwards: all stays as it was read while the ads go back over the line
-  const after = offered(await written(page));
+  // backwards too they are counted once, at once, and then left alone while the ads go back
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "flying");
-  expect(offered(await written(page))).toEqual(after);
+  const undone = offered(await written(page));
+  expect(undone).toEqual(offered(before));
   await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-  await expect.poll(async () => offered(await written(page))).toEqual(offered(before));
+  expect(offered(await written(page))).toEqual(undone);
+  expect(await groups(page)).toEqual(heads);
 });
 
 test("with reduced motion the new steps are there at once", async ({ page }) => {
@@ -82,21 +86,23 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await expect(page.getByRole("button", { name: "Enter my skills" })).toHaveCount(0);
   await page.reload();
   await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
-  await expect(chips(page)).toHaveCount(7);
+  await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
 });
 
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("ads without a score are the farthest group, and say why", async ({ page }) => {
+  test("ads without a score stand apart under the mass, and say why", async ({ page }) => {
     await open(page);
-    const none = page.locator('.group-labels [data-group="unscored"]');
+    const none = page.locator(".far-all");
     await expect(none.locator('[data-metric="ads.unscored"]')).toBeVisible();
-    await expect(none).toContainText("no score: they name fewer than two skills");
-    const [own, next] = await Promise.all(
-      [none, page.locator('.group-labels [data-group="more"]')].map((e) => e.boundingBox()),
-    );
-    expect(own!.x).toBeLessThan(next!.x);
+    await expect(none).toContainText("name fewer than two skills, so they have no score");
+    const box = async (part: string) => (await page.locator(part).boundingBox())!;
+    const own = await box(".far-all");
+    const mass = await box('[data-dots="mass"]');
+    const line = await box("[data-line]");
+    expect(own.y).toBeGreaterThan(mass.y + mass.height);
+    expect(own.x + own.width).toBeLessThanOrEqual(line.x + line.width + 1);
   });
 
   test("tabbing to the dots rings them from outside and leaves the page where it is", async ({

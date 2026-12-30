@@ -85,18 +85,12 @@ for (const [width, height] of [
     // the same words beside the same rings
     await expect(page.locator(".report-pile .ring-label")).toHaveText(offered);
     const pile = page.locator(".report-pile svg:visible");
-    await expect(pile.locator("circle")).toHaveCount(more);
-    // and one filled dot for each match: each run of a row draws its length and one
-    const filled = await pile
-      .locator("path")
-      .evaluate((path) =>
-        [...path.getAttribute("d")!.matchAll(/h([\d.]+)/g)].reduce(
-          (sum, run) => sum + Math.round(Number(run[1])) + 1,
-          0,
-        ),
-      );
+    await expect(pile.locator('circle[fill="none"]')).toHaveCount(more);
+    // and one filled dot for each match
     const over = page.locator('[data-metric="report.count"]').first();
-    expect(filled).toBe(Number(await over.getAttribute("data-value")));
+    await expect(pile.locator('circle:not([fill="none"])')).toHaveCount(
+      Number(await over.getAttribute("data-value")),
+    );
 
     // the farthest dots start where the text does
     const left = await page
@@ -160,7 +154,9 @@ for (const [name, skills] of Object.entries(STACKS)) {
       await expect(heading).toHaveText("Closest ads");
       await expect(page.locator(".report-matches li")).not.toHaveCount(0);
       await expect(page.locator(".report-matches li").first()).toContainText("Missing ");
-      await expect(page.locator(".report-band")).toContainText("No match yet");
+      // the headline has said that nothing matches: the column begins with what is near
+      await expect(page.locator(".report-band")).toContainText("1 skill away");
+      await expect(page.locator(".report-band")).not.toContainText("No match yet");
     } else {
       await expect(heading).toHaveText("Best matches");
       const over = Number(
@@ -194,3 +190,64 @@ for (const scheme of ["light", "dark"] as const) {
     expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   });
 }
+
+// Stacks that match no ad, one, a few, dozens and hundreds on the live data.
+const AMOUNTS = [
+  ["react"],
+  ["c", "linux", "git"],
+  ["aws", "azure"],
+  [...EXAMPLE_SKILLS],
+  [...EXAMPLE_SKILLS, "cpp", "java", "kubernetes", "docker", "sql", "aws", "test-automation"],
+];
+
+test("no words of a report's picture print over other words or over its dots", async ({
+  page,
+  request,
+}) => {
+  for (const skills of AMOUNTS) {
+    const path = await reportOf(request, skills);
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const hits = await page.evaluate(() => {
+        // words by the ink of their lines, not by the box with its padding
+        const boxes = (el: Element) => {
+          if (el.matches("svg")) return [el.getBoundingClientRect()];
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()];
+        };
+        const parts = [
+          ".report-line .line-name",
+          ".report-rule",
+          ".report-none p",
+          ".ring-label",
+          ".report-head-match",
+          ".report-pile svg",
+          ".report-matches h2",
+          ".report-matches li",
+          ".report-mass svg",
+        ].flatMap((selector) =>
+          [...document.querySelectorAll(selector)].flatMap((el, n) =>
+            boxes(el)
+              .filter((box) => box.width > 1 && box.height > 1)
+              .map((box) => ({ selector, n, box })),
+          ),
+        );
+        return parts.flatMap((a, k) =>
+          parts
+            .slice(k + 1)
+            .filter(
+              (b) =>
+                (a.selector !== b.selector || a.n !== b.n) &&
+                Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+                Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1,
+            )
+            .map((b) => `${a.selector} over ${b.selector}`),
+        );
+      });
+      expect(hits, `${skills.join(",")} at ${width}`).toEqual([]);
+    }
+  }
+});

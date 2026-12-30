@@ -11,6 +11,7 @@ import {
   open,
   over,
   painted,
+  pileBox,
   pill,
   promised,
   search,
@@ -29,10 +30,10 @@ const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
 const gain = (page: Page) => promised(page);
 
-/** Clicks the first row and reads, frame by frame, what is on screen until the dots land. */
-const watchFirstRow = (page: Page) =>
+/** Clicks a row and reads, frame by frame, what is on screen until the dots land. */
+const watchRow = (page: Page, slot: number) =>
   page.evaluate(
-    () =>
+    (slot) =>
       new Promise<{ opacity: number; kept: number; totals: string[]; ms: number }>((done) => {
         const field = document.querySelector('[role="application"]') as HTMLElement;
         const total = document.querySelector('main p [data-metric="stack.over"]')!;
@@ -62,9 +63,10 @@ const watchFirstRow = (page: Page) =>
             done({ opacity, kept, totals: [...totals], ms });
           } else requestAnimationFrame(frame);
         };
-        document.querySelector<HTMLButtonElement>(".field-pill")!.click();
+        document.querySelectorAll<HTMLButtonElement>(".field-pill")[slot]!.click();
         requestAnimationFrame(frame);
       }),
+    slot,
   );
 
 test("the crossing: dots land, totals count along, the difference stays, the list never fades", async ({
@@ -72,10 +74,11 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
 }) => {
   await open(page);
   const before = await count(page);
-  const added = await gain(page);
+  // the third step: of the example's three best matches one stays and two are new
+  const added = await promised(page, 2);
   await expect(done(page)).toHaveCount(0);
 
-  const seen = await watchFirstRow(page);
+  const seen = await watchRow(page, 2);
   expect(seen.kept).toBeGreaterThan(0);
   expect(seen.opacity).toBe(1);
   // counted up with the landing dots, not switched in one step
@@ -159,10 +162,18 @@ test("until something matches, the column past the line says what would", async 
   const closest = page.getByRole("list", { name: "Closest ads" });
   await expect(closest.getByRole("link")).toHaveCount(3);
   // right under the words and the rings they tell of, and each with its count
-  const [said, list] = await Promise.all(
-    [".ring-label", ".result"].map(async (part) => (await page.locator(part).boundingBox())!),
-  );
-  expect(list!.y - (said!.y + said!.height)).toBeLessThan(32);
+  const box = async (part: string) => (await page.locator(part).boundingBox())!;
+  const title = await box(".none-title");
+  const near = await box(".none-near");
+  const said = await box(".ring-label");
+  const few = await box(".few");
+  const list = await box(".result");
+  // one column of words with no hole: the heading, what is near, the next step, what to do
+  expect(near.y - (title.y + title.height)).toBeLessThan(8);
+  expect(said.y - (near.y + near.height)).toBeLessThan(8);
+  expect(list.y - (few.y + few.height)).toBeLessThan(32);
+  // one next action: the steps under the field, and no second row of buttons here
+  await expect(page.locator(".few button")).toHaveCount(0);
   await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(3);
   // the field to add in follows the last chip
   const [chip, field] = await Promise.all(
@@ -293,7 +304,13 @@ test("keyboard focus rings the whole field, and the note keeps off the totals", 
   expect(await ring()).toBe("3px");
   const note = (await page.getByTestId("dot-note").boundingBox())!;
   const total = (await over(page).boundingBox())!;
-  expect(note.y).toBeGreaterThanOrEqual(total.y + total.height);
+  const air = Math.max(
+    total.x - (note.x + note.width),
+    note.x - (total.x + total.width),
+    total.y - (note.y + note.height),
+    note.y - (total.y + total.height),
+  );
+  expect(air).toBeGreaterThanOrEqual(0);
 });
 
 for (const [width, height] of [
@@ -319,11 +336,13 @@ for (const [width, height] of [
     }
     await expect(rows(page)).toHaveCount(0);
     // from the width of the line beside the dots, on a phone before them
-    const [panel, line] = await Promise.all(
-      [".starter", "[data-line]"].map(async (part) => (await page.locator(part).boundingBox())!),
-    );
-    if (width >= 1024) expect(panel!.x).toBeGreaterThanOrEqual(line!.x + line!.width);
-    else expect(panel!.y + panel!.height).toBeLessThanOrEqual(line!.y);
+    // (a phone has no line to say this of yet: the groups themselves stand under the panel)
+    const panel = (await page.locator(".starter").boundingBox())!;
+    const line = (await (
+      width >= 1024 ? page.locator("[data-line]") : short(page).first()
+    ).boundingBox())!;
+    if (width >= 1024) expect(panel.x).toBeGreaterThanOrEqual(line.x + line.width);
+    else expect(panel.y + panel.height).toBeLessThanOrEqual(line.y);
 
     const name = (await asked(page).first().locator("span").first().textContent())!.slice(4);
     await asked(page).first().click();
@@ -349,7 +368,8 @@ const watch = (page: Page, button: string) =>
         const canvas = field.querySelector("canvas")!;
         const number = (element: Element) => Number(element.textContent!.replaceAll(",", ""));
         const read = (): Sample => {
-          const heads = [...document.querySelectorAll(".group-count")]
+          // the heads of the groups short of the line
+          const heads = [...document.querySelectorAll(".group-label .group-count")]
             .filter((head) => head.checkVisibility())
             .reduce((sum, head) => sum + number(head), 0);
           const line = document.querySelector("[data-line]")!.getBoundingClientRect();
@@ -404,7 +424,8 @@ test("the numbers move with the dots: one for each that passes the line, either 
   expect(there.start.total).toBe(before);
   for (const at of there.samples) {
     expect(at.total).toBe(before + at.crossed);
-    expect(at.heads).toBe(there.start.heads - added);
+    // the heads count the dots: one leaves its group before it is over the line
+    // (each head against its own dots, frame by frame, is held in field-movement)
   }
   // short of the line the accent is that of those waiting, and none is left there
   expect(there.start.lit).toBe(0);
@@ -420,8 +441,7 @@ test("the numbers move with the dots: one for each that passes the line, either 
   const back = await watch(page, ".skills-history > button");
   for (const at of back.samples) {
     expect(at.total).toBe(before + added - at.crossed);
-    // the heads change once, when the last is back; over the line a dot gives up the accent
-    expect(at.heads).toBe(there.end.heads);
+    // over the line a dot gives up the accent
     expect(at.lit).toBe(0);
   }
   expect(new Set(back.samples.map((f) => f.crossed)).size).toBeGreaterThan(5);
@@ -581,10 +601,8 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     await expect(page.locator(".line-label")).toBeInViewport({ ratio: 1 });
-    await expect(page.locator(".line-label strong")).toHaveText("70% match line");
-    await expect(page.locator(".line-rule")).toHaveText(
-      "70% of an ad's skills is a match. Must-haves weigh most.",
-    );
+    await expect(page.locator(".line-name")).toHaveText("70% match line");
+    await expect(page.locator(".line-rule")).toHaveText(rule(width), { useInnerText: true });
   });
 }
 
@@ -628,18 +646,23 @@ async function firstScreen(page: Page) {
     ...(await page
       // those without a score come last, and on a narrow screen far below
       .locator(
-        `.group-label${wide ? "" : ':not([data-group="unscored"])'} :is(.group-count, .group-words):visible`,
+        // on a narrow screen the farthest group is under the matches by name
+        `.group-label${wide ? "" : ':not([data-group="more"])'} :is(.group-count, .group-words):visible`,
       )
       .all()),
     over(page),
-    page.locator('[data-dots="over"]'),
+    // on a wide screen the matches are dots on the rows of the mass, held below with it
+    ...(wide ? [] : [page.locator('[data-dots="over"]')]),
     // stacked on a narrow screen: the two nearest groups are whole, the farthest runs on below
-    ...(await short(page).all()).slice(0, wide ? undefined : 2),
+    // (those without a score are no group short of the line: a phone has them last of all)
+    ...(wide
+      ? await short(page).all()
+      : (await short(page).and(page.locator(":not(.dots-unscored)")).all()).slice(0, 2)),
     // a narrow screen's steps are one row that scrolls sideways: the two first are whole in it
     ...(await page.locator(".field-row .field-pill").all()).slice(0, wide ? undefined : 2),
     ...(wide
       ? [
-          page.locator('.group-labels [data-group="unscored"]'),
+          page.locator(".far-all p"),
           page.getByRole("list", { name: "Best matches" }).locator("li").last(),
         ]
       : []),
@@ -872,33 +895,43 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
-const RULE = "70% of an ad's skills is a match. Must-haves weigh most.";
+/** What a match is: a wide screen keeps to the first of the two sentences. */
+const rule = (width: number) =>
+  `You match an ad when you cover 70% of it.${width < 1024 ? " Must-haves weigh most." : ""}`;
 
 for (const width of [1280, 390]) {
   test(`one sentence at the line says what a match is, at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
-    const rule = page.locator(".line-rule");
-    await expect(rule).toHaveText(RULE, { useInnerText: true });
-    const [said, total, line] = await Promise.all(
-      [".line-label", ".reach-total", "[data-line]"].map(
+    const words = page.locator(".line-rule");
+    await expect(words).toHaveText(rule(width), { useInnerText: true });
+    const [said, total, line, name, sentence] = await Promise.all(
+      [".line-label", ".reach-total", "[data-line]", ".line-name", ".line-rule"].map(
         async (part) => (await page.locator(part).boundingBox())!,
       ),
     );
-    // at the head of the matches' panel, from the line on; on a phone over their band
-    expect(said!.y + said!.height).toBeLessThanOrEqual(total!.y + 1);
+    // the line's name stands on the line, the rule beside it; on a phone over their band
+    const height = await words.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
     if (width >= 1024) {
-      expect(said!.x).toBeGreaterThanOrEqual(line!.x + line!.width);
-      expect(said!.x - (line!.x + line!.width)).toBeLessThanOrEqual(16);
+      expect(said!.y + said!.height).toBeLessThanOrEqual(total!.y + 1);
+      const at = line!.x + line!.width;
+      expect(Math.abs(name!.x + name!.width / 2 - at)).toBeLessThanOrEqual(3);
+      const start = await words.evaluate(
+        (e) => e.getBoundingClientRect().x + parseFloat(getComputedStyle(e).paddingLeft),
+      );
+      expect(start - (name!.x + name!.width)).toBeGreaterThanOrEqual(8);
+      expect(start - (name!.x + name!.width)).toBeLessThanOrEqual(24);
+      expect(sentence!.height).toBeLessThanOrEqual(height + 1);
     } else {
-      // one line under the line's name
-      const height = await rule.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
-      expect((await rule.boundingBox())!.height).toBeLessThanOrEqual(height + 1);
+      // under the answer, over the band of the matches
+      const band = (await page.locator('[data-dots="over"]').boundingBox())!;
+      expect(said!.y).toBeGreaterThanOrEqual(total!.y + total!.height);
+      expect(said!.y + said!.height).toBeLessThanOrEqual(band.y + 1);
       expect(said!.height).toBeLessThanOrEqual(2 * height + 8);
     }
     await rows(page).first().click();
     await landed(page);
-    await expect(rule).toHaveText(RULE, { useInnerText: true });
+    await expect(words).toHaveText(rule(width), { useInnerText: true });
   });
 }
 
@@ -966,11 +999,12 @@ for (const [width, height] of [
     for (const option of await page.getByRole("option").all())
       expect((await option.boundingBox())!.height).toBeLessThan(48);
     await page.keyboard.press("Escape");
-    // no hole between the words under the total and the first of the pile
-    const [words, pile] = await Promise.all(
-      [".goal-said", '[data-dots="over"]'].map((s) => page.locator(s).boundingBox()),
-    );
-    expect(pile!.y - (words!.y + words!.height)).toBeLessThan(2);
+    // no hole between what names the pile and the first of it: the line's label on a phone, the
+    // head over its columns on a wide screen
+    const named = width < 1024 ? ".goal .line-label" : ".match-head .group-words";
+    const words = (await page.locator(named).boundingBox())!;
+    const pile = await pileBox(page);
+    expect(pile.y - (words.y + words.height)).toBeLessThan(8);
   });
 }
 
@@ -991,11 +1025,11 @@ for (const [width, height] of [
         await rows(page).first().click();
         await landed(page);
       }
-      const pile = (await page.locator('[data-dots="over"]').boundingBox())!;
+      const pile = await pileBox(page);
       const mass = (await page.locator('[data-dots="mass"]').boundingBox())!;
       const line = (await page.locator("[data-line]").boundingBox())!;
       for (const at of [
-        { x: pile.x + 10, y: pile.y + 10 },
+        { x: pile.x + 8, y: pile.y + 8 },
         { x: mass.x + mass.width - 4, y: mass.y + mass.height / 2 },
         { x: mass.x + mass.width / 4, y: mass.y + 40 },
       ]) {
@@ -1091,8 +1125,8 @@ for (const size of ["100%", "200%"]) {
         };
       });
     await expect.poll(async () => (await lit()).under).toBe(0);
-    // and the whole pile is drawn clear of them
-    expect((await painted(page)).blobs).toBe(await count(page));
+    // and the whole pile is drawn clear of them, once the newcomers have stopped standing out
+    await expect.poll(async () => (await painted(page)).blobs).toBe(await count(page));
   });
 }
 
@@ -1184,7 +1218,7 @@ test("the example is named as one, and starting with yours is the button that st
 
 /** The accent's pixels as they are seen, so that nothing may lie over them: in a shot of the pile. */
 const accentSeen = async (page: Page) => {
-  const shot = await page.locator('[data-dots="over"]').screenshot();
+  const shot = await page.screenshot({ clip: await pileBox(page) });
   return page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
@@ -1236,7 +1270,7 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
         };
       }),
     );
-    expect(boxes).toHaveLength(4);
+    expect(boxes).toHaveLength(3);
     const dotted = await Promise.all(
       (await short(page).all()).map(async (e) => (await e.boundingBox())!),
     );
@@ -1253,7 +1287,7 @@ test("the words over the groups keep clear of each other on a phone", async ({ p
           a.top - b.bottom,
           b.top - a.bottom,
         );
-        expect(air, `at ${width}: head ${i} and ${j}`).toBeGreaterThanOrEqual(j < 4 ? 2 : 0);
+        expect(air, `at ${width}: head ${i} and ${j}`).toBeGreaterThanOrEqual(j < 3 ? 2 : 0);
       }
     }
   }

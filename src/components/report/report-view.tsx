@@ -4,7 +4,7 @@ import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
-import { groupsOf, Mass, Pile } from "./picture";
+import { groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
 import { longDate } from "./words";
 
 /**
@@ -31,7 +31,12 @@ export function ReportView({ report }: { report: Report }) {
        * mass short of the line and, past it on the tint, the matches. Where the two do not fit
        * side by side the picture is turned, as the field is.
        */}
-      <div className="report">
+      <div
+        className="report"
+        style={
+          { "--pile": pileShare(over + (offered?.adsMoved ?? 0), groups) } as React.CSSProperties
+        }
+      >
         <header className="report-title pt-4 pb-4 md:pt-8">
           <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
@@ -84,12 +89,18 @@ export function ReportView({ report }: { report: Report }) {
 
         <section aria-label="Ads that match" className="report-band">
           <div className="report-figure">
-            <p className="text-xs font-bold text-ink-2" data-number-source="definition">
-              {formatPercent(70)} match line
+            <p className="report-line">
+              <span className="line-name">
+                <span data-number-source="definition">{formatPercent(70)}</span> match line
+              </span>{" "}
+              <span className="report-rule">
+                You match an ad when you cover{" "}
+                <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
+                <span className="line-weigh">Must-haves weigh most.</span>
+              </span>
             </p>
             {over === 0 ? (
-              <>
-                <p className="mt-1 text-lg font-bold">No match yet</p>
+              <div className="report-none">
                 {named?.groups && named.groups.one > 0 && (
                   <p className="text-sm">
                     <Metric
@@ -101,30 +112,27 @@ export function ReportView({ report }: { report: Report }) {
                     {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
                   </p>
                 )}
-              </>
-            ) : (
-              <p className="text-over">
-                <Metric {...count("over")} className="report-total" />
-                <span className="block text-sm font-bold text-ink lg:text-lg">
-                  {over === 1 ? "ad matches" : "ads match"}
-                </span>
-              </p>
-            )}
-          </div>
-          <div className="report-pile">
-            <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
-            {offered && (
-              <p className="ring-label">
-                <span aria-hidden="true" className="ring-mark" />
-                <span className="font-bold text-over">
-                  +
-                  <Metric {...offered.metric} value={offered.adsMoved} />
-                </span>{" "}
-                with {offered.name}
-              </p>
-            )}
+              </div>
+            ) : null}
           </div>
         </section>
+
+        <div className="report-pile">
+          <p aria-hidden="true" className="report-head-match">
+            you match
+          </p>
+          {offered && (
+            <p className="ring-label">
+              <span aria-hidden="true" className="ring-mark" />
+              <span className="font-bold text-over">
+                +
+                <Metric {...offered.metric} value={offered.adsMoved} />
+              </span>{" "}
+              with {offered.name}
+            </p>
+          )}
+          <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
+        </div>
 
         <section
           aria-label={
@@ -136,6 +144,16 @@ export function ReportView({ report }: { report: Report }) {
         >
           <Mass groups={groups} />
         </section>
+
+        {payload.counts.unscored > 0 && (
+          <section aria-label="Ads without a score" className="report-far">
+            <p className="text-xs text-ink-2">
+              <Metric {...count("unscored")} /> more ads name fewer than two skills, so they have no
+              score
+            </p>
+            <Unscored n={payload.counts.unscored} groups={groups} />
+          </section>
+        )}
 
         <div className="report-matches">
           <Matches report={report} />
@@ -153,9 +171,9 @@ export function ReportView({ report }: { report: Report }) {
           {!next && <p>These skills cover everything the ads ask for.</p>}
           <p className="max-w-prose">
             These numbers do not change. The ads were read on{" "}
-            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
-            when the skills cover at least{" "}
-            <span data-number-source="definition">{formatPercent(70)}</span> of what it asks for.
+            <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. You match an ad
+            when you cover <span data-number-source="definition">{formatPercent(70)}</span> of it.
+            Must-haves weigh most.
             {!named?.groups && " This report did not keep how many skills each ad was short."}
           </p>
           <p className="max-w-prose">
