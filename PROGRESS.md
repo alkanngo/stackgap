@@ -135,3 +135,4 @@ Rounds used: 4.
 - 12-30 14:14 DEPLOY.md for Vercel and Supabase + first load in the Ingest workflow merged (tested with PgBouncer, 34 MB, 171 s).
 - 12-30 14:24 CI 52763313891 on d8576e1 (first on the snapshot): 897 passed, 1 red: exactly the /jobs fault, whose fix came later. The snapshot reproduces it.
 - 12-30 14:52 F3 merged: React, TypeScript, JavaScript, Next.js, HTML, CSS, Git; on the snapshot 9 matches, best next C++ +10. Skills not adjusted. design: 548/548 field, report, touch.
+- 12-30 15:04 CI 52769441803 green on 9d11db4 (F1, F2, F5): main fast-forwarded there. F3 job tests merged.
