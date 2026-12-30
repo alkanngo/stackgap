@@ -129,3 +129,4 @@ Rounds used: 4.
 - 12-30 13:14 CORRECTION: main's own CI run 52752711752 on 9f839fc FAILED: 896 passed, 2 failed (webkit field-layout:108, jobs:1537). The same commit was green in 52745075893 and locally (898/0) because those runs held other ads: CI reads the day's live ads. Two layout faults that the data brings out, not flaky tests: G2 FAIL.
 - 12-30 13:20 Final run started.
 - 12-30 13:27 F1 reproduced on 9f839fc with the day's ads: /jobs 1440 webkit 4 of 4 red (line under "Experienced Swift App Developer", Sigma Technology Software Solutions AB, Lund); / at 1024 webkit, font blocked, 1 of 4 red (sideways scroll; partly timing). Briefed: p-jobs F2 then F1 /jobs; design F1 /, F3, F4, F6; p-trends F5, DEPLOY.md.
+- 12-30 13:48 Merged: F1 / (b40a5d4: change line wider than its column; box size also depends on redraw history, being fixed), F2 snapshot (e68c90e, 4,165 real + 5 made-up edge ads, 856 kB, contact scan by hand 0).

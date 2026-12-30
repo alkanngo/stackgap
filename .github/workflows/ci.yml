@@ -42,9 +42,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run db:migrate
       - run: npm test
-      # From here on the database holds real data: trends from the repository, live ads from the
-      # public APIs (the ingest retries with backoff).
-      - run: npm run db:rebuild
       - run: npm run build
       - name: Read the Playwright version
         id: playwright
@@ -54,9 +51,14 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: npx playwright install --with-deps chromium webkit
+      # From here on: the recorded snapshot (e2e/snapshot), in the tests' own database. No live API
+      # is called here; live data is checked by the Ingest workflow and verify:data.
       - run: npm run e2e
       - name: Compare every rendered number with its query, and look for layout faults
+        env:
+          DATABASE_URL: postgres://stackgap:stackgap@localhost:5432/stackgap_e2e
         run: |
+          node --import tsx scripts/e2e-db.ts
           TRUST_PROXY=1 npm start > server.log 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
@@ -69,6 +71,7 @@ jobs:
           name: playwright-report
           path: |
             playwright-report/
+            test-results/
             server.log
           if-no-files-found: ignore
           retention-days: 7
