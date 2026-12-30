@@ -6,7 +6,14 @@ import { Button } from "@/components/button";
 const nothing = () => () => {};
 
 /** Copy the report's address, or hand it to the system's share sheet where there is one. */
-export function LinkActions({ path }: { path: string }) {
+export function LinkActions({
+  path,
+  children,
+}: {
+  path: string;
+  /** What else one can do with the report, beside the link. */
+  children?: React.ReactNode;
+}) {
   const url = useSyncExternalStore(
     nothing,
     () => new URL(path, window.location.origin).href,
@@ -37,6 +44,7 @@ export function LinkActions({ path }: { path: string }) {
       {canShare && (
         <Button onClick={() => void navigator.share({ url }).catch(() => {})}>Share</Button>
       )}
+      {children}
       <p role="status" className="text-sm text-ink-2">
         {state === "copied" ? "Link copied." : state === "manual" ? "Copy the address below." : ""}
       </p>
