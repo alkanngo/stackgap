@@ -112,3 +112,4 @@ Rounds used: 3.
 - 12-30 11:10 Code frozen at e445cc8 (check=0, pushed, CI 52736531406). design: 480 passed on e5ffb0d; best three on phone left out (breaks first-screen assertions). Reviewers 76-78, then round 4.
 - 12-30 11:15 Reviewer 78: 8, and found a real overlap in flight (heads, 1 skill at 1440). design and p-jobs fix by 11:32, then round 4.
 - 12-30 11:24 Reviewers 76, 77 on e445cc8: 7, 8 (78: 8). Last try: matches above far dots on stacked widths. Hard code stop 11:50, then reviewers 79-81 and round 4.
+- 12-30 11:36 Flight heads fixed (9fd2dbd merged). Split not started. Found: first tap on Undo lost on phone after adding by search: being fixed, then freeze and round 4.
