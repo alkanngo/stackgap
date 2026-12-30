@@ -1121,7 +1121,9 @@ for (const size of ["100%", "200%"]) {
     await blockWebFont(page);
     await open(page);
     await page.addStyleTag({ content: `html { font-size: ${size} }` });
-    await pill(page, 0).click();
+    // by the keyboard: under load WebKit goes on scrolling to the step after the pointer is down,
+    // and releases it over the dots
+    await pill(page, 0).press("Enter");
     await landed(page);
     await expect(done(page)).toContainText("from");
     const lit = () =>

@@ -74,12 +74,18 @@ const record = (page: Page) =>
     requestAnimationFrame(look);
   }, BLOCKS);
 
-const samplesOf = (page: Page) =>
-  page.evaluate(() => {
-    const w = window as unknown as { samples: Sample[]; stop: boolean };
-    w.stop = true;
-    return w.samples;
-  });
+/**
+ * The samples, brought over as one string: they hold hundreds of thousands of dots, which take
+ * many seconds to pass value by value.
+ */
+const samplesOf = async (page: Page) =>
+  JSON.parse(
+    await page.evaluate(() => {
+      const w = window as unknown as { samples: Sample[]; stop: boolean };
+      w.stop = true;
+      return JSON.stringify(w.samples);
+    }),
+  ) as Sample[];
 
 /** Half a pixel and a little: places are laid on the device's grid. */
 const at = (x: number, y: number) => `${Math.round(x / 1.5)} ${Math.round(y / 1.5)}`;
