@@ -88,6 +88,20 @@ const MATCHES_NAMED = 5;
 const STEPS = 4;
 
 const listFormat = new Intl.ListFormat("en-GB");
+/**
+ * How long the name beside the rings is, for a stacked screen: from which width its whole words have
+ * room beside the group's head. From the name alone, so nothing is measured.
+ */
+const ringFit = (name: string) =>
+  name.length <= 6
+    ? undefined
+    : name.length <= 10
+      ? "m"
+      : name.length <= 18
+        ? "l"
+        : name.length <= 30
+          ? "xl"
+          : "xxl";
 /** What an ad lacks is named in full up to this many; past it two are named and the rest counted. */
 const NAMED_MISSING = 3;
 const missingNames = (names: string[]) =>
@@ -652,12 +666,17 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const [named, setNamed] = useState<Step>();
   if (landed && (toName?.key !== named?.key || toName?.count !== named?.count)) setNamed(toName);
   const ringKey = named && (
-    <span data-testid="preview" className="ring-key">
+    <span
+      data-testid="preview"
+      className="ring-key"
+      data-fit={ringFit(named.name)}
+      data-pair={named.added.length > 1 || undefined}
+    >
       <span aria-hidden="true" className="ring-mark" />
       <span className="font-bold text-over">
         <Metric {...named.metric} value={named.count} />
       </span>{" "}
-      would cross with {named.name}
+      would cross<span className="ring-with"> with {named.name}</span>
     </span>
   );
   /** What the dots over the line are: the matches, and nothing else. */
