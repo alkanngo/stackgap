@@ -105,3 +105,16 @@ test("document pages and the 404 page fit a phone", async ({ page: opened }) => 
     expect(await fitsWidth(page), path).toBe(true);
   }
 });
+
+for (const width of [390, 1024, 1440]) {
+  test(`the default reply is shown whole at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/data");
+    const reply = page.getByRole("region", { name: "Reply" });
+    await expect(reply).toContainText('"liveAds"');
+    const hidden = await reply.evaluate((box) => box.scrollHeight - box.clientHeight);
+    expect(hidden).toBeLessThanOrEqual(0);
+    // a longer reply scrolls inside, so the box can be reached by keyboard
+    await expect(reply).toHaveAttribute("tabindex", "0");
+  });
+}

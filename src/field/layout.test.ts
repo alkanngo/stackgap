@@ -15,7 +15,7 @@ import {
   type Frame,
   type Mode,
 } from "./layout";
-import { closers, restGroups, ZONE } from "./model";
+import { advisable, closers, restGroups, ZONE } from "./model";
 import { fieldModel, summarize } from "./summary";
 
 /** A deterministic field: hand-made input for the unit tests, never shown to anyone. */
@@ -350,6 +350,7 @@ describe("the ads a skill brings to one short of the line", () => {
           (i) =>
             before.zone[i] === 0 &&
             before.need[i]! > 1 &&
+            advisable(before, i, false) &&
             after.zone[i] === 0 &&
             after.need[i] === 1,
         );

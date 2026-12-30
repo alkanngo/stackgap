@@ -2,6 +2,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
 import { formatCount, formatPercent } from "@/lib/format";
+import { NO_ADVICE } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
 import { groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
@@ -168,7 +169,7 @@ export function ReportView({ report }: { report: Report }) {
         </div>
 
         <div className="report-notes space-y-2 pt-4 pb-6 text-sm text-ink-2">
-          {!next && <p>These skills cover everything the ads ask for.</p>}
+          {!next && over > 0 && <p>These skills cover everything the ads ask for.</p>}
           <p className="max-w-prose">
             These numbers do not change. The ads were read on{" "}
             <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. You match an ad
@@ -304,6 +305,10 @@ function NextSkills({ report }: { report: Report }) {
   const skills = nextSkills(report);
   const pairs = report.named?.pairs ?? [];
   if (skills.length === 0 && pairs.length === 0) {
+    // Reports made before pairs were kept can only speak of single skills.
+    if (report.payload.counts.over === 0 && report.named?.pairs) {
+      return <p className="py-3 text-sm font-semibold">{NO_ADVICE}</p>;
+    }
     return report.payload.nextBest ? (
       <p className="py-3 text-sm font-semibold">
         No single skill moves another ad over the{" "}
@@ -320,30 +325,37 @@ function NextSkills({ report }: { report: Report }) {
       </span>
     </li>
   );
+  const group = (id: string, title: string, rows: React.ReactNode) => (
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <ul>{rows}</ul>
+    </section>
+  );
   return (
-    <section aria-labelledby="next">
-      <h2 id="next">
-        {pairs.length === 0
-          ? "One more skill"
-          : skills.length === 0
-            ? "Two more skills"
-            : "One or two more skills"}
-      </h2>
-      <ul>
-        {skills.map((skill) =>
-          row(skill.slug, skill.name, <Metric {...skill.metric} value={skill.adsMoved} />),
-        )}
-        {pairs.map(({ first, second, adsMoved }) =>
-          row(
-            `${first.slug} ${second.slug}`,
-            `${first.name} and ${second.name}`,
-            <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
+    <>
+      {skills.length > 0 &&
+        group(
+          "next",
+          "One skill",
+          skills.map((skill) =>
+            row(skill.slug, skill.name, <Metric {...skill.metric} value={skill.adsMoved} />),
           ),
         )}
-      </ul>
+      {pairs.length > 0 &&
+        group(
+          "together",
+          "Two together",
+          pairs.map(({ first, second, adsMoved }) =>
+            row(
+              `${first.slug} ${second.slug}`,
+              `${first.name} and ${second.name}`,
+              <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
+            ),
+          ),
+        )}
       <p className="sr-only">
         More ads that would match. Each line on its own: the gains do not add up.
       </p>
-    </section>
+    </>
   );
 }

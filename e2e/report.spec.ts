@@ -251,3 +251,16 @@ test("no words of a report's picture print over other words or over its dots", a
     }
   }
 });
+
+for (const width of [768, 1024, 1280]) {
+  test(`at ${width} every ad a report names keeps a readable width`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const skills of [["cobol"], ["react"], ...AMOUNTS]) {
+      await page.goto(await reportOf(request, skills));
+      const widths = await page
+        .locator(".report-matches li > div")
+        .evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().width)));
+      for (const found of widths) expect(found, `${skills}`).toBeGreaterThanOrEqual(150);
+    }
+  });
+}

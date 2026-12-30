@@ -1579,6 +1579,26 @@
   }
 }
 
+/* Too narrow for the ads' names beside the pile: they stand under the picture, at full width. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .report {
+    grid-template-rows: auto auto auto 1fr auto auto auto auto auto;
+    grid-template-areas:
+      "title title"
+      "mass band"
+      "mass band"
+      "mass band"
+      "far far"
+      "matches matches"
+      "next next"
+      "actions actions"
+      "notes notes";
+  }
+  .report-matches {
+    padding-left: 0.75rem;
+  }
+}
+
 /* one row says whose the skills are and what to do about it; the chips follow, and what adds one
    more is the last of them. Unlayered, to win over the buttons' own padding */
 .skills {
