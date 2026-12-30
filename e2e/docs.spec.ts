@@ -118,3 +118,22 @@ for (const width of [390, 1024, 1440]) {
     await expect(reply).toHaveAttribute("tabindex", "0");
   });
 }
+
+test("the contents stand under the intro, before the example, on a phone and wide", async ({
+  page,
+}) => {
+  const firsts = { "/methods": "match-picture", "/data": "query" } as const;
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, first] of Object.entries(firsts)) {
+      await page.goto(path);
+      const nav = page.getByRole("navigation", { name: "On this page" });
+      const example = first === "query" ? page.locator("#query") : page.getByTestId(first);
+      const above = (await nav.boundingBox())!;
+      expect(above.y + above.height).toBeLessThanOrEqual((await example.boundingBox())!.y);
+      for (const link of await nav.getByRole("link").all()) {
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      }
+    }
+  }
+});

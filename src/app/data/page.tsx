@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import Link from "next/link";
 import {
   Code,
-  DocContents,
   DocHeader,
   DocSection,
   Entry,
@@ -117,7 +116,7 @@ export default async function DataPage() {
 
   return (
     <main data-own-line>
-      <DocHeader title="Data and API">
+      <DocHeader title="Data and API" contents={CONTENTS}>
         <p>
           The <Metric id="ads.live" value={live} className="font-semibold text-ink" /> live ads
           behind this site
@@ -146,7 +145,6 @@ export default async function DataPage() {
           </a>
         </p>
       </section>
-      <DocContents contents={CONTENTS} />
 
       <DocSection
         id="endpoint"

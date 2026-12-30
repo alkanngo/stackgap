@@ -5,7 +5,6 @@ import { Evaluation } from "@/components/docs/evaluation";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
 import {
   Code,
-  DocContents,
   DocHeader,
   DocSection,
   Entry,
@@ -67,7 +66,7 @@ export default async function MethodsPage() {
 
   return (
     <main data-own-line>
-      <DocHeader title="Methods">
+      <DocHeader title="Methods" contents={CONTENTS}>
         <p>
           <MatchRule /> What is counted, how a match is computed, where it can be wrong, and the
           query behind every number on this site.
@@ -93,7 +92,6 @@ export default async function MethodsPage() {
           </p>
         )}
       </section>
-      <DocContents contents={CONTENTS} />
 
       <DocSection
         id="definitions"
