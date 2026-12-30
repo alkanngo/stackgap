@@ -60,7 +60,15 @@ type Kind = "near" | "two" | "more" | "over" | "quiet";
 const TONE = { one: "near", two: "two", more: "more" } as const;
 
 /** What the dots on screen add up to while they move: over the line, and in each block. */
-export type Tally = { total: number; crossed: number } & Record<BlockKey, number>;
+export type Tally = {
+  total: number;
+  crossed: number;
+  /** How far each block's words are from their place just now, so that they stay with its dots. */
+  words: Record<BlockKey, Point>;
+} & Record<BlockKey, number>;
+
+/** On a phone: the height of a block's words over its dots. */
+const WORDS_PX = 24;
 
 export type Listeners = {
   /** While dots are crossing the line. */
@@ -103,8 +111,14 @@ type Loose = Point & {
  * from its place.
  */
 export type Drawn = {
-  dots: (Point & { group: number; ad: number })[];
+  dots: (Point & { group: number; ad: number; r: number })[];
   offsets: Point[];
+  /** How much of that is a block going down under the line or the block above it. */
+  down: number[];
+  /** Where the line stands, and the grid's step. */
+  lineX: number;
+  lineY?: number;
+  step: number;
 };
 
 /** One dot that crosses the line. */
@@ -123,6 +137,10 @@ type Block = {
   /** How far the whole block is from its new place when the move begins. */
   dx: number;
   dy: number;
+  /** The same of the box it stands in, which is where its words are. */
+  box: Point;
+  /** On a phone: from where its words end to the foot of the block over it, where it now stands. */
+  head: { top: number; rows: number };
   /** The dots that only slide with it, drawn once, and where each of them ends up. */
   layer: HTMLCanvasElement;
   stays: Point[];
@@ -208,14 +226,12 @@ export class FieldRenderer {
       zone === ZONE.over ? OVER : zone === ZONE.unscored ? UNSCORED : 0,
     );
     BLOCKS.forEach((key, at) => rest[key].forEach((i) => (group[i] = at)));
-    for (const crosser of this.move?.crossers ?? []) {
-      const share = this.gone(this.move!, crosser);
-      const at = between(crosser.from, crosser.to, ease(share));
-      x[crosser.i] = at.x;
-      y[crosser.i] = at.y;
-      if (share < 1 || this.move!.kind === "leave") {
-        group[crosser.i] = share > 0 || this.move!.kind === "arrive" ? CROSSING : OVER;
-      }
+    // those crossing stand and count as this frame draws them
+    for (const dot of this.move ? this.scene(this.move).loose : []) {
+      if (dot.ad < 0 || dot.group === null) continue;
+      x[dot.ad] = dot.x;
+      y[dot.ad] = dot.y;
+      group[dot.ad] = dot.group;
     }
     return {
       // without a dot on the page, no place
@@ -436,10 +452,13 @@ export class FieldRenderer {
       const from = blockSlot(before, before.blocks[key], 0);
       const to = blockSlot(layout, origin, shift);
       const slides = n0 > 0 && n1 > 0 && step > 0;
+      const box = before.blocks[key];
       return {
         key,
         dx: slides ? from.x - to.x : 0,
         dy: slides ? from.y - to.y : 0,
+        box: slides ? { x: box.x - origin.x, y: box.y - origin.y } : { x: 0, y: 0 },
+        head: { top: origin.y - WORDS_PX, rows: n1 },
         layer,
         stays,
         comes,
@@ -606,15 +625,29 @@ export class FieldRenderer {
         ? clamp(elapsed / after)
         : clamp((elapsed - after) / (DURATION_MS - after));
     const loose: Loose[] = [];
+    const phone = mode === "phone";
+    const { step, dot: size, dpr } = this.layout!;
+    const radius = size / 2 / dpr;
+    // the line, and the foot of the block above: nothing below may stand on either
+    let floor = phone ? lineY! : 0;
+    const words = {} as Record<BlockKey, Point>;
+    const pushes = {} as Record<BlockKey, number>;
     const offsets = move.blocks.map((block, at) => {
-      const dx = block.dx * (1 - slid);
-      const dy = block.dy * (1 - slid);
+      const left = 1 - slid;
+      const box = { x: block.box.x * left, y: block.box.y * left };
+      // a block that the one above (or the line) comes down on goes down with it, words and all
+      const push = phone ? Math.max(0, floor - (block.head.top + box.y)) : 0;
+      const dx = block.dx * left;
+      const dy = block.dy * left + push;
+      let foot = -Infinity;
+      for (const point of block.stays) foot = Math.max(foot, point.y + dy);
       const fading = (points: readonly Point[], coming: boolean) =>
         points.forEach((point, k) => {
           const due = (k + 0.5) / points.length;
           const share = clamp((paced - due) * 12 + 0.5);
           const alpha = coming ? share : 1 - share;
           if (alpha <= 0) return;
+          foot = Math.max(foot, point.y + dy);
           loose.push({
             x: point.x + dx,
             y: point.y + dy,
@@ -627,9 +660,11 @@ export class FieldRenderer {
         });
       fading(block.comes, true);
       fading(block.goes, false);
+      words[block.key] = { x: box.x, y: box.y + push };
+      pushes[block.key] = push;
+      floor = Math.max(block.head.top + box.y + push + WORDS_PX, foot + radius);
       return { x: dx, y: dy };
     });
-    const { step } = this.layout!;
     const [was, is] = move.sizes;
     for (const { from, to } of move.resized) {
       const large = was + (is - was) * slid;
@@ -639,59 +674,79 @@ export class FieldRenderer {
     const turned = ease(clamp(elapsed / TURN_MS));
     for (const crosser of move.crossers) {
       const share = this.gone(move, crosser);
-      const flown = between(crosser.from, crosser.to, ease(share));
+      // one still in its block goes down with it
+      const down = pushes[crosser.block];
+      const from =
+        move.kind === "arrive" ? { x: crosser.from.x, y: crosser.from.y + down } : crosser.from;
+      const flown = between(from, crosser.to, ease(share));
       const settled = move.kind === "arrive" ? slid * ease(share) : 0;
       const at = {
         x: flown.x + crosser.settle.x * settled,
         y: flown.y + crosser.settle.y * settled,
       };
       // it grows as it passes the line
-      const past = mode === "phone" ? lineY! - at.y : at.x - lineX;
+      const past = phone ? lineY! - at.y : at.x - lineX;
       const grown = clamp((past + step) / (2 * step));
       const dot = { ...at, large: 1 + (move.large - 1) * grown, ad: crosser.i };
       const tone = TONE[crosser.block];
       const home = BLOCKS.indexOf(crosser.block);
+      // it counts as a match exactly while it is seen to be one: the whole of it past the line
+      const over = past >= radius * dot.large;
       if (move.kind === "arrive") {
-        const group = share >= 1 ? OVER : share <= 0 && turned < 0.5 ? home : CROSSING;
+        const group = over ? OVER : share <= 0 && turned < 0.5 ? home : CROSSING;
         loose.push({ ...dot, kind: tone, alpha: 1 - turned, group: turned < 1 ? group : null });
         loose.push({ ...dot, kind: "over", alpha: turned, group: turned < 1 ? null : group });
       } else {
         // no accent on the near side: the dot gives it up as soon as it touches the line
-        const reach = ((this.layout!.dot / 2) * dot.large) / this.layout!.dpr;
-        const short = mode === "phone" ? at.y + reach > lineY! : at.x - reach < lineX;
-        const group = share <= 0 ? OVER : share >= 1 ? home : CROSSING;
-        loose.push({ ...dot, kind: short ? tone : "over", alpha: 1, group });
+        const group = over ? OVER : share >= 1 ? home : CROSSING;
+        loose.push({ ...dot, kind: over ? "over" : tone, alpha: 1, group });
       }
     }
-    return { loose, offsets };
+    return { loose, offsets, words, down: BLOCKS.map((key) => pushes[key]) };
   }
 
   private drawn(): Drawn | null {
     const layout = this.layout;
     const move = this.move;
     if (!layout) return null;
+    const { lineX, lineY, step } = layout;
     if (!move) {
       const at = this.snapshot()!;
       return {
         dots: at.group.flatMap((group, i) =>
-          layout.size[i] ? [{ x: at.x[i]!, y: at.y[i]!, group, ad: -1 }] : [],
+          layout.size[i]
+            ? [{ x: at.x[i]!, y: at.y[i]!, group, ad: -1, r: layout.size[i]! / 2 / layout.dpr }]
+            : [],
         ),
         offsets: BLOCKS.map(() => ({ x: 0, y: 0 })),
+        down: BLOCKS.map(() => 0),
+        lineX,
+        lineY,
+        step,
       };
     }
-    const { loose, offsets } = this.scene(move);
-    const still = (point: Point, group: number) => ({ x: point.x, y: point.y, group, ad: -1 });
+    const { loose, offsets, down } = this.scene(move);
+    const radius = layout.dot / 2 / layout.dpr;
+    const still = (point: Point, group: number, r = radius) => {
+      return { x: point.x, y: point.y, group, ad: -1, r };
+    };
     return {
       dots: [
-        ...move.held.map((point) => still(point, OVER)),
+        ...move.held.map((point) => still(point, OVER, layout.mate.dot / 2 / layout.dpr)),
         ...move.blocks.flatMap((block, at) =>
           block.stays.map((point) =>
             still({ x: point.x + offsets[at]!.x, y: point.y + offsets[at]!.y }, at),
           ),
         ),
-        ...loose.flatMap(({ x, y, group, ad }) => (group === null ? [] : [{ x, y, group, ad }])),
+        ...loose.flatMap(({ x, y, group, ad, large }) =>
+          group === null ? [] : [{ x, y, group, ad, r: radius * large }],
+        ),
       ],
       offsets,
+      down,
+      lineX,
+      lineY,
+      step,
     };
   }
 
@@ -702,8 +757,8 @@ export class FieldRenderer {
     const colors = this.colors!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(move.still, 0, 0);
-    const { loose, offsets } = this.scene(move);
-    const tally = { total: move.held.length, crossed: 0, one: 0, two: 0, more: 0 };
+    const { loose, offsets, words } = this.scene(move);
+    const tally = { total: move.held.length, crossed: 0, words, one: 0, two: 0, more: 0 };
     move.blocks.forEach((block, at) => {
       ctx.drawImage(block.layer, offsets[at]!.x * dpr, offsets[at]!.y * dpr);
       tally[block.key] += block.stays.length;
@@ -718,10 +773,9 @@ export class FieldRenderer {
       if (group === OVER) tally.total++;
       else if (group !== null && group >= 0) tally[BLOCKS[group]!]++;
     }
-    for (const crosser of move.crossers) {
-      const share = this.gone(move, crosser);
-      if (move.kind === "arrive" ? share >= 1 : share > 0) tally.crossed++;
-    }
+    // those that have changed sides, by the same measure as the number
+    const past = loose.filter((dot) => dot.ad >= 0 && dot.group === OVER).length;
+    tally.crossed = move.kind === "arrive" ? past : move.crossers.length - past;
     this.listeners.onProgress?.(tally);
     // for tests: written after the listener, so that the page has caught up when this is seen
     this.canvas.dataset.crossed = String(tally.crossed);

@@ -13,6 +13,7 @@ import {
   adding,
   note,
 } from "./field-helpers";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 
 /** The words of the steps and of the links to the lists. */
 const written = (page: Page) =>
@@ -47,7 +48,7 @@ test("what is written changes once, at once, whether the step is taken or undone
   // nothing more changes with the landing
   expect(offered(await written(page))).toEqual(anew);
   expect(await groups(page)).not.toEqual(heads);
-  await expect(chips(page)).toHaveCount(7);
+  await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
   await expect(pill(page, 0)).toContainText(`${skill} added`);
   // backwards too they are counted once, at once, and then left alone while the ads go back
   await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -85,7 +86,7 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await expect(page.getByRole("button", { name: "Enter my skills" })).toHaveCount(0);
   await page.reload();
   await expect(title).toHaveText("Saved in this browser.", { useInnerText: true });
-  await expect(chips(page)).toHaveCount(7);
+  await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
 });
 
 test.describe("on a wide screen", () => {

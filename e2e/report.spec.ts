@@ -154,7 +154,9 @@ for (const [name, skills] of Object.entries(STACKS)) {
       await expect(heading).toHaveText("Closest ads");
       await expect(page.locator(".report-matches li")).not.toHaveCount(0);
       await expect(page.locator(".report-matches li").first()).toContainText("Missing ");
-      await expect(page.locator(".report-band")).toContainText("No match yet");
+      // the headline has said that nothing matches: the column begins with what is near
+      await expect(page.locator(".report-band")).toContainText("1 skill away");
+      await expect(page.locator(".report-band")).not.toContainText("No match yet");
     } else {
       await expect(heading).toHaveText("Best matches");
       const over = Number(

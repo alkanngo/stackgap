@@ -267,6 +267,12 @@
     line-height: 1.25;
     color: var(--ink-2);
   }
+  /* while a block is on its way, its words go with its dots */
+  .group-label :is(.group-count, .group-words) {
+    position: relative;
+    left: var(--words-x, 0px);
+    top: var(--words-y, 0px);
+  }
   .group-words {
     display: block;
   }
@@ -1532,6 +1538,10 @@
     padding: 0 0 0 8px;
     background: none;
   }
+  /* the tint starts where the line does, under its name */
+  .report-band {
+    background: linear-gradient(transparent 1.5rem, var(--match-tint) 1.5rem);
+  }
   .report-band .report-figure {
     width: 100%;
   }
@@ -1870,14 +1880,13 @@ li.group-label.report-head {
   }
   .next .next-list .field-row {
     flex-basis: 7.5rem;
-    min-width: 7.5rem;
   }
-  /* a long name takes a second line in its box */
-  .next .field-pill .next-head {
-    max-width: 100%;
+  /* a long name makes its own box wide enough, and the row wraps sooner */
+  .next .next-list .field-row {
+    min-width: min-content;
   }
   .next .next-list li.field-row .next-name {
-    white-space: normal;
+    white-space: nowrap;
   }
   /* the rule takes a second line, and the line's name keeps to its foot */
   .on-field {

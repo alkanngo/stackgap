@@ -101,7 +101,6 @@ export function ReportView({ report }: { report: Report }) {
             </p>
             {over === 0 ? (
               <div className="report-none">
-                <p className="mt-1 text-lg font-bold">No match yet</p>
                 {named?.groups && named.groups.one > 0 && (
                   <p className="text-sm">
                     <Metric

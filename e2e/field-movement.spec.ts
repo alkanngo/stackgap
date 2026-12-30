@@ -1,7 +1,8 @@
 /**
- * What moves when a skill is added or taken away: the ads that cross the line fly straight over it,
+ * What moves when a skill is added or taken away: the ads that cross the line fly almost level over it,
  * each block short of the line stays or slides as one, gaining and losing dots one by one, and
- * every number is that of the dots drawn, at every frame looked at.
+ * every number is that of the dots drawn, at every frame looked at. A block's words go with its
+ * dots: no dot of a block is ever behind them.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -10,8 +11,14 @@ import { asked, landed, open, startWithMine } from "./field-helpers";
 const BLOCKS = ["one", "two", "more"] as const;
 
 interface Sample {
-  dots: { x: number; y: number; group: number; ad: number }[];
+  dots: { x: number; y: number; group: number; ad: number; r: number }[];
   offsets: { x: number; y: number }[];
+  down: number[];
+  lineX: number;
+  lineY?: number;
+  step: number;
+  /** The words over the blocks, from the top left of the canvas. */
+  words: { left: number; top: number; right: number; bottom: number }[];
   total: number;
   heads: number[];
 }
@@ -20,7 +27,7 @@ interface Sample {
 const record = (page: Page) =>
   page.evaluate((blocks) => {
     const canvas = document.querySelector("[data-field] canvas") as HTMLCanvasElement & {
-      drawn: () => Omit<Sample, "total" | "heads">;
+      drawn: () => Omit<Sample, "total" | "heads" | "words">;
     };
     const read = (): Sample => {
       // a group without an ad has no head
@@ -31,8 +38,19 @@ const record = (page: Page) =>
             (e) => e.checkVisibility(),
           ) ?? null,
         );
+      const origin = canvas.getBoundingClientRect();
+      const words = [...document.querySelectorAll(".group-count, .group-words > span")]
+        .filter((e) => e.closest(".group-label[data-group]") && e.checkVisibility())
+        .flatMap((e) => [...e.getClientRects()])
+        .map((r) => ({
+          left: r.left - origin.left,
+          top: r.top - origin.top,
+          right: r.right - origin.left,
+          bottom: r.bottom - origin.top,
+        }));
       return {
         ...canvas.drawn(),
+        words,
         total: number(document.querySelector('main p [data-metric="stack.over"]')),
         heads: blocks.map(head),
       };
@@ -85,24 +103,45 @@ function faults(samples: Sample[], phone: boolean) {
     }
   }
 
-  // a dot on its way flies straight over the line: along its row, or on a phone its column
+  // the number is that of the dots seen to be past the line, and no dot of a block is behind words
+  for (const [n, s] of samples.entries()) {
+    // wholly past it: none of the dot left on the near side
+    const past = s.dots.filter((d) => (phone ? s.lineY! - d.y : d.x - s.lineX) >= d.r).length;
+    if (s.total !== past) found.push(`sample ${n}: ${s.total} said, ${past} seen past the line`);
+    const hidden = s.dots.filter(
+      (d) =>
+        d.group >= 0 &&
+        s.words.some((w) => d.x > w.left && d.x < w.right && d.y > w.top && d.y < w.bottom),
+    ).length;
+    if (hidden) found.push(`sample ${n}: ${hidden} dots of a block behind its words`);
+    // wide: the blocks stand side by side from one top, and no dot of theirs stands over it
+    if (!phone) {
+      const top = Math.min(...[first, last].flatMap((e) => e.dots.map((d) => d.y)));
+      const above = s.dots.filter((d) => d.group >= 0 && d.y < top - 0.75).length;
+      if (above) found.push(`sample ${n}: ${above} dots above their block`);
+    }
+  }
+
+  // a dot on its way flies almost level over the line: along its row, or on a phone its column
   const paths = new Map<number, number[]>();
   for (const s of samples) {
     for (const d of s.dots) {
-      if (d.group === -3) paths.set(d.ad, [...(paths.get(d.ad) ?? []), phone ? d.x : d.y]);
+      if (d.ad >= 0) paths.set(d.ad, [...(paths.get(d.ad) ?? []), phone ? d.x : d.y]);
     }
   }
   for (const [ad, along] of paths) {
     const off = Math.max(...along) - Math.min(...along);
-    if (off >= 1) found.push(`ad ${ad} strays ${off}px on its way`);
+    // two neighbours in the mass take one row of large matches: half a step apart at most
+    if (off > first.step / 2 + 1) found.push(`ad ${ad} strays ${off}px on its way`);
   }
 
   // every other dot stands at a place of its block, but for the one slide of the whole block
   for (const [k, key] of BLOCKS.entries()) {
     // where the dots stood and stand, and where those of before are once the block has slid
+    const slideOf = (s: Sample) => ({ x: s.offsets[k]!.x, y: s.offsets[k]!.y - s.down[k]! });
     const far = samples.reduce(
       (most, s) => {
-        const slide = s.offsets[k]!;
+        const slide = slideOf(s);
         return Math.hypot(slide.x, slide.y) > Math.hypot(most.x, most.y) ? slide : most;
       },
       { x: 0, y: 0 },
@@ -113,6 +152,7 @@ function faults(samples: Sample[], phone: boolean) {
       ...here(first).flatMap((d) => around(d.x - far.x, d.y - far.y)),
     ]);
     for (const [n, s] of samples.entries()) {
+      // on a phone a block also goes down under the line, or the block above, when it comes down
       const slide = s.offsets[k]!;
       const astray = s.dots.filter(
         (d) => d.group === k && !places.has(at(d.x - slide.x, d.y - slide.y)),
@@ -146,7 +186,7 @@ for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ] as const) {
-  test(`the crossing is straight, blocks move as one, and the numbers count the dots, at ${width}`, async ({
+  test(`the crossing is level, blocks move as one, and the numbers count the dots, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -157,7 +197,7 @@ for (const [width, height] of [
     await move(page, () => page.getByRole("button", { name: "Remove Python" }).click());
   });
 
-  test(`from no skills the crossing is straight and the numbers count the dots, at ${width}`, async ({
+  test(`from no skills the crossing is level and the numbers count the dots, at ${width}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });

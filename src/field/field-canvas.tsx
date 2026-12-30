@@ -169,7 +169,16 @@ export function FieldCanvas({
       // as it takes its words
       const animate =
         ((changed && before?.of !== model) || element.dataset.flight === "flying") && !still();
+      // each block's words go where its dots are, for as long as these are not in their places
+      const words = (at?: Tally["words"]) => {
+        for (const head of stage.querySelectorAll<HTMLElement>("[data-group]")) {
+          const off = at?.[head.dataset.group as keyof Tally["words"]];
+          head.style.setProperty("--words-x", `${off?.x ?? 0}px`);
+          head.style.setProperty("--words-y", `${off?.y ?? 0}px`);
+        }
+      };
       const landed = () => {
+        words();
         element.dataset.flight = "landed";
         onProgress(model, null);
       };
@@ -183,7 +192,10 @@ export function FieldCanvas({
         .join(" ");
       element.dataset.flight = "flying";
       field.setLayout(next, model.zone, animate, {
-        onProgress: (tally) => onProgress(model, tally),
+        onProgress: (tally) => {
+          words(tally.words);
+          onProgress(model, tally);
+        },
         // on the first paint the words follow in a task of their own
         onLand: before ? landed : () => (timer = window.setTimeout(landed)),
       });

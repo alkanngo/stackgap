@@ -297,6 +297,9 @@ test("few skills rank the next steps by what they bring closer, in words", async
 test("a long name has room on one line on a wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
+  // taken out of the example, so that it is offered back
+  await page.getByRole("button", { name: "Remove Embedded systems" }).click();
+  await landed(page);
   const name = pills(page)
     .filter({ hasText: "Embedded systems" })
     .locator(":scope > span:first-child");

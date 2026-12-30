@@ -145,6 +145,14 @@ export type FieldLayout = Frame & {
 /** The place of the `k`th dot of a block, counted from the line. */
 export function blockSlot(layout: FieldLayout, block: Point, k: number): Point {
   const { step, lines, mode } = layout;
+  // before the first place: a whole row (or column) further towards the line, never a dot outside one
+  const back = k < 0 ? Math.floor(k / lines) : 0;
+  if (back) {
+    const at = blockSlot(layout, block, k - back * lines);
+    return mode === "phone"
+      ? { x: at.x, y: at.y + back * step }
+      : { x: at.x - back * step, y: at.y };
+  }
   if (mode === "phone") {
     const [x, y] = rowCell(k, lines);
     return { x: block.x + x * step, y: block.y + y * step };
@@ -254,6 +262,10 @@ export function blockSizes(model: FieldModel, frame: Frame, boxes: readonly Box[
       1;
     spare -= sizes[box.key]!;
     sizes.slack = spare;
+  }
+  // the matches' band grows with them: the room for its large rows is kept the same way
+  if (sizes.slack !== undefined && sizes.over !== undefined) {
+    sizes.slack += Math.max(0, Math.ceil(PHONE_LARGE_ROWS * MATCH_CELLS * step) - sizes.over);
   }
   return sizes;
 }

@@ -30,10 +30,10 @@ const fresh = (page: Page) =>
   page.getByRole("list", { name: "Best matches" }).getByText("new", { exact: true });
 const gain = (page: Page) => promised(page);
 
-/** Clicks the first row and reads, frame by frame, what is on screen until the dots land. */
-const watchFirstRow = (page: Page) =>
+/** Clicks a row and reads, frame by frame, what is on screen until the dots land. */
+const watchRow = (page: Page, slot: number) =>
   page.evaluate(
-    () =>
+    (slot) =>
       new Promise<{ opacity: number; kept: number; totals: string[]; ms: number }>((done) => {
         const field = document.querySelector('[role="application"]') as HTMLElement;
         const total = document.querySelector('main p [data-metric="stack.over"]')!;
@@ -63,9 +63,10 @@ const watchFirstRow = (page: Page) =>
             done({ opacity, kept, totals: [...totals], ms });
           } else requestAnimationFrame(frame);
         };
-        document.querySelector<HTMLButtonElement>(".field-pill")!.click();
+        document.querySelectorAll<HTMLButtonElement>(".field-pill")[slot]!.click();
         requestAnimationFrame(frame);
       }),
+    slot,
   );
 
 test("the crossing: dots land, totals count along, the difference stays, the list never fades", async ({
@@ -73,10 +74,11 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
 }) => {
   await open(page);
   const before = await count(page);
-  const added = await gain(page);
+  // the third step: of the example's three best matches one stays and two are new
+  const added = await promised(page, 2);
   await expect(done(page)).toHaveCount(0);
 
-  const seen = await watchFirstRow(page);
+  const seen = await watchRow(page, 2);
   expect(seen.kept).toBeGreaterThan(0);
   expect(seen.opacity).toBe(1);
   // counted up with the landing dots, not switched in one step
