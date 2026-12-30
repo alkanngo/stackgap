@@ -8,10 +8,18 @@ import { chromium } from "@playwright/test";
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const out = process.env.OUT_DIR ?? fileURLToPath(new URL(".", import.meta.url));
-const views = [
-  { suffix: "1440", viewport: { width: 1440, height: 900 }, colorScheme: "light" },
-  { suffix: "390-dark", viewport: { width: 390, height: 844 }, colorScheme: "dark" },
-];
+// SCALE is the device pixel ratio: at 2 the folder is about 8 MB, at 1.5 just under 6.
+const deviceScaleFactor = Number(process.env.SCALE ?? 1.5);
+const view = (width, height, colorScheme) => ({
+  suffix: `${width}-${colorScheme}`,
+  viewport: { width, height },
+  colorScheme,
+});
+const wideLight = view(1440, 900, "light");
+const phoneDark = view(390, 844, "dark");
+const all = [wideLight, view(1440, 900, "dark"), view(390, 844, "light"), phoneDark];
+/** The other pages are shown once wide and once on a phone. */
+const two = [wideLight, phoneDark];
 
 /** A frozen report for three common skills, through the public API. */
 async function reportPath() {
@@ -40,22 +48,28 @@ async function adPath() {
   return `/jobs/${encodeURIComponent(id)}`;
 }
 
-const pages = {
-  field: "/",
-  jobs: "/jobs",
-  ad: await adPath(),
-  trends: "/trends",
-  report: await reportPath(),
-  data: "/data",
-  methods: "/methods",
-};
+const pages = [
+  { name: "field", path: "/", views: all },
+  { name: "jobs", path: "/jobs", views: all },
+  { name: "ad", path: await adPath(), views: two },
+  { name: "trends", path: "/trends", views: all },
+  { name: "report", path: await reportPath(), views: all },
+  { name: "data", path: "/data", views: two },
+  { name: "methods", path: "/methods", views: two },
+];
 
 const browser = await chromium.launch();
-for (const { suffix, ...options } of views) {
+for (const current of all) {
+  const { suffix, ...options } = current;
   // Reduced motion: the dots are where they end up, not on the way there.
-  const context = await browser.newContext({ ...options, reducedMotion: "reduce" });
+  const context = await browser.newContext({
+    ...options,
+    deviceScaleFactor,
+    reducedMotion: "reduce",
+  });
   const page = await context.newPage();
-  for (const [name, path] of Object.entries(pages)) {
+  for (const { name, path, views } of pages) {
+    if (!views.includes(current)) continue;
     const response = await page.goto(new URL(path, base).href, { waitUntil: "load" });
     if (!response?.ok()) {
       console.error(`${path}: HTTP ${response?.status()}`);
