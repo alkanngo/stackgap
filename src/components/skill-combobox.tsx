@@ -128,8 +128,8 @@ export function SkillCombobox({
             id={`${id}-${o.slug}`}
             role="option"
             aria-selected={i === current}
-            // Keep focus in the input while the pointer picks.
-            onPointerDown={(e) => e.preventDefault()}
+            // Keep focus in the input while picking. Not on pointerdown: WebKit then sends a tap no click.
+            onMouseDown={(e) => e.preventDefault()}
             onPointerEnter={() => setActive(i)}
             onClick={() => choose(o.slug)}
             className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 text-sm aria-selected:bg-ink aria-selected:text-surface"
