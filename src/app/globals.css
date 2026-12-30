@@ -293,6 +293,8 @@
     display: block;
   }
   .group-words > span {
+    /* a box of its own: WebKit does not wrap before an inline one that overflows by a few px */
+    display: inline-block;
     white-space: nowrap;
   }
   /* a finger's width to press, which takes no width from the column */
@@ -399,9 +401,7 @@
   }
   .result-missing {
     display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     font-size: var(--text-xs);
     color: var(--ink-2);
   }
@@ -2274,4 +2274,56 @@ li.group-label.report-head {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+}
+
+/* Stacked, the three best matches stand right under the count, one row each, above everything that
+   is a skill or more away; "See all" beside the count leads to the rest. The order is the page's
+   only: on a wide screen the list stands in its own column. */
+@media (max-width: 1023.98px) {
+  /* its parts take their places in the column by themselves: the matches under the count, the
+     way to share them after the whole field */
+  .on-field .result:not([hidden]) {
+    display: contents;
+  }
+  .on-field .result > :is(h2, h3, ul) {
+    order: 1;
+  }
+  .on-field .result .best-list > li:nth-child(n + 4),
+  .on-field .result:has([aria-label="Best matches"]) > h3,
+  .on-field .result:has([aria-label="Best matches"]) [aria-label="Closest ads"] {
+    display: none;
+  }
+  /* the count over them says what the best matches are; the closest say that they are none */
+  .on-field .result:has([aria-label="Best matches"]) > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .on-field .result .best-list a {
+    /* the height of a title on two lines over its employer: one row is as high as the next */
+    min-height: 3.125rem;
+    align-items: center;
+    padding-block: 0;
+  }
+  .on-field .result .best-list a > span:last-child {
+    width: auto;
+  }
+  .on-field .result .best-list a > span:last-child > span {
+    display: none;
+  }
+  /* at the end of the field, with the rows that this split of the ads does not need, so that no
+     step changes the page's height */
+  .on-field .result .result-actions {
+    order: 7;
+    padding-block: 0.75rem calc(0.75rem + var(--h-slack, 0px));
+    justify-content: flex-end;
+  }
+}
+/* nothing of a skill's name is cut: what the rings are takes a second line */
+.ring-key {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

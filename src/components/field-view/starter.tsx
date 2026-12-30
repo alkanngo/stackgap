@@ -27,7 +27,7 @@ export function Starter({
         {asked.map((skill) => (
           <li key={skill.slug}>
             <button type="button" className="starter-skill" onClick={() => onAdd(skill.slug)}>
-              <span className="max-w-full truncate font-bold">
+              <span className="max-w-full font-bold wrap-anywhere">
                 <span className="sr-only">Add </span>
                 {skill.name}
               </span>
