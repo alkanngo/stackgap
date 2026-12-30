@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { freshPage, wideFallback } from "./pages";
+import { embedded } from "./field-helpers";
+import { freshPage, wideFallback, inEveryContext } from "./pages";
 
 const WIDTHS = [320, 360, 390, 480, 640, 768, 900, 1024, 1280, 1440, 1920];
 const LONG_STACK = [
@@ -129,7 +130,9 @@ for (const dpr of [1, 2]) {
 
     test("each group of dots keeps to its words, and the nearest to the line", async ({
       page: opened,
+      context,
     }) => {
+      await inEveryContext(context, embedded);
       let page = opened;
       // turned: each group starts where its words do, its rows run the width of the line
       for (const width of [390, 768]) {

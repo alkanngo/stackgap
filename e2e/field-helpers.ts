@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
 export const dots = (page: Page) => page.getByRole("application");
@@ -226,3 +226,19 @@ export const short = (page: Page) =>
       .map((key) => `[data-dots="${key}"]:visible`)
       .join(", "),
   );
+
+/**
+ * A stack for the tests that need a state the example does not give: a skill to take away whose
+ * going moves many ads, a long name to offer back, more ads one skill away than a row holds.
+ */
+export const EMBEDDED = ["c", "python", "linux", "git", "agile", "ci-cd", "embedded-systems"];
+
+/** Start from that stack, saved as this visitor's example; what the test then does is kept. */
+export const embedded = (on: Page | BrowserContext) =>
+  on.addInitScript((skills) => {
+    const key = "stackgap:simulator:v1";
+    if (!sessionStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({ v: 1, skills, example: true }));
+      sessionStorage.setItem(key, "set");
+    }
+  }, EMBEDDED);

@@ -6,7 +6,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { asked, landed, open, startWithMine } from "./field-helpers";
+import { asked, landed, open, startWithMine, embedded } from "./field-helpers";
 
 const BLOCKS = ["one", "two", "more"] as const;
 
@@ -210,6 +210,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
+    await embedded(page);
     await open(page);
     await move(page, () => page.locator(".field-row .field-pill").first().click());
     await page.waitForTimeout(600);

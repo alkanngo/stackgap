@@ -7,31 +7,17 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 export const HISTORY_LIMIT = 100;
 
 /**
- * Shown to a first-time visitor, labelled as an example until they change it: an embedded developer
- * on Linux who writes C and Python, without C++.
- *
- * Chosen on the live data: 42 ads were over the line, C++ added 70 and Java after it 31, so the
- * first screen shows matches in number and a next step worth taking. The count over the line:
- *
- *   with mine(slug) as (values ('c'), ('python'), ('linux'), ('git'), ('agile'), ('ci-cd'),
- *     ('embedded-systems')),
- *   scored as (
- *     select sum(case s.requirement when 'required' then 4 when 'preferred' then 2 else 3 end)
- *         as total,
- *       sum(case s.requirement when 'required' then 4 when 'preferred' then 2 else 3 end)
- *         filter (where s.skill_slug in (select slug from mine)) as have
- *     from ads a join ad_skills s on s.ad_id = a.id
- *     where a.closed_at is null group by a.id having count(*) >= 2)
- *   select count(*) from scored where 10 * coalesce(have, 0) >= 7 * total;
+ * Shown to a first-time visitor, labelled as an example until they change it: a frontend developer.
+ * The list is what such a profile holds; it is not chosen for the numbers it gives.
  */
 export const EXAMPLE_SKILLS: readonly string[] = [
-  "c",
-  "python",
-  "linux",
+  "react",
+  "typescript",
+  "javascript",
+  "nextjs",
+  "html",
+  "css",
   "git",
-  "agile",
-  "ci-cd",
-  "embedded-systems",
 ];
 
 /** One point in history. */

@@ -21,6 +21,7 @@ import {
   standOut,
   nearBox,
   painted,
+  embedded,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -313,6 +314,7 @@ test("few skills rank the next steps by what they bring closer, in words", async
 
 test("a long name has room on one line on a wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await embedded(page);
   await open(page);
   // taken out of the example, so that it is offered back
   await page.getByRole("button", { name: "Remove Embedded systems" }).click();
@@ -372,6 +374,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
+    await embedded(page);
     await open(page);
     for (const step of ["as it opens", "after an add"]) {
       if (step === "after an add") {
