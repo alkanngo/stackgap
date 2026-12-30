@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext } from "@playwright/test";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { expect, test } from "./fixtures";
 
 test("share as report: a frozen page with a copyable link that leads back", async ({ page }) => {
@@ -129,10 +130,9 @@ async function reportOf(request: APIRequestContext, skills: string[]) {
   return `/r/${data.createReport.id}`;
 }
 
-const EXAMPLE = ["python", "linux", "java", "ci-cd", "agile", "test-automation"];
 // One skill matches nothing (an ad needs two to be scored, and one of two is under the line);
 // two cloud platforms match a handful.
-const STACKS = { many: EXAMPLE, few: ["aws", "azure"], none: ["python"] };
+const STACKS = { many: [...EXAMPLE_SKILLS], few: ["aws", "azure"], none: ["python"] };
 
 for (const [name, skills] of Object.entries(STACKS)) {
   test(`at 1440 the report of ${name} matches is the front page's picture, with no blank tint`, async ({

@@ -3,12 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
+import { EXAMPLE_SKILLS } from "@/simulator/slice";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchFigure } from "./match-line";
 import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
 import { inBarOrder } from "./skill-bar";
+import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
 import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
@@ -208,9 +210,9 @@ describe("job page", () => {
 
   it("says whose skills these are, and offers the visitor to start with their own", () => {
     page(<JobDetail job={job} saved={[]} />);
-    expect(screen.getByText(/^Example stack:/).textContent).toContain("Python");
-    // The sixth skill of the example stack is counted on a phone and still read out.
-    expect(screen.getByText(/^Example stack:/).textContent).toContain("Test automation +3");
+    const names = [...EXAMPLE_SKILLS].sort().map((slug) => SKILLS_BY_SLUG.get(slug)!.name);
+    // Those a phone only counts are still read out.
+    expect(screen.getByText(/^Example stack:/).textContent).toContain(`${names.join(", ")} +`);
     fireEvent.click(screen.getByRole("button", { name: "Start with mine" }));
     expect(push).toHaveBeenCalledWith("/");
     expect(screen.getByText(/^Your skills:/).textContent).toContain("none yet");

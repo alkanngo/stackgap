@@ -105,7 +105,7 @@ export function JobRowItem({
   copy?: boolean;
   /** The head of a group, or the 70 % line, that stands above this row. */
   above?: React.ReactNode;
-  /** You have every skill this ad names, and the group's head says so: no share, no bar. */
+  /** You have every skill this ad names, and the group's head says so: no share is shown. */
   every?: boolean;
 }) {
   const headingId = `job-${job.id}`;
@@ -185,9 +185,7 @@ export function JobRowItem({
               </p>
             )}
           </div>
-          <div
-            className={`min-w-0 pt-0.5 md:pt-2 ${every ? "flex flex-wrap items-baseline gap-x-3" : ""}`}
-          >
+          <div className="min-w-0 pt-0.5 md:pt-2">
             {mine.size > 0 && (
               <MatchFigure
                 id={job.id}
