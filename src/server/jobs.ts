@@ -19,12 +19,16 @@ export const MAX_PAGE_SIZE = 50;
 export const DEFAULT_PAGE_SIZE = 20;
 const MAX_QUERY_LENGTH = 100;
 /**
- * The order of the best ads (src/lib/match `compareBest`) as one integer: tier, then the match,
- * then skills matched (always fewer than `RATIO_STEP`). Ratios are exact while an ad's total half-weight stays below 31 000.
+ * The order of the best ads (src/lib/match `compareBest`) as one integer: the tier, then over the
+ * line the weight held and the match, below it the match and the weight held. Exact while an ad's
+ * total half-weight stays below 31 000, and always a safe integer.
  */
 const SCORE_SCALE = 1_000_000_000;
-const RATIO_STEP = 1_000;
-const TIER_STEP = 100_000_000_000_000;
+/** Below the line: the match stands above the weight held. */
+const SHARE_STEP = 100_000;
+/** Over the line: the weight held stands above the match (at most `SCORE_SCALE`). */
+const HELD_STEP = 10_000_000_000;
+const TIER_STEP = 1_000_000_000_000_000;
 
 export type Job = {
   id: string;
@@ -204,15 +208,16 @@ export function matchingAds(
 
   return sql`
     select id, published_at,
-      matched + case
-        when not (${scored}) then 0
-        else (case when ${over} then 2 else 1 end) * ${TIER_STEP}::bigint
-          + have * ${SCORE_SCALE}::bigint / total * ${RATIO_STEP}::bigint
+      case
+        when not (${scored}) then have
+        when ${over} then 2 * ${TIER_STEP}::bigint
+          + have * ${HELD_STEP}::bigint + have * ${SCORE_SCALE}::bigint / total
+        else ${TIER_STEP}::bigint
+          + have * ${SCORE_SCALE}::bigint / total * ${SHARE_STEP}::bigint + have
       end as rank
     from (
       select a.id, a.published_at,
         count(k.skill_slug) as n,
-        count(*) filter (where k.skill_slug = any(${mySkills ?? []}::text[]))::int as matched,
         coalesce(sum(${weight}), 0) as total,
         coalesce(sum(${weight}) filter (where k.skill_slug = any(${mySkills ?? []}::text[])), 0) as have
       from ads a

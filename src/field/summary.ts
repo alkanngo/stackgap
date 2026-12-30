@@ -111,12 +111,15 @@ export function bestAds(payload: FieldPayload, model: FieldModel, n: number): nu
 
 /**
  * The scored ads short of the line that come nearest to it, fewest skills away first and then by
- * match, each title of a company once, with what each asks for beyond the stack.
+ * match, each title of a company once, with what each asks for beyond the stack. An ad that names
+ * none of the stack's skills is not close to it, however few it asks for.
  */
 export function closestAds(payload: FieldPayload, model: FieldModel, n: number) {
   const owned = new Set(model.owned);
   const short: number[] = [];
-  for (let i = 0; i < model.n; i++) if (model.zone[i] === ZONE.short) short.push(i);
+  for (let i = 0; i < model.n; i++) {
+    if (model.zone[i] === ZONE.short && model.have[i]! > 0) short.push(i);
+  }
   const share = (i: number) => model.have[i]! / model.total[i]!;
   short.sort((a, b) => model.need[a]! - model.need[b]! || share(b) - share(a) || a - b);
   const seen = new Set<string>();
@@ -230,7 +233,7 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
     .map(({ first, second, ads }) => ({ first, second, ads }));
   if (pairs.length > 0) return { pairs, ads: [] };
   const short = [...model.zone.keys()]
-    .filter((ad) => model.zone[ad] === ZONE.short)
+    .filter((ad) => model.zone[ad] === ZONE.short && model.have[ad]! > 0)
     .sort((a, b) => model.need[a]! - model.need[b]!)
     .slice(0, most);
   return { pairs, ads: short.map((ad) => ({ ad, missing: missingOf(ad).map((m) => m.skill) })) };

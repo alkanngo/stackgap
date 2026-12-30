@@ -4,9 +4,10 @@ import { expect, test } from "./fixtures";
 import { freshPage, inEveryContext } from "./pages";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
+import { compareBest } from "../src/lib/match/rank";
 
 const rows = (page: Page) => page.getByTestId("job-list").getByRole("listitem");
-/** The rows that draw a bar: those with a score, but for the best order's full matches. */
+/** The rows that draw a bar: those with a score. */
 const barred = (page: Page) => rows(page).filter({ has: page.locator("[data-bar]") });
 const titles = (page: Page) => rows(page).locator("article h2");
 
@@ -580,7 +581,7 @@ for (const [query, side] of [
     await page.goto(`/jobs?${query}`);
     await ready(page);
     const row = rows(page)
-      .filter({ hasText: side === "over" ? "match, you match" : "match, below the" })
+      .filter({ hasText: side === "over" ? "match, a match" : "match, below the" })
       .first();
     await row.getByRole("heading", { level: 2 }).getByRole("link").click();
     await expectScoreBesideTitle(page);
@@ -818,12 +819,6 @@ for (const mine of [
     await expect(rows(page).first()).toHaveAttribute("data-job", ranked[0]!.id);
     const ids = await rows(page).evaluateAll((all) => all.map((li) => li.dataset.job));
     expect(ids).toEqual(ranked.slice(0, ids.length).map((ad) => ad.id));
-    // Down the ads over the line, the percentage never rises.
-    const percents = await rows(page)
-      .locator("[data-figure] data")
-      .evaluateAll((all) => all.map((data) => Number(data.getAttribute("data-value"))));
-    const top = percents.slice(0, over);
-    expect(top).toEqual([...top].sort((a, b) => b - a));
   });
 }
 
@@ -925,11 +920,16 @@ test("a saved job stands as a row of the list, with its bar and no rule", async 
   ).toBe("none");
 });
 
-test("in the best order the percentages only fall, page after page", async ({ page }) => {
-  const mine = [...EXAMPLE_SKILLS].sort();
-  await page.goto(`/jobs?skills=${mine.join(",")}`);
+test("the best order: matches by the weight held, the rest by match, page after page", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  const mine = new Set<string>(EXAMPLE_SKILLS);
+  const ads = new Map((await liveAds(page.request)).map((ad) => [ad.id, ad]));
+  page = await freshPage(page);
+  await page.goto("/jobs");
   await ready(page);
-  // Past the first page of 25 and the second.
+  // Past the first page and the second.
   for (const shown of [25, 50]) {
     // The list may load by itself on the way to the button.
     await expect(async () => {
@@ -939,27 +939,21 @@ test("in the best order the percentages only fall, page after page", async ({ pa
       expect(await rows(page).count()).toBeGreaterThan(shown);
     }).toPass();
   }
-  const figures = await rows(page).evaluateAll((all) =>
-    all.map((li) => {
-      const percent = Number(li.querySelector("[data-figure] data")!.getAttribute("data-value"));
-      const [matched] = li.querySelector("[data-figure]")!.textContent!.match(/\d+(?= of \d)/)!;
-      return { percent, matched: Number(matched), over: percent >= 70 };
-    }),
-  );
-  expect(figures.length).toBeGreaterThan(50);
-  const percents = figures.map((f) => f.percent);
-  expect(figures).toEqual(
-    [...figures].sort((a, b) => Number(b.over) - Number(a.over) || b.percent - a.percent),
-  );
-  // Full matches are equal to the last decimal: there the count of my skills falls.
-  const full = figures.slice(0, percents.lastIndexOf(100) + 1).map((f) => f.matched);
-  expect(full.length).toBeGreaterThan(1);
-  expect(full).toEqual([...full].sort((a, b) => b - a));
-  // Two heads at most, in this order, however many pages were read.
-  await expect(page.locator("[data-group-heading] h2")).toHaveText([
-    "You have every skill they name",
-    "70% or more",
-  ]);
+  const ids = await rows(page).evaluateAll((all) => all.map((li) => li.getAttribute("data-job")!));
+  expect(new Set(ids).size, "no ad twice").toBe(ids.length);
+  const standings = ids.map((id) => {
+    let have = 0;
+    let total = 0;
+    for (const skill of ads.get(id)!.skills) {
+      const [slug, weight] = skill.split(":");
+      total += Number(weight);
+      if (mine.has(slug!)) have += Number(weight);
+    }
+    return { id, have, total, scored: ads.get(id)!.skills.length >= 2 };
+  });
+  expect(standings.map((s) => s.id)).toEqual([...standings].sort(compareBest).map((s) => s.id));
+  // One head, however many pages were read.
+  await expect(page.locator("[data-group-heading] h2")).toHaveText(["70% or more"]);
 });
 
 for (const width of [390, 1440]) {
@@ -1029,7 +1023,7 @@ test("in the best order one divider marks the 70% line, across pages; other sort
     }
     await expect(divider).toHaveCount(1, { timeout: 1000 });
   }).toPass();
-  await expect(divider).toContainText(`${over} ads you match above`);
+  await expect(divider).toContainText(`${over} ads match above`);
   const sides = await rows(page).evaluateAll((items) =>
     items.map((li) => ({
       openings: Number(li.getAttribute("data-openings")),
@@ -1123,63 +1117,89 @@ test("at 1440 the longest titles and skill lists keep a row low", async ({ page:
   }
 });
 
-test("the best order heads its full matches, which show their skills and a full bar", async ({
+test("every row of the best order says its match, its count and its bar the same way", async ({
   page: opened,
 }) => {
   let page = opened;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
   await ready(page);
-  const count = async (locator: string) =>
-    Number(await page.locator(locator).first().getAttribute("data-value"));
-  const over = await count('main [data-metric="jobs.count"]');
-  const heading = page.locator("[data-group-heading]").first();
-  await expect(heading).toContainText("You have every skill they name");
-  const full = await count('[data-group-heading] [data-metric="jobs.count"]');
-  // The head's count is of every such ad, not of the rows read so far.
-  expect(full).toBeGreaterThan(0);
-  expect(full).toBeLessThanOrEqual(over);
-  const divider = page.locator("[data-line-divider]");
-  await expect(async () => {
-    if ((await divider.count()) === 0) {
-      await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
-    }
-    await expect(divider).toHaveCount(1, { timeout: 1000 });
-  }).toPass();
-  const all = await rows(page).evaluateAll((items) =>
-    items.map((li) => ({
-      openings: Number(li.getAttribute("data-openings")),
-      share: Number(li.querySelector("[data-figure] data")?.getAttribute("data-value")),
-      bar: !!li.querySelector("[data-bar]"),
-      missing: li.querySelectorAll("[data-bar] [data-block=missing]").length,
-      text: li.querySelector("[data-figure]")?.textContent ?? "",
-      words: li.querySelector("[data-skill-line]")!.textContent!,
-    })),
+  const over = Number(
+    await page.locator('main [data-metric="jobs.count"]').first().getAttribute("data-value"),
   );
-  const every = all.filter((row) => row.share === 100);
-  expect(every.reduce((sum, row) => sum + row.openings, 0)).toBe(full);
-  for (const row of every) {
-    expect(row.bar, row.words).toBe(true);
-    expect(row.missing, row.words).toBe(0);
-    expect(row.text).toMatch(/(\d+) of \1 skills/);
-    expect(row.words).not.toContain("Missing");
-  }
-  const rest = all.filter((row) => row.share >= 70 && row.share < 100);
-  expect(rest.reduce((sum, row) => sum + row.openings, 0)).toBe(over - full);
-  if (rest.length) {
-    await expect(page.locator("[data-group-heading]").nth(1)).toContainText(
-      `70% or more${(over - full).toLocaleString("en-US")} ad`,
-    );
-  }
-  for (const row of rest) {
-    expect(row.bar, row.words).toBe(true);
-    expect(row.words).toContain("Missing");
-  }
+  await expect(page.locator("[data-group-heading]")).toContainText(
+    `70% or more${over.toLocaleString("en-US")} ad`,
+  );
+  const all = await rows(page).evaluateAll((items) =>
+    items.map((li) => {
+      const figure = li.querySelector("[data-figure]")!;
+      const data = figure.querySelector("data")!;
+      return {
+        text: figure.textContent!,
+        width: Math.round(data.getBoundingClientRect().width),
+        size: getComputedStyle(data).fontSize,
+      };
+    }),
+  );
+  for (const row of all) expect(row.text).toMatch(/^\d+% match, .+, \d+ of \d+ skills$/);
+  // Full matches too show their percentage, large, in one size.
+  expect(new Set(all.map((row) => row.size)).size).toBe(1);
+  expect(Math.min(...all.map((row) => row.width))).toBeGreaterThan(20);
   page = await freshPage(page);
   await page.goto("/jobs?sort=newest");
   await ready(page);
   await expect(rows(page).first()).toBeVisible();
   await expect(page.locator("[data-group-heading]")).toHaveCount(0);
+});
+
+test("at 390 no missing skill is cut: the names wrap, and a long list is counted", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ad = await adWithMostSkills(page);
+  page = await freshPage(page);
+  await page.goto(`/jobs?sort=newest&q=${encodeURIComponent(ad.title)}&skills=cobol`);
+  await ready(page);
+  const line = page.locator(`li[data-job="${ad.id}"] [data-skill-line]`);
+  await expect(async () => {
+    if ((await line.count()) === 0) {
+      await page.getByRole("button", { name: "Show more" }).click({ timeout: 1000 });
+    }
+    await expect(line).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
+  await expect(line).toContainText(/\+\d+ more/);
+  const faults = await rows(page)
+    .locator("[data-skill-line] > span")
+    .evaluateAll((all) =>
+      all.flatMap((half) => {
+        const cut =
+          half.scrollWidth > half.clientWidth + 1 || half.scrollHeight > half.clientHeight + 1;
+        const lines = Math.round(
+          half.getBoundingClientRect().height / parseFloat(getComputedStyle(half).lineHeight),
+        );
+        return cut || lines > 2 ? [`${lines} lines: ${half.textContent}`] : [];
+      }),
+    );
+  expect(faults).toEqual([]);
+});
+
+test("the example's matches are nobody's: \"you\" is said of one's own skills only", async ({
+  page: opened,
+}) => {
+  let page = opened;
+  await page.goto("/jobs");
+  await ready(page);
+  const main = page.getByRole("main");
+  await expect(main).toContainText(/ads match/);
+  await expect(main).not.toContainText(/you match this ad|ads you match|You have/);
+  await rows(page).first().getByRole("heading").getByRole("link").click();
+  await expect(page.locator("[data-score]")).toContainText("Matches");
+  await expect(page.locator("[data-score]")).not.toContainText("You match");
+  page = await freshPage(page);
+  await page.goto("/jobs?skills=python,linux,kubernetes");
+  await ready(page);
+  await expect(page.getByRole("main")).toContainText("ads you match");
 });
 
 test("at 1440 the company, place and date of a row are no smaller than 14px", async ({ page }) => {

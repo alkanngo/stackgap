@@ -28,8 +28,6 @@ export type FieldModel = Scores & {
   rows: Row[];
   /** Ads over the line in the order of the best ads (lib/match `compareBest`). */
   over: number[];
-  /** For the ads over the line: how many of their skills are owned. */
-  matched: Uint8Array;
 };
 
 /** What the layout and the page need, from the shared scores. */
@@ -79,18 +77,11 @@ export function buildModel(
       else carriers.set(m.skill, [i]);
     }
   }
-  const matched = new Uint8Array(n);
-  for (const i of over) {
-    for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
-      if (owned.has(payload.skills[payload.skillIndexes[k]!]!.slug)) matched[i]!++;
-    }
-  }
   // the payload comes newest first, and the sort is stable
   const standing = (i: number) => ({
     have: scores.have[i]!,
     total: index.totals[i]!,
     scored: true,
-    matched: matched[i]!,
   });
   over.sort((a, b) => compareBest(standing(a), standing(b)));
 
@@ -115,7 +106,6 @@ export function buildModel(
     need,
     rows,
     over,
-    matched,
   };
 }
 

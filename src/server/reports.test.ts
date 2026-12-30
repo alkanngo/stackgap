@@ -48,3 +48,31 @@ test("a report stored without names still opens and claims none", async () => {
   await getSql()`update reports set payload = payload - 'named' where id = ${id}`;
   expect(await findReport(id)).toMatchObject({ payload, named: null });
 });
+
+test("closest ads each name a skill of the stack, and pairs are kept when singles move few", async () => {
+  await insertAd({ id: "one-away", skills: { go: "required", sql: "required" } });
+  await insertAd({
+    id: "foreign",
+    title: "Test foreign",
+    skills: { java: "required", sql: "required" },
+  });
+  for (const id of ["two-away", "two-away-too"]) {
+    await insertAd({ id, skills: { css: "preferred", go: "required", java: "required" } });
+  }
+  const { named, id } = await createReport(["css"]);
+  expect(named!.closest!.map((ad) => ad.held)).not.toContain(0);
+  expect(named!.pairs!.length).toBeGreaterThan(0);
+  expect((await findReport(id))!.named!.pairs).toEqual(named!.pairs);
+});
+
+test("of two openings equally close, the newer is named, as on the front page", async () => {
+  const skills = { kotlin: "required", scala: "required" } as const;
+  for (const [id, publishedAt] of [
+    ["opening-a", "2026-01-01T00:00:00Z"],
+    ["opening-b", "2026-02-01T00:00:00Z"],
+  ] as const) {
+    await insertAd({ id, title: "Test opening", skills, publishedAt });
+  }
+  const { named } = await createReport(["kotlin"]);
+  expect(named!.closest!.map((ad) => ad.id)).toEqual([expect.stringContaining("opening-b")]);
+});
