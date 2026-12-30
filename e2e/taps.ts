@@ -64,6 +64,8 @@ const inSight = (page: Page, spot: { x: number; y: number }) =>
     return { x: x - scrollX, y: y - scrollY };
   }, spot);
 
+const PRESS_APART = 250;
+
 export async function dotsTake(
   page: Page,
   skills: string[] | null,
@@ -88,10 +90,21 @@ export async function dotsTake(
   }, all);
   expect([...new Set(covered)]).toEqual([]);
 
+  // Each sheet or list opened and closed is two history calls, and WebKit throws "Attempt to use
+  // history.replaceState() more than 100 times per 10 seconds". No person presses that fast, so
+  // two presses are never less than PRESS_APART apart.
+  let pressed = 0;
+  const paced = async (x: number, y: number) => {
+    const early = PRESS_APART - (Date.now() - pressed);
+    if (early > 0) await page.waitForTimeout(early);
+    pressed = Date.now();
+    await press(x, y);
+  };
+
   const sheet = page.getByRole("region", { name: "Selected ad" });
   for (const spot of sampled(all).filter((_, i) => i % parts === part)) {
     const at = await inSight(page, spot);
-    await press(at.x, at.y);
+    await paced(at.x, at.y);
     await expect(sheet, `group ${spot.group} at ${Math.round(spot.x)}`).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
@@ -107,7 +120,7 @@ export async function dotsTake(
       x: box.x + scrolled.x + box.width / 2,
       y: box.y + scrolled.y + box.height / 2,
     });
-    await press(at.x, at.y);
+    await paced(at.x, at.y);
     const list = page.getByRole("dialog");
     await expect(list).toBeVisible();
     await list.getByRole("button", { name: "Close" }).click();
