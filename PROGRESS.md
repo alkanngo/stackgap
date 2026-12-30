@@ -133,3 +133,4 @@ Rounds used: 4.
 - 12-30 13:54 F5 merged and looked at (390, 1440, light, dark). F1 root cause on /: reduced motion left a 0.01 ms transition, the drawing read old sizes; mended with field-same.spec.
 - 12-30 14:07 F1 /jobs merged (88d9ff2): WebKit does not wrap before an inline nowrap box that overflows by 1-3 px (537.5 in 536 px).
 - 12-30 14:14 DEPLOY.md for Vercel and Supabase + first load in the Ingest workflow merged (tested with PgBouncer, 34 MB, 171 s).
+- 12-30 14:24 CI 52763313891 on d8576e1 (first on the snapshot): 897 passed, 1 red: exactly the /jobs fault, whose fix came later. The snapshot reproduces it.
