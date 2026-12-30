@@ -155,15 +155,13 @@ export function JobRowItem({
                 prefetch={false}
                 onClick={open(job)}
                 data-number-source="ad title"
-                // One line from `lg`, so that no ad can make its row tall: the whole of it on hover.
-                title={job.title}
-                className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0 lg:block lg:truncate"
+                className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
               >
                 {job.title}
               </Link>
             </h2>
             <p
-              className="text-sm text-ink-3 max-md:pr-24 max-sm:pr-12 lg:truncate"
+              className="text-sm break-words text-ink-3 max-md:pr-24 max-sm:pr-12"
               data-number-source="ad"
             >
               <span className="font-medium text-ink-2">{job.company}</span>

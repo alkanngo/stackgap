@@ -1467,8 +1467,15 @@
   min-height: 2.75rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--edge);
+  flex-wrap: wrap;
+  row-gap: 0;
   border-radius: var(--radius-control);
+}
+.report-next a > span {
   white-space: nowrap;
+}
+.report-next li {
+  max-width: 100%;
 }
 .report-next a:hover {
   background: var(--raised);

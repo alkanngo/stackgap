@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { AdLink } from "@/components/field-view/ad-list";
-import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
+import { BEST_MATCHES, CLOSEST_ADS, LEARN_NEXT } from "@/components/list-words";
 import { Metric } from "@/components/metric";
 import { bestStep } from "@/field/offer";
 import { formatCount, formatPercent } from "@/lib/format";
@@ -333,55 +333,44 @@ function NextSkills({ report }: { report: Report }) {
   }
   // each row opens the front page with the report's skills and the ones it names
   const have = report.payload.skills.map((skill) => skill.slug);
-  const row = (slugs: string[], name: string, count: number, gain: React.ReactNode) => (
-    <li key={slugs.join(" ")}>
-      <a href={`/?skills=${[...have, ...slugs].map(encodeURIComponent).join(",")}`}>
-        <span className="sr-only">Try with </span>
-        <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>{" "}
-        <span className="narrow font-bold lg:text-lg">
-          <span className="text-over">+{gain}</span> <span className="sr-only">more </span>
-          {plural(count, "ad", "ads")}
-        </span>
-      </a>
-    </li>
-  );
-  const group = (id: string, title: string, rows: React.ReactNode) => (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      <ul>{rows}</ul>
-    </section>
-  );
+  const singles = skills.map((skill) => ({
+    slugs: [skill.slug],
+    name: skill.name,
+    count: skill.adsMoved,
+    number: <Metric {...skill.metric} value={skill.adsMoved} />,
+  }));
+  const together = pairs.map(({ first, second, adsMoved }) => ({
+    slugs: [first.slug, second.slug],
+    name: `${first.name} and ${second.name}`,
+    count: adsMoved,
+    number: <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
+  }));
+  // as on the front page: where two together are the best on offer, they lead; so the step that
+  // is ringed is always first
+  const ringed = bestStep([...singles, ...together]);
+  const steps =
+    ringed && ringed.slugs.length > 1 ? [...together, ...singles] : [...singles, ...together];
   return (
-    <>
-      {skills.length > 0 &&
-        group(
-          "next",
-          LEARN_ONE,
-          skills.map((skill) =>
-            row(
-              [skill.slug],
-              skill.name,
-              skill.adsMoved,
-              <Metric {...skill.metric} value={skill.adsMoved} />,
-            ),
-          ),
-        )}
-      {pairs.length > 0 &&
-        group(
-          "together",
-          LEARN_TWO,
-          pairs.map(({ first, second, adsMoved }) =>
-            row(
-              [first.slug, second.slug],
-              `${first.name} and ${second.name}`,
-              adsMoved,
-              <span data-number-source="frozen report">{formatCount(adsMoved)}</span>,
-            ),
-          ),
-        )}
+    <section aria-labelledby="next">
+      <h2 id="next">{LEARN_NEXT}</h2>
+      <ul>
+        {steps.map(({ slugs, name, count, number }) => (
+          <li key={slugs.join(" ")}>
+            <a href={`/?skills=${[...have, ...slugs].map(encodeURIComponent).join(",")}`}>
+              <span className="sr-only">Try with </span>
+              <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>{" "}
+              <span className="narrow font-bold lg:text-lg">
+                <span className="text-over">+{number}</span> <span className="sr-only">more </span>
+                {plural(count, "ad", "ads")}
+              </span>
+              {slugs.length > 1 && <span className="text-xs text-ink-2">Two together</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
       <p className="sr-only">
         More ads that would match. Each line on its own: the gains do not add up.
       </p>
-    </>
+    </section>
   );
 }
