@@ -871,7 +871,6 @@ export class FieldRenderer {
   ) {
     const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
-    const outline = Math.max(1, dpr);
     const offer = Math.max(1, 1.25 * dpr);
     const fill = (kind: Kind, path: Path2D) => {
       ctx.fillStyle = this.colors![kind === "ring" ? "over" : kind];
@@ -889,11 +888,10 @@ export class FieldRenderer {
       const y = at.y[i]! * dpr;
       batch.path.moveTo(x + dot / 2, y);
       batch.path.arc(x, y, dot / 2, 0, Math.PI * 2);
-      // those without a score are thin outlines: ads, with nothing in them to score. The middle is
-      // wound the other way, out of one fill, which costs a fraction of a stroke
-      // and those on offer are rings, a little heavier
-      const inner = dot / 2 - Math.min(kind === "ring" ? offer : outline, dot * 0.4);
-      if ((kind === "quiet" || kind === "ring") && inner > 0) {
+      // those on offer are rings. The middle is wound the other way, out of one fill, which costs
+      // a fraction of a stroke
+      const inner = dot / 2 - Math.min(offer, dot * 0.4);
+      if (kind === "ring" && inner > 0) {
         batch.path.moveTo(x + inner, y);
         batch.path.arc(x, y, inner, 0, Math.PI * 2, true);
       }

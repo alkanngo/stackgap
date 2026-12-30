@@ -85,7 +85,7 @@ for (const [width, height] of [
     await expect(page).toHaveURL(/\/r\/[\w-]+$/);
 
     // the same words over the same rings, short of the line
-    await expect(page.locator(".report-ring")).toHaveText(offered);
+    await expect(page.locator(".report-ring:visible")).toHaveText(offered);
     const short = page.locator('section[aria-label^="Ads short"] svg:visible');
     await expect(short.locator("circle[data-ring]")).toHaveCount(more);
     const pile = page.locator(".report-pile svg:visible");

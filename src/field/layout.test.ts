@@ -153,7 +153,7 @@ describe.each(screens)("layout at $name", (screen) => {
     }
   });
 
-  it("sizes the dots by distance, on one grid: a match twice, one further off two thirds, the unscored a third", () => {
+  it("sizes the dots by distance, on one grid: a match twice, one further off two thirds, the unscored half", () => {
     const { model, layout } = place(["a", "b", "c"], screen);
     const rest = restGroups(model);
     const near = [...rest.two, ...rest.one];
@@ -162,11 +162,11 @@ describe.each(screens)("layout at $name", (screen) => {
     expect(new Set(rest.more.map((i) => layout.size[i])).size).toBe(1);
     expect(layout.size[rest.more[0]!]! / layout.size[near[0]!]!).toBeLessThan(0.8);
     expect(layout.grain.more.lines).toBe(Math.floor(layout.lines * 1.5));
-    // without a score: the smallest, on rows up to three times as many, at least 10/3px apart
+    // without a score: the smallest, on rows up to twice as many, at least 10/3px apart
     expect(new Set(rest.unscored.map((i) => layout.size[i])).size).toBe(1);
     expect(layout.size[rest.unscored[0]!]!).toBeLessThan(layout.size[rest.more[0]!]!);
     expect(layout.grain.unscored.lines).toBe(
-      Math.min(layout.lines * 3, Math.floor((layout.step * layout.lines * 3) / 10)),
+      Math.min(layout.lines * 2, Math.floor((layout.step * layout.lines * 3) / 10)),
     );
     for (const [key, ads] of Object.entries({ more: rest.more, two: rest.two, one: rest.one })) {
       const { pitch } = layout.grain[key as "one"];

@@ -34,8 +34,8 @@ export type BlockKey = (typeof BLOCKS)[number];
  * dot twice as wide, where there is room for the matches and the offer as such; else one cell.
  */
 export const MATCH_CELLS = 2;
-/** The cells kept free right of the line: ten columns of matches. */
-export const MATCH_COLUMNS = 20;
+/** The cells kept free right of the line: seven columns of large matches. */
+export const MATCH_COLUMNS = 14;
 /** The rows of cells a phone keeps over the line, so that most changes move nothing under it. */
 export const MATCH_ROWS = 4;
 /** Over this many rows of large matches, a phone takes the small. */
@@ -110,7 +110,7 @@ const dotOf = (pitch: number, dpr: number) =>
   pitch > 0 ? Math.max(2, Math.round(pitch * DOT * dpr)) : 0;
 
 /** The pitch of the ads without a score, in cells. */
-export const UNSCORED_PITCH = 1 / 3;
+export const UNSCORED_PITCH = 1 / 2;
 /** The least pitch of those, in CSS pixels. */
 const FINEST = 10 / 3;
 
@@ -315,6 +315,12 @@ function gridOf(model: FieldModel, mode: Mode, boxes: readonly Box[]) {
 }
 
 /**
+ * The places kept for the next step's matches, so that taking it changes no size. A phone has the
+ * rows for them; the seven columns of a wide screen hold what is there, and more are drawn smaller.
+ */
+const reserved = (frame: Frame) => (frame.mode === "phone" ? (frame.reserve ?? 0) : 0);
+
+/**
  * The sizes that follow from what the boxes hold: beside the line the width of the matches'
  * columns, on a phone the heights of the rows. From the boxes' widths only, so that setting them
  * changes nothing this is worked out from.
@@ -324,7 +330,7 @@ export function blockSizes(model: FieldModel, frame: Frame, boxes: readonly Box[
   const { step, lines } = gridOf(model, frame.mode, boxes);
   if (step <= 0) return sizes;
   const rest = restGroups(model);
-  const matches = model.over.length + (frame.reserve ?? 0);
+  const matches = model.over.length + reserved(frame);
   const mate = mateOf(frame.mode, lines, step, 1, matches);
   const across = Math.ceil(matches / mate.lines);
   if (frame.mode !== "phone") {
@@ -369,7 +375,7 @@ export function layoutField(
   const { step, lines } = gridOf(model, mode, boxes);
   const dot = dotOf(step, dpr);
   const pile = before?.of === model ? before.pile : piled(model.over, before?.pile ?? []);
-  const mate = mateOf(mode, lines, step, dot, model.over.length + (frame.reserve ?? 0));
+  const mate = mateOf(mode, lines, step, dot, model.over.length + reserved(frame));
   const grain = {
     one: grainOf("one", step, lines, dpr),
     two: grainOf("two", step, lines, dpr),

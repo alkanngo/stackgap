@@ -241,9 +241,9 @@ describe("a change on the canvas", () => {
         expect(fading.length).toBeLessThan(painted.length / 4);
       });
       // and at the end every ad is drawn once and solid
-      const quiet = surface.dots.filter((d) => d.color === colors.quiet).length / 2;
-      // one dot each, but for the outlines, which are two arcs
-      expect(surface.dots).toHaveLength(after.x.filter(Number.isFinite).length + quiet);
+      // one dot each, but for the rings of those on offer, which are two arcs
+      const drawn = after.x.filter(Number.isFinite).length;
+      expect(surface.dots).toHaveLength(drawn + after.ringed.size);
       expect(surface.dots.every((d) => d.alpha === 1)).toBe(true);
     });
   });
@@ -276,8 +276,8 @@ describe("a change on the canvas", () => {
     const quiet = zoneOf(["a"]).filter((zone) => zone === ZONE.unscored).length;
     change(["a", "b"], ["a", "b", "c"], screens[0]!, ({ painted }) =>
       expect(painted.filter((d) => d.color === colors.quiet && d.alpha === 1)).toHaveLength(
-        // an outline is two arcs
-        quiet * 2,
+        // a dot each
+        quiet,
       ),
     );
   });

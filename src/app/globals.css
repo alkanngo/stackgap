@@ -2119,10 +2119,7 @@ li.group-label.report-head {
   }
 }
 
-/* over the groups: what size and tone say, and by the line what the rings are */
-.caption-row {
-  display: none;
-}
+/* what the rings are, said by the group they stand in */
 .ring-key {
   overflow: hidden;
   white-space: nowrap;
@@ -2130,27 +2127,44 @@ li.group-label.report-head {
   font-size: var(--text-sm);
   color: var(--ink);
 }
+/* a third row of that group's head, right over the rings; its room is there with or without */
 @media (min-width: 1024px) {
-  .mass-columns {
-    position: relative;
+  .group-labels {
+    padding-bottom: 0;
   }
-  .caption-row {
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
+  /* on the same columns as the heads, and no part of them */
+  .ring-row {
+    display: grid;
+    justify-content: end;
+    justify-items: end;
+    height: 1.625rem;
+    padding-top: 0.125rem;
+    line-height: 1.25rem;
+  }
+  .ring-row > span {
+    grid-row: 1;
+    width: 0;
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-right: 3.5rem;
-    font-size: var(--text-sm);
-    color: var(--ink-2);
+    justify-content: flex-end;
+    justify-self: end;
+  }
+  .ring-row .ring-key {
+    flex: none;
     white-space: nowrap;
   }
-  .caption-row .ring-key {
-    min-width: 0;
-    margin-left: auto;
+  .goal .line-name,
+  .report-line .line-name {
+    font-size: 1.125rem;
+    line-height: 1.375rem;
+  }
+  .stage .goal .line-rule,
+  .report-rule {
+    padding-left: 5.25rem;
+  }
+  /* the pile's key down beside the third head row, right over its dots */
+  .goal .match-head {
+    position: relative;
+    top: 1.625rem;
   }
 }
 @media (max-width: 1023.98px) {
@@ -2173,5 +2187,20 @@ li.group-label.report-head {
   }
 }
 .report-ring {
+  display: block;
   text-align: right;
+  font-size: var(--text-sm);
+}
+/* while the dots are on their way the words about them are out of the way; they come back with the
+   new numbers once these are in */
+.stage .on-field :is(.group-head, .ring-key) {
+  transition: opacity 150ms;
+}
+.stage:has([data-field][data-flight="flying"]) .on-field :is(.group-head, .ring-key) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage .on-field :is(.group-head, .ring-key) {
+    transition: none;
+  }
 }

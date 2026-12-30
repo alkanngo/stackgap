@@ -91,7 +91,16 @@ function Ring({ cx, cy, pitch }: { cx: number; cy: number; pitch: number }) {
  * The mass, with each group's number over it. `ringed` of the nearest group, those nearest the
  * line, are the ads the next skill would move.
  */
-export function Mass({ groups, ringed = 0 }: { groups: Group[]; ringed?: number }) {
+export function Mass({
+  groups,
+  ringed = 0,
+  label,
+}: {
+  groups: Group[];
+  ringed?: number;
+  /** What the rings are: a third row of the nearest group's head. */
+  label?: React.ReactNode;
+}) {
   const nearest = groups.findLastIndex((g) => g.n > 0);
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
@@ -126,6 +135,7 @@ export function Mass({ groups, ringed = 0 }: { groups: Group[]; ringed?: number 
             </li>
           ))}
         </ul>
+        {label}
         <svg
           aria-hidden="true"
           viewBox={`0 0 ${layout.width} ${layout.height}`}
@@ -164,6 +174,7 @@ export function Mass({ groups, ringed = 0 }: { groups: Group[]; ringed?: number 
               <span className="text-xs text-ink-2" data-number-source="definition">
                 {g.label}
               </span>
+              {g.i === nearest && label && <span className="ml-auto">{label}</span>}
             </p>
             <svg
               aria-hidden="true"

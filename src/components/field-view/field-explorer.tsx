@@ -642,13 +642,17 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     );
 
   /** What the rings are, said by the group they stand in. */
-  const ringKey = onShow && ringed.length > 0 && (
+  // the next step is not named before the dots are in: until then the last words stay, faded out
+  const toName = landed && ringed.length > 0 ? onShow : undefined;
+  const [named, setNamed] = useState<Step>();
+  if (landed && (toName?.key !== named?.key || toName?.count !== named?.count)) setNamed(toName);
+  const ringKey = named && (
     <span data-testid="preview" className="ring-key">
       <span aria-hidden="true" className="ring-mark" />
       <span className="font-bold text-over">
-        <Metric {...onShow.metric} value={onShow.count} />
+        <Metric {...named.metric} value={named.count} />
       </span>{" "}
-      would cross with {onShow.name}
+      would cross with {named.name}
     </span>
   );
   /** What the dots over the line are: the matches, and nothing else. */
@@ -803,10 +807,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <div className="reach">
             <div data-flow data-line className="mass">
               <div className="mass-columns">
-                <p className="caption-row">
-                  <span>Bigger and darker means closer.</span>
-                  {roomy && ringKey}
-                </p>
                 <div className="group-row">
                   <ul
                     className="group-labels"
@@ -827,6 +827,18 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                         </li>
                       ))}
                   </ul>
+                  <div
+                    className="ring-row"
+                    style={{ gridTemplateColumns: headTracks(counts, scored) }}
+                  >
+                    {GROUPS.map(([key], at) => ({ key, at }))
+                      .filter(({ at }) => counts[at]! > 0)
+                      .map(({ key }, k) => (
+                        <span key={key} style={{ gridColumn: 1 + k }}>
+                          {roomy && key === ringGroup && ringKey}
+                        </span>
+                      ))}
+                  </div>
                 </div>
                 <div
                   aria-hidden="true"
