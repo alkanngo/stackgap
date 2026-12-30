@@ -132,17 +132,21 @@ function faults(samples: Sample[], phone: boolean) {
     }
   }
 
-  // a dot on its way flies almost level over the line: along its row, or on a phone its column
+  // dots on their way keep their order along the line, or on a phone across it: no two paths cross.
+  // (They cannot all fly level: rings are packed against the line, whatever rows the matches take.)
   const paths = new Map<number, number[]>();
   for (const s of samples) {
     for (const d of s.dots) {
       if (d.ad >= 0) paths.set(d.ad, [...(paths.get(d.ad) ?? []), phone ? d.x : d.y]);
     }
   }
-  for (const [ad, along] of paths) {
-    const off = Math.max(...along) - Math.min(...along);
-    // two neighbours in the mass take one row of large matches: half a step apart at most
-    if (off > first.step / 2 + 1) found.push(`ad ${ad} strays ${off}px on its way`);
+  const ends = [...paths].map(([ad, along]) => ({ ad, from: along[0]!, to: along.at(-1)! }));
+  for (const [n, a] of ends.entries()) {
+    for (const b of ends.slice(n + 1)) {
+      const [before, after] = [a.from - b.from, a.to - b.to];
+      if (before * after < 0 && Math.min(Math.abs(before), Math.abs(after)) > 1)
+        found.push(`ads ${a.ad} and ${b.ad} cross on their way`);
+    }
   }
 
   // every other dot stands at a place of its block, but for the one slide of the whole block

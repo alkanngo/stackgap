@@ -474,30 +474,33 @@ describe.each(screens)("a change at $name", (screen) => {
   });
 });
 
-describe.each(screens)("the rings at $name", (screen) => {
-  it("are the ads on offer, nearest the line in their own group, and none is past it", () => {
-    const { model, measured, frame } = place(["a", "b"], screen);
-    const next = fieldModel(data, ["a", "b", "c"]);
-    const promised = next.over.filter((i) => !model.over.includes(i));
-    expect(promised.length).toBeGreaterThan(0);
-    const plain = layoutField(model, frame, measured);
-    const offered = layoutField(model, { ...frame, offered: promised }, measured);
-    expect(offered.ringed).toEqual(new Set(promised));
-    for (const key of ["one", "two", "more"] as const) {
-      const order = offered.order[key];
-      const rings = order.filter((i) => offered.ringed.has(i));
-      // by the line: among the first few columns (rows) of the block, in its own places
-      const own = offered.grain[key].lines;
-      for (const i of rings) {
-        expect(order.indexOf(i)).toBeLessThan((Math.ceil(rings.length / own) + 2) * own);
-      }
-      const places = (layout: typeof plain, of: readonly number[]) =>
-        new Set(of.map((i) => `${layout.x[i]!.toFixed(2)} ${layout.y[i]!.toFixed(2)}`));
-      expect(places(offered, order)).toEqual(places(plain, plain.order[key]));
-    }
-    for (const i of promised) {
-      if (screen.mode === "phone") expect(offered.y[i]!).toBeGreaterThan(offered.lineY!);
-      else expect(offered.x[i]!).toBeLessThan(offered.lineX);
-    }
-  });
-});
+describe.each([...screens, { name: "768", width: 736, dpr: 2, mode: "phone" as Mode }])(
+  "the rings at $name",
+  (screen) => {
+    it.each([[["a", "b"]], [["a"]], [["b"]], [["c"]], [["a", "c"]]])(
+      "fill the first places of their group, by the line, for the stack %j",
+      (stack) => {
+        const { model, measured, frame } = place(stack, screen);
+        for (const skill of ["a", "b", "c", "d"].filter((slug) => !stack.includes(slug))) {
+          const next = fieldModel(data, [...stack, skill]);
+          const promised = next.over.filter((i) => !model.over.includes(i));
+          const offered = layoutField(model, { ...frame, offered: promised }, measured);
+          for (const key of ["one", "two", "more"] as const) {
+            const order = offered.order[key];
+            const rings = order.filter((i) => offered.ringed.has(i));
+            expect(order.slice(0, rings.length)).toEqual(rings);
+            // and each stands at the place of its number: no hole among them
+            rings.forEach((i, k) => {
+              const at = blockSlot(offered, offered.blocks[key], k, key);
+              expect([offered.x[i], offered.y[i]]).toEqual([Math.fround(at.x), Math.fround(at.y)]);
+            });
+          }
+          for (const i of promised) {
+            if (screen.mode === "phone") expect(offered.y[i]!).toBeGreaterThan(offered.lineY!);
+            else expect(offered.x[i]!).toBeLessThan(offered.lineX);
+          }
+        }
+      },
+    );
+  },
+);
