@@ -88,6 +88,10 @@ const MATCHES_NAMED = 5;
 const STEPS = 4;
 
 const listFormat = new Intl.ListFormat("en-GB");
+/** What an ad lacks is named in full up to this many; past it two are named and the rest counted. */
+const NAMED_MISSING = 3;
+const missingNames = (names: string[]) =>
+  names.length > NAMED_MISSING ? names.slice(0, 2).join(", ") : listFormat.format(names);
 
 const SOURCE_NAMES: [Source, string][] = [
   ["platsbanken", "Platsbanken"],
@@ -342,8 +346,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     const over = model!.zone[ad] === ZONE.over;
     return (
       <>
-        <p className="line-clamp-2 leading-snug font-semibold">{line.title}</p>
-        <p className="truncate text-ink-2">{line.company}</p>
+        <p className="leading-snug font-semibold wrap-anywhere">{line.title}</p>
+        <p className="wrap-anywhere text-ink-2">{line.company}</p>
         <p className={over ? "font-semibold text-over" : "text-ink-3"}>
           {line.percent === null
             ? "No score"
@@ -693,7 +697,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <span className="max-sm:hidden">job </span>ads
           <span className="max-sm:hidden">
             , mostly in Sweden,{" "}
-            <time className="whitespace-nowrap" dateTime={shown.generatedAt}>
+            <time className="inline-block whitespace-nowrap" dateTime={shown.generatedAt}>
               {dateFormat.format(new Date(shown.generatedAt))}
             </time>
           </span>
@@ -1052,10 +1056,17 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                             <span className="result-missing">
                               Missing{" "}
                               <span data-number-source="skill names">
-                                {listFormat.format(
-                                  missing.map((skill) => payload!.skills[skill]!.name),
-                                )}
+                                {missingNames(missing.map((skill) => payload!.skills[skill]!.name))}
                               </span>
+                              {missing.length > NAMED_MISSING && (
+                                <>
+                                  {" +"}
+                                  <span data-number-source="difference">
+                                    {missing.length - 2}
+                                  </span>{" "}
+                                  more
+                                </>
+                              )}
                             </span>
                           }
                         />

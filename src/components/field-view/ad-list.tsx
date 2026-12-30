@@ -54,21 +54,15 @@ export function AdLink({
     >
       <span className="min-w-0 flex-1">
         <span
-          className={`text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm ${
-            // one line each among the matches by name, so that the list keeps its height
-            // on a phone two lines, used or not
-            best ? "max-sm:block sm:line-clamp-2" : "block sm:line-clamp-1"
-          }`}
+          // whole, on as many lines as it takes: nothing of an ad is cut
+          className="block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm"
         >
           {ad.title}
         </span>
         {/* a long company name gives way, never the count after it */}
         <span className="flex text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
-          {/* whole where the panel is wide: the employer is part of what an ad is */}
-          <span className={best ? "truncate xl:wrap-anywhere xl:whitespace-normal" : "truncate"}>
-            {ad.company}
-          </span>
+          <span className="min-w-0 wrap-anywhere">{ad.company}</span>
           {openings > 1 && (
             <span className="shrink-0 whitespace-pre">
               {" · "}

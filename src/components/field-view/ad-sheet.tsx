@@ -122,7 +122,7 @@ export function AdSheet({
           <div className="mx-auto max-w-2xl pt-2 pb-2">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="line-clamp-2 text-base leading-snug font-bold wrap-anywhere">
+                <h2 className="text-base leading-snug font-bold wrap-anywhere">
                   {payload.titles[ad]}
                 </h2>
                 <p className="text-sm text-ink-2">{payload.companies[ad]}</p>
