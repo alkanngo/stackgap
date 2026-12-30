@@ -136,6 +136,7 @@ export function LearnNext({
           {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
           <span className="next-name">{step.name}</span>
         </span>{" "}
+        {step.metric.id === "stack.pair" && <span className="next-pair">Two together</span>}
         {at === bestAt && (
           // not while another is pointed at, but kept in its place: nothing moves
           <span className="next-best" data-quiet={(ringed && ringed !== step.key) || undefined}>
@@ -211,14 +212,22 @@ export function LearnNext({
       {/* one row that scrolls sideways on a phone; elsewhere the lists stand on their own */}
       <div className="next-scroll">
         {steps.length > 0 && (
-          <ul aria-label="Skills that move ads over the 70% line" className="next-list">
+          <ul
+            aria-label="Skills that move ads over the 70% line"
+            className="next-list"
+            style={{ "--cards": apart } as React.CSSProperties}
+          >
             {steps.slice(0, apart).map(row)}
           </ul>
         )}
         {apart < steps.length && (
           <>
-            <h3 className="next-apart">Two together</h3>
-            <ul aria-label="Two together" className="next-list">
+            <h3 className="next-apart sr-only">Two together</h3>
+            <ul
+              aria-label="Two together"
+              className="next-list"
+              style={{ "--cards": steps.length - apart } as React.CSSProperties}
+            >
               {steps.slice(apart).map((step, at) => row(step, apart + at))}
             </ul>
           </>

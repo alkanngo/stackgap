@@ -81,8 +81,6 @@ const NONE: number[] = [];
 
 /** How many of the best matches the result names. */
 const MATCHES_NAMED = 5;
-/** The least height of a list docked past the line. */
-const DOCKED = 360;
 
 /** How many next steps the row holds. */
 const STEPS = 4;
@@ -222,7 +220,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   /** The group of the dot a finger came down on, while its sheet is open. */
   const [tapped, setTapped] = useState<{ group: GroupKey; around: Spot[] } | null>(null);
   /** On a wide screen: where the field's left side is, for a list to stand on it. */
-  const [panel, setPanel] = useState<{ left: number; width: number; top?: number }>();
+  const [panel, setPanel] = useState<{ left: number; width: number; inline?: boolean }>();
   const sheet = useRef<HTMLElement>(null);
   /** On a wide screen: the top of the column past the line, where one ad's card stands. */
   const [dock, setDock] = useState<Dock>();
@@ -259,16 +257,10 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const openList = (key: ListKey) => {
     const line = main.current!.querySelector("[data-line]")!.getBoundingClientRect();
     const left = main.current!.querySelector(".stage")!.getBoundingClientRect().left;
-    // a skill's ads are dots on the field: their list takes the matches' list's place, past the
-    // line, so that none of them is covered
-    const best = main.current!.querySelector<HTMLElement>(".side > .result");
-    if (key.startsWith("skill:") && window.matchMedia("(min-width: 1280px)").matches && best) {
-      const box = best.getBoundingClientRect();
-      const top = Math.max(0, Math.min(box.top, window.innerHeight - DOCKED));
-      // past the matches' dots, which stand in the column's first part
-      const dots = parseFloat(getComputedStyle(best).paddingLeft);
-      setPanel({ left: box.left + dots, width: box.width - dots, top });
-    } else setPanel({ left, width: line.right - left });
+    // a skill's ads are dots on the field: their list takes the matches' list's place in the
+    // panel, so that none of them is covered
+    const inline = key.startsWith("skill:") && window.matchMedia("(min-width: 1280px)").matches;
+    setPanel({ left, width: line.right - left, inline });
     setList(key);
   };
 
@@ -479,7 +471,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   /** The skill under the pointer or the keyboard. */
   const [pointed, setPointed] = useState<Step | null>(null);
   // and of the skill whose ads are listed beside the field
-  const docked = list?.startsWith("skill:") && panel?.top !== undefined ? list.slice(6) : undefined;
+  const docked = list?.startsWith("skill:") && panel?.inline ? list.slice(6) : undefined;
   const preview =
     !busy && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
       ? movedBy(payload!, model!, pointed.added)
@@ -553,7 +545,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const none = (model ? model.over.length : shown.over) === 0;
   const unmatched = (model ? model.over.length : shown.over) === 0;
   // where there are fewer matches than rows for them, the ads that come nearest take the rest
-  const spare = MATCHES_NAMED - Math.min(MATCHES_NAMED, unmatched ? 0 : best.length);
+  const spare = unmatched ? 3 : MATCHES_NAMED - Math.min(MATCHES_NAMED, best.length);
   const closest = useMemo(
     () =>
       payload && model && spare > 0 && model.owned.length > 0
@@ -596,8 +588,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
       ? change
       : null;
-  // the newly near stand out for a moment; newcomers over the line stand as their own block
-  const marked = onlyNearer ? onlyNearer.oneAway : gained && change.delta > 0 ? change.fresh : NONE;
+  // the newly near stand out for a moment; at rest the dots over the line are all one size
+  const marked = onlyNearer ? onlyNearer.oneAway : NONE;
 
   /** A group's head: how many ads it holds, and how far they are. */
   const head = (key: (typeof GROUPS)[number][0], words: readonly string[], count: number) => (
@@ -642,26 +634,38 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       head(key, words, count)
     );
 
-  /** The skill on offer, named at the places its ads would take. */
-  const ring = (
-    <p
+  /** What the dots over the line are: the matches, and the places of the skill on offer. */
+  const key = (
+    <>
+      <span className="key-dot" /> match
+      {offered && (
+        <>
+          <span className="ring-mark key-ring" /> with {offered.name}
+        </>
+      )}
+    </>
+  );
+  /** The next step as the answer's second headline: what the first card does. */
+  const nextStep = offered ? (
+    <button
+      type="button"
       data-testid="preview"
-      className="ring-label"
-      // it names the rings, which are not drawn while ads are crossing
-      style={busy ? { visibility: "hidden" } : undefined}
+      className="goal-next"
+      aria-disabled={busy || undefined}
+      onClick={() => !busy && take(offered)}
     >
-      {noAdvice
-        ? NO_ADVICE
-        : offered && (
-            <>
-              <span aria-hidden="true" className="ring-mark" />
-              <span className="font-bold text-over">
-                +
-                <Metric {...offered.metric} value={offered.count} />
-              </span>{" "}
-              with {offered.name}
-            </>
-          )}
+      <span aria-hidden="true" className="ring-mark" />
+      <span className="font-bold">+ {offered.name}</span>{" "}
+      <span>
+        <span className="font-bold text-over">
+          <Metric {...offered.metric} value={offered.count} />
+        </span>{" "}
+        more {plural(offered.count, "ad", "ads")}
+      </span>
+    </button>
+  ) : (
+    <p data-testid="preview" className="ring-label">
+      {noAdvice && NO_ADVICE}
     </p>
   );
 
@@ -690,10 +694,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>
         <p className="field-lede">
-          Each dot is one of <Metric id="ads.live" value={shown.live} /> live tech job ads, mostly
-          in Sweden
+          <span className="max-sm:hidden">Each dot is one of </span>
+          <Metric id="ads.live" value={shown.live} /> live tech{" "}
+          <span className="max-sm:hidden">job </span>ads
           <span className="max-sm:hidden">
-            ,{" "}
+            , mostly in Sweden,{" "}
             <time className="whitespace-nowrap" dateTime={shown.generatedAt}>
               {dateFormat.format(new Date(shown.generatedAt))}
             </time>
@@ -764,7 +769,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <LearnNext
             // with no skills the way in is above; here only what takes a change back
             title={
-              empty
+              // no offer at all: what there is to say stands where an offer is named
+              empty || (noAdvice && steps.length === 0)
                 ? ""
                 : steps.length > 0 && steps.every((step) => step.metric.id === "stack.pair")
                   ? "Two together"
@@ -886,19 +892,68 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <p aria-hidden="true" className="match-head">
                 <span className="group-count">&nbsp;</span>
-                <span className="group-words">&nbsp;</span>
+                <span className="group-words match-key">{key}</span>
               </p>
               <div className="answer">
                 <h2 className="sr-only">{isExample ? "Ads that match" : "Ads you match"}</h2>
-                <p
-                  // said to a screen reader only where the eye has words instead of a nought
-                  className={none ? "sr-only" : "reach-total"}
-                  style={{ "--chars": formatCount(view.over).length } as React.CSSProperties}
-                >
-                  <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
-                    {(n) => <Metric id="stack.over" params={params} value={n ?? view.over} />}
-                  </Live>
-                </p>
+                {none && !empty && <p className="none-title">No match yet</p>}
+                <div className="number-row">
+                  <p
+                    // said to a screen reader only where the eye has words instead of a nought
+                    className={none ? "sr-only" : "reach-total"}
+                    style={{ "--chars": formatCount(view.over).length } as React.CSSProperties}
+                  >
+                    <Live tallies={tallies} of={model} landed={landed} pick={(t) => t.total}>
+                      {(n) => <Metric id="stack.over" params={params} value={n ?? view.over} />}
+                    </Live>
+                  </p>
+                  <div className="goal-said">
+                    <p role="status" className={none ? "sr-only" : "goal-delta"}>
+                      {onlyNearer ? (
+                        <span data-testid="done">
+                          {onlyNearer.nearer > 0 ? (
+                            <span data-testid="nearer">
+                              <span data-number-source="difference" className="font-bold">
+                                {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
+                              </span>{" "}
+                              {onlyNearer.oneAway.length > 0
+                                ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
+                                : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
+                            </span>
+                          ) : (
+                            `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
+                          )}
+                        </span>
+                      ) : (
+                        gained &&
+                        (change.delta === 0 ? (
+                          <span data-testid="done">As many ads match as before</span>
+                        ) : (
+                          // a figure without its cause says nothing
+                          moved(change).words && (
+                            <span data-testid="done">
+                              <span data-testid="delta" className="goal-gain">
+                                {moved(change).figure.slice(0, 1)}
+                                <span data-number-source="difference">
+                                  {moved(change).figure.slice(1)}
+                                </span>
+                              </span>{" "}
+                              {moved(change).words}
+                            </span>
+                          )
+                        ))
+                      )}
+                    </p>
+                    {none && !empty && oneAway > 0 && (
+                      <p className="none-near">
+                        <span data-number-source="/api/field" className="font-bold">
+                          {formatCount(oneAway)}
+                        </span>{" "}
+                        {plural(oneAway, "ad is", "ads are")} 1 skill away
+                      </p>
+                    )}
+                  </div>
+                </div>
                 <p className={none ? "sr-only" : "goal-name"}>
                   {isExample
                     ? plural(view.over, "ad matches", "ads match")
@@ -922,55 +977,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   </button>
                 )}
                 {empty && roomy && starter}
-                {none && !empty && <p className="none-title">No match yet</p>}
-                <div className="goal-said">
-                  <p role="status" className={none ? "sr-only" : "goal-delta"}>
-                    {onlyNearer ? (
-                      <span data-testid="done">
-                        {onlyNearer.nearer > 0 ? (
-                          <span data-testid="nearer">
-                            <span data-number-source="difference" className="font-bold">
-                              {formatCount(onlyNearer.oneAway.length || onlyNearer.nearer)}
-                            </span>{" "}
-                            {onlyNearer.oneAway.length > 0
-                              ? `${plural(onlyNearer.oneAway.length, "ad is", "ads are")} now 1 skill away`
-                              : `${plural(onlyNearer.nearer, "ad is", "ads are")} a skill closer`}
-                          </span>
-                        ) : (
-                          `No ad is closer with ${listFormat.format(onlyNearer.added.map(nameOf))}`
-                        )}
-                      </span>
-                    ) : (
-                      gained &&
-                      (change.delta === 0 ? (
-                        <span data-testid="done">As many ads match as before</span>
-                      ) : (
-                        // a figure without its cause says nothing
-                        moved(change).words && (
-                          <span data-testid="done">
-                            <span data-testid="delta" className="goal-gain">
-                              {moved(change).figure.slice(0, 1)}
-                              <span data-number-source="difference">
-                                {moved(change).figure.slice(1)}
-                              </span>
-                            </span>{" "}
-                            {moved(change).words}
-                          </span>
-                        )
-                      ))
-                    )}
-                  </p>
-                  {none && !empty && oneAway > 0 && (
-                    <p className="none-near">
-                      <span data-number-source="/api/field" className="font-bold">
-                        {formatCount(oneAway)}
-                      </span>{" "}
-                      {plural(oneAway, "ad is", "ads are")} 1 skill away
-                    </p>
-                  )}
-                </div>
-                {!empty && ring}
-                {none && !empty && view.owned.length <= 2 && typical > 0 && (
+                {!empty && nextStep}
+                {none && !empty && !noAdvice && view.owned.length <= 2 && typical > 0 && (
                   <p className="few">
                     Half of the scored ads name{" "}
                     <span data-number-source="/api/field">{formatCount(typical)}</span> skills or
@@ -978,17 +986,31 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   </p>
                 )}
               </div>
+              <p aria-hidden="true" className="match-key phone-key">
+                {key}
+              </p>
               <div className="over-slot" data-line-across>
                 <Dots group="over" />
               </div>
             </div>
 
             {/* the matches by name; until there are any, the ads that come nearest */}
+            {docked && model && (
+              <AdList
+                inline
+                tabs={tabs}
+                title={groupTitle(list!)}
+                total={sorted.length}
+                ad={listLine}
+                adding={nameOf(docked)}
+                onClose={closeList}
+              />
+            )}
             <section
               data-flow
               data-below
               data-over={view.over}
-              hidden={unmatched && empty}
+              hidden={(unmatched && empty) || docked !== undefined}
               aria-labelledby="best-heading"
               className="result"
             >
@@ -1127,7 +1149,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           : ""}
       </p>
 
-      {list && model && (
+      {list && model && !docked && (
         <AdList
           key={list.startsWith("skill:") ? "skill" : list}
           tabs={list.startsWith("skill:") ? tabs : undefined}

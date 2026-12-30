@@ -155,26 +155,27 @@ test("until something matches, the column past the line says what would", async 
   await landed(page);
   await expect(page.locator(".none-title")).toHaveText("No match yet");
   // the step that brings the first is named beside its rings
-  await expect(page.getByTestId("preview")).toHaveText(/^\+[1-9][\d,]* with \S/);
+  await expect(page.getByTestId("preview")).toHaveText(/^\+ \S.* [1-9][\d,]* more ads?$/);
   await expect(page.locator(".none-near")).toHaveText(/^[\d,]+ ads? (is|are) 1 skill away$/);
   // the nought is for a screen reader: nothing big says it
   await expect(page.locator(".reach-total")).toHaveCount(0);
   const closest = page.getByRole("list", { name: "Closest ads" });
-  await expect(closest.getByRole("link")).toHaveCount(5);
+  await expect(closest.getByRole("link")).toHaveCount(3);
   // right under the words and the rings they tell of, and each with its count
   const box = async (part: string) => (await page.locator(part).boundingBox())!;
   const title = await box(".none-title");
   const near = await box(".none-near");
-  const said = await box(".ring-label");
+  const said = await box(".goal-next");
   const few = await box(".few");
   const list = await box(".result");
   // one column of words with no hole: the heading, what is near, the next step, what to do
   expect(near.y - (title.y + title.height)).toBeLessThan(8);
-  expect(said.y - (near.y + near.height)).toBeLessThan(8);
+  // the next step is the second headline, with air over it
+  expect(said.y - (near.y + near.height)).toBeCloseTo(24, -1);
   expect(list.y - (few.y + few.height)).toBeLessThan(32);
   // one next action: the steps under the field, and no second row of buttons here
   await expect(page.locator(".few button")).toHaveCount(0);
-  await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(5);
+  await expect(closest.getByRole("link").filter({ hasText: /\d of \d+ skills/ })).toHaveCount(3);
   // the field to add in follows the last chip
   const [chip, field] = await Promise.all(
     [chips(page).last(), search(page)].map(async (part) => (await part.boundingBox())!),
@@ -543,7 +544,8 @@ test("the rings are of the step pointed at, only once the pointer has moved", as
   /** What the words beside the rings have to say of the step in `slot`. */
   const of = async (slot: number) => {
     const name = (await pill(page, slot).locator(".next-name").textContent())!.trim();
-    return `+${await promised(page, slot)} with ${name}`;
+    const ads = await promised(page, slot);
+    return `+ ${name} ${ads} more ${ads === 1 ? "ad" : "ads"}`;
   };
   const best = await of(0);
   const second = await of(1);
@@ -1007,9 +1009,9 @@ for (const [width, height] of [
     for (const option of await page.getByRole("option").all())
       expect((await option.boundingBox())!.height).toBeLessThan(48);
     await page.keyboard.press("Escape");
-    // no hole between what names the pile and the first of it: the line's label on a phone, the
+    // no hole between what names the pile and the first of it: the key to its dots on a phone, the
     // head over its columns on a wide screen
-    const named = width < 1024 ? ".goal .line-label" : ".match-head .group-words";
+    const named = width < 1024 ? ".goal .phone-key" : ".match-head .group-words";
     const words = (await page.locator(named).boundingBox())!;
     const pile = await pileBox(page);
     expect(pile.y - (words.y + words.height)).toBeLessThan(8);

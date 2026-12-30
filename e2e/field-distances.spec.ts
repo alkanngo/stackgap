@@ -1,3 +1,5 @@
+import type { FieldPayload } from "../src/contract";
+import { fieldModel } from "../src/field/summary";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
@@ -126,6 +128,18 @@ test("starting with one's own is no loss, and every first step leads on", async 
   }
 });
 
+/** How many ads over the line name `slug`, for the stack as the page has it. */
+async function namedOver(page: Page, slug: string) {
+  const owned = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("stackgap:simulator:v1")!).skills as string[],
+  );
+  const payload = (await (await page.request.get("/api/field")).json()) as FieldPayload;
+  const skill = payload.skills.findIndex((s) => s.slug === slug);
+  return fieldModel(payload, owned).over.filter((ad) =>
+    payload.skillIndexes.slice(payload.offsets[ad], payload.offsets[ad + 1]).includes(skill),
+  ).length;
+}
+
 test("a pair just shown takes the tap once it says it can", async ({ page }) => {
   await open(page);
   await startWithMine(page);
@@ -144,13 +158,14 @@ test("a pair just shown takes the tap once it says it can", async ({ page }) => 
     });
     seen.observe(document.body, { subtree: true, childList: true, attributes: true });
   });
-  await search(page).fill("airflow");
+  await search(page).fill("confluence");
   await search(page).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-tapped");
   const promised = Number(await page.locator("body").getAttribute("data-tapped"));
   expect(promised).toBeGreaterThan(0);
   await expect(chips(page)).toHaveCount(3);
-  await expect(over(page)).toHaveAttribute("data-value", String(promised));
+  // what the card said: the ads that name Confluence among those now over the line
+  await expect.poll(() => namedOver(page, "confluence")).toBe(promised);
 });
 
 test("a pair takes exactly the ads it names over the line", async ({ page }) => {
@@ -159,18 +174,18 @@ test("a pair takes exactly the ads it names over the line", async ({ page }) => 
   // pairs stand only after a first skill of one's own
   await expect(page.locator('.field-row [data-metric="stack.pair"]')).toHaveCount(0);
   // a first skill that brings next to nothing on its own, so that pairs are offered
-  await search(page).fill("airflow");
+  await search(page).fill("confluence");
   await search(page).press("Enter");
   await landed(page);
   await expect(page.getByRole("heading", { name: "Two together" })).toBeVisible();
   const pair = page.locator('.field-row .field-pill:has([data-metric="stack.pair"])').first();
   const promised = Number(await pair.locator("[data-metric]").getAttribute("data-value"));
   expect(promised).toBeGreaterThan(0);
-  const before = await count(page);
   await page.waitForTimeout(600);
   await pair.click();
   await expect(chips(page)).toHaveCount(3);
-  await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
+  // advice counts only the ads that name a skill of one's own: those are exactly as many as said
+  await expect.poll(() => namedOver(page, "confluence")).toBe(promised);
 });
 
 for (const way of ["Back", "Escape", "Close"] as const) {
@@ -275,7 +290,7 @@ test("few skills rank the next steps by what they bring closer, in words", async
   await open(page);
   await startWithMine(page);
   // a skill after which no single other one takes an ad over
-  await search(page).fill("airflow");
+  await search(page).fill("confluence");
   await search(page).press("Enter");
   await landed(page);
   await page.mouse.move(5, 5);
