@@ -97,3 +97,5 @@ Rounds used: 3.
 - 12-30 07:38 3ead4d3 merged and pushed (natural heights, button for the next step, no verdict without skills); check=0; looked at one-skill and +C++ states; four small slips to design.
 - 12-30 07:57 ea22f90 on 3150; reviewers 64-66 started. CI 52704404469 runs on 3ead4d3.
 - 12-30 08:04 Reviewers 65, 66 on ea22f90: 7, 8. Shared flaw: rings past the line; briefed: rings short of the line. CI 3ead4d3 red 34 (design mid-state). Briefed p-jobs (report), p-trends (phone bar), docs2.
+- 12-30 08:33 Seen design p1 frames: rings short of the line, only matches past it: approved. Merged docs2 e1878dc, p-trends 9f700dd.
+- 12-30 08:51 Merged wt/design 49afb90 (2fdc555). CI 826041a red 10 of 724: promise of a pair (8) differs from result (13): real fault, p-jobs fixes counting; rings not contiguous: design.
