@@ -21,13 +21,16 @@ const all = [wideLight, view(1440, 900, "dark"), view(390, 844, "light"), phoneD
 /** The other pages are shown once wide and once on a phone. */
 const two = [wideLight, phoneDark];
 
-/** A frozen report for three common skills, through the public API. */
+/** A frozen report for the site's example skills (a frontend profile), through the public API. */
 async function reportPath() {
   const response = await fetch(new URL("/api/graphql", base), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      query: 'mutation { createReport(skills: ["python", "sql", "azure"]) { id } }',
+      query: "mutation ($skills: [String!]!) { createReport(skills: $skills) { id } }",
+      variables: {
+        skills: ["react", "typescript", "javascript", "nextjs", "html", "css", "git"],
+      },
     }),
   });
   const body = await response.json();
