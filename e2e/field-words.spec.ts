@@ -2,7 +2,16 @@ import type { Page } from "@playwright/test";
 import { fieldModel, closestAds } from "../src/field/summary";
 import type { FieldPayload } from "../src/contract";
 import { expect, test } from "./fixtures";
-import { landed, open, pileBox, steps as rows, adding, dots, startWithMine } from "./field-helpers";
+import {
+  landed,
+  open,
+  pileBox,
+  steps as rows,
+  adding,
+  dots,
+  startWithMine,
+  embedded,
+} from "./field-helpers";
 import { setStack, wordFaults } from "./words";
 
 /** The skills whose closest ads say the most: the longest rows the panel has to hold. */
@@ -151,6 +160,8 @@ for (const width of [390, 1024, 1440]) {
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
+        // React is one of the example's skills: a stack without it, to add it to
+        await embedded(page);
         await open(page);
         if (from === "no skills") await startWithMine(page);
         const box = await adding(page);

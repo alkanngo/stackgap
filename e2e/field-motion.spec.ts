@@ -24,6 +24,7 @@ import {
   steps as rows,
   pills,
   short,
+  embedded,
 } from "./field-helpers";
 import { blockWebFont, freshPage, wideFallback } from "./pages";
 
@@ -901,6 +902,7 @@ test("the list behind a row says what each match is now and what the skill makes
 });
 
 test("after removing, undoing and redoing, the pile holds one dot per match", async ({ page }) => {
+  await embedded(page);
   await open(page);
   const whole = async () => {
     await landed(page);
@@ -1319,6 +1321,7 @@ test.describe("the list of a group", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   test("is sorted closest first, in all three", async ({ page }) => {
+    await embedded(page);
     await open(page);
     for (const group of [0, 1, 2]) {
       // a dot of the group, in the page's own places: a finger on it opens its ad

@@ -33,9 +33,8 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 ## The example skills
 
-The front page and `/methods` start from C, Python, Linux, Git, Agile, CI/CD and Embedded systems.
-They were chosen by query as a plausible embedded developer without C++, because the next best
-skill then moves many ads. The example therefore shows the site at its best and is not typical.
+The front page and `/methods` start from React, TypeScript, JavaScript, Next.js, HTML, CSS and
+Git: a frontend profile, not chosen for the numbers it gives.
 
 ## Screenshots
 
