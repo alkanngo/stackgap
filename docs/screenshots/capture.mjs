@@ -68,6 +68,8 @@ for (const { suffix, ...options } of views) {
       () => !document.querySelector('[role="status"] [aria-hidden="true"], [aria-busy="true"]'),
     );
     await page.evaluate(() => document.fonts.ready);
+    // The field draws its dots once /api/field has arrived, and says when they stand.
+    if (name === "field") await page.locator('[data-field][data-flight="landed"]').waitFor();
     await page.screenshot({ path: join(out, `${name}-${suffix}.png`) });
     console.log(`${name}-${suffix}.png`);
   }

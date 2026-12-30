@@ -141,11 +141,12 @@ export default async function MethodsPage() {
         </p>
         <p>
           The best ads are ordered: matches first. Among them come first the ads that name four
-          skills or more, then those that name only two or three, so that two of two never leads.
-          Each group goes by match, then by the weight of the skills you have, then the newer ad.
-          Below the line the order is the same. The job list, the best matches on the front page and
-          new reports use this order, and lists show the count behind each figure. The order never
-          changes a figure, and a report made earlier keeps the ads it named.
+          skills or more, then those that name only two or three, so that two of two never leads;
+          the job list heads them &ldquo;Too few skills to judge&rdquo;. Each group goes by match,
+          then by the weight of the skills you have, then the newer ad. Below the line the order is
+          the same. The job list, the best matches on the front page and new reports use this order,
+          and lists show the count behind each figure. The order never changes a figure, and a
+          report made earlier keeps the ads it named.
         </p>
         <p>The same code scores the lists, the field and frozen reports.</p>
         <Code label="The rule in code">{`scored = skills >= 2
