@@ -429,15 +429,71 @@ for (const [width, height] of [[1440, 900]] as const) {
   });
 }
 
-test("on a phone a group's head takes a tap well off its words", async ({ page }) => {
+// The head's button once stood 44px high and reached up over the row of matches, so that a press on
+// a match dot opened a list. A dot now wins: the button keeps to its words and the air about them.
+test("on a phone a group's head is pressed by its words, and a dot by itself", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   const head = page.locator(".mass-rows .group-open").first();
   await head.scrollIntoViewIfNeeded();
   const box = (await head.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 18);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const words = (await head.locator(".group-head").boundingBox())!;
+  const dots = await page.locator("[data-field] canvas").evaluate((canvas) => {
+    const from = canvas.getBoundingClientRect();
+    const { dots } = (
+      canvas as HTMLCanvasElement & {
+        drawn: () => { dots: { x: number; y: number; r: number; group: number }[] };
+      }
+    ).drawn();
+    return dots
+      .filter((dot) => dot.r > 0)
+      .map((dot) => ({ x: from.left + dot.x, y: from.top + dot.y, r: dot.r, group: dot.group }));
+  });
+  const nearest = (x: number, y: number) =>
+    dots
+      .map((dot) => ({ ...dot, far: Math.hypot(dot.x - x, dot.y - y) }))
+      .sort((a, b) => a.far - b.far)[0]!;
+
+  // 24px to press by (WCAG 2.5.8), and no head's button on any dot
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  for (const button of await page.locator(".mass-rows .group-open:visible").all()) {
+    const { x, y, width, height } = (await button.boundingBox())!;
+    const under = dots.filter(
+      (d) => d.x + d.r > x && d.x - d.r < x + width && d.y + d.r > y && d.y - d.r < y + height,
+    );
+    expect(under).toEqual([]);
+  }
+
+  const sheet = page.getByRole("region", { name: "Selected ad" });
+  const list = page.getByRole("dialog");
+  // where this test once pressed for the list: 18px over the middle of the 44px box
+  const old = { x: box.x + box.width / 2, y: words.y - 27 + (words.height + 27) / 2 - 18 };
+  const match = nearest(old.x, old.y);
+  expect(match.group).toBe(-1);
+  expect(match.far).toBeLessThanOrEqual(10);
+  await page.mouse.click(match.x, match.y);
+  await expect(sheet).toBeVisible();
+  const ad = await sheet.textContent();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await page.mouse.click(old.x, old.y);
+  await expect(sheet).toHaveText(ad!);
+  await expect(list).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // the words open the list
+  await page.mouse.click(words.x + words.width / 2, words.y + words.height / 2);
+  await expect(list).toBeVisible();
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(list).toBeHidden();
+
+  // and so does the air of the button over them, out of any dot's reach
+  const air = { x: box.x + box.width / 2, y: box.y + 1 };
+  expect(air.y).toBeLessThan(words.y);
+  expect(nearest(air.x, air.y).far).toBeGreaterThan(10);
+  await page.mouse.click(air.x, air.y);
+  await expect(list).toBeVisible();
 });
 
 test.describe("after a skill is added by search on a phone", () => {

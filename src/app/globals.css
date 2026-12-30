@@ -2173,8 +2173,8 @@ li.group-label.report-head {
   .mass-rows .group-open {
     display: inline-block;
     min-width: 2.75rem;
-    padding-block: 0.1875rem;
-    margin-block: -0.1875rem;
+    padding-block: 0.25rem 0.1875rem;
+    margin-block: -0.25rem -0.1875rem;
   }
   .mass-rows .group-open::after {
     content: none;
