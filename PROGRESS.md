@@ -104,3 +104,4 @@ Rounds used: 3.
 - 12-30 09:18 Reviewers 67-69 on c43b6a1: 7, 8, 8. Last short list briefed, deadline 09:55; final round from about 10:20.
 - 12-30 09:41 e8206dd on 3150 (heads in three rows, seven columns, list whole): looked at start, +C++, COBOL, /r at 1440: clean. Reviewers 70-72 started.
 - 12-30 09:47 CI c43b6a1: 760 passed, 1 test red in both browsers (card name at 1024). Reviewers 70, 72: 7, 8. Final fixes briefed, stop 10:15.
+- 12-30 09:51 Reviewer 71: 8 (idea 9). e8206dd: 7, 8, 8.
