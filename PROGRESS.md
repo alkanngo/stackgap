@@ -109,3 +109,4 @@ Rounds used: 3.
 - 12-30 10:15 Reviewers 73, 75 on 9e3c82b: 8, 7 (74 pending). docs2: b0445b0 pictures and texts ready to merge.
 - 12-30 10:17 Reviewer 74: 7. 9e3c82b: 8, 7, 7: design still short. Last fix round to 10:45: cause of 3 timeouts, top three on phone, calmer crossing, /jobs promise within filters.
 - 12-30 10:54 CI 9e3c82b: 818 e2e passed, red on one overlap (/trends 320, CI data); p-trends fixes. Main DB layout check on 82fdaa8: 0 faults. design: best three on phone until 11:08.
+- 12-30 11:10 Code frozen at e445cc8 (check=0, pushed, CI 52736531406). design: 480 passed on e5ffb0d; best three on phone left out (breaks first-screen assertions). Reviewers 76-78, then round 4.
