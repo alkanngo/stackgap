@@ -981,7 +981,7 @@ test("the best order: matches by the weight held, the rest by match, page after 
   expect(thin, "a match naming two or three skills in the first pages").toBeGreaterThan(0);
   const head = page.locator("[data-thin-heading]");
   await expect(head).toHaveCount(1);
-  await expect(head).toContainText(/Too few skills to judge\d[\d,]* ads?/);
+  await expect(head).toContainText(/Too few skills to judge\d[\d,]* of the \d[\d,]* ads?/);
   await expect(head).toContainText(
     "They name only two or three skills, so they rank after the rest.",
   );
@@ -1623,5 +1623,47 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await expect(rows(page).locator("[data-skill-line]").first()).toBeVisible();
     expect(await faults(page)).toEqual([]);
     expect(await squeezed(page)).toEqual([]);
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`at ${width} the thin matches are told as a part of all that match`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs");
+    await ready(page);
+    const all = page.locator("[data-group-heading]");
+    const part = page.locator("[data-thin-heading]");
+    await expect(part).toBeVisible();
+    const total = (await all.locator("[data-metric='jobs.count']").getAttribute("data-value"))!;
+    const some = Number((await part.locator("[data-number-source]").first().textContent())!);
+    await expect(part).toContainText(`Too few skills to judge${some} of the ${total} ads`);
+    await expect(part.locator("[data-metric='jobs.count']")).toHaveAttribute("data-value", total);
+    expect(some).toBeLessThan(Number(total));
+    // both heads have rows of their own
+    await expect(rows(page).nth(0).locator("[data-thin-heading]")).toHaveCount(0);
+    await expect(
+      rows(page)
+        .nth(Number(total) - some)
+        .locator("[data-thin-heading]"),
+    ).toBeVisible();
+  });
+
+  test(`at ${width} matches that are all thin stand under one head that says both`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/jobs?skills=java,spring,sql,docker,kubernetes");
+    await ready(page);
+    const head = page.locator("[data-group-heading]");
+    await expect(head).toBeVisible();
+    await expect(head).toContainText("70% or more");
+    await expect(head).toContainText("Too few skills to judge");
+    await expect(head).toContainText("only two or three");
+    await expect(page.getByRole("heading", { name: /Too few skills|70% or more/ })).toHaveCount(1);
+    await expect(rows(page).first().locator("[data-group-heading]")).toBeVisible();
+    await expect(page.locator("[data-thin-heading]")).toHaveCount(1);
+    const total = await head.locator("[data-metric='jobs.count']").getAttribute("data-value");
+    // every ad it counts stands under it, before the line
+    await expect(rows(page).nth(Number(total)).locator("[data-line-divider]")).toBeVisible();
   });
 }
