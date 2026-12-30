@@ -2,6 +2,7 @@
 //   npm run build && npm start, then: node docs/screenshots/capture.mjs
 // BASE_URL points elsewhere if needed, OUT_DIR writes somewhere else than next to this script.
 // The report page is made for this run (one row in the database). Exits 1 if a page fails.
+// Page names as arguments take only those: node docs/screenshots/capture.mjs ad report
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -24,16 +25,17 @@ const all = [wideLight, view(1440, 900, "dark"), view(390, 844, "light"), phoneD
 /** The other pages are shown once wide and once on a phone. */
 const two = [wideLight, phoneDark];
 
-/** A frozen report for the site's example skills (a frontend profile), through the public API. */
+/** The site's example skills: a frontend profile. */
+const example = ["react", "typescript", "javascript", "nextjs", "html", "css", "git"];
+
+/** A frozen report for the example skills, through the public API. */
 async function reportPath() {
   const response = await fetch(new URL("/api/graphql", base), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       query: "mutation ($skills: [String!]!) { createReport(skills: $skills) { id } }",
-      variables: {
-        skills: ["react", "typescript", "javascript", "nextjs", "html", "css", "git"],
-      },
+      variables: { skills: example },
     }),
   });
   const body = await response.json();
@@ -41,12 +43,16 @@ async function reportPath() {
   return `/r/${body.data.createReport.id}`;
 }
 
-/** The newest ad at the top of /jobs, through the public API. */
+/** The example's best match, the first ad of /jobs as a first visit orders it. */
 async function adPath() {
   const response = await fetch(new URL("/api/graphql", base), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query: "{ jobs(first: 1, sort: NEWEST) { edges { node { id } } } }" }),
+    body: JSON.stringify({
+      query:
+        "query ($skills: [String!]) { jobs(first: 1, sort: MATCH, mySkills: $skills) { edges { node { id } } } }",
+      variables: { skills: example },
+    }),
   });
   const body = await response.json();
   const id = body.data?.jobs.edges[0]?.node.id;
@@ -54,15 +60,26 @@ async function adPath() {
   return `/jobs/${encodeURIComponent(id)}`;
 }
 
-const pages = [
-  { name: "field", path: "/", views: all },
-  { name: "jobs", path: "/jobs", views: all },
-  { name: "ad", path: await adPath(), views: two },
-  { name: "trends", path: "/trends", views: all },
-  { name: "report", path: await reportPath(), views: all },
-  { name: "data", path: "/data", views: two },
-  { name: "methods", path: "/methods", views: two },
+const known = [
+  { name: "field", path: () => "/", views: all },
+  { name: "jobs", path: () => "/jobs", views: all },
+  { name: "ad", path: adPath, views: two },
+  { name: "trends", path: () => "/trends", views: all },
+  { name: "report", path: reportPath, views: all },
+  { name: "data", path: () => "/data", views: two },
+  { name: "methods", path: () => "/methods", views: two },
 ];
+
+const asked = process.argv.slice(2);
+const unknown = asked.filter((name) => !known.some((page) => page.name === name));
+if (unknown.length > 0) throw new Error(`no such page: ${unknown.join(", ")}`);
+// Only what is taken is looked up, so that no report is made for nothing.
+const pages = [];
+for (const page of known) {
+  if (asked.length === 0 || asked.includes(page.name)) {
+    pages.push({ ...page, path: await page.path() });
+  }
+}
 
 const browser = await chromium.launch();
 for (const current of all) {
