@@ -508,6 +508,8 @@ test("a loss is said together with the total it leaves", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await landed(page);
+  // the field is marked landed a moment before the words of the landing are written: wait for them
+  await expect(done(page)).toContainText("without");
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   for (const state of seen.filter((s) => s.includes("without")))
     expect(state.split("|")[0]).toBe(String(before));
