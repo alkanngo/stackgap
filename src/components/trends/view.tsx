@@ -379,7 +379,7 @@ export function TrendsView({
                     </button>
                   )}
                   {dated && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {(["From", "To"] as const).map((end) => (
                         <label
                           key={end}
