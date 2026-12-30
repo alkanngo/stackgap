@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { isExampleStack } from "@/components/jobs/basis";
@@ -31,6 +31,7 @@ import {
   type Selection,
   type Series,
 } from "./model";
+import { ChartNotice, type Notice } from "./chart-notice";
 import { Compare } from "./compare";
 import { PeriodChart } from "./period-chart";
 import { Readout } from "./readout";
@@ -91,6 +92,9 @@ export function TrendsView({
   const [picked, setPicked] = useState<number | null>(null);
   // Lines that were there from the start; any other draws itself in when it arrives.
   const [still, setStill] = useState(() => new Set(selection.skills));
+  // What the last toggle did, until the chart has been seen.
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const seen = useCallback(() => setNotice(null), []);
   // The list of the combobox is only filled once someone goes to it.
   const [searching, setSearching] = useState(false);
   const chosen = selection.skills.join();
@@ -122,6 +126,17 @@ export function TrendsView({
   const remove = (slug: string) => {
     setStill((previous) => new Set([...previous].filter((s) => s !== slug)));
     change({ ...selection, skills: selection.skills.filter((s) => s !== slug) });
+  };
+
+  const nameOf = (slug: string) => names.get(slug) ?? slug;
+  const addFrom = (slug: string, toggle: Element) => {
+    add(slug);
+    const full = selection.skills.length + 1 === MAX_SKILLS;
+    setNotice({ words: `${nameOf(slug)} added.${full ? " The chart is full." : ""}`, toggle });
+  };
+  const removeFrom = (slug: string, toggle: Element) => {
+    remove(slug);
+    setNotice({ words: `${nameOf(slug)} removed.`, toggle });
   };
 
   if (months.length === 0) {
@@ -194,8 +209,8 @@ export function TrendsView({
         dotWords={dotWords}
         slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
         full={selection.skills.length >= MAX_SKILLS}
-        onAdd={add}
-        onRemove={remove}
+        onAdd={addFrom}
+        onRemove={removeFrom}
       />
 
       <div className="mt-12 pb-3">
@@ -332,7 +347,7 @@ export function TrendsView({
         </EmptyState>
       ) : (
         <>
-          <section aria-label="Chart" className="min-w-0">
+          <section id="chart" tabIndex={-1} aria-label="Chart" className="min-w-0 scroll-mt-4">
             {byMonth ? (
               <>
                 <TrendChart
@@ -501,6 +516,7 @@ export function TrendsView({
           </div>
         </>
       )}
+      <ChartNotice notice={notice} onSeen={seen} />
     </main>
   );
 }

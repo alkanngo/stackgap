@@ -106,10 +106,8 @@ export type FieldCanvasProps = {
   lifted: boolean;
   /** The ads that crossed with the latest change, set apart until the next. */
   marked: readonly number[];
-  /** The ads a skill under the pointer would move. */
-  preview: readonly number[];
-  /** How many ads the skill on offer would add, and the most any offer would: rings and room. */
-  ghost: number;
+  /** The ads the skill on offer would move, and the most any offer would: rings and room. */
+  offered: readonly number[];
   reserve: number;
   /** While dots cross the line, what they add up to; null once all are where they belong. */
   onProgress: (model: FieldModel, tally: Tally | null) => void;
@@ -128,8 +126,7 @@ export function FieldCanvas({
   onTap,
   lifted,
   marked: ringed,
-  preview,
-  ghost,
+  offered,
   reserve,
   onProgress,
   covered,
@@ -145,7 +142,7 @@ export function FieldCanvas({
   const [layout, setOwnLayout] = useState<FieldLayout | null>(null);
   /** Measures the page and draws the latest model into it, if anything has changed. */
   const redraw = useRef<(changed: boolean) => void>(() => {});
-  const latest = useRef({ model, onProgress, ghost, reserve });
+  const latest = useRef({ model, onProgress, offered, reserve });
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -158,7 +155,7 @@ export function FieldCanvas({
     const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const draw = (changed: boolean) => {
-      const { model, onProgress, ghost, reserve } = latest.current;
+      const { model, onProgress, offered, reserve } = latest.current;
       let page = measure(stage);
       if (!page) return;
       // the boxes that are as large as what they hold, and then the page as it stands with them
@@ -168,7 +165,7 @@ export function FieldCanvas({
         stage.style.setProperty(`--h-${key}`, `${size}px`);
       }
       page = measure(stage)!;
-      page.frame = { ...page.frame, ghost, reserve };
+      page.frame = { ...page.frame, offered, reserve };
       const signature = JSON.stringify(page);
       if (!changed && signature === drawn) return;
       drawn = signature;
@@ -266,14 +263,13 @@ export function FieldCanvas({
     // the offer and its room change the layout and are no movement; all in one step with the model
     const changed = [model, onProgress].some((now, k) => now !== seen.current[k]);
     seen.current = [model, onProgress];
-    latest.current = { model, onProgress, ghost, reserve };
+    latest.current = { model, onProgress, offered, reserve };
     redraw.current(changed);
-  }, [model, onProgress, ghost, reserve]);
+  }, [model, onProgress, offered, reserve]);
   useEffect(() => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     renderer.current?.setMarked(ringed, !still);
   }, [ringed, layout]);
-  useEffect(() => renderer.current?.setPreview(preview), [preview, layout]);
 
   // the chosen dot keeps its ring while the pointer is elsewhere, which has a mark of its own
   useEffect(() => renderer.current?.setSelected(selected, lifted), [selected, lifted, layout]);

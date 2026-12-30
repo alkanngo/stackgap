@@ -5,7 +5,7 @@
  */
 import { Metric } from "@/components/metric";
 import { FAR, MATCH_CELLS, MATCH_COLUMNS, UNSCORED_PITCH } from "@/field/layout";
-import { labelTracks, mass, rowCell, rows } from "@/lib/dot-grid";
+import { columnCell, labelTracks, mass, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
 
@@ -72,8 +72,27 @@ function Path({ d, stroke, pitch = 1 }: { d: string; stroke: string; pitch?: num
   );
 }
 
-/** The mass, with each group's number over it. */
-export function Mass({ groups }: { groups: Group[] }) {
+/** An ad on offer, where it is: the dot hollowed out. */
+function Ring({ cx, cy, pitch }: { cx: number; cy: number; pitch: number }) {
+  return (
+    <circle
+      data-ring
+      cx={cx}
+      cy={cy}
+      r={0.37 * pitch - 0.06 * pitch}
+      fill="var(--surface)"
+      stroke="var(--over-dot)"
+      strokeWidth={0.16 * pitch}
+    />
+  );
+}
+
+/**
+ * The mass, with each group's number over it. `ringed` of the nearest group, those nearest the
+ * line, are the ads the next skill would move.
+ */
+export function Mass({ groups, ringed = 0 }: { groups: Group[]; ringed?: number }) {
+  const nearest = groups.findLastIndex((g) => g.n > 0);
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
   const beside = SHAPES.map(({ name, show, ...shape }) => {
@@ -120,6 +139,14 @@ export function Mass({ groups }: { groups: Group[] }) {
               stroke={TONES[g.i]!}
             />
           ))}
+          {shown.map((g) => {
+            const block = layout.blocks[g.i]!;
+            if (g.i !== nearest) return null;
+            return Array.from({ length: Math.min(ringed, g.n) }, (_, k) => {
+              const [cx, cy] = columnCell(block.right!, block, k);
+              return <Ring key={k} cx={cx} cy={cy} pitch={block.pitch} />;
+            });
+          })}
         </svg>
       </div>
     );
@@ -145,6 +172,11 @@ export function Mass({ groups }: { groups: Group[] }) {
             >
               <g transform={`scale(${cols / Math.round(cols / sizeOf(g.i))})`}>
                 <Path d={rows(g.n, Math.round(cols / sizeOf(g.i))).d} stroke={TONES[g.i]!} />
+                {g.i === nearest &&
+                  Array.from({ length: Math.min(ringed, g.n) }, (_, k) => {
+                    const [cx, cy] = rowCell(k, Math.round(cols / sizeOf(g.i)));
+                    return <Ring key={k} cx={cx} cy={cy} pitch={1} />;
+                  })}
               </g>
             </svg>
           </li>
@@ -189,11 +221,10 @@ export function pileShare(all: number, groups: Group[]) {
 
 /**
  * The matching ads, past the line, on the mass's grid: beside it in columns of its rows, turned in
- * rows of its width, filled from the line outwards. After them the rings of the
- * `more` that the next skill would add, as the front page shows them.
+ * rows of its width, filled from the line outwards. Matches only:
+ * the line means one thing.
  */
-export function Pile({ n, more, groups }: { n: number; more: number; groups: Group[] }) {
-  const all = n + more;
+export function Pile({ n: all, groups }: { n: number; groups: Group[] }) {
   if (all === 0) return null;
   const grid = gridOf(groups);
   const beside = mate(all, grid.rows, MATCH_COLUMNS / MATCH_CELLS);
@@ -205,25 +236,12 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
     ] as const;
   const dot = (k: number, at: (k: number) => readonly [number, number], size: number) => {
     const [cx, cy] = at(k);
-    return k < n ? (
-      <circle key={k} cx={cx} cy={cy} r={0.37 * size} fill="var(--over-dot)" />
-    ) : (
-      <circle
-        key={k}
-        cx={cx}
-        cy={cy}
-        r={0.37 * size - 0.07}
-        fill="none"
-        stroke="var(--over-dot)"
-        strokeWidth={0.14}
-      />
-    );
+    return <circle key={k} cx={cx} cy={cy} r={0.37 * size} fill="var(--over-dot)" />;
   };
   return (
     <>
       <svg
         aria-hidden="true"
-        data-rings
         viewBox={`0 0 ${columns} ${grid.rows}`}
         className="block max-lg:hidden"
         // the mass's share of the report less its gutter: one unit of it, on this side too
@@ -244,7 +262,6 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
           <svg
             key={name}
             aria-hidden="true"
-            data-rings
             viewBox={`0 0 ${cols} ${high}`}
             className={`block w-full ${show}`}
           >

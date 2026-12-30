@@ -6,12 +6,14 @@ import { KNOWN_FAULTS } from "@/components/docs/known-faults";
 import {
   Code,
   DocHeader,
+  Disclosure,
   DocSection,
   Entry,
   Ledger,
   type Contents,
 } from "@/components/docs/layout";
 import { MatchPicture } from "@/components/docs/match-picture";
+import { OpenOnAnchor } from "@/components/docs/open-on-anchor";
 import { MetricList } from "@/components/docs/metric-list";
 import { loadMethodsData } from "@/components/docs/methods-data";
 import { readQuality } from "@/components/docs/quality";
@@ -66,6 +68,7 @@ export default async function MethodsPage() {
 
   return (
     <main data-own-line>
+      <OpenOnAnchor />
       <DocHeader title="Methods" contents={CONTENTS}>
         <p>
           <MatchRule /> What is counted, how a match is computed, where it can be wrong, and the
@@ -83,7 +86,13 @@ export default async function MethodsPage() {
         </p>
       </DocHeader>
 
-      <section id="picture" aria-label="The match rule, on one live ad" className="pb-8">
+      <section id="picture" aria-labelledby="picture-title" className="pb-8">
+        <h2
+          id="picture-title"
+          className="wide border-t border-hairline pt-6 pb-2 text-xl font-bold"
+        >
+          Worked example
+        </h2>
         {example ? (
           <MatchPicture {...example} stack={stack} names={names} />
         ) : (
@@ -109,7 +118,9 @@ export default async function MethodsPage() {
             <Entry term="Skills away">
               How many more skills an ad needs to match, taking its heaviest missing ones first. An
               ad <span data-number-source="definition">1 skill away</span> matches once you add one.
-              On the front page, the further off an ad is, the smaller its dot.
+              On the front page, the further off an ad is, the smaller its dot. The ads the next
+              best skill would move are hollow rings in a group of their own, short of the line
+              until you add it.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
@@ -178,8 +189,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           Of the skills you do not have, the one that would turn the most scored ads into matches.
           Ties go to the larger total gain in match, then to the name first in the alphabet. If no
           single skill moves any ad, the one with the largest gain is shown and labelled as that.
-          Advice stays near what you know: two skills together, and any advice while nothing
-          matches, count only ads that already name one of your skills.
+          Advice stays near what you know: two skills together are offered only if an ad they bring
+          over the line already names one of your skills. The number beside an offer is every ad
+          that would cross the line.
         </p>
         {next && (
           <p>
@@ -359,7 +371,11 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             query (<code>npm run verify:numbers</code>).
           </p>
         }
-        wide={<MetricList />}
+        wide={
+          <Disclosure fold summary="Each query, with its SQL and today's value">
+            <MetricList />
+          </Disclosure>
+        }
       />
 
       <Evaluation quality={quality} />

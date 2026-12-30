@@ -3,15 +3,7 @@ import type { Source } from "../contract/core";
 import type { FieldPayload } from "../contract/field";
 import { createFieldIndex, isOver, nextBestSkill, scoreAll } from "../lib/match";
 import { SOURCE_ORDER } from "./sources";
-import {
-  buildModel,
-  percent,
-  restGroups,
-  stepCounts,
-  ZONE,
-  type FieldModel,
-  advisable,
-} from "./model";
+import { buildModel, percent, restGroups, stepCounts, ZONE, type FieldModel } from "./model";
 
 export type AdLine = {
   id: string;
@@ -207,25 +199,25 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
   /** Ads that one skill alone takes over, and those that either of two would. */
   const alone = new Array<number>(size).fill(0);
   const either = new Map<number, number>();
-  /** The same for the ads that already ask for something the visitor has. */
-  const near = new Map<number, number>();
+  /** Pairs that bring over an ad that already asks for something the visitor has. */
+  const near = new Set<number>();
   const add = (map: Map<number, number>, key: number) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let ad = 0; ad < model.n; ad++) {
     if (model.zone[ad] !== ZONE.short || model.need[ad]! > 2) continue;
-    if (!advisable(model, ad, true)) continue;
     const missing = missingOf(ad);
     const enough = missing.filter((m) => isOver(model.have[ad]! + m.weight, model.total[ad]!));
     enough.forEach((a, i) => {
       alone[a.skill]!++;
       for (const b of enough.slice(i + 1)) add(either, keyOf(a.skill, b.skill));
     });
-    if (model.need[ad] !== 2) continue;
+    // and by two that neither does alone, however else it may be reached
     for (let i = 0; i < missing.length; i++) {
       for (let j = i + 1; j < missing.length; j++) {
         const [a, b] = [missing[i]!, missing[j]!];
+        if (enough.includes(a) || enough.includes(b)) continue;
         if (!isOver(model.have[ad]! + a.weight + b.weight, model.total[ad]!)) continue;
         add(both, keyOf(a.skill, b.skill));
-        if (model.have[ad]! > 0) add(near, keyOf(a.skill, b.skill));
+        if (model.have[ad]! > 0) near.add(keyOf(a.skill, b.skill));
       }
     }
   }
@@ -238,14 +230,15 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
       const ads = together + alone[first]! + alone[second]! - (either.get(key) ?? 0);
       return { key, first, second, ads };
     })
-    .filter((pair) => pair.ads > single && (near.size === 0 || near.has(pair.key)))
-    // pairs that build on what the visitor has come first
-    .sort(
-      (a, b) => (near.get(b.key) ?? 0) - (near.get(a.key) ?? 0) || b.ads - a.ads || a.key - b.key,
+    // offered only when one of the ads it brings over names a skill of the visitor's; the number
+    // and the rank are all the ads it brings over. A skill alone only ever takes such ads.
+    .filter(
+      (pair) =>
+        pair.ads > single &&
+        (owned.size === 0 || near.has(pair.key) || alone[pair.first]! + alone[pair.second]! > 0),
     )
+    .sort((a, b) => b.ads - a.ads || a.key - b.key)
     .slice(0, most)
-    // and are read from the most ads down
-    .sort((a, b) => b.ads - a.ads)
     .map(({ first, second, ads }) => ({ first, second, ads }));
   return { pairs, ads: pairs.length > 0 ? [] : closestAds(payload, model, most) };
 }

@@ -13,12 +13,10 @@ const stacks = [["s0"], ["s7"], ["s39"], ["s30", "s31"], ["s0", "s1", "s2", "s3"
 function byHand(mine: string[], added: string[]) {
   const before = scoreAll(index, mine);
   const after = scoreAll(index, [...mine, ...added]);
-  return [...before.over.keys()].filter(
-    (ad) => before.have[ad]! > 0 && !before.over[ad] && after.over[ad],
-  ).length;
+  return [...before.over.keys()].filter((ad) => !before.over[ad] && after.over[ad]).length;
 }
 
-it("counts a pair and a lone next skill from ads that name one of the stack", () => {
+it("offers what reaches an ad that names one of the stack, and counts every ad it brings", () => {
   let pairs = 0;
   for (const mine of stacks) {
     const model = fieldModel(payload, mine);
@@ -32,7 +30,10 @@ it("counts a pair and a lone next skill from ads that name one of the stack", ()
     }
     if (model.over.length > 0) continue;
     for (const ads of closers(payload, model).values()) {
-      for (const ad of ads) expect(model.have[ad]!, `${mine}`).toBeGreaterThan(0);
+      expect(
+        ads.some((ad) => model.have[ad]! > 0),
+        `${mine}`,
+      ).toBe(true);
     }
   }
   expect(pairs).toBeGreaterThan(0);
@@ -46,3 +47,29 @@ it("says which ads count", () => {
   expect(countsForAdvice(0, { matches: 3, owned: 1, pair: false })).toBe(true);
   expect(countsForAdvice(2, { ...nothing, pair: true })).toBe(true);
 });
+
+it("promises the matches after minus before, for 200 stacks, singles and pairs", () => {
+  let seed = 11;
+  const random = (below: number) => (seed = (seed * 48271) % 2147483647) % below;
+  const counted = { singles: 0, pairs: 0 };
+  for (let n = 0; n < 200; n++) {
+    const mine = [...new Set(Array.from({ length: 1 + random(6) }, () => `s${random(40)}`))];
+    const model = fieldModel(payload, mine);
+    const gained = (added: number[]) =>
+      fieldModel(payload, [...mine, ...added.map((i) => payload.skills[i]!.slug)]).over.length -
+      model.over.length;
+    for (const row of model.rows) {
+      counted.singles++;
+      expect(row.moved, `${mine} + s${row.skill}`).toBe(gained([row.skill]));
+    }
+    for (const skill of topNextSkills(index, mine, 5)) {
+      expect(skill.adsMoved).toBe(gained([index.indexBySlug.get(skill.slug)!]));
+    }
+    for (const { first, second, ads } of closestSteps(payload, model).pairs) {
+      counted.pairs++;
+      expect(ads, `${mine} + s${first}, s${second}`).toBe(gained([first, second]));
+    }
+  }
+  expect(counted.singles).toBeGreaterThan(200);
+  expect(counted.pairs).toBeGreaterThan(20);
+}, 60_000);

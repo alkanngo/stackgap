@@ -1,7 +1,8 @@
 /**
- * Which ads may count when the product advises a skill to learn: the one rule, for /, reports and
- * the API. Two skills together count only ads that already name one of the visitor's, and so does
- * a single skill while nothing matches: without it someone who knows COBOL alone is sent to macOS.
+ * Which skills the product may advise: the one rule, for /, reports and the API. A skill, or two
+ * together, is offered only if an ad it brings over the line names one of the visitor's skills:
+ * without that someone who knows COBOL alone is sent to macOS. The rule decides only what is
+ * offered; the number beside an offer is every ad that crosses the line.
  */
 export interface Advice {
   /** Two skills together, not one. */
