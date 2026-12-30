@@ -26,7 +26,7 @@ Every number in the interface comes from a named query, listed with its SQL on `
 | --- | --- |
 | `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens. Opens with example skills; "Enter my skills" takes yours |
 | `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more" (ads naming only two or three skills follow as "Too few skills to judge"), then the "70% line". No scores until you add skills |
-| `/trends` | Share of Swedish IT ads per skill since January 2016: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks marked "Archive incomplete, not plotted" (to scale with minimums shown) |
+| `/trends` | Share of Swedish IT ads per skill since January 2016, the chart first: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks marked "Archive incomplete, not plotted" (to scale with minimums shown) |
 | `/r/[id]` | The front page's picture, frozen, to share: "n of m scored ads" matched, one more skill, best ads by name |
 | `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
 | `/data` | A query with its live reply, then the public API, its limits, sources and licences |
@@ -34,7 +34,9 @@ Every number in the interface comes from a named query, listed with its SQL on `
 ## The example skills
 
 The front page and `/methods` start from React, TypeScript, JavaScript, Next.js, HTML, CSS and
-Git: a frontend profile, not chosen for the numbers it gives.
+Git: a frontend profile picked beforehand, not for the numbers it gives. It is an example, not a
+typical developer, and your own skills give other figures. No figures are quoted here: they follow
+the live ads.
 
 ## Screenshots
 
@@ -77,6 +79,11 @@ history, reads the live ads from their sources and checks the result. It is safe
 | `npm run verify:axe` | Accessibility check on each page (running app) |
 | `npm run verify:layout` | No overlapping, cut or overflowing text, 320 to 1920 pixels (running app) |
 | `npm run eval:sample`, `npm run eval:score` | Draw ads for labelling; score the extractor against the labels |
+
+The browser tests do not read live ads. They run on a recorded snapshot of 30 December 2026
+(`e2e/snapshot/`), plus five made-up ads for edge cases, which exist only in the tests, in their
+own database (`E2E_DATABASE_URL`, by default `stackgap_e2e`). Live data is checked by
+`npm run verify:data` and by the daily ingest.
 
 Test browsers: `npx playwright install --with-deps chromium webkit`. Deploying:
 [DEPLOY.md](DEPLOY.md).
@@ -158,7 +165,8 @@ What the figures and checks do not cover:
   of false positive.
 - "Best" ranks by the share of matched weight, with matches that name four skills or more first,
   not by how well an ad fits a person.
-- The design was reviewed in rounds of three fresh AI reviewers, not by people.
+- The design was reviewed by AI reviewers in rounds of three, not by people. The last scores were
+  8, 7 and 7, against a goal of 8 from each, which was not met. The owner accepted the design.
 - All extractor labels were made by AI models, none by people.
 
 ## Known faults
