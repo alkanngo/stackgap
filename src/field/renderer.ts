@@ -363,7 +363,6 @@ export class FieldRenderer {
     const lost = before.pile.length > layout.pile.length;
     const kind = lost ? "leave" : "arrive";
     const rest = restGroups(layout.of);
-    const were = restGroups(before.of);
     // those that cross, and the places past the line that they leave or take
     const moved = (lost ? before.pile : layout.pile).filter((i) =>
       lost ? zone[i] !== ZONE.over : beforeZone[i] !== ZONE.over,
