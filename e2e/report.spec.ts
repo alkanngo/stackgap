@@ -135,7 +135,7 @@ const STACKS = { many: [...EXAMPLE_SKILLS], few: ["aws", "azure"], none: ["pytho
 const PAIRED = ["android"];
 
 for (const [name, skills] of Object.entries(STACKS)) {
-  test(`at 1440 the report of ${name} matches is the front page's picture, with no blank tint`, async ({
+  test(`at 1440 the report of ${name} matches is the front page's picture, with the tint beside the mass`, async ({
     page,
     request,
   }) => {
@@ -152,9 +152,6 @@ for (const [name, skills] of Object.entries(STACKS)) {
     expect(matches!.y).toBeCloseTo(band!.y + band!.height, 0);
     expect(next!.y).toBeGreaterThanOrEqual(mass!.y + mass!.height - 1);
     expect(notes!.y).toBeGreaterThanOrEqual(next!.y + next!.height - 1);
-    // the tint ends with what it holds
-    const last = (await page.locator(".report-matches section > :last-child").boundingBox())!;
-    expect(matches!.y + matches!.height - (last.y + last.height)).toBeLessThan(16);
     const heading = page.locator(".report-matches h2");
     if (name === "none") {
       await expect(heading).toHaveText("Closest ads");
@@ -240,6 +237,46 @@ for (const [name, skills] of Object.entries(STACKS)) {
       );
   });
 }
+
+for (const [name, skills] of [
+  ["many", STACKS.many],
+  ["no", STACKS.none],
+] as const) {
+  for (const width of [1024, 1280, 1440, 1920]) {
+    test(`at ${width} the tint is as tall as the picture, with ${name} matches`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(await reportOf(request, skills));
+      const box = async (part: string) => (await page.locator(`.report-${part}`).boundingBox())!;
+      const mass = await box("mass");
+      // under 1280 px the names stand below the picture, and the tint beside the mass is the band's
+      const tint = await box(width < 1280 ? "band" : "matches");
+      expect(Math.abs(tint.y + tint.height - (mass.y + mass.height))).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
+test("at 1440 the headline is one line, with what to do about the report right of it", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(await reportOf(request, STACKS.many));
+  const hero = page.locator(".report-title p.wide");
+  expect((await hero.boundingBox())!.height).toBeLessThan(100);
+  const words = (await hero.boundingBox())!;
+  for (const action of [
+    page.getByRole("button", { name: "Copy link" }),
+    page.getByRole("link", { name: "Try these skills now" }),
+  ]) {
+    await expect(action).toBeInViewport({ ratio: 1 });
+    const at = (await action.boundingBox())!;
+    expect(at.y).toBeLessThan(words.y + words.height + 60);
+    expect(at.x).toBeGreaterThan(720);
+  }
+});
 
 for (const scheme of ["light", "dark"] as const) {
   test(`a report with no match passes axe, ${scheme}`, async ({ page, request }) => {

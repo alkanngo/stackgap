@@ -37,41 +37,51 @@ export function ReportView({ report }: { report: Report }) {
        */}
       <div className="report" style={{ "--pile": pileShare(over, groups) } as React.CSSProperties}>
         <header className="report-title pt-4 pb-4 md:pt-8">
-          <h1 className="text-sm font-bold">Stack report</h1>
-          <p className="text-sm text-ink-2">
-            Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
-          </p>
-          {/* one hero, in words */}
-          <p className="wide mt-3 max-w-3xl text-xl leading-tight font-extrabold sm:text-[2.25rem]">
-            {over === 0 ? (
-              `No ad matches ${payload.skills.length === 1 ? "this skill" : "these skills"} yet.`
-            ) : (
-              <>
-                {payload.skills.length === 1 ? (
-                  "This skill matches"
+          {/* from 1024 px what to do with the report stands right of its headline */}
+          <div className="lg:flex lg:items-end lg:justify-between lg:gap-6">
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold">Stack report</h1>
+              <p className="text-sm text-ink-2">
+                Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
+              </p>
+              {/* one hero, in words */}
+              <p className="wide mt-3 text-xl leading-tight font-extrabold sm:text-[2.25rem] lg:text-[1.875rem]">
+                {over === 0 ? (
+                  `No ad matches ${payload.skills.length === 1 ? "this skill" : "these skills"} yet.`
                 ) : (
                   <>
-                    These <span data-number-source="report">{payload.skills.length}</span> skills
-                    match
+                    {payload.skills.length === 1 ? (
+                      "This skill matches"
+                    ) : (
+                      <>
+                        These <span data-number-source="report">{payload.skills.length}</span>{" "}
+                        skills match
+                      </>
+                    )}{" "}
+                    <span className="whitespace-nowrap">
+                      <Metric {...count("over")} className="text-[length:1.75em] text-over" /> of{" "}
+                      <Metric {...count("scored")} />
+                    </span>{" "}
+                    scored ads.
                   </>
-                )}{" "}
-                <span className="whitespace-nowrap">
-                  <Metric {...count("over")} className="text-[length:1.75em] text-over" /> of{" "}
-                  <Metric {...count("scored")} />
-                </span>{" "}
-                scored ads.
-              </>
-            )}
-          </p>
-          {/* for whoever was sent here */}
-          <p className="mt-2 max-w-3xl text-sm text-ink-2">
-            Stackgap reads live tech job ads and shows which ones a set of skills matches.{" "}
-            <Link href="/" className="font-semibold text-ink underline underline-offset-4">
-              Try your own.
-            </Link>
-          </p>
-          <div className="mt-2 print:hidden">
-            <LinkActions path={`/r/${id}`} />
+                )}
+              </p>
+              {/* for whoever was sent here */}
+              <p className="mt-2 max-w-3xl text-sm text-ink-2">
+                Stackgap reads live tech job ads and shows which ones a set of skills matches.{" "}
+                <Link href="/" className="font-semibold text-ink underline underline-offset-4">
+                  Try your own.
+                </Link>
+              </p>
+            </div>
+            <div className="mt-2 shrink-0 print:hidden">
+              <LinkActions path={`/r/${id}`}>
+                {/* a full page load: that is when the skills in the address are read */}
+                <a href={retry} className={buttonClass("outline")}>
+                  Try these skills now
+                </a>
+              </LinkActions>
+            </div>
           </div>
           <ul
             aria-label="Skills in this report, with the ads asking for each"
@@ -168,13 +178,6 @@ export function ReportView({ report }: { report: Report }) {
 
         <div className="report-matches">
           <Matches report={report} />
-        </div>
-
-        <div className="report-actions flex flex-wrap items-start gap-2 py-4 print:hidden">
-          {/* a full page load: that is when the skills in the address are read */}
-          <a href={retry} className={buttonClass("outline")}>
-            Try these skills now
-          </a>
         </div>
 
         <div className="report-notes space-y-2 pt-4 pb-6 text-sm text-ink-2">
