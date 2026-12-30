@@ -14,6 +14,7 @@ import { FieldCanvas, type Spot } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
 import { MASS_SHAPE, massGrid, type BoxKey, type GroupKey } from "@/field/layout";
 import { SHORT_GROUPS } from "@/lib/match/short";
+import { bestStep } from "@/field/offer";
 import { carriers, closers, movedBy, restGroups, ZONE, type FieldModel } from "@/field/model";
 import {
   adLine,
@@ -486,7 +487,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     ? undefined
     : pointed && brings(pointed)
       ? pointed
-      : [...steps].filter(brings).sort((a, b) => b.count - a.count)[0];
+      : bestStep(steps.filter(brings));
   // those on offer are ringed where they stand; with a skill's list beside the field, its own
   const onShow = (docked && steps.find((step) => step.added.join() === docked)) || offered;
   const offeredKey = docked ?? onShow?.added.join(" ") ?? "";

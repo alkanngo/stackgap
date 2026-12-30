@@ -3,6 +3,7 @@ import { buttonClass } from "@/components/button";
 import { AdLink } from "@/components/field-view/ad-list";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
 import { Metric } from "@/components/metric";
+import { bestStep } from "@/field/offer";
 import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { noAdvice } from "@/lib/match/advice";
@@ -22,7 +23,19 @@ export function ReportView({ report }: { report: Report }) {
   const { over } = payload.counts;
   const groups = groupsOf(report);
   // the rings, frozen with the rest
-  const offered = nextSkills(report)[0];
+  // the step the front page would ring, a skill or two together
+  const offered = bestStep([
+    ...nextSkills(report).map((skill) => ({
+      name: skill.name,
+      count: skill.adsMoved,
+      number: <Metric {...skill.metric} value={skill.adsMoved} />,
+    })),
+    ...(named?.pairs ?? []).map((pair) => ({
+      name: `${pair.first.name} and ${pair.second.name}`,
+      count: pair.adsMoved,
+      number: <span data-number-source="frozen report">{formatCount(pair.adsMoved)}</span>,
+    })),
+  ]);
   const count = (name: "over" | "scored" | "unscored") => ({
     id: "report.count",
     params: { id, count: name },
@@ -156,15 +169,14 @@ export function ReportView({ report }: { report: Report }) {
         >
           <Mass
             groups={groups}
-            ringed={offered?.adsMoved ?? 0}
+            ringed={offered?.count ?? 0}
+            rings={named?.rings}
             label={
               offered && (
                 <span className="report-ring">
                   <span aria-hidden="true" className="ring-mark" />
-                  <span className="font-bold text-over">
-                    <Metric {...offered.metric} value={offered.adsMoved} />
-                  </span>{" "}
-                  would cross with {offered.name}
+                  <span className="font-bold text-over">{offered.number}</span> would cross with{" "}
+                  {offered.name}
                 </span>
               )
             }

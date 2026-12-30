@@ -60,7 +60,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
       <div style={{ ...column, position: "absolute", left: 48, top: 28, width: LINE - 80 }}>
         <div style={{ fontSize: 26, fontWeight: 700 }}>Stackgap</div>
         <div style={{ fontSize: 40, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>
-          {gain(payload)}
+          {gain(report)}
         </div>
         <div style={{ fontSize: 22, marginTop: 8 }}>{skillList(payload.skills)}</div>
       </div>

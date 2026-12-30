@@ -94,14 +94,23 @@ function Ring({ cx, cy, pitch }: { cx: number; cy: number; pitch: number }) {
 export function Mass({
   groups,
   ringed = 0,
+  rings,
   label,
 }: {
   groups: Group[];
   ringed?: number;
+  /** How many of them stand in each group; all in the nearest where the report kept no count. */
+  rings?: { one: number; two: number };
   /** What the rings are: a third row of the nearest group's head. */
   label?: React.ReactNode;
 }) {
   const nearest = groups.findLastIndex((g) => g.n > 0);
+  const ringsIn = (g: Group, i: number) => {
+    const kept = g.key === "one" || g.key === "two" ? rings?.[g.key] : 0;
+    return Math.min(rings ? (kept ?? 0) : i === nearest ? ringed : 0, g.n);
+  };
+  // the rings are named over the group that holds most of them
+  const named = rings && rings.two > rings.one ? groups.findIndex((g) => g.key === "two") : nearest;
   // the older reports group by match, which their labels say in full
   const bySkills = groups.some((g) => g.metric.id === "report.reach");
   const beside = SHAPES.map(({ name, show, ...shape }) => {
@@ -151,8 +160,7 @@ export function Mass({
           ))}
           {shown.map((g) => {
             const block = layout.blocks[g.i]!;
-            if (g.i !== nearest) return null;
-            return Array.from({ length: Math.min(ringed, g.n) }, (_, k) => {
+            return Array.from({ length: ringsIn(g, g.i) }, (_, k) => {
               const [cx, cy] = columnCell(block.right!, block, k);
               return <Ring key={k} cx={cx} cy={cy} pitch={block.pitch} />;
             });
@@ -174,7 +182,7 @@ export function Mass({
               <span className="text-xs text-ink-2" data-number-source="definition">
                 {g.label}
               </span>
-              {g.i === nearest && label && <span className="ml-auto">{label}</span>}
+              {g.i === named && label && <span className="ml-auto">{label}</span>}
             </p>
             <svg
               aria-hidden="true"
@@ -183,11 +191,10 @@ export function Mass({
             >
               <g transform={`scale(${cols / Math.round(cols / sizeOf(g.i))})`}>
                 <Path d={rows(g.n, Math.round(cols / sizeOf(g.i))).d} stroke={TONES[g.i]!} />
-                {g.i === nearest &&
-                  Array.from({ length: Math.min(ringed, g.n) }, (_, k) => {
-                    const [cx, cy] = rowCell(k, Math.round(cols / sizeOf(g.i)));
-                    return <Ring key={k} cx={cx} cy={cy} pitch={1} />;
-                  })}
+                {Array.from({ length: ringsIn(g, g.i) }, (_, k) => {
+                  const [cx, cy] = rowCell(k, Math.round(cols / sizeOf(g.i)));
+                  return <Ring key={k} cx={cx} cy={cy} pitch={1} />;
+                })}
               </g>
             </svg>
           </li>
