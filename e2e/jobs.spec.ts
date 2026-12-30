@@ -14,6 +14,7 @@ const titles = (page: Page) => rows(page).locator("article h2");
 /** The company of the first row: a search that is sure to find something. */
 async function firstCompany(page: Page) {
   const line = rows(page).first().locator("p[data-number-source=ad] span").first();
+  await expect(line).toBeVisible();
   return (await line.innerText()).trim();
 }
 
@@ -1275,6 +1276,7 @@ for (const width of [320, 390, 600]) {
     await page.goto("/jobs");
     await ready(page);
     await page.getByText("Filters and sorting").click();
+    await expect(page.locator("form[aria-label='Filter jobs'] select").first()).toBeVisible();
     const boxes = await page.locator("form[aria-label='Filter jobs'] select").evaluateAll((all) =>
       all.map((e) => {
         const box = e.getBoundingClientRect();
