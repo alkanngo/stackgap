@@ -90,3 +90,4 @@ Rounds used: 3.
 - 12-30 04:43 CI green on 4bcce09 (52675488613); main fast-forwarded to it. Viewed design's m1 frames (size by distance): approved, panel words too narrow.
 - 12-30 05:41 Merged p-trends (by period), p-jobs (row format, report pairs). Seen: ranking by weight reads 74/71/90, looks like a fault: new rule 4+ skills by percent first, thin ads after.
 - 12-30 06:10 Merged design a5959d4 (size by distance) and ranking; 8282f27 pushed, CI running, reviewers 58-60 started.
+- 12-30 06:18 Reviewers 58-60 on 8282f27: 8, 7, 7. Shared faults briefed (tap opens the ad, chips wrap, 1024 titles, panel, month gaps, unrelated pairs); deadline 07:40.
