@@ -6,9 +6,9 @@ import { formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Button } from "@/components/button";
+import { Button, buttonClass } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { ErrorState, LoadingState } from "@/components/states";
 import type { SkillOption } from "@/components/skill-combobox";
 import { gqlFetch } from "@/graphql/client";
 import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
@@ -35,6 +35,7 @@ import { useRestorePlace } from "./place";
 import { countThinMatches } from "./thin-count";
 import { ThinHeading } from "./thin-heading";
 import {
+  NO_FILTERS,
   dependsOnSkills,
   jobsHref,
   parseParams,
@@ -236,7 +237,8 @@ function Header({
           <AddPrompt skills={skills} />
         </div>
       )}
-      {!none && params.view === "all" && (
+      {/* counts of nothing say nothing: the list says why it is empty */}
+      {!none && params.view === "all" && data?.all !== 0 && (
         <div data-match className="flex flex-wrap items-baseline gap-x-4">
           <p className={`${figure} text-over`}>
             {data ? (
@@ -524,15 +526,27 @@ function List({
     );
   }
   if (jobs.length === 0 && !isPlaceholderData) {
+    const cleared: JobsParams = { ...NO_FILTERS, view: params.view };
     if (narrowed && without?.mine.join() === mine.join() && without.over === 0 && without.all > 0) {
       return <NoneYet params={params} mine={mine} apply={apply} />;
     }
     return (
       // Nothing to hold against the line, so the page draws none (see OwnStackGuard).
-      <div data-empty>
-        <EmptyState title="No live ad matches these filters">
-          Try fewer filters, or a shorter search.
-        </EmptyState>
+      <div data-empty className="py-10">
+        <h2 className="wide text-xl font-bold wrap-anywhere" data-number-source="search words">
+          {params.q ? `No ads for “${params.q}”` : "No ads for these filters"}
+        </h2>
+        <Link
+          href={jobsHref(cleared)}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            apply(cleared);
+          }}
+          className={`mt-5 ${buttonClass("outline")}`}
+        >
+          Clear search and filters
+        </Link>
       </div>
     );
   }

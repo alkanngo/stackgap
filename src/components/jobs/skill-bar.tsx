@@ -28,7 +28,8 @@ export function SkillBar({
 }) {
   return (
     <div aria-hidden="true" data-bar className="relative h-11">
-      <div className="absolute inset-0 flex gap-0.5">
+      {/* apart enough to be counted where every one is filled */}
+      <div className="absolute inset-0 flex gap-1">
         {inBarOrder(skills, mine).map((s) => {
           const held = mine.has(s.slug);
           return (
@@ -57,8 +58,8 @@ export function SkillBar({
 }
 
 /**
- * A skill of the bar, in the list under it: its segment's swatch, its name, what it weighs, and
- * what the ad says of it.
+ * A skill in the list under the bar: a segment as wide as its weight, filled when it is held, so
+ * that a row says for itself what it is in the bar; then its name, its weight and the ad's words.
  */
 export function SkillRow({
   skill,
@@ -79,13 +80,16 @@ export function SkillRow({
     <li data-skill-row={held ? "held" : "missing"} className="border-b border-hairline py-2">
       <div className="flex min-h-11 items-center gap-x-2.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
-          <span
-            aria-hidden="true"
-            data-swatch
-            className={`h-3.5 w-3.5 shrink-0 ${
-              held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
-            }`}
-          />
+          {/* one slot for every row, so that the names start on one edge */}
+          <span aria-hidden="true" className="w-12 shrink-0">
+            <span
+              data-swatch
+              style={{ width: `${WEIGHT[skill.requirement] * 0.75}rem` }}
+              className={`block h-3.5 ${
+                held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
+              }`}
+            />
+          </span>
           <h3 className="min-w-0 font-semibold break-words" data-number-source="skill name">
             {skill.name}
           </h3>
