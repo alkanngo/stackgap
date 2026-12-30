@@ -9,6 +9,9 @@ either way 1.5. An ad short of the line is "1 skill away" (or 2, or more): that 
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
 
+A skill to learn is advised only if it brings an ad that names one of your skills; the number
+beside it is every ad that would cross the line.
+
 The best ads are ordered by whether you match; among matches, ads that name four skills or more
 come before those that name two or three; then by the match, the weight of your skills, and newest.
 
@@ -21,10 +24,10 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 | Path | What it is |
 | --- | --- |
-| `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, crossing when it is added. Turned on narrow screens. Opens with example skills; "Enter my skills" takes yours |
-| `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more", then the "70% line". No scores until you add skills |
-| `/trends` | Share of Swedish IT ads per skill since January 2016: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks in the axis (to scale with minimums shown) |
-| `/r/[id]` | The front page's picture, frozen, to share: what the skills match, one more skill, best ads by name |
+| `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens. Opens with example skills; "Enter my skills" takes yours |
+| `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more" (ads naming only two or three skills follow as "Too few skills to judge"), then the "70% line". No scores until you add skills |
+| `/trends` | Share of Swedish IT ads per skill since January 2016: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks marked "Archive incomplete, not plotted" (to scale with minimums shown) |
+| `/r/[id]` | The front page's picture, frozen, to share: "n of m scored ads" matched, one more skill, best ads by name |
 | `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
 | `/data` | A query with its live reply, then the public API, its limits, sources and licences |
 
@@ -38,9 +41,13 @@ skill then moves many ads. The example therefore shows the site at its best and 
 
 Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`.
 
-![The methods page on a wide screen](docs/screenshots/methods-1440.png)
+![The front page on a wide screen](docs/screenshots/field-1440.png)
 
-![The data page on a phone, dark](docs/screenshots/data-390-dark.png)
+![The trends page on a wide screen](docs/screenshots/trends-1440.png)
+
+![The front page on a phone, dark](docs/screenshots/field-390-dark.png)
+
+Every page at both widths is in [docs/screenshots/](docs/screenshots/).
 
 ## Set up
 
@@ -59,9 +66,9 @@ history, reads the live ads from their sources and checks the result. It is safe
 | Command | What it does |
 | --- | --- |
 | `npm run build`, `npm start` | Production build and server |
-| `npm run check` | Lint, type check and 997 unit tests (the tests use the database) |
+| `npm run check` | Lint, type check and unit tests (the tests use the database); the output ends with their count |
 | `npm run format:check` | Formatting |
-| `npm run e2e` | 331 Playwright tests in each of Chromium and WebKit, against the production build |
+| `npm run e2e` | Playwright tests in Chromium and WebKit, against the production build; add `-- --list` to count them |
 | `npm run ingest` | Read the live ads again |
 | `npm run history -- download` | Fetch the historical ads (several gigabytes); then `aggregate`, `load` |
 | `npm run codegen` | Regenerate the typed GraphQL client |
@@ -152,7 +159,8 @@ What the figures and checks do not cover:
   of false positive.
 - "Best" ranks by the share of matched weight, with matches that name four skills or more first,
   not by how well an ad fits a person.
-- All design reviews and all extractor labels were done by AI models, none by people.
+- The design was reviewed in rounds of three fresh AI reviewers, not by people.
+- All extractor labels were made by AI models, none by people.
 
 ## Known faults
 
