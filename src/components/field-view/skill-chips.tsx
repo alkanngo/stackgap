@@ -21,11 +21,12 @@ function fold(list: HTMLUListElement, open: boolean) {
           : [Math.round(li.getBoundingClientRect().bottom / 8)],
       ),
     ).size;
-  let shown = chips.length;
-  while (rows() > ROWS && shown > 1) {
+  // the newest stays in sight: those before it give way
+  let folded = 0;
+  while (rows() > ROWS && folded < chips.length - 1) {
     more.hidden = false;
-    chips[--shown]!.hidden = true;
-    more.querySelector("button")!.textContent = `+${chips.length - shown} more`;
+    chips[chips.length - 2 - folded++]!.hidden = true;
+    more.querySelector("button")!.textContent = `+${folded} more`;
   }
 }
 

@@ -146,8 +146,8 @@ export type Frame = {
   lineY?: number;
   dpr: number;
   mode: Mode;
-  /** How many ads the skill on offer would add: drawn as rings in their places. */
-  ghost?: number;
+  /** The ads the skill on offer would move: rings, first in their groups. */
+  offered?: readonly number[];
   /** As many as the largest offer would: room is made for them, so that none moves the page. */
   reserve?: number;
 };
@@ -185,8 +185,10 @@ export type FieldLayout = Frame & {
   groups: Group[];
   /** The ads over the line in the order of their places. */
   pile: number[];
-  /** Where the ads on offer would land. */
-  rings: Point[];
+  /** Each block's ads in the order of their places: those on offer stand nearest the line. */
+  order: Record<BlockKey, readonly number[]>;
+  /** The ads drawn as rings. */
+  ringed: ReadonlySet<number>;
   /** The model this was laid out for. */
   of: FieldModel;
 };
@@ -338,6 +340,10 @@ export function layoutField(
     more: grainOf("more", step, lines, dpr),
     unscored: grainOf("unscored", step, lines, dpr),
   };
+  const ringed = new Set(frame.offered);
+  const nearest = (ads: number[]) =>
+    ringed.size ? [...ads.filter((i) => ringed.has(i)), ...ads.filter((i) => !ringed.has(i))] : ads;
+  const order = { one: nearest(rest.one), two: nearest(rest.two), more: nearest(rest.more) };
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
@@ -352,7 +358,8 @@ export function layoutField(
     match: { x: 0, y: 0 },
     groups: [],
     pile,
-    rings: [],
+    order,
+    ringed,
     of: model,
   };
   if (step <= 0) return layout;
@@ -375,7 +382,7 @@ export function layoutField(
   };
   const fill = (key: BlockKey) => {
     const block = layout.blocks[key];
-    rest[key].forEach((i, k) => put(i, blockSlot(layout, block, k, key), grain[key].dot));
+    order[key].forEach((i, k) => put(i, blockSlot(layout, block, k, key), grain[key].dot));
   };
 
   const mass = box("mass");
@@ -385,7 +392,7 @@ export function layoutField(
       if (!at) continue;
       layout.blocks[key] = { x: at.left, y: at.top, n: rest[key].length };
       fill(key);
-      group(key, rest[key], at.left, at.top, at.width, at.height);
+      group(key, order[key], at.left, at.top, at.width, at.height);
     }
   } else if (mass) {
     const counts = [rest.more.length, rest.two.length, rest.one.length];
@@ -402,7 +409,7 @@ export function layoutField(
       if (!rest[key].length) continue;
       fill(key);
       const width = grid.used[at]! * step;
-      group(key, rest[key], edge - width, mass.top, width, mass.height);
+      group(key, order[key], edge - width, mass.top, width, mass.height);
       edge -= grid.spans[at]! * step + between;
     }
   }
@@ -427,9 +434,6 @@ export function layoutField(
     pile.forEach((i, k) => {
       put(i, matchSlot(layout, k), mate.dot);
     });
-    for (let k = 0; k < (frame.ghost ?? 0); k++) {
-      layout.rings.push(matchSlot(layout, pile.length + k));
-    }
     if (mode === "phone") {
       group("over", model.over, over!.left, over!.top, over!.width, over!.height);
     } else {
