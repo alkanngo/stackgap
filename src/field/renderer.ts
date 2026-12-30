@@ -917,7 +917,8 @@ export class FieldRenderer {
       const size = Math.max(layout.size[i]! * 1.8, LIFTED_PX * dpr);
       this.ctx.beginPath();
       this.ctx.arc(layout.x[i]! * dpr, layout.y[i]! * dpr, size / 2, 0, Math.PI * 2);
-      this.ctx.fillStyle = colors!.ink;
+      const kind = this.kind(layout, this.zone, i);
+      this.ctx.fillStyle = colors![kind === "ring" ? "over" : kind];
       this.ctx.fill();
       away = (size - layout.size[i]!) / 2 / dpr + 4;
     }

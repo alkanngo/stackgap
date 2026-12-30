@@ -1284,6 +1284,9 @@
   .next .next-list .field-row[data-long] .next-name {
     font-size: var(--text-xs);
   }
+  .next .next-list .field-row[data-longest] .next-name {
+    font-size: 0.6875rem;
+  }
   /* one height for them all: "Best next" stands on the box's edge, on no line of its own */
   .next .next-list .field-pill {
     position: relative;
@@ -2160,10 +2163,14 @@ li.group-label.report-head {
   }
   /* a finger's height to press a group's head by, which moves nothing */
   /* down no further than the air over the first row of dots, which keep their own taps */
+  .mass-rows .group-open {
+    display: inline-block;
+    min-width: 2.75rem;
+    padding-top: 1.6875rem;
+    margin-top: -1.6875rem;
+  }
   .mass-rows .group-open::after {
-    inset: auto auto -0.25rem 0;
-    width: 100%;
-    height: 2.75rem;
+    content: none;
   }
 }
 .report-ring {
@@ -2173,14 +2180,60 @@ li.group-label.report-head {
 }
 /* while the dots are on their way the words about them are out of the way; they come back with the
    new numbers once these are in */
-.stage .on-field :is(.group-head, .ring-key) {
+/* the heads stay, over the dots on the page's own ground, and their numbers run */
+.stage .on-field .group-head {
+  width: fit-content;
+  margin-left: auto;
+  background: var(--surface);
+}
+.stage .on-field .ring-key {
   transition: opacity 150ms;
 }
-.stage:has([data-field][data-flight="flying"]) .on-field :is(.group-head, .ring-key) {
+.stage:has([data-field][data-flight="flying"]) .on-field .ring-key {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage .on-field :is(.group-head, .ring-key) {
+  .stage .on-field .ring-key {
     transition: none;
+  }
+}
+
+/* the box is a finger high; the outline goes round the words */
+.next .field-see:focus-visible {
+  outline: none;
+}
+.next .field-see:focus-visible > span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+/* no match: said quietly where the dots would be */
+.nothing-over {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+@media (max-width: 1023.98px) {
+  .stage .over-slot .nothing-over {
+    position: absolute;
+    bottom: 0.375rem;
+    left: 0;
+  }
+}
+@media (min-width: 1024px) {
+  /* the pile's box is a phone's: here only the words in it are shown */
+  .stage .goal[data-none] .over-slot {
+    display: contents;
+  }
+  .stage .goal[data-none] .over-slot > :not(.nothing-over) {
+    display: none;
+  }
+  .report-pile:has(> .nothing-over) {
+    align-self: start;
+    margin-top: 3rem;
+  }
+  .stage .goal .nothing-over {
+    position: absolute;
+    top: 4rem;
+    left: 0.75rem;
+    width: calc(var(--h-match, var(--match-room, 9rem)) - 1.5rem);
   }
 }

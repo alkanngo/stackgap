@@ -143,6 +143,7 @@ export function ReportView({ report }: { report: Report }) {
               match
             </p>
           )}
+          {over === 0 && <p className="nothing-over">Nothing over the line yet</p>}
           <Pile n={over} groups={groups} />
         </div>
 
