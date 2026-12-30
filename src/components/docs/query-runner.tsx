@@ -95,7 +95,7 @@ export function QueryRunner({ first }: { first: { body: string; at: string } }) 
           role="region"
           aria-label="Reply"
           data-number-source="the API's reply to the query"
-          className="max-h-96 overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs leading-[1.25] md:max-h-none md:min-h-40 md:flex-1 md:basis-0"
+          className="max-h-[32rem] overflow-auto rounded-control border border-hairline bg-raised p-3 font-mono text-xs leading-[1.25] md:min-h-40 md:grow"
         >
           <code>{answer.body}</code>
         </pre>
