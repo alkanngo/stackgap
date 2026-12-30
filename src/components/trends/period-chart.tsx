@@ -297,7 +297,7 @@ export function PeriodChart({
           ))}
         </div>
         <p data-testid="not-shown" className={styles.lost}>
-          <span aria-hidden="true" className={styles.keyBridge} /> ad text lost for the months
+          <span aria-hidden="true" className={styles.keyBridge} /> archive incomplete for the months
           between
         </p>
       </div>

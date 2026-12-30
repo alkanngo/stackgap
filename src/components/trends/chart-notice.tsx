@@ -12,8 +12,9 @@ export type Notice = {
 const chart = () => document.getElementById("chart") ?? document.getElementById("timeline");
 
 /**
- * On a phone the toggles stand far above the chart: a bar at the foot of the screen says what a
- * toggle did and leads there. It goes once the chart is on the screen.
+ * The toggles stand far above the chart: a bar at the foot of the screen, on a wide one a small
+ * one to the right, says what a toggle did and leads there. It goes once the chart is on the
+ * screen.
  */
 export function ChartNotice({ notice, onSeen }: { notice: Notice | null; onSeen: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -39,9 +40,14 @@ export function ChartNotice({ notice, onSeen }: { notice: Notice | null; onSeen:
     if (!notice || !el) return;
     const place = () => {
       const toggle = notice.toggle.getBoundingClientRect();
-      const foot = window.innerHeight - el.offsetHeight;
-      const covers = toggle.bottom > foot && toggle.top < window.innerHeight;
-      el.style.bottom = covers ? `${window.innerHeight - toggle.top + 4}px` : "0px";
+      el.style.bottom = "";
+      const own = el.getBoundingClientRect();
+      const covers =
+        toggle.bottom > own.top &&
+        toggle.top < window.innerHeight &&
+        toggle.right > own.left &&
+        toggle.left < own.right;
+      if (covers) el.style.bottom = `${window.innerHeight - toggle.top + 4}px`;
     };
     place();
     window.addEventListener("scroll", place, { passive: true });
@@ -53,12 +59,12 @@ export function ChartNotice({ notice, onSeen }: { notice: Notice | null; onSeen:
   }, [notice]);
 
   return (
-    <div role="status" className="md:hidden">
+    <div role="status">
       {notice && (
         <div
           ref={bar}
           data-testid="chart-notice"
-          className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-ink bg-raised px-4 pb-[env(safe-area-inset-bottom)] text-sm"
+          className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-ink bg-raised px-4 pb-[env(safe-area-inset-bottom)] text-sm md:right-4 md:bottom-4 md:left-auto md:gap-6 md:rounded-control md:border md:shadow-lg"
         >
           <p className="py-1">{notice.words} </p>
           <a

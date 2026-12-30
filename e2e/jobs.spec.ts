@@ -961,7 +961,11 @@ test("the best order: matches by the weight held, the rest by match, page after 
   expect(thin, "a match naming two or three skills in the first pages").toBeGreaterThan(0);
   const head = page.locator("[data-thin-heading]");
   await expect(head).toHaveCount(1);
-  await expect(head).toContainText(/Name only two or three skills\d[\d,]* ads?/);
+  await expect(head).toContainText(/Too few skills to judge\d[\d,]* ads?/);
+  await expect(head).toContainText(
+    "They name only two or three skills, so they rank after the rest.",
+  );
+  await expect(head.getByRole("heading", { level: 2 })).toHaveCSS("font-size", "16px");
   await expect(rows(page).nth(thin).locator("[data-thin-heading]")).toBeVisible();
   page = await freshPage(page);
   await page.goto("/jobs?sort=newest");
