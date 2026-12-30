@@ -1963,9 +1963,15 @@ li.group-label.report-head {
 }
 
 /* a row of the matches' list is as high whatever it holds: a step changes no height */
-@media (min-width: 1180px) {
+@media (min-width: 1280px) {
+  .stage .side > .result {
+    display: flex;
+    flex-direction: column;
+    /* close under what the number says: the room for the last change is above already */
+    margin-top: -0.5rem;
+  }
   .stage .side > .result .best-list > li {
-    height: 4.5rem;
+    height: 3.875rem;
   }
   .stage .goal .reach-total {
     --big: min(5rem, 75cqw);
@@ -1977,7 +1983,7 @@ li.group-label.report-head {
 
 /* between a phone and a wide page the pile's column is too narrow for names: the list goes under
    the field, the whole width of it */
-@media (min-width: 1024px) and (max-width: 1179.98px) {
+@media (min-width: 1024px) and (max-width: 1279.98px) {
   .on-field {
     grid-template-areas:
       "mass side"
@@ -1994,6 +2000,9 @@ li.group-label.report-head {
   }
   .stage .side > .goal {
     grid-area: side;
+  }
+  .stage .goal .goal-name {
+    white-space: nowrap;
   }
   .stage .side > .result {
     grid-area: result;

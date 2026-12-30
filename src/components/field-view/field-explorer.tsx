@@ -8,6 +8,7 @@ import { plural } from "@/lib/plural";
 import { ShareButton } from "@/components/report/share-button";
 import type { SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
+import { NO_ADVICE } from "@/lib/match/advice";
 import { FieldCanvas, type Spot } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
 import { MASS_SHAPE, massGrid, type BoxKey, type GroupKey } from "@/field/layout";
@@ -261,7 +262,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     // a skill's ads are dots on the field: their list takes the matches' list's place, past the
     // line, so that none of them is covered
     const best = main.current!.querySelector<HTMLElement>(".side > .result");
-    if (key.startsWith("skill:") && window.matchMedia("(min-width: 1180px)").matches && best) {
+    if (key.startsWith("skill:") && window.matchMedia("(min-width: 1280px)").matches && best) {
       const box = best.getBoundingClientRect();
       const top = Math.max(0, Math.min(box.top, window.innerHeight - DOCKED));
       // past the matches' dots, which stand in the column's first part
@@ -418,6 +419,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const next = thin && paired?.owned.join() === view.owned.join() ? paired : null;
 
   const empty = view.owned.length === 0;
+  /** No one skill and no two together reach a match: said where the offer would be named. */
+  const noAdvice = !empty && view.rows.length === 0 && next?.steps.pairs.length === 0;
   const single = (row: SummaryRow): Step => ({
     key: row.slug,
     name: row.name,
@@ -647,16 +650,18 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       // it names the rings, which are not drawn while ads are crossing
       style={busy ? { visibility: "hidden" } : undefined}
     >
-      {offered && (
-        <>
-          <span aria-hidden="true" className="ring-mark" />
-          <span className="font-bold text-over">
-            +
-            <Metric {...offered.metric} value={offered.count} />
-          </span>{" "}
-          with {offered.name}
-        </>
-      )}
+      {noAdvice
+        ? NO_ADVICE
+        : offered && (
+            <>
+              <span aria-hidden="true" className="ring-mark" />
+              <span className="font-bold text-over">
+                +
+                <Metric {...offered.metric} value={offered.count} />
+              </span>{" "}
+              with {offered.name}
+            </>
+          )}
     </p>
   );
 

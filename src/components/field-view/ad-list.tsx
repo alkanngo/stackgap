@@ -59,9 +59,7 @@ export function AdLink({
         >
           {ad.title}
         </span>
-        <span
-          className={`text-xs text-ink-3 ${best ? "line-clamp-2 wrap-anywhere" : "block truncate"}`}
-        >
+        <span className="block truncate text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
           {ad.company}
           {openings > 1 && (
