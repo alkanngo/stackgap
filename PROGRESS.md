@@ -107,3 +107,4 @@ Rounds used: 3.
 - 12-30 09:51 Reviewer 71: 8 (idea 9). e8206dd: 7, 8, 8.
 - 12-30 10:08 9e3c82b pushed, check=0, on 3150; reviewers 73-75 started; docs2 renews pictures; design runs the full suite.
 - 12-30 10:15 Reviewers 73, 75 on 9e3c82b: 8, 7 (74 pending). docs2: b0445b0 pictures and texts ready to merge.
+- 12-30 10:17 Reviewer 74: 7. 9e3c82b: 8, 7, 7: design still short. Last fix round to 10:45: cause of 3 timeouts, top three on phone, calmer crossing, /jobs promise within filters.
