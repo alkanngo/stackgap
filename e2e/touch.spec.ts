@@ -23,6 +23,7 @@ async function pick(page: Page, name: string) {
 
 test("adds a skill to the example by search, then undoes and redoes it", async ({ page }) => {
   await open(page);
+  await expect(chips(page).first()).toBeVisible();
   const before = await chips(page).count();
   await button(page, "Add a skill").tap();
   await pick(page, "Kotlin");
@@ -51,6 +52,7 @@ test("adds a skill by search when there are none", async ({ page }) => {
 
 test("takes the next step offered", async ({ page }) => {
   await open(page);
+  await expect(chips(page).first()).toBeVisible();
   const before = await chips(page).count();
   const next = page.locator(".next-list button").filter({ visible: true }).first();
   await next.tap();
