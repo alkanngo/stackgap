@@ -2,7 +2,7 @@
  * The page with each likely stack, at four widths: nothing overlaps, no text is cut, and every
  * button under the field keeps its shape.
  */
-import { NO_ADVICE } from "../src/lib/match/advice";
+import { noAdvice } from "../src/lib/match/advice";
 import { findFaults, prepare } from "../scripts/verify-layout-check";
 import { expect, test } from "./fixtures";
 import { freshPage } from "./pages";
@@ -31,7 +31,7 @@ for (const width of SWEEP_WIDTHS) {
         // an offer, or the words for a stack that no one or two skills take to a match
         await page
           .locator(".field-pill, .starter-skill")
-          .or(page.getByText(NO_ADVICE))
+          .or(page.getByText(noAdvice(["x"]).split(" names ")[0]!))
           .first()
           .waitFor();
         const faults = (await findFaults(page)).map((f) => `${f.kind}: ${f.detail}`);

@@ -128,7 +128,7 @@ export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonl
   const added = new Set(slugs);
   const moved: number[] = [];
   for (let i = 0; i < model.n; i++) {
-    if (model.zone[i] !== ZONE.short || !advisable(model, i, added.size > 1)) continue;
+    if (model.zone[i] !== ZONE.short) continue;
     let have = model.have[i]!;
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const slug = payload.skills[payload.skillIndexes[k]!]!.slug;
@@ -173,7 +173,6 @@ export function closers(payload: FieldPayload, model: FieldModel) {
   const near = new Map<number, number[]>();
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] !== ZONE.short || model.need[i]! <= 1) continue;
-    if (!advisable(model, i, false)) continue;
     const missing: { skill: number; weight: number }[] = [];
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;
@@ -188,6 +187,10 @@ export function closers(payload: FieldPayload, model: FieldModel) {
       if (list) list.push(i);
       else near.set(m.skill, [i]);
     }
+  }
+  // offered only when one of the ads names a skill of the visitor's; all of them are counted
+  for (const [skill, ads] of near) {
+    if (!ads.some((ad) => advisable(model, ad, false))) near.delete(skill);
   }
   return near;
 }

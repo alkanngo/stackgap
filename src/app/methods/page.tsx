@@ -189,8 +189,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           Of the skills you do not have, the one that would turn the most scored ads into matches.
           Ties go to the larger total gain in match, then to the name first in the alphabet. If no
           single skill moves any ad, the one with the largest gain is shown and labelled as that.
-          Advice stays near what you know: two skills together, and any advice while nothing
-          matches, count only ads that already name one of your skills.
+          Advice stays near what you know: two skills together are offered only if an ad they bring
+          over the line already names one of your skills. The number beside an offer is every ad
+          that would cross the line.
         </p>
         {next && (
           <p>

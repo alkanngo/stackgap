@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
+import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
 import { Metric } from "@/components/metric";
 import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { ShareButton } from "@/components/report/share-button";
 import type { SkillOption } from "@/components/skill-combobox";
 import type { FieldPayload, Source } from "@/contract";
-import { NO_ADVICE } from "@/lib/match/advice";
+import { noAdvice as noAdviceText } from "@/lib/match/advice";
 import { FieldCanvas, type Spot } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
 import { MASS_SHAPE, massGrid, type BoxKey, type GroupKey } from "@/field/layout";
@@ -760,8 +761,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               empty || (noAdvice && steps.length === 0)
                 ? ""
                 : steps.length > 0 && steps.every((step) => step.metric.id === "stack.pair")
-                  ? "Two together"
-                  : "Learn one more"
+                  ? LEARN_TWO
+                  : LEARN_ONE
             }
             steps={empty ? [] : steps}
             busy={busy}
@@ -969,7 +970,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   </button>
                 )}
                 {empty && roomy && starter}
-                {!empty && noAdvice && <p className="ring-label">{NO_ADVICE}</p>}
+                {!empty && noAdvice && (
+                  <p className="ring-label" data-number-source="skill names">
+                    {noAdviceText(view.owned.map(nameOf))}
+                  </p>
+                )}
                 {none && !empty && !noAdvice && view.owned.length <= 2 && typical > 0 && (
                   <p className="few">
                     Half of the scored ads name{" "}
@@ -1007,7 +1012,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               className="result"
             >
               <h2 id="best-heading" className="result-head">
-                {unmatched ? "Closest ads" : "Best matches"}
+                {unmatched ? CLOSEST_ADS : BEST_MATCHES}
               </h2>
               {!unmatched && best.length > 0 && (
                 <ul aria-label="Best matches" className="best-list">
@@ -1025,7 +1030,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               )}
               {closest.length > 0 && (
                 <>
-                  {!unmatched && <h3 className="result-head pt-2">Closest ads</h3>}
+                  {!unmatched && <h3 className="result-head pt-2">{CLOSEST_ADS}</h3>}
                   <ul aria-label="Closest ads" className="best-list">
                     {closest.map(({ ad, missing }) => (
                       <li key={ad} className="border-b border-hairline">

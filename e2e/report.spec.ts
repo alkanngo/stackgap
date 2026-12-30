@@ -18,11 +18,13 @@ test("share as report: a frozen page with a copyable link that leads back", asyn
   await expect(page.getByText(/^Frozen on \d/)).toBeVisible();
   await expect(page.locator('main p [data-metric="report.count"]').first()).toHaveText(over!);
   // one hero, in words
-  await expect(page.getByText(/^These \d+ skills match [\d,]+ ads?\.$/)).toBeVisible();
-  // the figure and its word stay together, on a phone too
+  await expect(
+    page.getByText(/^These \d+ skills match [\d,]+ of [\d,]+ scored ads\.$/),
+  ).toBeVisible();
+  // the figure and what it is out of stay together, on a phone too
   await page.setViewportSize({ width: 390, height: 844 });
   const figure = page.locator('[data-metric="report.count"]').first().locator("xpath=..");
-  await expect(figure).toHaveText(/^[\d,]+ ads?\.$/);
+  await expect(figure).toHaveText(/^[\d,]+ of [\d,]+$/);
   expect(await figure.evaluate((e) => e.getClientRects().length)).toBe(1);
   await expect(page.locator('[data-metric="report.skill.ads"]')).toHaveCount(skills);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
@@ -129,6 +131,8 @@ async function reportOf(request: APIRequestContext, skills: string[]) {
 // One skill matches nothing (an ad needs two to be scored, and one of two is under the line);
 // two cloud platforms match a handful.
 const STACKS = { many: [...EXAMPLE_SKILLS], few: ["aws", "azure"], none: ["python"] };
+// One skill whose next steps are two together.
+const PAIRED = ["android"];
 
 for (const [name, skills] of Object.entries(STACKS)) {
   test(`at 1440 the report of ${name} matches is the front page's picture, with no blank tint`, async ({
@@ -179,6 +183,61 @@ for (const [name, skills] of Object.entries(STACKS)) {
       tops.push((await page.locator(`.report-${part}`).boundingBox())!.y);
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`at ${width} a report says what Stackgap is and offers its link at once`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(await reportOf(request, STACKS.many));
+    await expect(page.getByRole("button", { name: "Copy link" })).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByText("Stackgap reads live tech job ads and shows which ones"),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "Try your own." })).toHaveAttribute("href", "/");
+  });
+}
+
+for (const [head, stack] of [
+  ["Learn one more", STACKS.many],
+  ["Learn two", PAIRED],
+] as const) {
+  test(`under "${head}" each row opens the front page with those skills added`, async ({
+    page,
+    request,
+  }) => {
+    await page.goto(await reportOf(request, stack));
+    const rows = page.getByRole("region", { name: head }).getByRole("listitem");
+    const link = rows.first().getByRole("link", { name: /^Try with .+ \+\d+ more ads?$/ });
+    const added = new URL((await link.getAttribute("href"))!, page.url()).searchParams
+      .get("skills")!
+      .split(",");
+    expect(added.slice(0, stack.length)).toEqual(stack);
+    expect(added).toHaveLength(stack.length + (head === "Learn two" ? 2 : 1));
+    await link.click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("stackgap:simulator:v1")))
+      .toBe(JSON.stringify({ v: 1, skills: added }));
+  });
+}
+
+for (const [name, skills] of Object.entries(STACKS)) {
+  test(`a report of ${name} matches speaks of nobody`, async ({ page, request }) => {
+    await page.goto(await reportOf(request, skills));
+    const main = page.getByRole("main");
+    await expect(main).toContainText("An ad matches when the skills cover 70% of it.");
+    await expect(main).not.toContainText(/you match|you cover|your skills/i);
+    if (name !== "none")
+      await expect(page.locator(".report-title")).toContainText(
+        /These \d+ skills match [\d,]+ of [\d,]+ scored ads\./,
+      );
   });
 }
 

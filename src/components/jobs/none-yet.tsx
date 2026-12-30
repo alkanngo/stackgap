@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, buttonClass } from "@/components/button";
 import { Metric } from "@/components/metric";
 import { EmptyState } from "@/components/states";
-import { NO_ADVICE } from "@/lib/match/advice";
+import { noAdvice } from "@/lib/match/advice";
 import { simulatorActions, useAppDispatch } from "@/simulator";
 import { findNextStep } from "./next-step";
 import { jobsHref, type JobsParams } from "./params";
@@ -35,7 +35,7 @@ export function NoneYet({
         title="You match none yet"
         action={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {step && (
+            {step && step.skills.length > 0 && (
               <Button
                 onClick={() =>
                   dispatch(simulatorActions.addAll(step.skills.map((skill) => skill.slug)))
@@ -58,7 +58,7 @@ export function NoneYet({
           </div>
         }
       >
-        {step && (
+        {step && step.skills.length > 0 && (
           <>
             With {step.skills.length === 1 ? "one more skill" : "these two"},{" "}
             <Metric
@@ -73,7 +73,9 @@ export function NoneYet({
             {step.ads === 1 ? "ad" : "ads"} would match.
           </>
         )}
-        {step === null && NO_ADVICE}
+        {step?.skills.length === 0 && (
+          <span data-number-source="skill names">{noAdvice(step.mine)}</span>
+        )}
       </EmptyState>
     </div>
   );
