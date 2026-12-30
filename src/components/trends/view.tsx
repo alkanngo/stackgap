@@ -253,8 +253,8 @@ export function TrendsView({
         </p>
       </div>
 
-      <section aria-label="Choose what to compare" className="pb-3">
-        <div>
+      <section aria-label="Choose what to compare" className="pb-2">
+        <div className="relative">
           <div className="flex flex-wrap items-center gap-2">
             <ul aria-label="Skills on the chart" className="contents">
               {selection.skills.map((slug) => (
@@ -306,7 +306,8 @@ export function TrendsView({
               )}
             </div>
           </div>
-          <p role="status" className="min-h-5 text-sm text-ink-2">
+          {/* Over the space under the chips, which so takes none of its own. */}
+          <p role="status" className="absolute top-full text-xs text-ink-2">
             {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
           </p>
           {failed.length > 0 && (

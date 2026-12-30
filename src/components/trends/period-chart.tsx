@@ -3,14 +3,21 @@ import { formatPercent } from "@/lib/format";
 import type { Comparison } from "@/app/trends/data";
 import type { Line } from "./chart";
 import { Mark } from "./mark";
-import { axis, percent, periodShare, shortPeriodName, spread, type Month } from "./model";
+import {
+  axis,
+  clearOfMarks,
+  percent,
+  periodShare,
+  shortPeriodName,
+  spread,
+  type Month,
+} from "./model";
 import styles from "./trends.module.css";
 
-/** The height of a written value and of a name, as shares of the plot's height. */
-const VALUE = 0.062;
-const NAME = 0.075;
-/** From a mark to the middle of its value, as a share of the plot's height. */
-const OFF = 0.052;
+/** The height of a written value, as a share of the plot's, with a little air. */
+const VALUE = 0.056;
+/** From the middle of a mark to the nearest a value's middle may come. */
+const CLEAR = VALUE / 2 + 0.026;
 
 type Column = { key: string; label: readonly string[]; range: { from: string; to: string } | null };
 
@@ -57,41 +64,40 @@ export function PeriodChart({
     columns.map((c) => (c.range ? periodShare(series, months, c.range) : live)),
   );
   // Some headroom, so that the highest value stands over its mark.
-  const scale = axis(Math.max(0, ...values.flat().map((v) => v ?? 0)) * 1.12);
+  const scale = axis(Math.max(0, ...values.flat().map((v) => v ?? 0)) * 1.08);
   const x = (i: number) => ((i + 0.5) / n) * 100;
   const y = (share: number) => 1 - share / scale.max;
   const top = (at: number) => `${at * 100}%`;
 
-  // A value stands over its mark; under it where the mark above is near and there is more room
-  // below, as for the lowest of several.
+  // At the two ends the values stand beside the marks, spread where they would meet; between,
+  // they stand over or under them.
   const places = columns.map((_, i) => {
     const has = lines
       .flatMap((_, l) => (values[l]![i] == null ? [] : [{ l, at: y(values[l]![i]!) }]))
       .sort((a, b) => a.at - b.at);
-    const wanted = has.map(({ at }, k) => {
-      const over = k ? at - has[k - 1]!.at : Infinity;
-      const under = k < has.length - 1 ? has[k + 1]!.at - at : Infinity;
-      const lowest = k > 0 && k === has.length - 1;
-      const below = at < 1 - 2 * OFF && (lowest || (over < 2 * OFF && under >= over));
-      return at + (below ? OFF : -OFF);
-    });
-    const placed = spread(
-      wanted,
-      wanted.map(() => VALUE),
-      0,
-      1,
-    );
+    const marks = has.map((h) => h.at);
+    const placed =
+      i === 0 || i === last
+        ? spread(
+            marks,
+            // A long name takes a second line.
+            has.map(({ l }) => (i && lines[l]!.series.name.length > 14 ? 2.1 : 1.15) * VALUE),
+            0,
+            1,
+          )
+        : clearOfMarks(marks, VALUE, CLEAR);
     return new Map(has.map(({ l }, k) => [l, placed[k]!]));
   });
-  const names = spread(
-    values.map((v) => y(v[last] ?? 0)),
-    values.map(() => NAME),
-    0,
-    1,
-  );
-  /** All values where few lines and a wide enough plot leave room; else the first and last. */
-  const shown = (i: number) =>
-    i === 0 || i === last ? "" : lines.length <= 3 ? "hidden @min-[17rem]:block" : "hidden";
+  /**
+   * All values between the ends where few lines leave room: two on a plot that is wide enough
+   * for them, three on a wide one.
+   */
+  const between =
+    lines.length <= 2
+      ? "hidden @min-[20rem]:block"
+      : lines.length === 3
+        ? "hidden @min-[40rem]:block"
+        : "hidden";
 
   return (
     <div className="@container">
@@ -160,51 +166,70 @@ export function PeriodChart({
               })}
             </div>
           ))}
+          {/* From a mark to its value, where the value had to give way. */}
+          {[0, last].map((i) =>
+            lines.map(({ series, slot }, l) => {
+              const share = values[l]![i];
+              const at = places[i]!.get(l);
+              return share == null || at === undefined ? null : (
+                <svg
+                  key={`${series.slug} ${i}`}
+                  data-leader={series.slug}
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className={styles.leader}
+                  style={{ left: `calc(${x(i)}% ${i ? "+ 0.125rem" : "- 0.5rem"})` }}
+                >
+                  <line
+                    x1={0}
+                    x2={100}
+                    y1={(i ? y(share) : at) * 100}
+                    y2={(i ? at : y(share)) * 100}
+                    stroke={`var(--s${slot})`}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              );
+            }),
+          )}
           {columns.map((c, i) =>
             lines.map(({ series }, l) => {
               const share = values[l]![i];
+              const params = c.range ? { skill: series.slug, ...c.range } : { skill: series.slug };
+              const place =
+                i === 0
+                  ? { left: `calc(${x(i)}% - 0.5rem)`, translate: "-100% -50%" }
+                  : i === last
+                    ? { left: `calc(${x(i)}% + 0.5rem)`, translate: "0 -50%" }
+                    : { left: `${x(i)}%`, translate: "-50% -50%" };
               return share == null ? null : (
                 <span
                   key={`${series.slug} ${c.key}`}
                   data-value-label={series.slug}
-                  data-column-of={i}
-                  className={`${styles.value} absolute -translate-x-1/2 -translate-y-1/2 leading-none font-semibold whitespace-nowrap ${shown(i)}`}
-                  style={{ left: `${x(i)}%`, top: top(places[i]!.get(l)!) }}
+                  className={`${styles.value} absolute leading-none ${i === 0 || i === last ? "" : between} ${i === last ? styles.named : "whitespace-nowrap"}`}
+                  style={{ ...place, top: top(places[i]!.get(l)!) }}
                 >
-                  {c.range ? (
+                  <span className="font-semibold whitespace-nowrap">
                     <Metric
-                      id="trend.period.share"
-                      params={{ skill: series.slug, ...c.range }}
+                      id={c.range ? "trend.period.share" : "trend.live.share"}
+                      params={params}
                       value={share}
                       format={percent}
                     />
-                  ) : (
-                    <Metric
-                      id="trend.live.share"
-                      params={{ skill: series.slug }}
-                      value={share}
-                      format={percent}
-                    />
+                  </span>
+                  {/* A wide chart names each line at its end; a narrow one has the chips. */}
+                  {i === last && (
+                    <span
+                      data-end-name={series.slug}
+                      className="narrow hidden min-w-0 break-words @min-[40rem]:block"
+                    >
+                      {series.name}
+                    </span>
                   )}
                 </span>
               );
             }),
           )}
-          {/* A wide chart names each line at its end; a narrow one has the names in the chips. */}
-          {lines.map(({ series }, l) => (
-            <span
-              key={series.slug}
-              data-end-name={series.slug}
-              className="narrow absolute right-0 hidden -translate-y-1/2 leading-tight break-words @min-[40rem]:block"
-              style={{
-                left: `calc(${x(last)}% + 1.75rem)`,
-                right: "calc(-1 * var(--names) + 0.25rem)",
-                top: top(names[l]!),
-              }}
-            >
-              {series.name}
-            </span>
-          ))}
         </div>
 
         <div aria-hidden="true" className={styles.under}>
@@ -216,7 +241,7 @@ export function PeriodChart({
               style={{ left: `${x(i)}%` }}
             >
               {/* On the narrowest the months of the latest period stand one over the other. */}
-              <span className="flex flex-col items-center @min-[20rem]:flex-row">
+              <span className="flex flex-col items-center @min-[26rem]:flex-row">
                 {c.label[0]!.split(/(?<=–)/).map((part) => (
                   <span key={part}>{part}</span>
                 ))}

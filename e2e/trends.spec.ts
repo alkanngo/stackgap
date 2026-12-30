@@ -219,8 +219,8 @@ test("compares the complete periods by default: six even columns, every value in
     await expect(page.locator("[data-line] > svg path")).toHaveCount(15);
     await expect(page.locator("[data-line] > svg path[data-lost]")).toHaveCount(6);
     await expect(page.locator("[data-mark]")).toHaveCount(18);
-    // Three lines have room for every value from 390 px; on the narrowest, first and last.
-    await expect(page.locator("[data-value-label]:visible")).toHaveCount(width < 390 ? 6 : 18);
+    // Three lines: first and last on a phone, every value on a wide chart.
+    await expect(page.locator("[data-value-label]:visible")).toHaveCount(width < 1440 ? 6 : 18);
     const [frame] = await rects("[data-frame]");
     const labels = await rects("[data-value-label]:visible");
     for (const [i, a] of labels.entries()) {
@@ -874,6 +874,45 @@ test("lets an address that names skills win, and keeps the visitor's own as they
     JSON.stringify({ v: 1, skills: ["react", "docker"] }),
   );
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`lets no value cover another word or a mark, for one to six skills at ${width}`, async ({
+    page: opened,
+  }) => {
+    let page = opened;
+    await blockWebFont(page.context());
+    await page.setViewportSize({ width, height: 900 });
+    const all = ["infrastructure-as-code", "java", "python", "kubernetes", "aws", "react"];
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      page = await freshPage(page);
+      await page.goto(`/trends?skills=${all.slice(0, n).join(",")}`);
+      await expect(page.locator("[data-mark]")).toHaveCount(6 * n);
+      const clashes = await page.locator("[data-periods]").evaluate((chart) => {
+        const boxes = (selector: string) =>
+          [...chart.querySelectorAll(selector)]
+            .filter((el) => el.checkVisibility())
+            .map((el) => ({ text: el.textContent || "mark", box: el.getBoundingClientRect() }));
+        const labels = boxes("[data-value-label], [data-period]");
+        const marks = boxes("[data-mark] svg");
+        const frame = chart.querySelector("[data-frame]")!.getBoundingClientRect();
+        const found: string[] = [];
+        for (const [i, a] of labels.entries()) {
+          if (a.box.left < frame.left - 0.5 || a.box.right > frame.right + 0.5) {
+            found.push(`${a.text} leaves the frame`);
+          }
+          for (const b of [...labels.slice(i + 1), ...marks]) {
+            const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+            const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+            if (across > 0.5 && down > 0.5) found.push(`${a.text} on ${b.text}`);
+          }
+        }
+        return found;
+      });
+      expect(clashes, `${n} skills at ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
+}
 
 test("writes only the first and last values when more than three lines share the columns", async ({
   page: opened,

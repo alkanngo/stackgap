@@ -240,6 +240,47 @@ export function spread(
   return out;
 }
 
+/**
+ * Heights for labels that share a column with marks: each as near its own mark as it can be,
+ * in the marks' order, none over another label or over any mark. All are shares of the plot's
+ * height; `marks` rise downwards, sorted, and `clear` is the least distance from a label's middle
+ * to a mark's.
+ */
+export function clearOfMarks(marks: readonly number[], height: number, clear: number): number[] {
+  const STEPS = 400;
+  const at = (i: number) => height / 2 + (i / STEPS) * (1 - height);
+  const free = Array.from({ length: STEPS + 1 }, (_, i) =>
+    marks.every((m) => Math.abs(at(i) - m) >= clear - 1e-9),
+  );
+  const apart = Math.ceil((height / (1 - height)) * STEPS);
+  // The cheapest way to place the labels so far with the latest at each step, and where from.
+  let cost: number[] = [];
+  const from: number[][] = [];
+  marks.forEach((mark, k) => {
+    let best = Infinity;
+    let arg = -1;
+    const back: number[] = [];
+    cost = free.map((open, i) => {
+      const before = i - apart;
+      if (k && before >= 0 && cost[before]! < best) [best, arg] = [cost[before]!, before];
+      back[i] = arg;
+      // Over its mark rather than under it, all else equal.
+      const own = Math.abs(at(i) - mark) + (at(i) > mark ? 0.001 : 0);
+      return open ? (k ? best : 0) + own : Infinity;
+    });
+    from.push(back);
+  });
+  let i = cost.indexOf(Math.min(...cost));
+  // With no room for all of them, each stays at its mark.
+  if (!Number.isFinite(cost[i])) return [...marks];
+  const out = new Array<number>(marks.length);
+  for (let k = marks.length - 1; k >= 0; k--) {
+    out[k] = at(i);
+    i = from[k]![i]!;
+  }
+  return out;
+}
+
 export type Selection = {
   skills: string[];
   from: string | null;
