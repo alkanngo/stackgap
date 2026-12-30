@@ -279,18 +279,22 @@ test("the sentence says what a dot is, how many there are, from where and when",
 }) => {
   await open(page);
   await expect(page.locator(".field-lede")).toHaveText(
-    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. See which you match, and which skill to learn next\. Point at a dot to read its ad\.$/,
+    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. Point at a dot to read its ad\.$/,
     { useInnerText: true },
   );
-  const lede = page.locator(".field-source");
-  await expect(lede).toHaveText(
-    /^Each dot is one real job ad, drawn larger the closer it is to a match: [\d,]+ live on \d+ \w+ \d{4}, from Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\)\.$/,
+  // under the field: only what the sentence above does not say
+  const from = page.locator(".field-source");
+  await expect(from).toHaveText(
+    /^From Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\)\.$/,
   );
-  const of = (id: string) =>
-    lede.locator(`[data-metric="${id}"]`).getAttribute("data-value").then(Number);
-  const [all, ...sources] = await Promise.all(
-    ["ads.live", "ads.live.platsbanken", "ads.live.greenhouse", "ads.live.ashby"].map(of),
-  );
+  const value = (part: string, id: string) =>
+    page.locator(`${part} [data-metric="${id}"]`).getAttribute("data-value").then(Number);
+  const [all, ...sources] = await Promise.all([
+    value(".field-lede", "ads.live"),
+    ...["platsbanken", "greenhouse", "ashby"].map((source) =>
+      value(".field-source", `ads.live.${source}`),
+    ),
+  ]);
   expect(sources.reduce((sum, n) => sum + n)).toBe(all);
 });
 

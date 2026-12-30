@@ -2322,8 +2322,11 @@ li.group-label.report-head {
     justify-content: flex-end;
   }
 }
-/* nothing of a skill's name is cut: what the rings are takes a second line */
-.ring-key {
-  white-space: normal;
-  overflow-wrap: anywhere;
+
+/* where the shorter sentence under the question frees a line, that height is air above the line's
+   label; wider, the sentence had one line already */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .stage {
+    margin-top: 1.5rem;
+  }
 }

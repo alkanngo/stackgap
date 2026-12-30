@@ -701,12 +701,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               {dateFormat.format(new Date(shown.generatedAt))}
             </time>
           </span>
-          .
-          <span className="max-sm:hidden">
-            {" "}
-            See which you match, and which skill to learn next.
-          </span>
-          <span className="cue-point"> Point at a dot to read its ad.</span>
+          .<span className="cue-point"> Point at a dot to read its ad.</span>
           <span className="cue-tap"> Tap a dot to read its ad.</span>
         </p>
         <section
@@ -1115,19 +1110,14 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       </div>
 
       <div className="best">
-        <p className="field-source">
-          Each dot is one real job ad, drawn larger the closer it is to a match:{" "}
-          <Metric id="ads.live" value={shown.live} /> live on{" "}
-          <time dateTime={shown.generatedAt}>{dateFormat.format(new Date(shown.generatedAt))}</time>
-          <span className="max-sm:sr-only">
-            , from{" "}
-            {SOURCE_NAMES.map(([source, name], i) => (
-              <span key={source}>
-                {i > 0 && ", "}
-                {name} (<Metric id={`ads.live.${source}`} value={shown.sources[source]} />)
-              </span>
-            ))}
-          </span>
+        <p className="field-source max-sm:hidden">
+          From{" "}
+          {SOURCE_NAMES.map(([source, name], i) => (
+            <span key={source}>
+              {i > 0 && ", "}
+              {name} (<Metric id={`ads.live.${source}`} value={shown.sources[source]} />)
+            </span>
+          ))}
           .
         </p>
         {!none && stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
