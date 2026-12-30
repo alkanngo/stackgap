@@ -119,8 +119,9 @@ export default async function MethodsPage() {
               How many more skills an ad needs to match, taking its heaviest missing ones first. An
               ad <span data-number-source="definition">1 skill away</span> matches once you add one.
               On the front page, the further off an ad is, the smaller its dot. The ads the next
-              best skill would move are hollow rings in a group of their own, short of the line
-              until you add it.
+              best skill would move are hollow rings, each in its own distance group (a ring can
+              stand among the ads <span data-number-source="definition">2 skills away</span>), short
+              of the line until you add it.
             </Entry>
             <Entry term="With a score" value={<Metric id="ads.scored" value={totals.scored} />}>
               Live ads with at least 2 skills.
