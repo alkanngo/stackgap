@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { freshPage, inEveryContext } from "./pages";
+import { EMBEDDED, embedded } from "./field-helpers";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { liveAds, searchable, searchHits } from "./live-ads";
 import { compareBest, FULL_SKILLS } from "../src/lib/match/rank";
@@ -781,7 +782,8 @@ const byRule = async (page: Page, mine: string[]) => {
 };
 
 for (const mine of [
-  [...EXAMPLE_SKILLS].sort(),
+  // no two neighbours of its first page are one job, so that every ad there has its own row
+  [...EMBEDDED].sort(),
   ["aws", "ci-cd", "docker", "git", "kubernetes", "react", "typescript"],
 ]) {
   // Real ads, ordered twice: by the database for the list, in the browser for the front page.
@@ -997,7 +999,10 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
+    // a stack whose first five have no thin ad: those rank after the rest, whatever their share
+    await embedded(page);
     await page.goto("/");
+    await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
     const list = page.getByRole("list", { name: "Best matches" });
     await expect(list.locator("li strong").first()).toHaveText(/^\d+%$/);
     await expect(list.locator("li").first()).toContainText(/\d+ of \d+ skills/);
