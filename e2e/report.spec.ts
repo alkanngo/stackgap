@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext } from "@playwright/test";
-import { expect, test } from "./fixtures";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
+import { expect, test } from "./fixtures";
 
 test("share as report: a frozen page with a copyable link that leads back", async ({ page }) => {
   await page.goto("/");

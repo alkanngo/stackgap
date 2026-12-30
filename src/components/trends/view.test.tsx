@@ -164,7 +164,7 @@ describe("the head of the page and the month shown", () => {
     movers: [{ slug: "go", before: 0.1, middle: 0.11, today: 0.12, change: 0.02 }],
   };
 
-  it("heads the page with the multiple and its rule, the proof right under it", () => {
+  it("heads the page with the multiple and its rule, the proof under it", () => {
     address = "skills=go&all=1";
     view(moving);
     const lead = screen.getByTestId("lead");
@@ -175,8 +175,7 @@ describe("the head of the page and the month shown", () => {
     expect(screen.getByTestId("lead-rule").textContent).toContain(
       "The largest multiple among skills in at least 1% of ads then",
     );
-    const row = document.querySelector("#movers [data-lead]")!;
-    expect(row.textContent).toBe("Fastest growing: Go, 1.2-fold its Jan 2020 to Jan 2020 share");
+    expect(document.querySelector("#movers")!.textContent).not.toContain("Fastest growing");
     const own = document.querySelector('#movers [data-mover="go"]')!;
     expect([...own.querySelectorAll("[data-metric]")].map((e) => e.textContent)).toEqual([
       "10.0%",
@@ -239,7 +238,7 @@ describe("a visitor with skills of their own", () => {
     view(moving, ["go"]);
     expect(screen.getByTestId("whose").textContent).toBe("Your skills. Show the default");
     expect(screen.getByRole("button", { name: "Remove Go" })).toBeTruthy();
-    expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("yours");
+    expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("in my skills: ");
     fireEvent.click(screen.getByRole("button", { name: "Show the default" }));
     expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
     replace.mockRestore();
@@ -256,6 +255,6 @@ describe("a visitor with skills of their own", () => {
     address = "";
     view(moving);
     expect(screen.getByTestId("whose").textContent).toBe("Share of each month’s ads.");
-    expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("yours");
+    expect(document.querySelector('[data-mover="go"]')!.textContent).not.toContain("in my skills");
   });
 });

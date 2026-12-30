@@ -6,6 +6,7 @@ import { Metric } from "@/components/metric";
 import { PAGE_TITLE } from "@/components/page-header";
 import { formatPercent } from "@/lib/format";
 import { Mark } from "./mark";
+import { MineDot, MineKey } from "./mine";
 import {
   fold,
   LEAD_MIN_AFTER,
@@ -28,8 +29,9 @@ type Props = {
   lead: TrendsData["lead"];
   readOn: string | null;
   names: ReadonlyMap<string, string>;
-  /** The visitor's own skills; empty for the example. */
-  mine: ReadonlySet<string>;
+  /** The skills that get a dot, and what the dot says of them. */
+  dotted: ReadonlySet<string>;
+  dotWords: string;
   slots: ReadonlyMap<string, number>;
   full: boolean;
   onAdd: (slug: string) => void;
@@ -47,7 +49,8 @@ export function Compare({
   lead,
   readOn,
   names,
-  mine,
+  dotted,
+  dotWords,
   slots,
   full,
   onAdd,
@@ -83,14 +86,14 @@ export function Compare({
     const up = m.change > 0;
     const name = nameOf(m.slug);
     const slot = slots.get(m.slug);
-    const own = mine.has(m.slug);
+    const own = dotted.has(m.slug);
     return (
       <li key={m.slug} data-mover={m.slug} className={styles.row}>
         {/* One toggle in one place, in the chart or not: focus stays on it. */}
         <button
           type="button"
           aria-pressed={slot !== undefined}
-          aria-label={`${slot === undefined ? "Add to chart" : "In chart"}: ${name}${own ? ", yours" : ""}`}
+          aria-label={`${slot === undefined ? "Add to chart" : "In chart"}: ${name}${own ? `, ${dotWords}` : ""}`}
           disabled={slot === undefined && full}
           onClick={() => (slot === undefined ? onAdd(m.slug) : onRemove(m.slug))}
           className={styles.toggle}
@@ -100,14 +103,9 @@ export function Compare({
           </span>
           <span className="max-lg:hidden">{slot === undefined ? "Add to chart" : "In chart"}</span>
         </button>
-        {/* Under the name, inside the row's height: the list does not move when it is read. */}
-        <span data-name className={`${styles.name} leading-tight font-semibold`}>
-          <span className="block">{name}</span>
-          {own && (
-            <span className="block text-xs leading-none font-normal text-ink-3 lg:text-sm">
-              yours
-            </span>
-          )}
+        <span className={`${styles.name} leading-tight font-semibold`}>
+          {own && <MineDot words={dotWords} />}
+          <span data-name>{name}</span>
         </span>
         <span aria-hidden="true" className={styles.track}>
           {/* The bar stops at the arrowhead's base, so that only its tip marks the value. */}
@@ -196,18 +194,6 @@ export function Compare({
         <h2 id="movers-title" className="text-base font-bold">
           What rose and what fell
         </h2>
-        {lead && (
-          <p data-lead className="mt-2 border-y border-edge py-2 text-sm">
-            <span className="font-bold">Fastest growing:</span> {nameOf(lead.slug)},{" "}
-            <Metric
-              id="trend.growth.top"
-              params={{ from: before.from, to: before.to }}
-              value={lead.multiple}
-              format={fold}
-            />{" "}
-            its {past} share
-          </p>
-        )}
         <p className="mt-1 flex flex-wrap gap-x-4 text-xs lg:text-sm text-ink-2">
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyStart} /> {past}
@@ -215,6 +201,7 @@ export function Compare({
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className={styles.keyEnd} /> open today
           </span>
+          {dotted.size > 0 && <MineKey words={dotWords} />}
         </p>
         {/* The shared scale of the tracks, and on a wide screen the heads of the figures. */}
         <div aria-hidden="true" className={`${styles.row} ${styles.heads}`}>

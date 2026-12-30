@@ -7,7 +7,7 @@ import { LineName } from "./line-words";
 /**
  * A row's score: the match, how many skills it rests on, and the bar. From `md` it is a column of
  * its own, the bar under the figures, so that the 70 % ticks of the rows stand above each other; on
- * a phone the bar runs between the two figures.
+ * a phone the bar starts at the row's left edge and the figures stand at its right end.
  */
 export function MatchFigure({
   id,
@@ -20,7 +20,7 @@ export function MatchFigure({
   mine: ReadonlySet<string>;
   skills: readonly JobRowSkill[];
   bar?: ReactNode;
-  /** Every skill is yours and the list's head says so: the count alone, strong. */
+  /** Every skill is yours and the list's head says so: the count and the full bar. */
   every?: boolean;
 }) {
   const { percent, over } = matchOf(skills, mine);
@@ -34,32 +34,12 @@ export function MatchFigure({
     );
   }
   const held = skills.filter((s) => mine.has(s.slug)).length;
-  if (every) {
-    return (
-      <div data-match data-figure className="text-over">
-        <Metric
-          id="job.match"
-          params={{ id, skills: [...mine].sort() }}
-          value={percent}
-          format={formatPercent}
-          className="sr-only"
-        />
-        <span className="sr-only"> match, you match this ad, </span>
-        <span
-          className="text-base font-bold whitespace-nowrap"
-          data-number-source="this ad's skills"
-        >
-          {held} of {skills.length} skills
-        </span>
-      </div>
-    );
-  }
+  // Nothing matched, or every skill under a head that says so: the count tells it, and the figure
+  // is only read out. A phone keeps its place, so that every bar starts at one place.
+  const quiet = percent === 0 || every;
   return (
     <div data-match data-figure className={`${layout} ${over ? "text-over" : "text-ink-2"}`}>
-      {/* Nothing matched is said by the count, quietly; the figure is only read out. */}
-      {percent === 0 && (
-        <span aria-hidden="true" className="order-1 min-w-[4ch] text-lg sm:text-xl md:hidden" />
-      )}
+      {quiet && <span aria-hidden="true" className="order-2 w-12 md:hidden" />}
       <Metric
         id="job.match"
         params={{ id, skills: [...mine].sort() }}
@@ -67,9 +47,9 @@ export function MatchFigure({
         format={formatPercent}
         // One width for every percentage, so that what follows starts at one place.
         className={
-          percent === 0
+          quiet
             ? "sr-only"
-            : "narrow order-1 min-w-[4ch] text-lg leading-none font-bold sm:text-xl"
+            : "narrow order-2 text-lg leading-none font-bold max-md:w-12 max-md:text-right sm:text-xl md:order-1 md:min-w-[4ch]"
         }
       />
       <span className="sr-only">
@@ -80,13 +60,13 @@ export function MatchFigure({
       <span
         // On a phone one width, so that every bar ends at one place.
         className={`order-3 text-sm whitespace-nowrap max-md:w-[6.75rem] max-md:text-right md:order-2 ${
-          percent === 0 ? "text-ink-3" : "font-semibold text-ink-2"
+          every ? "font-bold" : percent === 0 ? "text-ink-3" : "font-semibold text-ink-2"
         }`}
         data-number-source="this ad's skills"
       >
         {held} of {skills.length} skills
       </span>
-      <div className="order-2 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
+      <div className="order-1 min-w-0 flex-1 md:order-4 md:basis-full">{bar}</div>
     </div>
   );
 }

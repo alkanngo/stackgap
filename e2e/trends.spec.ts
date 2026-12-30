@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./fixtures";
+import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 import { blockWebFont, freshPage, inEveryContext } from "./pages";
 
 const slider = (page: import("@playwright/test").Page) =>
@@ -45,10 +46,9 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(rule).toContainText("The largest multiple among skills in at least 1%");
   await expect(rule).toContainText("gained more points");
   const name = (await heading.textContent())!.replace(/ grew .*$/, "");
-  const proof = page.locator("#movers [data-lead]");
-  await expect(proof).toContainText(name);
-  await expect(proof).toContainText("Fastest growing:");
-  await expect(proof.locator('[data-metric="trend.growth.top"]')).toBeVisible();
+  // The headline says it once: the list under it does not repeat it.
+  await expect(page.locator("#movers")).not.toContainText("Fastest growing");
+  await expect(page.locator('#movers [data-metric="trend.growth.top"]')).toHaveCount(0);
   // Each list is in the order of its points, the headline's skill in its own place.
   const lists = await page
     .locator("#movers ul")
@@ -670,7 +670,9 @@ test("offers the chart as a table and as CSV", async ({ page, request }) => {
 test("puts a riser on the chart without moving, and takes it off again", async ({ page }) => {
   await open(page, "/trends?skills=java");
   const add = page.getByRole("button", { name: /^Add to chart: / }).first();
+  // The control's name may end in what the dot says of the skill; the chip has the skill alone.
   const name = (await add.getAttribute("aria-label"))!.replace(/^Add to chart: /, "");
+  const skill = name.split(", ")[0]!;
   await add.scrollIntoViewIfNeeded();
   const at = () => page.evaluate(() => scrollY);
   const before = await at();
@@ -681,11 +683,11 @@ test("puts a riser on the chart without moving, and takes it off again", async (
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   // The same control, where it was.
   expect((await toggle.boundingBox())!.x).toBe(place);
-  await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Remove ${skill}`, exact: true })).toBeVisible();
   expect(Math.abs((await at()) - before)).toBeLessThan(5);
   await toggle.click();
   await expect(page.getByRole("button", { name: `Add to chart: ${name}` })).toBeFocused();
-  await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Remove ${skill}`, exact: true })).toHaveCount(0);
 });
 
 test("keeps a row in the chart as tall as the others, its bar ending at the arrowhead", async ({
@@ -802,7 +804,8 @@ test("starts the chart from a visitor's own skills, without moving the page", as
     for (const name of ["React", "Docker", "Python"]) {
       await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();
     }
-    await expect(page.locator('[data-mover="python"]')).toContainText("yours");
+    await expect(page.locator('[data-mover="python"] [data-mine]')).toHaveText("in my skills: ");
+    await expect(page.locator("[data-mine-key]")).toHaveText(["in my skills"]);
     const [served, now] = await page.evaluate(() => [
       (window as unknown as { served: number[] }).served,
       ["#timeline", '[aria-label="Choose what to compare"]'].map(
@@ -912,3 +915,43 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("marks the example's skills with the field's dot, in the table alone", async ({ page }) => {
+  await page.goto("/trends");
+  await expect(page.locator("[data-mine-key]")).toHaveText(["in the example"]);
+  const movers = await page
+    .locator("[data-mover]")
+    .evaluateAll((all) =>
+      all.map((li) => [li.getAttribute("data-mover")!, !!li.querySelector("[data-mine]")] as const),
+    );
+  expect(movers).toEqual(movers.map(([slug]) => [slug, EXAMPLE_SKILLS.includes(slug)]));
+  expect(movers.some(([, dotted]) => dotted)).toBe(true);
+  // A chip has its line's mark, and no second one beside it.
+  await expect(chips(page)).not.toHaveCount(0);
+  await expect(page.locator('ul[aria-label="Skills on the chart"] [data-mine]')).toHaveCount(0);
+});
+
+test("never shows the example's dots to a visitor with skills of their own", async ({ page }) => {
+  await keep(page, ["kubernetes"]);
+  await page.addInitScript(() => {
+    // Every dot that is ever painted, from the server's HTML on.
+    const seen = new Set<string>();
+    Object.assign(window, { dotted: seen });
+    const look = () => {
+      for (const dot of document.querySelectorAll("[data-mover] [data-mine]")) {
+        if (getComputedStyle(dot).visibility === "visible") {
+          seen.add(dot.closest("[data-mover]")!.getAttribute("data-mover")!);
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("/trends");
+  await expect(page.locator('[data-mover="kubernetes"] [data-mine]')).toBeVisible();
+  await expect(page.locator("[data-mover] [data-mine]")).toHaveCount(1);
+  // Once seen it stays in the set: a dot of the example's, ever painted, would fail this.
+  await expect
+    .poll(() => page.evaluate(() => [...(window as unknown as { dotted: Set<string> }).dotted]))
+    .toEqual(["kubernetes"]);
+});

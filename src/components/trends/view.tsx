@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
+import { isExampleStack } from "@/components/jobs/basis";
 import { Metric } from "@/components/metric";
 import { SkillCombobox } from "@/components/skill-combobox";
 import { EmptyState } from "@/components/states";
@@ -79,6 +80,9 @@ export function TrendsView({
   const stack = useAppSelector(selectSkills);
   const mine = new Set(hydrated && !isExample ? stack.filter((s) => names.has(s)) : []);
   const start = mine.size ? [...mine].slice(0, 3) : data.defaults;
+  // What gets a dot: the server paints the example's, which is what a new visitor has.
+  const dotted = new Set(stack);
+  const dotWords = isExampleStack(stack) ? "in the example" : "in my skills";
   const selection = parseSelection(Object.fromEntries(searchParams), names, start);
   const yours = mine.size > 0 && selection.skills.join() === start.join();
   const [picked, setPicked] = useState<number | null>(null);
@@ -197,7 +201,8 @@ export function TrendsView({
         lead={data.lead}
         readOn={data.readOn}
         names={names}
-        mine={mine}
+        dotted={dotted}
+        dotWords={dotWords}
         slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
         full={selection.skills.length >= MAX_SKILLS}
         onAdd={add}
