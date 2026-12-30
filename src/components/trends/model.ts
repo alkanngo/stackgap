@@ -240,12 +240,53 @@ export function spread(
   return out;
 }
 
+/**
+ * Heights for labels that share a column with marks: each as near its own mark as it can be,
+ * in the marks' order, none over another label or over any mark. All are shares of the plot's
+ * height; `marks` rise downwards, sorted, and `clear` is the least distance from a label's middle
+ * to a mark's.
+ */
+export function clearOfMarks(marks: readonly number[], height: number, clear: number): number[] {
+  const STEPS = 400;
+  const at = (i: number) => height / 2 + (i / STEPS) * (1 - height);
+  const free = Array.from({ length: STEPS + 1 }, (_, i) =>
+    marks.every((m) => Math.abs(at(i) - m) >= clear - 1e-9),
+  );
+  const apart = Math.ceil((height / (1 - height)) * STEPS);
+  // The cheapest way to place the labels so far with the latest at each step, and where from.
+  let cost: number[] = [];
+  const from: number[][] = [];
+  marks.forEach((mark, k) => {
+    let best = Infinity;
+    let arg = -1;
+    const back: number[] = [];
+    cost = free.map((open, i) => {
+      const before = i - apart;
+      if (k && before >= 0 && cost[before]! < best) [best, arg] = [cost[before]!, before];
+      back[i] = arg;
+      // Over its mark rather than under it, all else equal.
+      const own = Math.abs(at(i) - mark) + (at(i) > mark ? 0.001 : 0);
+      return open ? (k ? best : 0) + own : Infinity;
+    });
+    from.push(back);
+  });
+  let i = cost.indexOf(Math.min(...cost));
+  // With no room for all of them, each stays at its mark.
+  if (!Number.isFinite(cost[i])) return [...marks];
+  const out = new Array<number>(marks.length);
+  for (let k = marks.length - 1; k >= 0; k--) {
+    out[k] = at(i);
+    i = from[k]![i]!;
+  }
+  return out;
+}
+
 export type Selection = {
   skills: string[];
   from: string | null;
   to: string | null;
-  /** Every month on one axis; else, with no period chosen, only the complete ones are drawn. */
-  all: boolean;
+  /** Every month on one time axis; else the complete periods are compared. */
+  byMonth: boolean;
   /** Whether the incomplete months are drawn, as minimums. */
   minimums: boolean;
 };
@@ -255,7 +296,7 @@ type Params = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * `?skills=a,b&from=YYYY-MM&to=YYYY-MM&min=1`. Unknown skills and months are dropped. No `skills` at all
+ * `?skills=a,b&view=month&from=YYYY-MM&to=YYYY-MM&min=1`; a period or `min` implies the months. Unknown skills and months are dropped. No `skills` at all
  * means the default comparison; `skills=` means none.
  */
 export function parseSelection(
@@ -270,22 +311,28 @@ export function parseSelection(
     skills: [...new Set(skills)].filter((s) => known.has(s)).slice(0, MAX_SKILLS),
     from: month(first(params.from)),
     to: month(first(params.to)),
-    all: first(params.all) === "1" || first(params.min) === "1",
+    byMonth:
+      first(params.view) === "month" ||
+      // As the address said it before there were two views.
+      first(params.all) === "1" ||
+      first(params.min) === "1" ||
+      month(first(params.from)) !== null ||
+      month(first(params.to)) !== null,
     minimums: first(params.min) === "1",
   };
 }
 
 export function toSearch(
-  { skills, from, to, all, minimums }: Selection,
+  { skills, from, to, byMonth, minimums }: Selection,
   defaults: readonly string[],
 ): string {
   const parts: string[] = [];
   if (skills.join() !== defaults.join()) parts.push(`skills=${skills.join(",")}`);
   if (from) parts.push(`from=${from}`);
   if (to) parts.push(`to=${to}`);
-  // A period or the minimums already say that the axis is the whole one.
+  // A period or the minimums already say that the months are shown.
   if (minimums) parts.push("min=1");
-  else if (all && !from && !to) parts.push("all=1");
+  else if (byMonth && !from && !to) parts.push("view=month");
   return parts.length ? `?${parts.join("&")}` : "";
 }
 

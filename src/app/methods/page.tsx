@@ -89,7 +89,7 @@ export default async function MethodsPage() {
           <MatchPicture {...example} stack={stack} names={names} />
         ) : (
           <p className="max-w-prose text-ink-2">
-            No live ad in this database has a score, so there is no match to draw yet.
+            No live ad in English has four to seven skills, so there is no match to draw yet.
           </p>
         )}
       </section>

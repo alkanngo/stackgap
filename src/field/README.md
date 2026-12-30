@@ -1,8 +1,8 @@
 # The Field
 
 One dot per live ad. The scored ads short of the 70% line stand against it in three groups (3 or
-more, 2 and 1 skill away), all in one dot size; the ads you match pile up past it, a little
-larger, with rings for what the best next skill would add; the ads without a score lie under
+more, 2 and 1 skill away), in one dot size; the ads you match pile up past it, each 2 x 2
+cells while they fit so, with rings for what the best next skill would add; the ads without a score lie under
 everything. Under 1024 px the field is turned and the line lies across.
 
 - `model.ts`: from the shared match scores (src/lib/match) to zones, how many skills each ad
