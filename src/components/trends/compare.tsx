@@ -34,8 +34,8 @@ type Props = {
   dotWords: string;
   slots: ReadonlyMap<string, number>;
   full: boolean;
-  onAdd: (slug: string) => void;
-  onRemove: (slug: string) => void;
+  onAdd: (slug: string, toggle: Element) => void;
+  onRemove: (slug: string, toggle: Element) => void;
 };
 
 /**
@@ -95,7 +95,9 @@ export function Compare({
           aria-pressed={slot !== undefined}
           aria-label={`${slot === undefined ? "Add to chart" : "In chart"}: ${name}${own ? `, ${dotWords}` : ""}`}
           disabled={slot === undefined && full}
-          onClick={() => (slot === undefined ? onAdd(m.slug) : onRemove(m.slug))}
+          onClick={(e) =>
+            slot === undefined ? onAdd(m.slug, e.currentTarget) : onRemove(m.slug, e.currentTarget)
+          }
           className={styles.toggle}
         >
           <span aria-hidden="true" className={styles.box}>
