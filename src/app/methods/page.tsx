@@ -150,7 +150,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             <>
               <p>Next for the example stack</p>
               <p
-                className="wide mt-1 text-xl font-bold text-ink wrap-break-word"
+                className="wide mt-3 text-xl font-bold text-ink wrap-break-word"
                 data-number-source="skill name"
               >
                 {next.name}
