@@ -1387,9 +1387,17 @@ for (const width of [390, 768, 1024, 1440]) {
       await expect(page.locator("main [data-metric='job.match']")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
-    // the bar stands unfilled, and a skill typed there is the visitor's everywhere
-    await expect(page.locator("[data-bar] [data-block=held]")).toHaveCount(0);
-    await expect(page.locator("[data-bar] [data-block=missing]")).toHaveCount(ad.skills.length);
+    // no empty bar; one strip across the head with the five most asked, Save up by the title
+    await expect(page.locator("[data-bar]")).toHaveCount(0);
+    const strip = page.locator("[data-add]");
+    await expect(
+      strip.getByRole("list", { name: "Most asked for" }).getByRole("button"),
+    ).toHaveCount(5);
+    const box2 = (await strip.boundingBox())!;
+    expect(box2.width).toBeGreaterThan(Math.min(width, 1280) * 0.85);
+    const save = (await page.getByRole("button", { name: /^Save/ }).first().boundingBox())!;
+    expect(save.y).toBeLessThan(box2.y);
+    // a skill typed there is the visitor's everywhere
     const box = page.getByRole("combobox", { name: "Add a skill" });
     await box.click();
     await box.fill("Python");
@@ -1422,4 +1430,21 @@ test("a list emptied by one's skills says so, offers the next step and the close
   await expect(
     page.getByRole("heading", { name: "No live ad matches these filters" }),
   ).toBeVisible();
+});
+
+test("at 390 every skill's button stands in one column at the right", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ad = (await liveAds(page.request)).find(
+    (a) => a.skills.length >= 3 && a.skills.some((s) => s.startsWith("embedded-systems:")),
+  )!;
+  await page.goto(`/jobs/${encodeURIComponent(ad.id)}?skills=python`);
+  const rows_ = page.locator("[data-skill-row]");
+  await expect(rows_.first()).toBeVisible();
+  for (let i = 0; i < (await rows_.count()); i++) {
+    const row = rows_.nth(i);
+    const name = (await row.locator("h3").boundingBox())!;
+    const button = (await row.getByRole("button").boundingBox())!;
+    expect(button.x + button.width).toBeCloseTo(390 - 16, -1);
+    expect(button.y).toBeLessThan(name.y + name.height);
+  }
 });

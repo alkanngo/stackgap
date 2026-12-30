@@ -232,7 +232,7 @@ function Header({
         </nav>
       </div>
       {none && (
-        <div data-match className="flex basis-full justify-end pt-2 max-md:justify-start">
+        <div data-match className="basis-full pt-3">
           <AddPrompt skills={skills} />
         </div>
       )}

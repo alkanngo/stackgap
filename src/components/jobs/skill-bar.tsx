@@ -77,23 +77,26 @@ export function SkillRow({
 }) {
   return (
     <li data-skill-row={held ? "held" : "missing"} className="border-b border-hairline py-2">
-      <div className="flex min-h-11 flex-wrap items-center gap-x-2.5">
-        <span
-          aria-hidden="true"
-          data-swatch
-          className={`h-3.5 w-3.5 shrink-0 ${
-            held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
-          }`}
-        />
-        <h3 className="min-w-0 font-semibold break-words" data-number-source="skill name">
-          {skill.name}
-        </h3>
-        <span className="sr-only">{held ? "you have it" : "you lack it"}</span>
-        {REQUIREMENT_MARK[skill.requirement] && (
-          <span className="text-sm text-ink-2">{REQUIREMENT_MARK[skill.requirement]}</span>
-        )}
-        <span className="text-sm whitespace-nowrap text-ink-3">weight {weight}</span>
-        {action}
+      <div className="flex min-h-11 items-center gap-x-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+          <span
+            aria-hidden="true"
+            data-swatch
+            className={`h-3.5 w-3.5 shrink-0 ${
+              held ? (over ? "bg-over" : "bg-ink-2") : "border-[1.5px] border-edge"
+            }`}
+          />
+          <h3 className="min-w-0 font-semibold break-words" data-number-source="skill name">
+            {skill.name}
+          </h3>
+          <span className="sr-only">{held ? "you have it" : "you lack it"}</span>
+          {REQUIREMENT_MARK[skill.requirement] && (
+            <span className="text-sm text-ink-2">{REQUIREMENT_MARK[skill.requirement]}</span>
+          )}
+          <span className="text-sm whitespace-nowrap text-ink-3">weight {weight}</span>
+        </div>
+        {/* one column for every row's button, however long the name */}
+        {action && <div className="flex w-36 shrink-0 justify-end">{action}</div>}
       </div>
       {children}
     </li>

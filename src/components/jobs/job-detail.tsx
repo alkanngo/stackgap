@@ -78,11 +78,7 @@ export function JobDetail({
   // One place for every ad: the column beside the title, on a phone under the company.
   const score = (
     <div data-score className="flex basis-full flex-col items-start">
-      {match.percent !== null && none ? (
-        <div data-match>
-          <AddPrompt skills={skills} />
-        </div>
-      ) : match.percent !== null ? (
+      {match.percent !== null ? (
         <p
           data-match
           className={`flex flex-col items-start max-sm:flex-row max-sm:items-center max-sm:gap-3 ${
@@ -159,7 +155,8 @@ export function JobDetail({
             </p>
           </header>
           <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-1 max-sm:pb-0 max-sm:pl-0 sm:row-span-2">
-            {score}
+            {/* with no skills there is no figure: the strip below says how to get one */}
+            {!(none && match.percent !== null) && score}
             <SaveButton job={job} initial={saved} />
             {link && (
               <a
@@ -179,10 +176,16 @@ export function JobDetail({
           </div>
         </div>
 
-        {match.percent !== null && (
+        {match.percent !== null && none && (
+          <div data-match className="pb-3 max-sm:bg-surface">
+            <AddPrompt skills={skills} />
+          </div>
+        )}
+
+        {match.percent !== null && !none && (
           <section aria-labelledby="match-heading" className="border-t border-ink">
             <h2 id="match-heading" className="sr-only">
-              {none ? "Its skills by weight" : "Your match"}
+              Your match
             </h2>
             <div data-match className="pt-8 pb-4 max-sm:bg-surface">
               <SkillBar skills={job.skills} mine={mine} over={match.over} />
@@ -192,7 +195,7 @@ export function JobDetail({
 
         {/* Wide: the skills and what the ad says of them, and beside them the facts about it. */}
         <div
-          className={`split border-t max-lg:block max-sm:bg-surface ${match.percent === null ? "border-ink" : "border-hairline"}`}
+          className={`split border-t max-lg:block max-sm:bg-surface ${match.percent === null || none ? "border-ink" : "border-hairline"}`}
         >
           <div className="short-side max-lg:pr-0">
             {job.skills.length > 0 && (
