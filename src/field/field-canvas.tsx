@@ -175,8 +175,11 @@ export function FieldCanvas({
       // as it takes its words
       const animate =
         ((changed && before?.of !== model) || element.dataset.flight === "flying") && !still();
-      // each block's words go where its dots are, for as long as these are not in their places
+      // on a phone each block's words go where its dots are, for as long as these are not in their
+      // places. Side by side they stand where they will end from the start: moved along with their
+      // blocks they ran into each other
       const words = (at?: Tally["words"]) => {
+        if (page.frame.mode !== "phone") at = undefined;
         for (const head of stage.querySelectorAll<HTMLElement>("[data-group]")) {
           const off = at?.[head.dataset.group as keyof Tally["words"]];
           head.style.setProperty("--words-x", `${off?.x ?? 0}px`);
