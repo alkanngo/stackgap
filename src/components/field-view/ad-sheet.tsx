@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/button";
 import { MatchBar } from "@/components/match-bar";
+import { formatCount, formatPercent } from "@/lib/format";
+import type { AdLine } from "@/field/summary";
 import type { FieldPayload } from "@/contract";
 import { SOURCE_ORDER } from "@/field/sources";
 import { ZONE, type FieldModel } from "@/field/model";
@@ -64,8 +66,21 @@ export function AdSheet({
   onAdd,
   onClose,
   dock,
+  tap,
+  onStep,
+  onAll,
   ref,
 }: {
+  /** After a finger's tap: the neighbouring dots, and the group the dot stands in. */
+  tap?: {
+    line: AdLine;
+    /** Where the dot stands among its group's on the field, and how many those are. */
+    at: number;
+    around: number;
+    total: number;
+  };
+  onStep: (by: number) => void;
+  onAll: () => void;
   /** On a wide screen: where the card stands. */
   dock?: Dock;
   ref?: React.Ref<HTMLElement>;
@@ -92,6 +107,68 @@ export function AdSheet({
   const missing = skills.filter((s) => !owned.has(s.slug)).sort((a, b) => b.weight - a.weight);
   const link =
     "flex min-h-11 items-center text-sm font-semibold underline decoration-edge underline-offset-4 hover:decoration-ink";
+  if (tap) {
+    const { percent, skills: counted } = tap.line;
+    return (
+      <section
+        ref={ref}
+        tabIndex={-1}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        aria-label="Selected ad"
+        data-number-source="ad"
+        className="fixed inset-x-0 bottom-0 z-30 max-h-[70dvh] overflow-y-auto border-t border-ink bg-raised shadow-lg"
+      >
+        <div ref={content} className="shell">
+          <div className="mx-auto max-w-2xl pt-2 pb-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="line-clamp-2 text-base leading-snug font-bold wrap-anywhere">
+                  {payload.titles[ad]}
+                </h2>
+                <p className="text-sm text-ink-2">{payload.companies[ad]}</p>
+              </div>
+              <Button variant="quiet" onClick={onClose}>
+                Close
+              </Button>
+            </div>
+            <p className="text-sm">
+              {percent === null ? (
+                <span className="text-ink-2">
+                  No score: it names fewer than two skills we track.
+                </span>
+              ) : (
+                <>
+                  <strong className={`text-lg ${model.zone[ad] === ZONE.over ? "text-over" : ""}`}>
+                    {formatPercent(percent)}
+                  </strong>{" "}
+                  match{counted && ` · ${counted.matched} of ${counted.asked} skills`}
+                </>
+              )}
+            </p>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              <Button onClick={() => onStep(-1)} aria-disabled={tap.at <= 0 || undefined}>
+                Previous
+              </Button>
+              <Button
+                onClick={() => onStep(1)}
+                aria-disabled={tap.at >= tap.around - 1 || undefined}
+              >
+                Next
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <Link href={jobPath(payload.ids[ad]!)} prefetch={false} replace className={link}>
+                Read the ad
+              </Link>
+              <button type="button" onClick={onAll} className={`cursor-pointer ${link}`}>
+                All {formatCount(tap.total)} in this group
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       ref={ref}

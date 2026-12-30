@@ -2,7 +2,7 @@
 
 import { formatPercent } from "@/lib/format";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import type { AdLine } from "@/field/summary";
@@ -59,14 +59,15 @@ export function AdLink({
         >
           {ad.title}
         </span>
-        <span className="block truncate text-xs text-ink-3">
+        {/* a long company name gives way, never the count after it */}
+        <span className="flex text-xs text-ink-3">
           {fresh && <strong className="mr-1 font-bold text-over">new</strong>}
-          {ad.company}
+          <span className="truncate">{ad.company}</span>
           {openings > 1 && (
-            <>
+            <span className="shrink-0 whitespace-pre">
               {" · "}
               <span data-number-source="ad">{openings}</span> openings
-            </>
+            </span>
           )}
         </span>
         {note}
@@ -194,6 +195,35 @@ function Missing({ section }: { section: Section }) {
   );
 }
 
+/** A list in the panel: as high as it is, up to a height, and past that it scrolls. */
+function Docked({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => ref.current!.focus({ preventScroll: true }), []);
+  // a dialog in the page's flow: not modal, so that the field beside it stays as it is
+  return (
+    <dialog open ref={ref} aria-labelledby={id} tabIndex={-1} className="ad-docked">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id={id} className="self-center text-base font-bold">
+          {title}
+        </h2>
+        <Button variant="quiet" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      <div className="ad-docked-body">{children}</div>
+    </dialog>
+  );
+}
+
 /** The ads of one group of dots. Mount it anew for another group. */
 export function AdList({
   title,
@@ -201,10 +231,13 @@ export function AdList({
   ad,
   adding,
   panel,
+  inline,
   tabs,
   sections,
   onClose,
 }: {
+  /** Part of the page, where another list stood, and no dialog over it. */
+  inline?: boolean;
   /** In place of one list: the ads by the skill they miss. */
   sections?: Section[];
   title: string;
@@ -214,24 +247,12 @@ export function AdList({
   /** The n-th ad of the group. */
   ad: (n: number) => AdLine;
   adding?: string;
-  /** On a wide screen the list stands here, left of the line. */
+  /** On a wide screen the list stands here: left of the line, or in the matches' list's place. */
   panel?: { left: number; width: number };
   onClose: () => void;
 }) {
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={title}
-      className={panel && "ad-panel"}
-      style={
-        panel &&
-        ({
-          "--panel-left": `${panel.left}px`,
-          "--panel-width": `${panel.width}px`,
-        } as React.CSSProperties)
-      }
-    >
+  const body = (
+    <>
       {tabs && tabs.length > 1 && (
         <div role="group" aria-label="Skill" className="mb-2 flex flex-wrap gap-1">
           {tabs.map((tab) => (
@@ -253,6 +274,29 @@ export function AdList({
       ) : (
         <Ads key={title} total={total} ad={ad} adding={adding} />
       )}
+    </>
+  );
+  if (inline)
+    return (
+      <Docked title={title} onClose={onClose}>
+        {body}
+      </Docked>
+    );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      className={panel && "ad-panel"}
+      style={
+        panel &&
+        ({
+          "--panel-left": `${panel.left}px`,
+          "--panel-width": `${panel.width}px`,
+        } as React.CSSProperties)
+      }
+    >
+      {body}
     </Dialog>
   );
 }

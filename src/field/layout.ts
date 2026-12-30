@@ -109,6 +109,11 @@ export type Grain = { pitch: number; lines: number; dot: number };
 const dotOf = (pitch: number, dpr: number) =>
   pitch > 0 ? Math.max(2, Math.round(pitch * DOT * dpr)) : 0;
 
+/** The pitch of the ads without a score, in cells. */
+export const UNSCORED_PITCH = 1 / 3;
+/** The least pitch of those, in CSS pixels. */
+const FINEST = 10 / 3;
+
 /** The grid of a block, on the mass's grid of `lines` cells of `step`. */
 export function grainOf(
   key: BlockKey | "unscored",
@@ -116,8 +121,11 @@ export function grainOf(
   lines: number,
   dpr: number,
 ): Grain {
-  const far = key === "more" || key === "unscored";
-  const along = far ? Math.floor(lines / FAR) : lines;
+  // those without a score stand smallest: a quiet strip, and still one dot for each
+  const scale = key === "unscored" ? UNSCORED_PITCH : key === "more" ? FAR : 1;
+  // those without a score no finer than can be seen as one dot each
+  const finest = key === "unscored" ? Math.floor((step * lines) / FINEST) : Infinity;
+  const along = Math.min(Math.floor(lines / scale), finest);
   const pitch = along ? (step * lines) / along : 0;
   return { pitch, lines: along, dot: dotOf(pitch, dpr) };
 }

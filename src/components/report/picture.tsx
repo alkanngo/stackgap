@@ -4,7 +4,7 @@
  * ads pile up, larger.
  */
 import { Metric } from "@/components/metric";
-import { FAR, MATCH_CELLS, MATCH_COLUMNS } from "@/field/layout";
+import { FAR, MATCH_CELLS, MATCH_COLUMNS, UNSCORED_PITCH } from "@/field/layout";
 import { labelTracks, mass, rowCell, rows } from "@/lib/dot-grid";
 import { SHORT_GROUPS } from "@/lib/match/short";
 import type { Report } from "@/server/reports";
@@ -256,7 +256,7 @@ export function Pile({ n, more, groups }: { n: number; more: number; groups: Gro
   );
 }
 
-/** Every live ad is a dot: those without a score under the field, as thin outlines. */
+/** Every live ad is a dot: those without a score under the field, small and pale: a quiet strip. */
 export function Unscored({ n, groups }: { n: number; groups: Group[] }) {
   if (n === 0) return null;
   const grid = gridOf(groups);
@@ -264,9 +264,12 @@ export function Unscored({ n, groups }: { n: number; groups: Group[] }) {
     name: "wide",
     show: "max-lg:hidden",
     // under mass and matches: the report's width, of which the mass takes 565 of 1000 parts
-    cols: Math.floor((grid.width * 1000) / 565 / grid.pitch / FAR),
+    cols: Math.floor((grid.width * 1000) / 565 / grid.pitch / UNSCORED_PITCH),
   };
-  const small = ACROSS.map((across) => ({ ...across, cols: Math.round(across.cols / FAR) }));
+  const small = ACROSS.map((across) => ({
+    ...across,
+    cols: Math.round(across.cols / UNSCORED_PITCH),
+  }));
   return (
     <>
       {[wide, ...small].map(({ name, show, cols }) => {
@@ -279,15 +282,6 @@ export function Unscored({ n, groups }: { n: number; groups: Group[] }) {
             className={`mt-1 block w-full ${show}`}
           >
             <Path d={d} stroke="var(--dot-faint)" />
-            {/* the middle left open */}
-            <path
-              d={d}
-              fill="none"
-              stroke="var(--surface)"
-              strokeWidth={0.46}
-              strokeLinecap="round"
-              strokeDasharray="0 1"
-            />
           </svg>
         );
       })}

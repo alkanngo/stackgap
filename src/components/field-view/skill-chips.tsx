@@ -1,8 +1,35 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { Chip } from "@/components/chip";
 
-/** The skills counted as the visitor's, each one a button that takes it away. */
+/** Two rows of chips are shown; what would take a third waits behind "+n more". */
+const ROWS = 2;
+
+function fold(list: HTMLUListElement, open: boolean) {
+  const chips = [...list.querySelectorAll<HTMLLIElement>("li[data-chip]")];
+  const more = list.querySelector<HTMLLIElement>("li[data-more]")!;
+  for (const chip of chips) chip.hidden = false;
+  more.hidden = true;
+  if (open) return;
+  // an open box for typing takes a row of its own, which is no row of chips
+  const rows = () =>
+    new Set(
+      [...list.children].flatMap((li) =>
+        (li as HTMLElement).hidden || li.querySelector("[data-open]")
+          ? []
+          : [Math.round(li.getBoundingClientRect().bottom / 8)],
+      ),
+    ).size;
+  let shown = chips.length;
+  while (rows() > ROWS && shown > 1) {
+    more.hidden = false;
+    chips[--shown]!.hidden = true;
+    more.querySelector("button")!.textContent = `+${chips.length - shown} more`;
+  }
+}
+
+/** The stack as removable chips. `last` adds one: it stands after the chips, on their last row. */
 export function SkillChips({
   skills,
   nameOf,
@@ -12,22 +39,43 @@ export function SkillChips({
   skills: readonly string[];
   nameOf: (slug: string) => string;
   onRemove: (slug: string, at: number) => void;
-  /** What adds one more, after them. */
   last: React.ReactNode;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => fold(list.current!, open));
+  useLayoutEffect(() => {
+    let width = list.current!.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (list.current!.clientWidth === width) return;
+      width = list.current!.clientWidth;
+      fold(list.current!, open);
+    });
+    observer.observe(list.current!);
+    // what adds one opens and closes on its own: the rows are others then
+    const opened = new MutationObserver(() => fold(list.current!, open));
+    opened.observe(list.current!, { subtree: true, attributeFilter: ["data-open"] });
+    const fonts = () => fold(list.current!, open);
+    document.fonts.addEventListener("loadingdone", fonts);
+    return () => {
+      observer.disconnect();
+      opened.disconnect();
+      document.fonts.removeEventListener("loadingdone", fonts);
+    };
+  }, [open]);
   return (
-    // on a phone the chips are one row that scrolls, and what adds one stands beside it
-    <div className="chips">
-      <ul aria-label="Skills counted as yours" className="chip-list">
-        {skills.map((slug, at) => (
-          <li key={slug} data-chip>
-            <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>
-              {nameOf(slug)}
-            </Chip>
-          </li>
-        ))}
-      </ul>
-      <div className="chip-add">{last}</div>
-    </div>
+    <ul ref={list} aria-label="Skills counted as yours" className="chips">
+      {skills.map((slug, at) => (
+        <li key={slug} data-chip>
+          <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>
+            {nameOf(slug)}
+          </Chip>
+        </li>
+      ))}
+      <li data-more hidden>
+        <button type="button" className="chips-more" onClick={() => setOpen(true)} />
+      </li>
+      <li className="chip-add">{last}</li>
+    </ul>
   );
 }

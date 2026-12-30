@@ -32,14 +32,14 @@ test("what is written changes once, at once, whether the step is taken or undone
   const total = await count(page);
   const promised = Number(await pill(page, 0).locator("[data-metric]").getAttribute("data-value"));
   await pill(page, 0).click();
-  await expect(pill(page, 0)).toContainText(`${skill} added`);
+  await expect(pill(page, 0).locator(".next-name")).not.toHaveText(skill);
   // counted anew at once, while the dots are still on their way, and then left alone
   await expect(dots(page)).toHaveAttribute("data-flight", "flying");
   // "See all" counts with the total; the heads over the groups count their dots as they leave and
   // arrive, which field-movement holds frame by frame
   const offered = (all: readonly string[]) => all.filter((t) => !t.startsWith("See"));
   const anew = offered(await written(page));
-  expect(anew).not.toEqual(offered(before).slice(1));
+  expect(anew).not.toEqual(offered(before));
   // the difference comes with the landing, not ahead of the total
   await expect(delta(page)).toHaveCount(0);
   // another step cannot be taken meanwhile
@@ -50,7 +50,7 @@ test("what is written changes once, at once, whether the step is taken or undone
   expect(offered(await written(page))).toEqual(anew);
   expect(await groups(page)).not.toEqual(heads);
   await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
-  await expect(pill(page, 0)).toContainText(`${skill} added`);
+  await expect(pill(page, 0).locator(".next-name")).not.toHaveText(skill);
   // backwards too they are counted once, at once, and then left alone while the ads go back
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "flying");
@@ -64,10 +64,9 @@ test("what is written changes once, at once, whether the step is taken or undone
 test("with reduced motion the new steps are there at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  const second = await pill(page, 1).textContent();
+  const first = await pill(page, 0).textContent();
   await pill(page, 0).click();
-  await expect(pill(page, 0)).toContainText("added");
-  await expect(pill(page, 1)).not.toHaveText(second!);
+  await expect(pill(page, 0)).not.toHaveText(first!);
   await expect(delta(page)).toBeVisible();
 });
 
@@ -126,7 +125,7 @@ test.describe("on a wide screen", () => {
     expect(ring).toEqual(["3px", "-8px"]);
   });
 
-  test("the list behind a row says both matches in words, left of the line", async ({ page }) => {
+  test("the list behind a row says both matches in words, past the line", async ({ page }) => {
     await open(page);
     const skill = await name(page, 0);
     await page.locator(".field-see").first().click();
@@ -137,33 +136,21 @@ test.describe("on a wide screen", () => {
     await expect(link).not.toContainText(/\d of \d/);
     const box = (await dialog.boundingBox())!;
     const line = (await page.locator("[data-line]").boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width + 1);
+    // no dot of the field is under it
+    expect(box.x).toBeGreaterThanOrEqual(line.x + line.width - 1);
     await expect(over(page)).toBeInViewport({ ratio: 1 });
   });
 });
 
-test("the pressed button stays where it was: a second tap adds nothing", async ({ page }) => {
+test("a second click of a double click adds nothing", async ({ page }) => {
   await open(page);
   // wholly in the window first: the place is read before the press, and must not scroll by it
   await pill(page, 0).evaluate((e) => e.scrollIntoView({ block: "center" }));
   const at = (await pill(page, 0).boundingBox())!;
-  await pill(page, 0).click();
-  await expect(delta(page)).toBeVisible();
   const owned = await chips(page).count();
-  // later than any guard against a double tap
-  await page.waitForTimeout(800);
-  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-  await expect(chips(page)).toHaveCount(owned);
-  await expect(pill(page, 0)).toContainText("added");
-  // another step of the row is taken in its own slot, and both say so
-  await pill(page, 1).click();
-  await expect(pill(page, 1)).toContainText("added");
-  // the one before is an offer again: only the last step taken stands in its slot
-  await expect(pills(page).filter({ hasText: /added/ })).toHaveCount(1);
-  // the next action elsewhere ends it, and undo and redo do not bring an ended one back
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(pills(page).filter({ hasText: /added/ })).toHaveCount(0);
+  await page.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(delta(page)).toBeVisible();
+  await expect(chips(page)).toHaveCount(owned + 1);
 });
 
 test("focus stays after a step taken with the keyboard: on the way to take it back", async ({

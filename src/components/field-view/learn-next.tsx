@@ -25,13 +25,11 @@ export type Step = {
 };
 
 /**
- * The row of next steps. A pressed button keeps its place, saying what it did; the way back is
- * the tools' Undo; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
+ * The row of next steps. The way back from one is the tools' Undo; pointing at one (with a pointer that has moved, or the keyboard) shows its ads first.
  */
 export function LearnNext({
   title,
   steps,
-  done,
   busy,
   onTake,
   onSee,
@@ -42,8 +40,6 @@ export function LearnNext({
   /** Empty where there is nothing to offer and only the tools stand. */
   title: string;
   steps: readonly Step[];
-  /** The key of the step taken, which says so in its slot. */
-  done: readonly string[];
   /** True while dots are on their way. */
   busy: boolean;
   onTake: (step: Step) => void;
@@ -54,28 +50,8 @@ export function LearnNext({
   /** What undoes and redoes, at the far end of the heading's line. */
   tools: React.ReactNode;
 }) {
-  /** After a step is pressed the focus goes to the way back: the Undo of the tools. */
-  const section = useRef<HTMLElement>(null);
-  const pressed = useRef(false);
-  useLayoutEffect(() => {
-    if (!pressed.current || done.length === 0) return;
-    pressed.current = false;
-    section.current
-      ?.querySelector<HTMLButtonElement>(".skills-history button[title=Undo]")
-      ?.focus({ preventScroll: true });
-  });
   /** Where the last click was: a pointer that has not moved since is not asking anything. */
   const clicked = useRef<{ x: number; y: number } | null>(null);
-  /**
-   * How wide each slot was when a step was taken: held for as long as the slot says so, so that a
-   * longer name ranked into a neighbour's place moves nothing.
-   */
-  const [widths, setWidths] = useState<number[]>([]);
-  useEffect(() => {
-    const release = () => setWidths([]);
-    window.addEventListener("resize", release);
-    return () => window.removeEventListener("resize", release);
-  }, []);
   /**
    * Rows that have just changed places would take a tap meant for another skill. For that long they
    * say that they cannot be taken: a tap is never dropped by one that looks ready for it.
@@ -89,12 +65,20 @@ export function LearnNext({
     return () => window.clearTimeout(later);
   }, [offers]);
   const { settling } = offers;
+  /** After a step is pressed the focus goes to the way back: the Undo of the tools. */
+  const section = useRef<HTMLElement>(null);
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    section.current
+      ?.querySelector<HTMLButtonElement>(".skills-history button[title=Undo]")
+      ?.focus({ preventScroll: true });
+  }, [order]);
 
   /** The first skill on offer that has ads of its own to show. */
   const first = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.count > 0 && !done.includes(step.key)
-      ? [step.metric.params.skill]
-      : [],
+    step.metric.id === "stack.moved" && step.count > 0 ? [step.metric.params.skill] : [],
   )[0];
 
   // pairs have a row and a name of their own, unless there is nothing but pairs
@@ -103,47 +87,23 @@ export function LearnNext({
 
   // the bars compare what each offer would bring over the line
   const gain = (step: Step) =>
-    (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
-    !done.includes(step.key)
-      ? step.count
-      : 0;
+    step.metric.id === "stack.moved" || step.metric.id === "stack.pair" ? step.count : 0;
   const most = Math.max(1, ...steps.map(gain));
-  // the best on offer now, wherever it stands: the step just taken keeps its slot
+  // the best on offer, wherever it stands
   const bestAt = steps.findIndex((step) => gain(step) === most);
 
-  const row = (step: Step, at: number) => {
-    const taken = done.includes(step.key);
-    const width = done.length > 0 ? widths[at] : undefined;
-    return (
-      <li
-        key={step.key}
-        data-slot={at}
-        className="field-row"
-        // a longer name gets a wider slot; the name alone, so that no slot moves after an add
-        data-first={at === 0 || undefined}
-        data-long={step.name.length > 18 || undefined}
-        data-held={width !== undefined || undefined}
-        style={
-          {
-            "--grow": Math.max(10, step.name.length),
-            "--held": width === undefined ? undefined : `${width}px`,
-          } as React.CSSProperties
-        }
-      >
-        {taken ? (
-          // nothing here adds anything, or takes anything back: it only says what was done
-          <div className="field-pill next-done">
-            <span className="min-w-0 font-bold wrap-anywhere">
-              <span className="next-taken">{step.name}</span>
-            </span>{" "}
-            <span className="next-done-line">added</span>
-          </div>
-        ) : (
-          offer(step, at)
-        )}
-      </li>
-    );
-  };
+  const row = (step: Step, at: number) => (
+    <li
+      key={step.key}
+      data-slot={at}
+      className="field-row"
+      data-first={at === 0 || undefined}
+      data-long={step.name.length > 18 || undefined}
+      style={{ "--grow": Math.max(10, step.name.length) } as React.CSSProperties}
+    >
+      {offer(step, at)}
+    </li>
+  );
 
   const offer = (step: Step, at: number) => (
     <button
@@ -157,8 +117,6 @@ export function LearnNext({
         // the keyboard stands on the row it chose: only a pointer can be meant for another
         if (busy || (settling && e.detail > 0)) return;
         pressed.current = true;
-        const slots = e.currentTarget.closest("section")!.querySelectorAll("li[data-slot]");
-        setWidths([...slots].map((slot) => slot.getBoundingClientRect().width));
         onTake(step);
       }}
       onPointerMove={(e) => {
@@ -178,6 +136,7 @@ export function LearnNext({
           {/* the plus is drawn by the style sheet: it says "adds" to the eye alone */}
           <span className="next-name">{step.name}</span>
         </span>{" "}
+        {step.metric.id === "stack.pair" && <span className="next-pair">Two together</span>}
         {at === bestAt && (
           // not while another is pointed at, but kept in its place: nothing moves
           <span className="next-best" data-quiet={(ringed && ringed !== step.key) || undefined}>
@@ -253,14 +212,22 @@ export function LearnNext({
       {/* one row that scrolls sideways on a phone; elsewhere the lists stand on their own */}
       <div className="next-scroll">
         {steps.length > 0 && (
-          <ul aria-label="Skills that move ads over the 70% line" className="next-list">
+          <ul
+            aria-label="Skills that move ads over the 70% line"
+            className="next-list"
+            style={{ "--cards": apart } as React.CSSProperties}
+          >
             {steps.slice(0, apart).map(row)}
           </ul>
         )}
         {apart < steps.length && (
           <>
-            <h3 className="next-apart">Two together</h3>
-            <ul aria-label="Two together" className="next-list">
+            <h3 className="next-apart sr-only">Two together</h3>
+            <ul
+              aria-label="Two together"
+              className="next-list"
+              style={{ "--cards": steps.length - apart } as React.CSSProperties}
+            >
               {steps.slice(apart).map((step, at) => row(step, apart + at))}
             </ul>
           </>
