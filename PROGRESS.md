@@ -102,3 +102,4 @@ Rounds used: 3.
 - 12-30 09:01 11b0791 pushed (check=0): rings packed, promise equals result, reports explained. /r panel height to p-jobs; design runs the full suite.
 - 12-30 09:10 c43b6a1 pushed and on 3150; reviewers 67-69 started.
 - 12-30 09:18 Reviewers 67-69 on c43b6a1: 7, 8, 8. Last short list briefed, deadline 09:55; final round from about 10:20.
+- 12-30 09:41 e8206dd on 3150 (heads in three rows, seven columns, list whole): looked at start, +C++, COBOL, /r at 1440: clean. Reviewers 70-72 started.
