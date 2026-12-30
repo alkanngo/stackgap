@@ -2,6 +2,7 @@ import { buildHitIndex, neighbour, type Direction, type HitIndex } from "./hit";
 import {
   BLOCKS,
   blockSlot,
+  laneSources,
   matchSlot,
   type BlockKey,
   type FieldLayout,
@@ -56,7 +57,7 @@ const between = (a: Point, b: Point, t: number) => ({
   y: a.y + (b.y - a.y) * t,
 });
 
-type Kind = "near" | "two" | "more" | "over" | "quiet";
+type Kind = "near" | "two" | "more" | "over" | "quiet" | "ring";
 const TONE = { one: "near", two: "two", more: "more" } as const;
 
 /** What the dots on screen add up to while they move: over the line, and in each block. */
@@ -123,6 +124,8 @@ export type Drawn = {
 
 /** One dot that crosses the line. */
 type Crosser = {
+  /** On offer just now: it sets out as the ring it was. */
+  ringed: boolean;
   i: number;
   block: BlockKey;
   from: Point;
@@ -209,8 +212,6 @@ export class FieldRenderer {
   private swell = 0;
   private pulse = 0;
   private pulseTimer = 0;
-  /** The ads a skill under the pointer would move, or none. */
-  private preview: readonly number[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -304,12 +305,6 @@ export class FieldRenderer {
     this.pulse = requestAnimationFrame(tick);
   }
 
-  setPreview(ads: readonly number[]) {
-    if (ads === this.preview) return;
-    this.preview = ads;
-    if (!this.move && !this.later) this.draw();
-  }
-
   /**
    * Show `layout`, moving there if asked and possible. `onLand` runs when the dots have arrived (at
    * once without motion). Safe to call mid-move: the same ads laid out again go on under their own
@@ -380,11 +375,6 @@ export class FieldRenderer {
     const stay = Math.min(before.pile.length, layout.pile.length);
     const { lines, step, grain } = layout;
     const place = lost ? layout : before;
-    // each in the lane of its place past the line, the nearest of that lane in its block first
-    const lanes = { one: new Map(), two: new Map(), more: new Map() } as Record<
-      BlockKey,
-      Map<number, number>
-    >;
     const vacated = { one: new Set(), two: new Set(), more: new Set() } as Record<
       BlockKey,
       Set<number>
@@ -402,40 +392,34 @@ export class FieldRenderer {
               mate.pitch,
           ) * mate.lines
         : 0;
+    const sources = laneSources(
+      movers.map((i) => inBlock.get(i)!),
+      stay,
+      lines,
+      mate,
+      grain,
+    );
     const flights = movers.map((i, n) => {
       const slot = stay + n;
-      const lane = slot % mate.lines;
       const block = inBlock.get(i)!;
-      const nth = lanes[block].get(lane) ?? 0;
-      lanes[block].set(lane, nth + 1);
-      // the rows of the block's own grid that lie within half a cell of the match's row: its two
-      // (or more) neighbours in the mass, or the one in the middle of smaller ones. A match takes
-      // them column by column
-      const own = grain[block].lines;
-      const per = own / lines;
-      const mid = (lane + 0.5) * mate.cells;
-      const rows: number[] = [];
-      for (let r = Math.floor((mid - 0.5) * per); r < Math.ceil((mid + 0.5) * per); r++) {
-        if (r >= 0 && r < own && Math.abs((r + 0.5) / per - mid) <= 0.5 + 1e-9) rows.push(r);
-      }
-      // a match larger than one cell may have no row that near on the finer grid: the nearest
-      if (rows.length === 0) rows.push(Math.min(own - 1, Math.floor(mid * per)));
-      const source = Math.floor(nth / rows.length) * own + rows[nth % rows.length]!;
+      const source = sources[n]!;
       vacated[block].add(source);
       const far = matchSlot(side, slot + Math.max(0, beside));
       const near = blockSlot(place, place.blocks[block], source, block);
       const end = matchSlot(side, slot);
-      return { i, block, near, far, settle: { x: end.x - far.x, y: end.y - far.y } };
+      const ringed = !lost && before.ringed.has(i);
+      return { i, block, near, far, ringed, settle: { x: end.x - far.x, y: end.y - far.y } };
     });
     // delayed by the place within its own column past the line: where the places wrap, the two
     // parts set out together and the count climbs without a stop
-    const crossers = flights.map(({ i, block, near, far, settle }, n) => {
+    const crossers = flights.map(({ i, block, near, far, ringed, settle }, n) => {
       const slot = stay + n;
       const from = Math.max(stay, slot - (slot % mate.lines));
       const to = Math.min(stay + movers.length, slot - (slot % mate.lines) + mate.lines);
       return {
         i,
         block,
+        ringed,
         from: lost ? far : near,
         to: lost ? near : far,
         turn: to - from > 1 ? (slot - from) / (to - from - 1) : 0,
@@ -625,6 +609,8 @@ export class FieldRenderer {
   private kind(layout: FieldLayout, zone: Uint8Array, i: number): Kind {
     if (zone[i] === ZONE.unscored) return "quiet";
     if (zone[i] === ZONE.over) return "over";
+    // on offer: it would cross, and is shown where it is
+    if (layout.ringed.has(i)) return "ring";
     const need = layout.of.need[i]!;
     return need <= 1 ? "near" : need === 2 ? "two" : "more";
   }
@@ -718,7 +704,8 @@ export class FieldRenderer {
       const over = past >= radius * dot.large;
       if (move.kind === "arrive") {
         const group = over ? OVER : share <= 0 && turned < 0.5 ? home : CROSSING;
-        loose.push({ ...dot, kind: tone, alpha: 1 - turned, group: turned < 1 ? group : null });
+        const was = crosser.ringed ? "ring" : tone;
+        loose.push({ ...dot, kind: was, alpha: 1 - turned, group: turned < 1 ? group : null });
         loose.push({ ...dot, kind: "over", alpha: turned, group: turned < 1 ? null : group });
       } else {
         // no accent on the near side: the dot gives it up as soon as it touches the line
@@ -792,10 +779,18 @@ export class FieldRenderer {
     });
     for (const { x, y, kind, alpha, large, group } of loose) {
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = colors[kind];
       ctx.beginPath();
-      ctx.arc(x * dpr, y * dpr, (dot / 2) * large, 0, Math.PI * 2);
-      ctx.fill();
+      if (kind === "ring") {
+        const width = Math.max(1, 1.25 * dpr);
+        ctx.arc(x * dpr, y * dpr, (dot / 2) * large - width / 2, 0, Math.PI * 2);
+        ctx.lineWidth = width;
+        ctx.strokeStyle = colors.over;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = colors[kind];
+        ctx.arc(x * dpr, y * dpr, (dot / 2) * large, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
       if (group === OVER) tally.total++;
     }
@@ -829,14 +824,7 @@ export class FieldRenderer {
   private draw() {
     if (!this.layout || !this.colors) return;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const preview = this.preview.filter((i) => this.layout!.size[i]);
-    this.drawRings(
-      this.ctx,
-      this.layout.rings.map((at) => ({ ...at, size: this.layout!.mate.dot })),
-    );
     this.drawRange(0, this.layout.x.length);
-    // with a skill under the pointer, the ads it would take over turn orange where they stand
-    this.drawDots(this.ctx, preview, this.layout, () => "over");
     this.drawRing();
   }
 
@@ -846,7 +834,10 @@ export class FieldRenderer {
     let at = layout;
     if (this.swell) {
       const size = layout.size.slice();
-      for (const i of this.marked) size[i] = Math.min(255, size[i]! * (1 + this.swell));
+      // a ring stays as it is: nothing has happened to it yet
+      for (const i of this.marked) {
+        if (!layout.ringed.has(i)) size[i] = Math.min(255, size[i]! * (1 + this.swell));
+      }
       at = { ...layout, size };
     }
     this.drawDots(this.ctx, ads, at, (i) => this.kind(layout, this.zone, i));
@@ -865,8 +856,9 @@ export class FieldRenderer {
     const { dpr } = this.layout!;
     const paths = new Map<Kind, { path: Path2D; dots: number }>();
     const outline = Math.max(1, dpr);
+    const offer = Math.max(1, 1.25 * dpr);
     const fill = (kind: Kind, path: Path2D) => {
-      ctx.fillStyle = this.colors![kind];
+      ctx.fillStyle = this.colors![kind === "ring" ? "over" : kind];
       ctx.fill(path);
     };
     for (const i of ads) {
@@ -883,8 +875,9 @@ export class FieldRenderer {
       batch.path.arc(x, y, dot / 2, 0, Math.PI * 2);
       // those without a score are thin outlines: ads, with nothing in them to score. The middle is
       // wound the other way, out of one fill, which costs a fraction of a stroke
-      const inner = dot / 2 - Math.min(outline, dot * 0.4);
-      if (kind === "quiet" && inner > 0) {
+      // and those on offer are rings, a little heavier
+      const inner = dot / 2 - Math.min(kind === "ring" ? offer : outline, dot * 0.4);
+      if ((kind === "quiet" || kind === "ring") && inner > 0) {
         batch.path.moveTo(x + inner, y);
         batch.path.arc(x, y, inner, 0, Math.PI * 2, true);
       }
@@ -894,25 +887,6 @@ export class FieldRenderer {
       }
     }
     for (const [kind, batch] of paths) fill(kind, batch.path);
-  }
-
-  /** Empty places in the pile, where ads would land. */
-  private drawRings(
-    ctx: CanvasRenderingContext2D,
-    rings: readonly { x: number; y: number; size: number }[],
-  ) {
-    if (rings.length === 0) return;
-    const { dpr } = this.layout!;
-    const width = Math.max(1, 1.25 * dpr);
-    const path = new Path2D();
-    for (const { x, y, size } of rings) {
-      const r = (size - width) / 2;
-      path.moveTo(x * dpr + r, y * dpr);
-      path.arc(x * dpr, y * dpr, r, 0, Math.PI * 2);
-    }
-    ctx.lineWidth = width;
-    ctx.strokeStyle = this.colors!.over;
-    ctx.stroke(path);
   }
 
   private drawRing() {

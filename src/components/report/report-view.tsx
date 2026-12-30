@@ -32,12 +32,7 @@ export function ReportView({ report }: { report: Report }) {
        * mass short of the line and, past it on the tint, the matches. Where the two do not fit
        * side by side the picture is turned, as the field is.
        */}
-      <div
-        className="report"
-        style={
-          { "--pile": pileShare(over + (offered?.adsMoved ?? 0), groups) } as React.CSSProperties
-        }
-      >
+      <div className="report" style={{ "--pile": pileShare(over, groups) } as React.CSSProperties}>
         <header className="report-title pt-4 pb-4 md:pt-8">
           <h1 className="text-sm font-bold">Stack report</h1>
           <p className="text-sm text-ink-2">
@@ -119,20 +114,12 @@ export function ReportView({ report }: { report: Report }) {
         </section>
 
         <div className="report-pile">
-          <p aria-hidden="true" className="report-head-match">
-            you match
-          </p>
-          {offered && (
-            <p className="ring-label">
-              <span aria-hidden="true" className="ring-mark" />
-              <span className="font-bold text-over">
-                +
-                <Metric {...offered.metric} value={offered.adsMoved} />
-              </span>{" "}
-              with {offered.name}
+          {over > 0 && (
+            <p aria-hidden="true" className="report-head-match">
+              you match
             </p>
           )}
-          <Pile n={over} more={offered?.adsMoved ?? 0} groups={groups} />
+          <Pile n={over} groups={groups} />
         </div>
 
         <section
@@ -143,7 +130,16 @@ export function ReportView({ report }: { report: Report }) {
           }
           className="report-mass"
         >
-          <Mass groups={groups} />
+          {offered && (
+            <p className="ring-label report-ring">
+              <span aria-hidden="true" className="ring-mark" />
+              <span className="font-bold text-over">
+                <Metric {...offered.metric} value={offered.adsMoved} />
+              </span>{" "}
+              would cross with {offered.name}
+            </p>
+          )}
+          <Mass groups={groups} ringed={offered?.adsMoved ?? 0} />
         </section>
 
         {payload.counts.unscored > 0 && (

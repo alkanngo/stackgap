@@ -146,8 +146,8 @@ export type Frame = {
   lineY?: number;
   dpr: number;
   mode: Mode;
-  /** How many ads the skill on offer would add: drawn as rings in their places. */
-  ghost?: number;
+  /** The ads the skill on offer would move: rings, first in their groups. */
+  offered?: readonly number[];
   /** As many as the largest offer would: room is made for them, so that none moves the page. */
   reserve?: number;
 };
@@ -185,8 +185,10 @@ export type FieldLayout = Frame & {
   groups: Group[];
   /** The ads over the line in the order of their places. */
   pile: number[];
-  /** Where the ads on offer would land. */
-  rings: Point[];
+  /** Each block's ads in the order of their places: those on offer stand by the line. */
+  order: Record<BlockKey, readonly number[]>;
+  /** The ads drawn as rings. */
+  ringed: ReadonlySet<number>;
   /** The model this was laid out for. */
   of: FieldModel;
 };
@@ -239,6 +241,42 @@ export function matchSlot(layout: FieldLayout, k: number): Point {
     x: match.x + (Math.floor(k / lines) + 0.5) * step,
     y: match.y + ((k % lines) + 0.5) * step,
   };
+}
+
+/**
+ * For ads that cross, in the order they take the places past the line from the `stay`th on: the
+ * place each leaves in its own block. Each sets out in the lane of where it is going, the nearest of
+ * that lane first, so that it flies level.
+ */
+export function laneSources(
+  blocks: readonly BlockKey[],
+  stay: number,
+  lines: number,
+  mate: Mate,
+  grain: Record<BlockKey, Grain>,
+) {
+  const taken = { one: new Map(), two: new Map(), more: new Map() } as Record<
+    BlockKey,
+    Map<number, number>
+  >;
+  return blocks.map((block, n) => {
+    const lane = (stay + n) % mate.lines;
+    const nth = taken[block].get(lane) ?? 0;
+    taken[block].set(lane, nth + 1);
+    // the rows of the block's own grid that lie within half a cell of the match's row: its two
+    // (or more) neighbours in the mass, or the one in the middle of smaller ones. A match takes
+    // them column by column
+    const own = grain[block].lines;
+    const per = own / lines;
+    const mid = (lane + 0.5) * mate.cells;
+    const rows: number[] = [];
+    for (let r = Math.floor((mid - 0.5) * per); r < Math.ceil((mid + 0.5) * per); r++) {
+      if (r >= 0 && r < own && Math.abs((r + 0.5) / per - mid) <= 0.5 + 1e-9) rows.push(r);
+    }
+    // a match larger than one cell may have no row that near on the finer grid: the nearest
+    if (rows.length === 0) rows.push(Math.min(own - 1, Math.floor(mid * per)));
+    return Math.floor(nth / rows.length) * own + rows[nth % rows.length]!;
+  });
 }
 
 /**
@@ -338,6 +376,28 @@ export function layoutField(
     more: grainOf("more", step, lines, dpr),
     unscored: grainOf("unscored", step, lines, dpr),
   };
+  const ringed = new Set(frame.offered);
+  // the ads on offer stand where they would set out from if they were taken now
+  const onOffer = BLOCKS.flatMap((key) => rest[key].filter((i) => ringed.has(i)).map(() => key));
+  const sources = step > 0 ? laneSources(onOffer, pile.length, lines, mate, grain) : [];
+  const placed = (key: BlockKey) => {
+    const ads = rest[key];
+    const rings = ads.filter((i) => ringed.has(i));
+    if (rings.length === 0) return ads;
+    const places = new Array<number | undefined>(ads.length);
+    const from = sources.filter((_, n) => onOffer[n] === key);
+    // a place past the block's end is none: that one takes the first free
+    const unplaced = rings.filter((i, k) => {
+      const at = from[k];
+      if (at === undefined || at >= ads.length || places[at] !== undefined) return true;
+      places[at] = i;
+      return false;
+    });
+    const others = [...unplaced, ...ads.filter((i) => !ringed.has(i))];
+    for (let k = 0, next = 0; k < places.length; k++) places[k] ??= others[next++];
+    return places as number[];
+  };
+  const order = { one: placed("one"), two: placed("two"), more: placed("more") };
   const layout: FieldLayout = {
     ...frame,
     x: new Float32Array(model.n).fill(NaN),
@@ -352,7 +412,8 @@ export function layoutField(
     match: { x: 0, y: 0 },
     groups: [],
     pile,
-    rings: [],
+    order,
+    ringed,
     of: model,
   };
   if (step <= 0) return layout;
@@ -375,7 +436,7 @@ export function layoutField(
   };
   const fill = (key: BlockKey) => {
     const block = layout.blocks[key];
-    rest[key].forEach((i, k) => put(i, blockSlot(layout, block, k, key), grain[key].dot));
+    order[key].forEach((i, k) => put(i, blockSlot(layout, block, k, key), grain[key].dot));
   };
 
   const mass = box("mass");
@@ -385,7 +446,7 @@ export function layoutField(
       if (!at) continue;
       layout.blocks[key] = { x: at.left, y: at.top, n: rest[key].length };
       fill(key);
-      group(key, rest[key], at.left, at.top, at.width, at.height);
+      group(key, order[key], at.left, at.top, at.width, at.height);
     }
   } else if (mass) {
     const counts = [rest.more.length, rest.two.length, rest.one.length];
@@ -402,7 +463,7 @@ export function layoutField(
       if (!rest[key].length) continue;
       fill(key);
       const width = grid.used[at]! * step;
-      group(key, rest[key], edge - width, mass.top, width, mass.height);
+      group(key, order[key], edge - width, mass.top, width, mass.height);
       edge -= grid.spans[at]! * step + between;
     }
   }
@@ -427,9 +488,6 @@ export function layoutField(
     pile.forEach((i, k) => {
       put(i, matchSlot(layout, k), mate.dot);
     });
-    for (let k = 0; k < (frame.ghost ?? 0); k++) {
-      layout.rings.push(matchSlot(layout, pile.length + k));
-    }
     if (mode === "phone") {
       group("over", model.over, over!.left, over!.top, over!.width, over!.height);
     } else {

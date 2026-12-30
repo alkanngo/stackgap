@@ -475,18 +475,29 @@ describe.each(screens)("a change at $name", (screen) => {
 });
 
 describe.each(screens)("the rings at $name", (screen) => {
-  it("stand where the ads on offer then come to rest", () => {
+  it("are the ads on offer, nearest the line in their own group, and none is past it", () => {
     const { model, measured, frame } = place(["a", "b"], screen);
     const next = fieldModel(data, ["a", "b", "c"]);
-    const gain = next.over.length - model.over.length;
-    expect(gain).toBeGreaterThan(0);
-    const offered = layoutField(model, { ...frame, ghost: gain, reserve: gain }, measured);
-    const taken = layoutField(next, { ...frame, reserve: 0, ghost: 0 }, measured, offered);
-    const key = (x: number, y: number) => `${x.toFixed(2)} ${y.toFixed(2)}`;
-    const fresh = next.over.filter((i) => !model.over.includes(i));
-    // at the start both piles count the same ads, so their cells are one size
-    expect(new Set(fresh.map((i) => key(taken.x[i]!, taken.y[i]!)))).toEqual(
-      new Set(offered.rings.map((at) => key(at.x, at.y))),
-    );
+    const promised = next.over.filter((i) => !model.over.includes(i));
+    expect(promised.length).toBeGreaterThan(0);
+    const plain = layoutField(model, frame, measured);
+    const offered = layoutField(model, { ...frame, offered: promised }, measured);
+    expect(offered.ringed).toEqual(new Set(promised));
+    for (const key of ["one", "two", "more"] as const) {
+      const order = offered.order[key];
+      const rings = order.filter((i) => offered.ringed.has(i));
+      // by the line: among the first few columns (rows) of the block, in its own places
+      const own = offered.grain[key].lines;
+      for (const i of rings) {
+        expect(order.indexOf(i)).toBeLessThan((Math.ceil(rings.length / own) + 2) * own);
+      }
+      const places = (layout: typeof plain, of: readonly number[]) =>
+        new Set(of.map((i) => `${layout.x[i]!.toFixed(2)} ${layout.y[i]!.toFixed(2)}`));
+      expect(places(offered, order)).toEqual(places(plain, plain.order[key]));
+    }
+    for (const i of promised) {
+      if (screen.mode === "phone") expect(offered.y[i]!).toBeGreaterThan(offered.lineY!);
+      else expect(offered.x[i]!).toBeLessThan(offered.lineX);
+    }
   });
 });

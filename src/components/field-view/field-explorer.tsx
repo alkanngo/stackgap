@@ -476,12 +476,6 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const [pointed, setPointed] = useState<Step | null>(null);
   // and of the skill whose ads are listed beside the field
   const docked = list?.startsWith("skill:") && panel?.inline ? list.slice(6) : undefined;
-  const preview =
-    !busy && pointed?.metric.id === "stack.moved" && !model?.owned.includes(pointed.added[0]!)
-      ? movedBy(payload!, model!, pointed.added)
-      : docked && model
-        ? movedBy(payload!, model, [docked])
-        : null;
   // the rings are of the skill pointed at, and else of the best one on offer
   const brings = (step: Step) =>
     (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") &&
@@ -492,7 +486,15 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     : pointed && brings(pointed)
       ? pointed
       : [...steps].filter(brings).sort((a, b) => b.count - a.count)[0];
-  const ghost = offered?.count ?? 0;
+  // those on offer are ringed where they stand; with a skill's list beside the field, its own
+  const onShow = (docked && steps.find((step) => step.added.join() === docked)) || offered;
+  const offeredKey = docked ?? onShow?.added.join(" ") ?? "";
+  const ringed = useMemo(
+    () => (payload && model && offeredKey ? movedBy(payload, model, offeredKey.split(" ")) : NONE),
+    [payload, model, offeredKey],
+  );
+  const inTwo = model ? ringed.filter((i) => model.need[i]! > 1).length : 0;
+  const ringGroup = inTwo > ringed.length / 2 ? "two" : "one";
   // room for the largest offer, so that pointing at another moves nothing
   const reserve = Math.max(0, ...steps.filter(brings).map((step) => step.count));
 
@@ -638,39 +640,21 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       head(key, words, count)
     );
 
-  /** What the dots over the line are: the matches, and the places of the skill on offer. */
-  const key = (
+  /** What the rings are, said by the group they stand in. */
+  const ringKey = onShow && ringed.length > 0 && (
+    <span data-testid="preview" className="ring-key">
+      <span aria-hidden="true" className="ring-mark" />
+      <span className="font-bold text-over">
+        <Metric {...onShow.metric} value={onShow.count} />
+      </span>{" "}
+      would cross with {onShow.name}
+    </span>
+  );
+  /** What the dots over the line are: the matches, and nothing else. */
+  const key = view.over > 0 && (
     <>
       <span className="key-dot" /> match
-      {offered && (
-        <>
-          <span className="ring-mark key-ring" /> with {offered.name}
-        </>
-      )}
     </>
-  );
-  /** The next step as the answer's second headline: what the first card does. */
-  const nextStep = offered ? (
-    <button
-      type="button"
-      data-testid="preview"
-      className="goal-next"
-      aria-disabled={busy || undefined}
-      onClick={() => !busy && take(offered)}
-    >
-      <span aria-hidden="true" className="ring-mark" />
-      <span className="font-bold">+ {offered.name}</span>{" "}
-      <span>
-        <span className="font-bold text-over">
-          <Metric {...offered.metric} value={offered.count} />
-        </span>{" "}
-        more {plural(offered.count, "ad", "ads")}
-      </span>
-    </button>
-  ) : (
-    <p data-testid="preview" className="ring-label">
-      {noAdvice && NO_ADVICE}
-    </p>
   );
 
   const starter = (
@@ -755,8 +739,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <FieldCanvas
             model={model}
             marked={marked}
-            preview={preview ?? NONE}
-            ghost={ghost}
+            offered={ringed}
             reserve={reserve}
             label={`Field of live job ads. ${formatCount(model.over.length)} ${isExample ? "match" : "you match"}, ${formatCount(model.n - model.over.length - initial.unscored)} short of the 70% line, ${formatCount(initial.unscored)} without a score.`}
             selected={selected}
@@ -819,6 +802,10 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <div className="reach">
             <div data-flow data-line className="mass">
               <div className="mass-columns">
+                <p className="caption-row">
+                  <span>Bigger and darker means closer.</span>
+                  {roomy && ringKey}
+                </p>
                 <div className="group-row">
                   <ul
                     className="group-labels"
@@ -860,6 +847,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                       className="group-label"
                     >
                       {openable(key, words, counts[at]!)}
+                      {!roomy && key === ringGroup && ringKey}
                       <div
                         aria-hidden="true"
                         data-dots={key}
@@ -981,7 +969,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                   </button>
                 )}
                 {empty && roomy && starter}
-                {!empty && nextStep}
+                {!empty && noAdvice && <p className="ring-label">{NO_ADVICE}</p>}
                 {none && !empty && !noAdvice && view.owned.length <= 2 && typical > 0 && (
                   <p className="few">
                     Half of the scored ads name{" "}

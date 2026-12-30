@@ -81,11 +81,21 @@ export const pileBox = (page: Page) =>
     return { x: line.right, y: mass.top, width, height: mass.height };
   });
 
+/** The box of the group one skill away (beside the line, the whole mass): where its rings are. */
+export const nearBox = (page: Page) =>
+  page.evaluate(() => {
+    const turned = window.matchMedia("(max-width: 1023.98px)").matches;
+    const { x, y, width, height } = document
+      .querySelector(`[data-dots="${turned ? "one" : "mass"}"]`)!
+      .getBoundingClientRect();
+    return { x, y, width, height };
+  });
+
 /**
  * The dots of the pile as they are painted (in the light scheme): how many filled dots its box
- * holds, how many rings, and how many of its pixels are in the accent.
+ * holds, how many rings, and how many of its pixels are in the accent. Or so of another box.
  */
-export const painted = async (page: Page) =>
+export const painted = async (page: Page, at = pileBox) =>
   page.evaluate(
     (box) => {
       const canvas = document.querySelector<HTMLCanvasElement>("[data-field] canvas")!;
@@ -106,7 +116,8 @@ export const painted = async (page: Page) =>
       for (let k = 0; k < accent.length; k++) {
         const [r, g, , a] = [0, 1, 2, 3].map((c) => data[k * 4 + c]!) as number[];
         if (a! < 48 || r! <= 150 || r! - g! <= 40) continue;
-        accent[k] = 1;
+        // two thin rings side by side share only the faintest of their edges
+        if (a! >= 96) accent[k] = 1;
         if (a! < 128) continue;
         solid[k] = 1;
         area++;
@@ -148,7 +159,7 @@ export const painted = async (page: Page) =>
       pieces(accent, (cored) => !cored && rings++);
       return { blobs, rings, area };
     },
-    await pileBox(page),
+    await at(page),
   );
 
 /**
