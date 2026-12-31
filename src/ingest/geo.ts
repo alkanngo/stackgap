@@ -407,11 +407,35 @@ export function parsePlaces(location: string): AdLocation[] {
   return tidy(places);
 }
 
+/** Countries and territories that are also a city, so their name may stand as one. */
+const CITY_STATES = new Set(
+  "singapore|hong kong|macau|macao|luxembourg|monaco|gibraltar|djibouti|san marino".split("|"),
+);
+/** US states whose name is also a large city. */
+const CITY_AND_STATE = new Set(["New York", "Washington"]);
+
+/**
+ * A structured address can repeat a country or a state in its city field: "Poland" in Poland,
+ * "Virginia" in the United States. That is no city. Real cities that share a state's name stay.
+ */
+function withoutFalseCity(place: AdLocation): AdLocation {
+  const { city, region, country } = place;
+  if (!city || !country || CITY_STATES.has(fold(city))) return place;
+  const nation = countryByName(city) === country;
+  const state =
+    country === "US" &&
+    !CITY_AND_STATE.has(city) &&
+    Object.values(US_STATES).includes(city) &&
+    (!region || region === city);
+  if (!nation && !state) return place;
+  return { ...place, city: null, region: nation && region === city ? null : region };
+}
+
 /** Drops repeats, and a country or area that a more exact place of the list already says. */
 export function tidy(places: readonly AdLocation[]): AdLocation[] {
   // "New York; New York, NY" is one city: the entry that also names the state stands for it.
   const unique = new Map<string, AdLocation>();
-  for (const p of places) {
+  for (const p of places.map(withoutFalseCity)) {
     const key = `${p.country}|${p.city}|${p.city ? "" : p.region}|${p.area}`;
     const known = unique.get(key);
     if (!known || (!known.region && p.region)) unique.set(key, p);

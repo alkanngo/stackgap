@@ -662,3 +662,22 @@ describe("a Greenhouse job whose location text names no place", () => {
     expect(await read("Acme Towers", ["All offices", "EMEA", "Distributed"])).toEqual([]);
   });
 });
+
+describe("a city field that names a country or a state", () => {
+  const read = (city: string, country: string, region: string = city) =>
+    placesOf([{ name: "", city, region, country }]).map((p) => [p.city, p.region, p.country]);
+
+  test("is no city", () => {
+    expect(read("Poland", "Poland")).toEqual([[null, null, "PL"]]);
+    expect(read("Polska", "Poland")).toEqual([[null, null, "PL"]]);
+    expect(read("England", "United Kingdom", "London")).toEqual([[null, "London", "GB"]]);
+    expect(read("Virginia", "United States")).toEqual([[null, "Virginia", "US"]]);
+  });
+
+  test("stays where the city is real", () => {
+    expect(read("Singapore", "Singapore")[0]![0]).toBe("Singapore");
+    expect(read("New York", "United States")[0]![0]).toBe("New York");
+    expect(read("Mexico City", "Mexico")[0]![0]).toBe("Mexico City");
+    expect(read("Berlin", "Germany")[0]![0]).toBe("Berlin");
+  });
+});

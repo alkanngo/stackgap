@@ -159,11 +159,10 @@ export function shortPlace(place: Omit<JobPlace, "url">): string {
 
 /** One place in full: "Stockholm, Sweden". */
 export function fullPlace(place: Omit<JobPlace, "url">): string {
-  const where = [
-    place.city,
-    place.city ? null : place.region,
-    place.country ? countryName(place.country) : null,
-  ].filter(Boolean);
+  const country = place.country ? countryName(place.country) : null;
+  // A city state is named once: "Singapore", not "Singapore, Singapore".
+  const city = place.city === country ? null : place.city;
+  const where = [city, place.city ? null : place.region, country].filter(Boolean);
   return where.length ? where.join(", ") : shortPlace(place);
 }
 

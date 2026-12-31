@@ -6,7 +6,7 @@ import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
 import { JobDetail, type JobDetailData } from "./job-detail";
 import { MatchFigure } from "./match-line";
-import { copiesIn, matchOf, placeOf, quotedFrom } from "./model";
+import { copiesIn, fullPlace, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
 import { RowBar } from "./row-bar";
 import { inBarOrder } from "./skill-bar";
@@ -301,5 +301,12 @@ describe("one row, several openings", () => {
     expect(rows.map((ads) => ads.map((ad) => ad.id))).toEqual([["a", "b"], ["c"], ["d"]]);
     // one further down is marked instead
     expect([...copiesIn(rows.map((ads) => ads[0]!))]).toEqual(["d"]);
+  });
+});
+
+describe("a city state", () => {
+  it("is named once", () => {
+    const place = { city: "Singapore", region: "Singapore", country: "SG", area: "asia-pacific" };
+    expect(fullPlace(place as Parameters<typeof fullPlace>[0])).toBe("Singapore");
   });
 });
