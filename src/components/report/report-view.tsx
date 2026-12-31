@@ -12,7 +12,7 @@ import { plural } from "@/lib/plural";
 import { noAdvice } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
-import { RetryLink } from "./retry-link";
+import { ReplacesNote, RetryLink } from "./retry-link";
 import { FULL_SKILLS } from "@/lib/match/rank";
 import { frozenOf, groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
 import { ReportRegion } from "./report-region";
@@ -398,6 +398,7 @@ function NextSkills({ report }: { report: Report }) {
         {report.payload.version === REPORT_VERSION_2 &&
           `Counted among ads that name ${FULL_SKILLS} skills or more. `}
         It counts ads; it does not know your field or what you want to work with.
+        <ReplacesNote skills={have} />
       </p>
       <ul>
         {steps.map(({ slugs, name, count, number }) => (

@@ -501,6 +501,11 @@ for (const saved of [null, ["cobol", "docker"]]) {
     await expect(link).toBeVisible();
     await page.reload();
     await expect(link).toBeVisible();
+    // the next steps' links say the same, under their heading
+    const next = page.locator('section[aria-labelledby="next"]');
+    await expect(next.locator("li a").first()).toBeVisible();
+    const note = next.getByText("Opening one replaces your saved skills.");
+    await expect(note).toHaveCount(saved ? 1 : 0);
     // reading a report changes nothing of the visitor's
     expect(await stored()).toBe(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -519,5 +524,6 @@ for (const saved of [null, ["cobol", "docker"]]) {
     await expect(
       page.getByRole("link", { name: "Try these skills now", exact: true }),
     ).toBeVisible();
+    await expect(page.getByText("Opening one replaces your saved skills.")).toHaveCount(0);
   });
 }
