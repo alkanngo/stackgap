@@ -108,7 +108,7 @@ export function FilterForm({
   };
 
   const names = new Map(skills.map((s) => [s.slug, s.name]));
-  const sorted = [...countries].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  const sorted = [...countries].sort((a, b) => countryName(a).localeCompare(countryName(b), "en"));
   const on = activeFilters(params);
   const narrowed = [
     params.source,
