@@ -311,8 +311,13 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           </li>
           <li>
             Sentences that carry contact details, lists of customers and investors, and links are
-            ignored. A vendor&apos;s own product counts in its ads only under a requirements
-            heading.
+            ignored. A vendor&apos;s own product counts in its ads only under a requirements heading
+            or in the job title.
+          </li>
+          <li>
+            A sentence that a company repeats in ads with different titles is its own text: a skill
+            named only there is not counted, unless the sentence asks for tools or says which are
+            used. Sentences that name a person with their role are not read.
           </li>
           <li>
             For each skill one short quote is kept as evidence, at most{" "}

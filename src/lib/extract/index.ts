@@ -231,7 +231,7 @@ interface Sentence {
   contact: boolean | null;
 }
 
-function sentencesOf(text: string): Sentence[] {
+export function sentencesOf(text: string): Sentence[] {
   const sentences: Sentence[] = [];
   // The heading's section, and what the latest lead-in sentence says about the lines after it.
   let heading: Section = "other";

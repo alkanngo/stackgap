@@ -106,6 +106,19 @@ const REMOTE =
   /(?<![\p{L}])(?:remote|home[- ]based|distributed|anywhere|work from home|telecommute|wfh)(?![\p{L}])|(?<![\p{L}])remoto(?![\p{L}])|リモート|远程/iu;
 export const isRemoteText = (value: string) => REMOTE.test(value);
 
+/** "Remote" as a way of working: not "remote sensing", "no remote" or "50% distans". */
+const PLAINLY_REMOTE =
+  /(?<![\p{L}])(?<!(?:no|not|non|partly|partial|partially|occasional|occasionally)[\s-])(?<!(?<!\d)\d{1,2}\s?%\s)(?:remote|remoto|distans)(?![\p{L}])(?![\s-]+(?:sensing|control|assist|support|access|monitoring|desktop|operat|pilot|hands|systems?|site|device|management|diagnos|vehicle|driving))/iu;
+const PARTLY_REMOTE =
+  /hybrid\s*(?:[/&+,-]|or|and)?\s*remot|remot(?:e|o)\s*(?:[/&+,-]|or|and)?\s*hybrid/i;
+
+/**
+ * True when a title or a location string says in plain words that the job is remote. A string
+ * may name several places; one remote place among them is enough. Never read from body text.
+ */
+export const saysRemote = (value: string): boolean =>
+  value.split(/[;|•]/).some((part) => !PARTLY_REMOTE.test(part) && PLAINLY_REMOTE.test(part));
+
 /** Location strings that say how one works and not where. */
 export const isPlaceless = (value: string) =>
   /^(?:hybrid|in[- ]office|on[- ]?site|office|hq|headquarters|n\/?a|tbd|distributed|multiple(?: locations)?|various(?: locations)?|\d+ locations)?$/i.test(

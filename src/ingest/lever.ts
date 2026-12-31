@@ -80,6 +80,7 @@ function toDraft(job: LeverPosting, board: Board): Draft | null {
     board: board.token,
     title: job.text,
     company: board.company,
+    said: names,
     ...at(placesOf(locations)),
     workplace: workplaceOf(job),
     url: job.hostedUrl,

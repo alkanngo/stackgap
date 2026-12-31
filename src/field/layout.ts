@@ -27,9 +27,9 @@ export const MASS_SHAPE = { aspect: 1.9, gap: 4, min: 9 } as const;
  */
 export const ROW_PITCH = 7.4;
 /** Up to this many scored ads a phone keeps that pitch; with more, the rows are drawn finer. */
-const ROW_ROOM = 4000;
-/** The finest pitch of a phone's rows: a dot of nearly five pixels. */
-export const ROW_PITCH_MIN = 6;
+const ROW_ROOM = 3400;
+/** The finest pitch of a phone's rows: a dot of four and a half pixels. */
+export const ROW_PITCH_MIN = 5.75;
 /** The pitch of a phone's rows for `scored` ads: finer the more there are, so that the nearest
  * groups keep to the first screen. */
 export const rowPitch = (scored: number) =>
@@ -481,7 +481,12 @@ export function layoutField(
   if (mode === "phone" ? over : mass) {
     layout.match =
       mode === "phone"
-        ? { x: over!.left, y: over!.top + over!.height }
+        ? // large matches stay as far over the line as at the full pitch, however fine the rows:
+          // that air is what the words and the button under the line are pressed by
+          {
+            x: over!.left,
+            y: over!.top + over!.height - (mate.cells > 1 ? ROW_PITCH - mate.pitch / 2 : 0),
+          }
         : { x: frame.lineX + LINE_AIR, y: mass!.top };
     pile.forEach((i, k) => {
       put(i, matchSlot(layout, k), mate.dot);

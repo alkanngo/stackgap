@@ -54,20 +54,18 @@ function placesFor(job: GreenhouseJob): AdLocation[] {
   );
 }
 
-/** Titles say "remote" in brackets or after a dash; "Distributed Systems" is not that. */
-const REMOTE_TITLE = /(?:[-–—,|(/]\s*(?:fully[ -])?remote\b|\bremote\s*[)\-–—|])/i;
-
 function toDraft(job: GreenhouseJob, board: Board): Draft | null {
   const department = (job.departments ?? []).map((d) => d.name ?? "").join(" ");
   if (!isTechRole(job.title, department)) return null;
   const main = job.location?.name ?? "";
-  const remote = isRemoteText(main) || REMOTE_TITLE.test(job.title);
+  const remote = isRemoteText(main);
   return {
     source: "greenhouse",
     externalId: String(job.id),
     board: board.token,
     title: job.title,
     company: board.company,
+    said: [job.location?.name],
     ...at(placesFor(job)),
     workplace: /hybrid/i.test(main) ? "hybrid" : remote ? "remote" : "unknown",
     language: job.language?.slice(0, 2).toLowerCase() || null,
