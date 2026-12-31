@@ -211,9 +211,9 @@ export function LearnNext({
             <span>See which ads</span>
           </button>
         )}
+        {title && <p className="next-rule">{ADVICE_RULE}</p>}
         {tools}
       </div>
-      {title && <p className="next-rule">{ADVICE_RULE}</p>}
       {/* one row that scrolls sideways on a phone; elsewhere the lists stand on their own */}
       <div className="next-scroll">
         {steps.length > 0 && (
