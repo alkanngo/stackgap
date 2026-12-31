@@ -23,6 +23,9 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-31 18:55 Fresh fault-only reviewer from a clone of 6c763d6: 2 serious (Methods named another next step than the front page; no page said that the boards are chosen by hand), 6 minor (names of sole traders, roles, PDM, language, region in a report's links, Platsbanken in Trends). All mended.
 - 12-31 19:26 Database from nothing: 6,603 live ads (North America 2,237, Europe outside Sweden 1,006, Sweden 2,469, Asia-Pacific 825, Remote 929), 93 MB, ingest 198 s.
 - 12-31 19:32 CI on 6c763d6 (run 53019079134): 1051 passed, 1 failed (a WebKit test of many stacks reached its 30 s limit; the same stacks are now shared out among more tests).
+- 12-31 19:50 On 9b0ce3f: Lighthouse mobile, median of 3: performance 96 to 100, accessibility 100 on all seven pages. verify:layout found one fault with the live ads (a report's long pair of names at 320 px), mended.
+- 12-31 19:58 Third fresh reviewer from a clone of 9b0ce3f: 1 serious (a company's closing line about "a passion for machine learning" counted as a skill), 4 minor (places from offices, a shared report replaced saved skills unannounced, some sales and marketing roles, README did not create the role). All mended.
+- 12-31 20:19 Database from nothing: 6,580 live ads (North America 2,244, Europe outside Sweden 1,009, Sweden 2,451, Asia-Pacific 826, Remote 927, unknown place 37), 94 MB, ingest 180 s. All 48 README pictures taken again and looked at.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
