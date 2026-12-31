@@ -19,20 +19,22 @@ import { loadMethodsData } from "@/components/docs/methods-data";
 import { readQuality } from "@/components/docs/quality";
 import { pageMetadata } from "@/components/docs/site";
 import { Fixed, formatDay, formatInstant } from "@/components/docs/values";
-import { Metric } from "@/components/metric";
+import { formatCount, Metric } from "@/components/metric";
 import { SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
 import { BOARDS } from "@/ingest/boards";
+import { LIVE_CAP, WINDOW_DAYS } from "@/ingest/live-set";
 import { EXTRACTOR_VERSION } from "@/lib/extract";
 import { TAXONOMY } from "@/lib/skills/taxonomy";
 
 export const metadata = pageMetadata(
   "/methods",
   "Methods",
-  "How Stackgap counts job ads, reads skills and computes a match, with the SQL behind every number.",
+  "How Stackgap counts job ads worldwide, reads skills and computes a match, with the SQL behind every number.",
 );
 
 const CONTENTS: Contents = [
   { id: "definitions", title: "Definitions" },
+  { id: "live", title: "Window, places and languages" },
   { id: "match", title: "The match rule" },
   { id: "next", title: "Next best skill" },
   { id: "reading", title: "How ads are read" },
@@ -47,12 +49,14 @@ const SOURCE_NAMES = {
   platsbanken: "Platsbanken",
   greenhouse: "Greenhouse boards",
   ashby: "Ashby boards",
+  lever: "Lever boards",
 } as const;
 
 const SOURCE_NOTES = {
   platsbanken: "Read through its Data/IT occupation field.",
-  greenhouse: "Technical roles based in Spain or Dubai, or remote and open to Europe.",
+  greenhouse: "Technical roles anywhere in the world, chosen by title and department.",
   ashby: "The same choice of roles as for Greenhouse.",
+  lever: "The same choice of roles as for Greenhouse.",
 } as const;
 
 const categoryName = (category: string) =>
@@ -72,7 +76,7 @@ export default async function MethodsPage() {
       <DocHeader title="Methods" contents={CONTENTS}>
         <p>
           <MatchRule /> What is counted, how a match is computed, where it can be wrong, and the
-          query behind every number on this site.
+          query behind every number on this site. The numbers on this page are Worldwide.
           {data.sources[0]?.last && (
             <>
               {" "}
@@ -108,7 +112,8 @@ export default async function MethodsPage() {
         wide={
           <Ledger>
             <Entry term="Live ad" value={<Metric id="ads.live" value={totals.live} />}>
-              A job ad that was still published when its source was last read. They come from{" "}
+              An ad still published when its source was last read, and published in the window
+              described below. They come from{" "}
               <Metric id="companies.live" value={totals.companies} /> company names.
             </Entry>
             <Entry term="Skill" value={<Metric id="skills.tracked" value={totals.tracked} />}>
@@ -133,6 +138,54 @@ export default async function MethodsPage() {
           </Ledger>
         }
       />
+
+      <DocSection id="live" title="Window, places and languages">
+        <p>
+          {totals.windowDays === null ? (
+            "No ads have been read into this database yet."
+          ) : (
+            <>
+              The site shows open ads published in the last{" "}
+              <Metric id="live.window.days" value={totals.windowDays} /> days before the newest
+              finished read of the sources, not before today.
+            </>
+          )}{" "}
+          The window starts at <Fixed source="src/ingest/live-set.ts">{WINDOW_DAYS[0]}</Fixed> days.
+          If more than <Fixed source="src/ingest/live-set.ts">{formatCount(LIVE_CAP)}</Fixed> ads
+          remain after merging, it is shortened by whole weeks until they fit. An ad without a
+          publication date is left out.
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Merging.</strong> Open ads with the same company and title in different places
+            are one ad with several places; the newest stands for the others and each place keeps
+            its own link. Two openings with the same company, title and place stay two ads. A merged
+            ad is remote if any copy is, and its skills are those of the ad that stands for it.
+          </li>
+          <li>
+            <strong>Regions.</strong> North America (United States, Canada, Mexico), Europe
+            (geographic Europe including the United Kingdom, Switzerland, Norway, Ukraine and
+            Turkey, not Russia; Sweden is part of it), Sweden, Asia-Pacific and Remote. An ad stands
+            in every region one of its places lies in. Remote means the ad is remote, wherever.
+          </li>
+          <li>
+            <strong>Places are never guessed</strong> from a company&apos;s home, a currency or the
+            ad text. &ldquo;Anywhere&rdquo;, &ldquo;Worldwide&rdquo; and a bare &ldquo;Remote&rdquo;
+            are unknown, shown as &ldquo;Location not stated&rdquo;. Ads that lie elsewhere or have
+            no stated place count under Worldwide (and Remote) only: now{" "}
+            <Metric id="ads.live.outside" value={totals.outside} />.
+          </li>
+          <li>
+            <strong>Language</strong> is read from the source, else judged from common words or the
+            script; when that is not clear it stays unknown. An ad that is not in English carries a
+            tag with the language&apos;s name beside its title. Titles are never translated.
+          </li>
+          <li>
+            The company boards are chosen by us, so a region&apos;s ads are not a sample of its job
+            market.
+          </li>
+        </ul>
+      </DocSection>
 
       <DocSection id="match" title="The match rule">
         <p>
@@ -192,8 +245,13 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           Ties go to the larger total gain in match, then to the name first in the alphabet. If no
           single skill moves any ad, the one with the largest gain is shown and labelled as that.
           Advice stays near what you know: two skills together are offered only if an ad they bring
-          over the line already names one of your skills. The number beside an offer is every ad
-          that would cross the line.
+          over the line already names one of your skills.
+        </p>
+        <p>
+          Only ads that name four skills or more count towards an offer, its number, the order of
+          the list and the rings: a match of two of two says little. Adding a skill still moves
+          every ad that then matches, and if ads naming two or three skills cross too, the message
+          after the crossing counts them apart.
         </p>
         {next && (
           <p>
@@ -234,7 +292,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
       >
         <p>
           No language model reads the ads. The title and text are searched for the names and common
-          spellings of each skill, in Swedish and English, including Swedish compound words.
+          spellings of each skill, in Swedish and English, including Swedish compound words. The
+          words that mark a requirement (must have, nice to have and the like) are read in English
+          and Swedish only, so ads in other languages mostly have skills that are not marked.
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
@@ -381,6 +441,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
       />
 
       <Evaluation quality={quality} />
+
+      {/* Hacker News (SPEC 11.5): the trends executor's section, with its own accuracy figures,
+          goes here, and its entry in CONTENTS. */}
 
       <DocSection
         id="faults"

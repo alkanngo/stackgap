@@ -1,9 +1,13 @@
 /** Pothos schema. A test checks that it matches src/contract/schema.graphql exactly. */
 import { GraphQLScalarType } from "graphql";
 import {
+  AREAS,
   nextBestSkillSchema,
+  REGIONS,
   SKILL_CATEGORIES,
   SOURCES,
+  type LiveLocation,
+  type LiveWindow,
   type MatchResult,
   type NextBestSkill,
   type Skill,
@@ -45,6 +49,14 @@ function values<T extends string>(all: readonly T[]) {
 }
 
 const SourceEnum = builder.enumType("Source", { values: values(SOURCES) });
+const RegionEnum = builder.enumType("Region", {
+  description: "Europe includes Sweden. WORLDWIDE is every live ad.",
+  values: values(REGIONS),
+});
+const AreaEnum = builder.enumType("Area", {
+  description: "Where a known place lies; a place without an area is unknown.",
+  values: values(AREAS),
+});
 const WorkplaceEnum = builder.enumType("Workplace", {
   values: values(["onsite", "hybrid", "remote", "unknown"] as const),
 });
@@ -69,6 +81,14 @@ const SourceCountType = builder.objectRef<SourceCount>("SourceCount").implement(
   }),
 });
 
+const LiveWindowType = builder.objectRef<LiveWindow>("LiveWindow").implement({
+  fields: (t) => ({
+    days: t.exposeInt("days"),
+    since: t.field({ type: "DateTime", resolve: (w) => w.since }),
+    until: t.field({ type: "DateTime", resolve: (w) => w.until }),
+  }),
+});
+
 const StatsType = builder.objectRef<Stats>("Stats").implement({
   fields: (t) => ({
     liveAds: t.exposeInt("liveAds"),
@@ -82,6 +102,12 @@ const StatsType = builder.objectRef<Stats>("Stats").implement({
       nullable: true,
       description: "Null before the first successful ingest.",
       resolve: (s) => s.dataDate,
+    }),
+    window: t.field({
+      type: LiveWindowType,
+      nullable: true,
+      description: "Publication dates the live set holds; null before the first ingest.",
+      resolve: (s) => s.window,
     }),
   }),
 });
@@ -102,6 +128,16 @@ const JobSkillType = builder.objectRef<JobSkill>("JobSkill").implement({
     category: t.field({ type: SkillCategoryEnum, resolve: (s) => s.category }),
     requirement: t.field({ type: RequirementEnum, resolve: (s) => s.requirement }),
     snippet: t.exposeString("snippet", { description: "Scrubbed evidence from the ad." }),
+  }),
+});
+
+const JobLocationType = builder.objectRef<LiveLocation>("JobLocation").implement({
+  fields: (t) => ({
+    city: t.exposeString("city", { nullable: true }),
+    region: t.exposeString("region", { nullable: true }),
+    country: t.exposeString("country", { nullable: true }),
+    area: t.field({ type: AreaEnum, nullable: true, resolve: (l) => l.area }),
+    url: t.exposeString("url", { description: "The posting that names this place." }),
   }),
 });
 
@@ -126,6 +162,11 @@ const JobType = builder.objectRef<Job>("Job").implement({
     city: t.exposeString("city", { nullable: true }),
     region: t.exposeString("region", { nullable: true }),
     country: t.exposeString("country", { nullable: true }),
+    locations: t.field({
+      type: [JobLocationType],
+      description: "Every place of the ad, the main one first; empty when no place is stated.",
+      resolve: (j) => j.locations,
+    }),
     workplace: t.field({ type: WorkplaceEnum, resolve: (j) => j.workplace }),
     language: t.exposeString("language", { nullable: true }),
     url: t.exposeString("url", { description: "The original ad." }),
@@ -179,9 +220,10 @@ const JobFilterInput = builder.inputType("JobFilter", {
   fields: (t) => ({
     q: t.string(),
     sources: t.field({ type: [SourceEnum] }),
+    region: t.field({ type: RegionEnum }),
     workplace: t.field({ type: [WorkplaceEnum] }),
     skills: t.stringList({ description: "Skill slugs; an ad must ask for all of them." }),
-    country: t.string({ description: "ISO 3166-1 alpha-2." }),
+    country: t.string({ description: "ISO 3166-1 alpha-2; matches any location of the ad." }),
     minMatch: t.int({ description: "Whole percent, 0 to 100. Unscored ads never pass." }),
     over: t.boolean({
       description: "True: only over the line. False: only scored ads short of it.",
@@ -275,6 +317,16 @@ const ReportType = builder.objectRef<Report>("Report").implement({
     id: t.exposeID("id"),
     createdAt: t.field({ type: "DateTime", resolve: (r) => r.createdAt }),
     version: t.int({ resolve: (r) => r.payload.version }),
+    region: t.field({
+      type: RegionEnum,
+      description: "The region of the numbers below. A version 1 report is WORLDWIDE.",
+      resolve: (r) => r.region,
+    }),
+    madeFor: t.field({
+      type: RegionEnum,
+      description: "The region the report was made for.",
+      resolve: (r) => r.madeFor,
+    }),
     dataDate: t.field({ type: "DateTime", resolve: (r) => r.payload.dataDate }),
     skills: t.field({ type: [ReportSkillType], resolve: (r) => r.payload.skills }),
     counts: t.field({ type: ReportCountsType, resolve: (r) => r.payload.counts }),
@@ -291,8 +343,17 @@ const ReportType = builder.objectRef<Report>("Report").implement({
 
 builder.queryType({
   fields: (t) => ({
-    stats: t.field({ type: StatsType, resolve: () => getStats() }),
-    skills: t.field({ type: [SkillType], resolve: () => listSkills() }),
+    stats: t.field({
+      type: StatsType,
+      args: { region: t.arg({ type: RegionEnum, defaultValue: "worldwide" }) },
+      resolve: (_root, args) => getStats(args.region),
+    }),
+    skills: t.field({
+      type: [SkillType],
+      description: "Each skill's `ads` counts the live ads of the region.",
+      args: { region: t.arg({ type: RegionEnum, defaultValue: "worldwide" }) },
+      resolve: (_root, args) => listSkills(args.region),
+    }),
     jobs: t.field({
       type: JobConnectionType,
       args: {
@@ -331,8 +392,10 @@ builder.queryType({
     report: t.field({
       type: ReportType,
       nullable: true,
-      args: { id: t.arg.id({ required: true }) },
-      resolve: (_root, args) => findReport(args.id),
+      description:
+        "`region` picks another frozen block; without it, the region the report was made for.",
+      args: { id: t.arg.id({ required: true }), region: t.arg({ type: RegionEnum }) },
+      resolve: (_root, args) => findReport(args.id, args.region),
     }),
   }),
 });
@@ -368,7 +431,10 @@ builder.mutationType({
     createReport: t.field({
       type: ReportType,
       description: "The server computes the report from current data and freezes it.",
-      args: { skills: t.arg.stringList({ required: true }) },
+      args: {
+        skills: t.arg.stringList({ required: true }),
+        region: t.arg({ type: RegionEnum, defaultValue: "worldwide" }),
+      },
       resolve: async (_root, args, ctx) => {
         assertCsrfSafe(ctx.request);
         const skills = parseReportSkills(args.skills);
@@ -379,7 +445,7 @@ builder.mutationType({
             http: { status: 429, headers: { "Retry-After": String(rate.retryAfter) } },
           });
         }
-        return createReport(skills);
+        return createReport(skills, args.region ?? "worldwide");
       },
     }),
   }),

@@ -3,10 +3,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import postgres from "postgres";
-import { REQUIREMENTS } from "../src/contract";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { REQUIREMENTS, type AdLocation } from "../src/contract";
+import * as schema from "../src/db/schema";
 import { migrateDatabase } from "../src/db/migrate";
 import { loadTrends } from "../src/history/load";
+import { refreshLiveSet } from "../src/ingest/live-set";
 import { hasContact } from "../src/ingest/verify";
+import { areaOfCountry } from "../src/lib/regions";
 import { ensureDatabase, splitDatabaseUrl } from "./db-rebuild-core";
 
 export const SNAPSHOT_FILE = fileURLToPath(new URL("../e2e/snapshot/ads.json.gz", import.meta.url));
@@ -33,6 +37,8 @@ export type SnapshotAd = [
   lastSeenAt: string,
   textHash: string | null,
   skills: SnapshotSkill[],
+  /** Absent in a snapshot recorded before ads had places of their own. */
+  locations?: AdLocation[],
 ];
 
 export interface Snapshot {
@@ -79,6 +85,13 @@ export function assertMayOverwrite(
   }
 }
 
+const placeOf = ([, , , , , city, region, country]: SnapshotAd): AdLocation => ({
+  city,
+  region,
+  country,
+  area: areaOfCountry(country),
+});
+
 /** Creates the database if missing, migrates it, and puts the history and the snapshot in it. */
 export async function loadSnapshot(url: string): Promise<number> {
   assertMayOverwrite(url);
@@ -107,6 +120,7 @@ export async function loadSnapshot(url: string): Promise<number> {
         first_seen_at: a[12],
         last_seen_at: a[13],
         text_hash: a[14],
+        locations: tx.json(a[16] ?? (a[7] ? [placeOf(a)] : [])),
         content_hash: "snapshot",
         extractor_version: 0,
       }));
@@ -129,6 +143,8 @@ export async function loadSnapshot(url: string): Promise<number> {
         select source, board, ${recordedAt}, ${recordedAt}, 'ok', count(*), count(*)
         from ads group by source, board`;
     });
+    // After the ads and their runs are in: the window is measured back from the recorded run.
+    await refreshLiveSet(drizzle(sql, { schema }), { now: new Date(recordedAt) });
   } finally {
     await sql.end();
   }

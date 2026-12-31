@@ -1,5 +1,6 @@
 /** Everything the prose of /methods reads from the database, in one place. */
 import { getSql } from "@/db/client";
+import { SOURCES } from "@/contract";
 import type { MetricParams } from "@/lib/metrics/bind";
 import { runMetric, runMetrics } from "@/lib/metrics/run";
 import { createFieldIndex, nextBestSkill } from "@/lib/match";
@@ -24,6 +25,8 @@ export async function loadMethodsData() {
       "skills.tracked",
       "trends.months",
       "trends.ads",
+      "live.window.days",
+      "ads.live.outside",
     ]),
   ]);
   const next = nextBestSkill(createFieldIndex(toFieldPayload(ads, "")), stack);
@@ -31,7 +34,7 @@ export async function loadMethodsData() {
   const example = ads.find((ad) => ad.id === exampleId);
 
   const sources = await Promise.all(
-    (["platsbanken", "greenhouse", "ashby"] as const).map(async (source) => ({
+    SOURCES.map(async (source) => ({
       source,
       ads: await count(`ads.live.${source}`),
       boards: source === "platsbanken" ? null : await count("boards.live.source", { source }),
@@ -49,6 +52,9 @@ export async function loadMethodsData() {
       tracked: Number(totals["skills.tracked"]),
       months: Number(totals["trends.months"]),
       historical: Number(totals["trends.ads"]),
+      /** Null before the first ingest. */
+      windowDays: totals["live.window.days"] === null ? null : Number(totals["live.window.days"]),
+      outside: Number(totals["ads.live.outside"]),
     },
     sources,
     names: new Map(TAXONOMY.map((s) => [s.slug, s.name])),

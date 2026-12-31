@@ -13,6 +13,7 @@ export async function listSavedJobs(visitorId: string | null): Promise<Job[]> {
     select ${jobColumns(sql)}
     from saved_ads s
     join ads a on a.id = s.ad_id
+    left join live_ads l on l.ad_id = a.id
     where s.visitor_id = ${visitorId}
     order by s.created_at desc, a.id`;
 }

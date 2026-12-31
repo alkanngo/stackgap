@@ -58,6 +58,14 @@ export const JobCardFields = graphql(`
     company
     city
     country
+    locations {
+      city
+      region
+      country
+      area
+      url
+    }
+    language
     workplace
     url
     publishedAt
@@ -76,7 +84,6 @@ export const JobQuery = graphql(`
     job(id: $id) {
       ...JobCard
       region
-      language
       firstSeenAt
       lastSeenAt
       skills {
@@ -133,8 +140,8 @@ export const UnsaveJobMutation = graphql(`
 `);
 
 export const CreateReportMutation = graphql(`
-  mutation CreateReport($skills: [String!]!) {
-    createReport(skills: $skills) {
+  mutation CreateReport($skills: [String!]!, $region: Region) {
+    createReport(skills: $skills, region: $region) {
       id
     }
   }

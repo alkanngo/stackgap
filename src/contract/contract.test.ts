@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { GraphQLEnumType, buildSchema } from "graphql";
 import { describe, expect, test } from "vitest";
 import {
+  AREAS,
   HALF_WEIGHT,
   NEXT_BEST_BASES,
+  REGIONS,
   REQUIREMENTS,
   SKILL_CATEGORIES,
   SOURCES,
@@ -17,7 +19,7 @@ import {
 
 // All values below are test-only.
 const field = {
-  v: 1,
+  v: 2,
   generatedAt: "2000-01-01T00:00:00Z",
   skills: [{ slug: "typescript", name: "TypeScript", category: "languages" }],
   ids: ["ashby:a", "ashby:b"],
@@ -25,6 +27,10 @@ const field = {
   companies: ["Test", "Test"],
   sources: [2, 2],
   workplaces: [0, 3],
+  regions: [6, 0],
+  languageCodes: ["sv"],
+  languages: [0, -1],
+  window: { days: 45, since: "1999-11-17T00:00:00Z", until: "2000-01-01T00:00:00Z" },
   offsets: [0, 1, 1],
   skillIndexes: [0],
   halfWeights: [4],
@@ -48,6 +54,9 @@ describe("contract", () => {
       { halfWeights: [5] },
       { skillIndexes: [1] },
       { titles: ["Test A"] },
+      { regions: [6] },
+      { regions: [32, 0] },
+      { languages: [1, -1] },
     ]) {
       expect(fieldPayloadSchema.safeParse({ ...field, ...broken }).success).toBe(false);
     }
@@ -63,6 +72,7 @@ describe("contract", () => {
       city: null,
       region: null,
       country: "ES",
+      locations: [{ city: null, region: null, country: "ES", area: "europe" }],
       workplace: "remote",
       language: "en",
       url: "https://example.test/a",
@@ -100,6 +110,8 @@ describe("contract", () => {
     const expected = (list: readonly string[]) =>
       list.map((v) => v.toUpperCase().replace("-", "_"));
     expect(values("Source")).toEqual(expected(SOURCES));
+    expect(values("Region")).toEqual(expected(REGIONS));
+    expect(values("Area")).toEqual(expected(AREAS));
     expect(values("Workplace")).toEqual(expected(WORKPLACES));
     expect(values("Requirement")).toEqual(expected(REQUIREMENTS));
     expect(values("SkillCategory")).toEqual(expected(SKILL_CATEGORIES));

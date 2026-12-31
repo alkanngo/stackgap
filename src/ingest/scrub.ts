@@ -19,9 +19,30 @@ const PHONE =
   /(?<![\p{L}\p{N}_/=#-])(?:\+\s?[1-9]|\(\+\s?[1-9]|00\s?[1-9]|\(?0[1-9])(?:[\s\u00a0().\/–-]{0,3}\d){4,14}(?![\p{L}\p{N}_])/gu;
 /** North American forms without a leading + or 0. */
 const PHONE_US = /(?<![\p{L}\p{N}_-])(?:\(\d{3}\)\s?|\d{3}[.-])\d{3}[.-]\d{4}(?![\p{L}\p{N}_-])/gu;
+/**
+ * National forms without + or a leading 0: Indian mobiles, Chinese mobiles, Australian 1300 and
+ * 1800 numbers, North American numbers after a 1, Brazilian area codes. Each asks for the exact
+ * grouping, so that salaries, versions and years stay.
+ */
+const PHONE_NATIONAL = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_/=#$€£¥₹.,-])(?:` +
+    [
+      String.raw`[6-9]\d{4}[ -]\d{5}(?<!000[ -]\d{2}000)`,
+      String.raw`[6-9]\d{9}`,
+      String.raw`1[3-9]\d[ -]?\d{4}[ -]\d{4}`,
+      String.raw`1[38]00[ -]\d{3}[ -]\d{3}`,
+      String.raw`1[ .-](?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]\d{4}`,
+      String.raw`\(\d{2}\)\s?\d{4,5}-\d{4}`,
+    ].join("|") +
+    String.raw`)(?![\p{L}\p{N}_%]|[.,-]\d)`,
+  "gu",
+);
+/** Japanese and Chinese ads write digits and signs full width; each becomes one ASCII character. */
+const narrow = (text: string) =>
+  text.replace(/[０-９＋－（）]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 /** A number announced as a phone number, in any format. */
 const PHONE_LABELLED =
-  /(?<![\p{L}])(?:tel|telefon|telefonnummer|phone|mobil|mobile|ring|sms|whatsapp)\s*(?:no|nr|number)?\s*[.:]?\s*\+?\d(?:[\s\u00a0().\/–-]{0,3}\d){4,14}/giu;
+  /(?<![\p{L}])(?:tel|telefon|telefonnummer|phone|mobil|mobile|ring|sms|whatsapp|call|fax|電話|電話番号|전화|联系电话)\s*(?:no|nr|number)?\s*[.:]?\s*\+?\d(?:[\s\u00a0().\/–-]{0,3}\d){4,14}/giu;
 
 function digits(value: string): number {
   return value.replace(/\D/g, "").length;
@@ -46,9 +67,10 @@ export function findContacts(text: string): ContactMatch[] {
       }
     }
   }
-  if (/\d/.test(text)) {
-    for (const re of [PHONE, PHONE_US, PHONE_LABELLED]) {
-      for (const m of text.matchAll(re)) {
+  const plain = narrow(text);
+  if (/\d/.test(plain)) {
+    for (const re of [PHONE, PHONE_US, PHONE_NATIONAL, PHONE_LABELLED]) {
+      for (const m of plain.matchAll(re)) {
         const count = digits(m[0]);
         if (count > 15 || DATE_LIKE.test(m[0].trim())) continue;
         if (re === PHONE && count < 7) continue;

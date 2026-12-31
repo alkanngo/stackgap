@@ -22,7 +22,7 @@ export function syntheticPayload(ads: number, skills = 40): FieldPayload {
   }
   const range = Array.from({ length: ads }, (_, i) => i);
   return {
-    v: 1,
+    v: 2,
     generatedAt: "2026-01-01T00:00:00Z",
     skills: Array.from({ length: skills }, (_, i) => ({
       slug: `s${i}`,
@@ -34,6 +34,10 @@ export function syntheticPayload(ads: number, skills = 40): FieldPayload {
     companies: range.map(() => "Test company"),
     sources: range.map(() => 2),
     workplaces: range.map(() => 3),
+    regions: range.map(() => 16),
+    languageCodes: ["en"],
+    languages: range.map(() => 0),
+    window: { days: 45, since: "2025-11-17T00:00:00Z", until: "2026-01-01T00:00:00Z" },
     offsets,
     skillIndexes,
     halfWeights,

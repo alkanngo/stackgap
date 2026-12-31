@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { LanguageTag } from "@/components/language-tag";
+import type { Region } from "@/contract";
 import { isExampleStack } from "./basis";
 import { MatchFigure } from "./match-line";
 import {
-  countryName,
   formatDate,
   jobPath,
   placeOf,
   REQUIREMENT_MARK,
+  shortPlace,
   skillLabel,
   SOURCE_NAMES,
   type JobRow,
@@ -104,7 +106,7 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
 
 /** Where and when one of several openings is. */
 function openingWords(job: JobRow): string {
-  const where = job.city ?? (job.country ? countryName(job.country) : SOURCE_NAMES[job.source]);
+  const where = job.locations[0] ? shortPlace(job.locations[0]) : SOURCE_NAMES[job.source];
   return job.publishedAt ? `${where}, ${formatDate(job.publishedAt)}` : where;
 }
 
@@ -115,7 +117,10 @@ export function JobRowItem({
   saved,
   copy = false,
   above,
+  region,
 }: {
+  /** The chosen region: its places are named first. */
+  region?: Region;
   /** The row's ad: the first of its openings. */
   job: JobRow;
   /** Neighbouring ads that are the same job; the row opens each. */
@@ -155,17 +160,19 @@ export function JobRowItem({
                 prefetch={false}
                 onClick={open(job)}
                 data-number-source="ad title"
+                lang={job.language ?? undefined}
                 className="break-words decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0"
               >
                 {job.title}
-              </Link>
+              </Link>{" "}
+              <LanguageTag language={job.language} />
             </h2>
             <p
               className="text-sm break-words text-ink-3 max-md:pr-24 max-sm:pr-12"
               data-number-source="ad"
             >
               <span className="font-medium text-ink-2">{job.company}</span>
-              {!several && placeOf(job) && <span className="text-ink-2"> · {placeOf(job)}</span>}
+              {!several && <span className="text-ink-2"> · {placeOf(job, region)}</span>}
               {" · "}
               {SOURCE_NAMES[job.source]}
               {!several && job.publishedAt && (

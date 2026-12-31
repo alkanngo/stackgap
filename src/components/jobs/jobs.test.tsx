@@ -15,7 +15,10 @@ import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: vi.fn(), push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 afterEach(() => {
   cleanup();
@@ -35,8 +38,15 @@ const job: JobDetailData = {
   source: "greenhouse",
   title: "Developer",
   company: "Example",
-  city: "Madrid",
-  country: "ES",
+  locations: [
+    {
+      city: "Madrid",
+      region: null,
+      country: "ES",
+      area: "europe",
+      url: "https://example.com/1",
+    },
+  ],
   workplace: "remote",
   url: "https://example.com/1",
   language: "en",
@@ -85,7 +95,28 @@ describe("match and place", () => {
 
   it("leaves out what is unknown", () => {
     expect(placeOf(job)).toBe("Madrid, Spain · Remote");
-    expect(placeOf({ city: null, country: null, workplace: "unknown" })).toBe("");
+    expect(placeOf({ locations: [], workplace: "unknown" })).toBe("Location not stated");
+  });
+
+  it("names two places and counts the rest, those of the chosen region first", () => {
+    const at = (city: string, country: string, area: "europe" | "north-america") => ({
+      city,
+      region: null,
+      country,
+      area,
+      url: "https://example.com/1",
+    });
+    const locations = [
+      at("Toronto", "CA", "north-america"),
+      at("Berlin", "DE", "europe"),
+      at("London", "GB", "europe"),
+      at("Boston", "US", "north-america"),
+      at("Austin", "US", "north-america"),
+    ];
+    const many = { locations, workplace: "unknown" as const };
+    expect(placeOf(many)).toBe("Toronto, Berlin +3 more");
+    expect(placeOf(many, "europe")).toBe("Berlin, London +3 more");
+    expect(placeOf({ ...many, locations: locations.slice(1, 3) })).toBe("Berlin, London");
   });
 
   it("says in words which side of the line a row is on", () => {
@@ -255,8 +286,8 @@ describe("one row, several openings", () => {
     source: "greenhouse",
     title,
     company: "Acme",
-    city: null,
-    country: null,
+    locations: [],
+    language: "en",
     workplace: "unknown",
     url: "https://example.com",
     publishedAt: null,

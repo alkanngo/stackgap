@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageTag } from "@/components/language-tag";
 import type { SkillOption } from "@/components/skill-combobox";
 import { AddPrompt } from "./add-prompt";
 import { isExampleStack } from "./basis";
@@ -21,14 +22,22 @@ import { Basis } from "./basis";
 import { LineName } from "./line-words";
 import { Metric } from "@/components/metric";
 import { formatPercent } from "@/lib/format";
-import { formatDate, matchOf, placeOf, quotedFrom, SOURCE_NAMES, type JobRow } from "./model";
+import {
+  formatDate,
+  fullPlace,
+  matchOf,
+  NOT_STATED,
+  placeOf,
+  quotedFrom,
+  SOURCE_NAMES,
+  type JobRow,
+} from "./model";
 import { SaveButton } from "./save-button";
 import { SaveNote } from "./save-note";
 import { useLayoutEffect, useRef } from "react";
 import { inBarOrder, SkillBar, SkillRow, WEIGHT } from "./skill-bar";
 
 export type JobDetailData = Omit<JobRow, "skills"> & {
-  language: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
   skills: (JobRow["skills"][number] & { snippet: string })[];
@@ -149,9 +158,14 @@ export function JobDetail({
             >
               {job.title}
             </h1>
+            {job.language && job.language !== "en" && (
+              <p className="pt-1">
+                <LanguageTag language={job.language} />
+              </p>
+            )}
             <p className="mt-2 break-words text-ink-2" data-number-source="ad">
               <span className="font-semibold text-ink">{job.company}</span>
-              {placeOf(job) && ` · ${placeOf(job)}`}
+              {` · ${placeOf(job)}`}
             </p>
           </header>
           <div className="over-side flex flex-row flex-wrap content-start items-center gap-x-4 gap-y-2 pt-1 pb-5 max-sm:pt-1 max-sm:pb-0 max-sm:pl-0 sm:row-span-2">
@@ -299,6 +313,10 @@ export function JobDetail({
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 py-3 text-sm">
               <dt className="text-ink-3">Source</dt>
               <dd>{source}</dd>
+              <dt className="text-ink-3">{job.locations.length > 1 ? "Places" : "Place"}</dt>
+              <dd data-number-source="ad">
+                <Places locations={job.locations} source={source} />
+              </dd>
               {job.publishedAt && (
                 <>
                   <dt className="text-ink-3">Published</dt>
@@ -323,5 +341,33 @@ export function JobDetail({
         </div>
       </article>
     </main>
+  );
+}
+
+/** Every place of the ad; where its postings differ, each place links to its own. */
+function Places({ locations, source }: { locations: JobDetailData["locations"]; source: string }) {
+  if (locations.length === 0) return NOT_STATED;
+  const apart = new Set(locations.map((l) => l.url)).size > 1;
+  return (
+    <ul data-places>
+      {locations.map((place, i) => (
+        <li key={i}>
+          {apart && /^https?:\/\//.test(place.url) ? (
+            <a
+              href={place.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 underline underline-offset-4"
+            >
+              {fullPlace(place)}
+              <span className="sr-only">, the ad there on {source}, opens in a new tab</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          ) : (
+            fullPlace(place)
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

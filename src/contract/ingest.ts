@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  adLocationSchema,
   countSchema,
   instantSchema,
   requirementSchema,
@@ -29,6 +30,8 @@ export const normalizedAdSchema = z.object({
     .string()
     .regex(/^[A-Z]{2}$/)
     .nullable(),
+  /** Every place of the ad, the main one first; `city`, `region`, `country` repeat the first. */
+  locations: z.array(adLocationSchema),
   workplace: workplaceSchema,
   /** ISO 639-1, lower case. */
   language: z

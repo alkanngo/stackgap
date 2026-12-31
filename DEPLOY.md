@@ -22,8 +22,9 @@ projects may run.
 
 ## 1. Supabase project
 
-1. Create a project. **Region:** North EU (Stockholm), `eu-north-1`. The data is Swedish, and
-   Vercel has a function region in the same place (`arn1`). A project's region cannot be changed.
+1. Create a project. **Region:** North EU (Stockholm), `eu-north-1`, or another near most of your
+   visitors (the ads are from around the world). Vercel has a function region in Stockholm
+   (`arn1`). A project's region cannot be changed.
 2. Set a long database password of letters and digits only, so that it needs no URL encoding.
 3. **Turn the Data API off:** open
    `https://supabase.com/dashboard/project/_/integrations/data_api/overview` and switch off
@@ -106,7 +107,7 @@ Preview (pages that read data then fail), or give it a second free project with 
 3. Actions, Ingest, Run workflow, tick **First data load**, Run.
 
 It runs `npm run db:rebuild`: migrations and the skill list, the committed monthly history, today's
-ads from Platsbanken, Greenhouse and Ashby, then `verify:data`. It does not try to create a
+ads from Platsbanken, Greenhouse, Ashby and Lever, the live set, then `verify:data`. It does not try to create a
 database: the project's `postgres` database answers, so that step prints `already there`. It can
 be run again.
 
@@ -125,6 +126,9 @@ longer (not measured). The job is stopped at 30 minutes.
     OK
     ...
     db:rebuild: complete in 171 s
+
+The figures above and under "Size" are from the runs before the ads became worldwide (Lever and
+the live set were added after); expect other counts and a longer run.
 
 The counts change from day to day. If a source did not answer (`failed` above 0), run it again.
 If the secret is missing, this run fails and says so.
@@ -184,6 +188,12 @@ saved jobs accumulate and are not pruned; the growth per month was not measured.
   restore with `pg_restore --clean --if-exists -d "$DATABASE_URL" before.dump`.
 - Data: live ads, history and skills come back with `db:rebuild`. Saved jobs and reports exist only
   in the database.
+
+## The sources' terms
+
+Read on 31 December 2026; `/data` and the README state them. Only the Swedish ads carry a named
+licence (CC0). The company boards give no explicit licence for republishing, and Y Combinator's
+terms forbid data mining of Hacker News except as it authorizes. Decide on these before you deploy.
 
 ## Costs to watch
 

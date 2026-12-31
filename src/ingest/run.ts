@@ -17,6 +17,7 @@ import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
 import { fetchGreenhouse } from "./greenhouse";
+import { fetchLever } from "./lever";
 import { mapLimit, type FetchJson } from "./http";
 import { fetchPlatsbanken } from "./platsbanken";
 import { redactContacts } from "./scrub";
@@ -27,13 +28,15 @@ export interface Job {
   fetch: () => Promise<SourceFetchResult & { invalid?: number }>;
 }
 
+const FETCHERS = { greenhouse: fetchGreenhouse, ashby: fetchAshby, lever: fetchLever };
+
 export function jobsFor(http: FetchJson, boards: readonly Board[]): Job[] {
   return [
     { source: "platsbanken", board: PLATSBANKEN_BOARD, fetch: () => fetchPlatsbanken(http) },
     ...boards.map((board): Job => ({
       source: board.source,
       board: board.token,
-      fetch: () => (board.source === "ashby" ? fetchAshby : fetchGreenhouse)(http, board),
+      fetch: () => FETCHERS[board.source](http, board),
     })),
   ];
 }
@@ -48,7 +51,8 @@ const chunks = <T>(items: readonly T[]) =>
   );
 
 export function contentHash(ad: NormalizedAd): string {
-  const { title, company, city, region, country, workplace, language, url, publishedAt, text } = ad;
+  const { title, company, city, region, country, locations, workplace } = ad;
+  const { language, url, publishedAt, text } = ad;
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -57,6 +61,7 @@ export function contentHash(ad: NormalizedAd): string {
         city,
         region,
         country,
+        locations,
         workplace,
         language,
         url,

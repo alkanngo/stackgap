@@ -8,4 +8,5 @@ export const SOURCE_ORDER = [
   "platsbanken",
   "greenhouse",
   "ashby",
+  "lever",
 ] as const satisfies readonly Source[];

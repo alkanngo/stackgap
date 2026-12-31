@@ -7,6 +7,7 @@ import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
 import postgres from "postgres";
 import { REQUIREMENTS } from "../src/contract";
+import { WINDOW_DAYS } from "../src/ingest/live-set";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
 import {
   holdsContact,
@@ -21,11 +22,14 @@ if (!url) throw new Error("DATABASE_URL is not set");
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 const instant = (value: Date | null) => value?.toISOString() ?? null;
 
-const rows = await sql`select * from ads where closed_at is null`;
-const skills = await sql`
-  select s.* from ad_skills s join ads a on a.id = s.ad_id where a.closed_at is null`;
 const [run] = await sql`
   select max(finished_at) as at from ingest_runs where status in ('ok', 'partial')`;
+// Only what can be in the live set: open and published in the widest window.
+const since = new Date(run!.at.getTime() - WINDOW_DAYS[0] * 24 * 3600_000);
+const rows = await sql`select * from ads where closed_at is null and published_at >= ${since}`;
+const skills = await sql`
+  select s.* from ad_skills s join ads a on a.id = s.ad_id
+  where a.closed_at is null and a.published_at >= ${since}`;
 await sql.end();
 
 const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -66,11 +70,12 @@ const ads: SnapshotAd[] = rows.flatMap((a): SnapshotAd[] => {
       instant(a.last_seen_at)!,
       a.text_hash?.slice(0, 16) ?? null,
       skillsOf.get(a.id) ?? [],
+      a.locations,
     ],
   ];
 });
 
-// Made-up edge ads: shapes that break layouts. Older than every real ad, so last by date.
+// Made-up edge ads: shapes that break layouts. At the old end of the window, so last by date.
 const real = ads.find((a) => a[1] === "platsbanken" && a[7])!;
 const longNames = [...TAXONOMY].sort(
   (a, b) => b.name.length - a.name.length || byId(a.slug, b.slug),
@@ -82,7 +87,7 @@ const edge = (
   city: string,
   slugs: readonly { slug: string; name: string }[],
 ): SnapshotAd => {
-  const at = `2019-01-0${n}T12:00:00.000Z`;
+  const at = new Date(since.getTime() + n * 3600_000).toISOString();
   return [
     `platsbanken:edge-${n}`,
     "platsbanken",

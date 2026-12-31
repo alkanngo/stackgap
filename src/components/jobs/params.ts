@@ -1,15 +1,18 @@
 /**
  * The filters of /jobs live in the address. The same names are used by the plain
  * GET form, so the page works without JavaScript. The "asks for" filter is
- * `asks`, not `skills`: `?skills=` is the visitor's own stack everywhere.
+ * `asks`, not `skills`: `?skills=` is the visitor's own stack everywhere. `region`
+ * is the site's (SPEC 11.3): not a filter of the list, and kept when filters are cleared.
  */
-import { SOURCES, WORKPLACES, type Source, type Workplace } from "@/contract";
+import { SOURCES, WORKPLACES, type Region, type Source, type Workplace } from "@/contract";
+import { parseRegion } from "@/lib/regions";
 import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
 
 export const MIN_MATCH_STEPS = [30, 50, 70, 90, 100] as const;
 
 export type JobsParams = {
   view: "all" | "saved";
+  region: Region;
   q: string;
   source: Source | null;
   workplace: Workplace | null;
@@ -22,6 +25,7 @@ export type JobsParams = {
 
 export const NO_FILTERS: JobsParams = {
   view: "all",
+  region: "worldwide",
   q: "",
   source: null,
   workplace: null,
@@ -53,6 +57,7 @@ export function parseParams(raw: Raw): JobsParams {
     .filter((slug) => SKILLS_BY_SLUG.has(slug));
   return {
     view: first("view") === "saved" ? "saved" : "all",
+    region: parseRegion(first("region")),
     q: (first("q") ?? "").slice(0, 100),
     source: oneOf(SOURCES, first("source")),
     workplace: oneOf(WORKPLACES, first("workplace")),
@@ -68,6 +73,7 @@ export function parseParams(raw: Raw): JobsParams {
 export function toSearch(p: JobsParams): string {
   const out = new URLSearchParams();
   if (p.view === "saved") out.set("view", "saved");
+  if (p.region !== "worldwide") out.set("region", p.region);
   if (p.q) out.set("q", p.q);
   if (p.source) out.set("source", p.source);
   if (p.workplace) out.set("workplace", p.workplace);
@@ -92,9 +98,13 @@ export function activeFilters(p: JobsParams): number {
 /** Whether the order or the set of the list depends on the visitor's skills. */
 export const dependsOnSkills = (p: JobsParams) => p.sort === "match" || p.min !== null || p.over;
 
-/** `jobs.count` parameters and the GraphQL filter share these names. */
+/**
+ * `jobs.count` parameters and the GraphQL filter share these names. The region is left out for
+ * Worldwide.
+ */
 export function toFilter(p: JobsParams) {
   return {
+    ...(p.region !== "worldwide" && { region: p.region }),
     q: p.q.trim() || null,
     sources: p.source ? [p.source] : null,
     workplace: p.workplace ? [p.workplace] : null,

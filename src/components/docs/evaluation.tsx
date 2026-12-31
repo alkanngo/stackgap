@@ -138,6 +138,12 @@ export function Evaluation({ quality }: { quality: Quality }) {
         <strong>The labels are AI-made. No person has checked them.</strong>
       </p>
       <p>
+        The sample was drawn on <time dateTime="2026-12-28">28 December 2026</time>, before the
+        site&apos;s ads became worldwide: it holds Swedish and European ads. The figures may not
+        hold for ads in other languages or from elsewhere. The extractor reads requirement words in
+        English and Swedish only.
+      </p>
+      <p>
         Two earlier samples were development rounds: the extractor was tuned on them. Their ads and
         labels are kept in{" "}
         <a href={DEVELOPMENT_URL} rel="noopener" className="underline underline-offset-4">

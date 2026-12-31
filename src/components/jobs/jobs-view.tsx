@@ -4,14 +4,16 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import Link from "next/link";
 import { formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { ErrorState, LoadingState } from "@/components/states";
+import { RegionSelect, type RegionInfo } from "@/components/region-select";
 import type { SkillOption } from "@/components/skill-combobox";
+import type { Region } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
-import type { JobFilter, JobSort } from "@/graphql/generated/graphql";
+import type { JobFilter, JobSort, Region as GraphQLRegion } from "@/graphql/generated/graphql";
 import { JobsQuery } from "@/graphql/operations";
 import { selectHydrated, selectSkills, useAppSelector, useUndoRedoShortcuts } from "@/simulator";
 import { AddPrompt } from "./add-prompt";
@@ -24,6 +26,7 @@ import { FULL_SKILLS } from "@/lib/match/rank";
 import { Metric } from "@/components/metric";
 import {
   copiesIn,
+  countryLiesIn,
   fromGraphQL,
   matchOf,
   openingsOf,
@@ -56,6 +59,7 @@ export type JobsViewProps = {
   saved: JobRow[];
   skills: SkillOption[];
   countries: string[];
+  regions: RegionInfo;
 };
 
 /** The same filter as the server's, with GraphQL's upper-case enum names. */
@@ -63,6 +67,7 @@ function toGraphQLFilter(p: JobsParams): JobFilter {
   const filter = toFilter(p);
   return {
     ...filter,
+    region: filter.region?.toUpperCase().replace("-", "_") as GraphQLRegion | undefined,
     sources: filter.sources?.map((s) => s.toUpperCase()),
     workplace: filter.workplace?.map((w) => w.toUpperCase()),
   } as JobFilter;
@@ -76,7 +81,7 @@ function apply(next: JobsParams) {
   window.history.pushState(null, "", jobsHref(next));
 }
 
-export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
+export function JobsView({ initial, saved, skills, countries, regions }: JobsViewProps) {
   useUndoRedoShortcuts();
   const search = useSearchParams();
   const address = useMemo(() => parseParams(new URLSearchParams(search)), [search]);
@@ -92,6 +97,14 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
   const mineSet = useMemo(() => new Set(mine), [mine]);
   const savedRows = useSavedJobs(saved).data;
   const savedView = params.view === "saved";
+  const router = useRouter();
+  // A new page from the server, not only a new address: the countries and the skills' counts are
+  // the region's.
+  const chooseRegion = (region: Region) => {
+    const country =
+      address.country && countryLiesIn(address.country, region) ? address.country : null;
+    router.push(jobsHref({ ...address, region, country }), { scroll: false });
+  };
 
   return (
     // No rule down this page: the list is plain columns, and the line is a divider in it.
@@ -108,6 +121,7 @@ export function JobsView({ initial, saved, skills, countries }: JobsViewProps) {
         <SavedList initial={saved} mine={mineSet} />
       ) : (
         <>
+          <RegionSelect {...regions} value={address.region} onChange={chooseRegion} />
           <FilterForm
             params={params}
             skills={skills}
@@ -541,7 +555,7 @@ function List({
     );
   }
   if (jobs.length === 0 && !isPlaceholderData) {
-    const cleared: JobsParams = { ...NO_FILTERS, view: params.view };
+    const cleared: JobsParams = { ...NO_FILTERS, view: params.view, region: params.region };
     if (narrowed && without?.mine.join() === mine.join() && without.over === 0 && without.all > 0) {
       return <NoneYet params={params} mine={mine} apply={apply} />;
     }
@@ -585,6 +599,7 @@ function List({
             mine={mineSet}
             saved={saved}
             copy={copies.has(ads[0]!.id)}
+            region={params.region}
             above={above(i)}
           />
         ))}

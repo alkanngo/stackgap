@@ -1,18 +1,29 @@
 /** One job as the pages use it, from the server queries or from GraphQL. */
-import type { Requirement, Source, Workplace } from "@/contract";
+import type { Area, Region, Requirement, Source, Workplace } from "@/contract";
+import { areaOfCountry, REGION_NAMES } from "@/lib/regions";
 import { useFragment as unmask, type FragmentType } from "@/graphql/generated/fragment-masking";
 import { JobCardFields } from "@/graphql/operations";
 import { scoreAd } from "@/lib/match";
 
 export type JobRowSkill = { slug: string; name: string; requirement: Requirement };
 
+/** One place of an ad and the posting that names it. */
+export type JobPlace = {
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  area: Area | null;
+  url: string;
+};
+
 export type JobRow = {
   id: string;
   source: Source;
   title: string;
   company: string;
-  city: string | null;
-  country: string | null;
+  /** Every place, the main one first; empty when none is stated. */
+  locations: JobPlace[];
+  language: string | null;
   workplace: Workplace;
   url: string;
   publishedAt: string | null;
@@ -38,8 +49,14 @@ export function fromGraphQL(node: FragmentType<typeof JobCardFields>): JobRow {
     source: job.source.toLowerCase() as Source,
     title: job.title,
     company: job.company,
-    city: job.city ?? null,
-    country: job.country ?? null,
+    locations: job.locations.map((l) => ({
+      city: l.city ?? null,
+      region: l.region ?? null,
+      country: l.country ?? null,
+      area: (l.area?.toLowerCase().replace("_", "-") ?? null) as Area | null,
+      url: l.url,
+    })),
+    language: job.language ?? null,
     workplace: job.workplace.toLowerCase() as Workplace,
     url: job.url,
     publishedAt: job.publishedAt ?? null,
@@ -100,6 +117,7 @@ export const SOURCE_NAMES: Record<Source, string> = {
   platsbanken: "Platsbanken",
   greenhouse: "Greenhouse",
   ashby: "Ashby",
+  lever: "Lever",
 };
 
 export const WORKPLACE_NAMES: Record<Workplace, string> = {
@@ -132,10 +150,66 @@ export function countryName(code: string): string {
   }
 }
 
-/** "Stockholm, Sweden · Hybrid"; unknown parts are left out. */
-export function placeOf(job: Pick<JobRow, "city" | "country" | "workplace">): string {
-  const where = [job.city, job.country ? countryName(job.country) : null].filter(Boolean);
-  return [where.join(", "), job.workplace === "unknown" ? "" : WORKPLACE_NAMES[job.workplace]]
+export const NOT_STATED = "Location not stated";
+
+const areaName = (area: Area) => (area === "elsewhere" ? "Elsewhere" : REGION_NAMES[area]);
+
+/** The shortest name of one place: its city, else its state, country or part of the world. */
+export function shortPlace(place: Omit<JobPlace, "url">): string {
+  return (
+    place.city ??
+    place.region ??
+    (place.country ? countryName(place.country) : null) ??
+    (place.area ? areaName(place.area) : NOT_STATED)
+  );
+}
+
+/** One place in full: "Stockholm, Sweden". */
+export function fullPlace(place: Omit<JobPlace, "url">): string {
+  const where = [
+    place.city,
+    place.city ? null : place.region,
+    place.country ? countryName(place.country) : null,
+  ].filter(Boolean);
+  return where.length ? where.join(", ") : shortPlace(place);
+}
+
+/** Whether a place lies in the chosen region; Worldwide and Remote single none out. */
+function liesIn(place: Omit<JobPlace, "url">, region: Region): boolean {
+  if (region === "sweden") return place.country === "SE";
+  return (place.area ?? areaOfCountry(place.country)) === region;
+}
+
+/** Whether the country filter has a place in the region: every one, for Worldwide and Remote. */
+export function countryLiesIn(code: string, region: Region): boolean {
+  if (region === "worldwide" || region === "remote") return true;
+  if (region === "sweden") return code === "SE";
+  return areaOfCountry(code) === region;
+}
+
+/** How many places a row names before it counts the rest. */
+const PLACES_NAMED = 2;
+
+/**
+ * "Stockholm, Sweden · Hybrid", or for several places "Berlin, London +3 more", those of the
+ * chosen region first. An ad with no stated place says so.
+ */
+export function placeOf(
+  job: Pick<JobRow, "locations" | "workplace">,
+  region: Region = "worldwide",
+): string {
+  const places = [...job.locations].sort(
+    (a, b) => Number(liesIn(b, region)) - Number(liesIn(a, region)),
+  );
+  const names = [...new Set(places.map(shortPlace))];
+  const rest = names.length - PLACES_NAMED;
+  const where =
+    names.length === 0
+      ? NOT_STATED
+      : names.length === 1
+        ? fullPlace(places[0]!)
+        : names.slice(0, PLACES_NAMED).join(", ") + (rest > 0 ? ` +${rest} more` : "");
+  return [where, job.workplace === "unknown" ? "" : WORKPLACE_NAMES[job.workplace]]
     .filter(Boolean)
     .join(" · ");
 }

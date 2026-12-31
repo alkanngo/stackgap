@@ -18,7 +18,9 @@ import {
   SOURCES,
   TREND_STATUSES,
   WORKPLACES,
-  type ReportPayload,
+  type AdLocation,
+  type LiveLocation,
+  type StoredReport,
 } from "../contract";
 
 export const sourceEnum = pgEnum("source", SOURCES);
@@ -49,6 +51,8 @@ export const ads = pgTable(
     city: text("city"),
     region: text("region"),
     country: text("country"),
+    /** Every place of the ad, the main one first. */
+    locations: jsonb("locations").$type<AdLocation[]>().notNull().default([]),
     workplace: workplaceEnum("workplace").notNull().default("unknown"),
     language: text("language"),
     url: text("url").notNull(),
@@ -85,6 +89,38 @@ export const ads = pgTable(
     index("ads_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     index("ads_company_trgm_idx").using("gin", t.company.op("gin_trgm_ops")),
   ],
+);
+
+/** Exactly the ads the site shows; rebuilt by `refreshLiveSet` after every ingest. */
+export const liveAds = pgTable(
+  "live_ads",
+  {
+    adId: text("ad_id")
+      .primaryKey()
+      .references(() => ads.id, { onDelete: "cascade" }),
+    /** The places of all merged copies, each with its own link. */
+    locations: jsonb("locations").$type<LiveLocation[]>().notNull(),
+    /** Values of `LIVE_REGIONS`. */
+    regions: text("regions").array().notNull(),
+    workplace: workplaceEnum("workplace").notNull(),
+    /** Ads merged into this one, itself included. */
+    copies: integer("copies").notNull(),
+  },
+  (t) => [index("live_ads_regions_idx").using("gin", t.regions)],
+);
+
+/** One row: how `live_ads` was made. */
+export const liveWindow = pgTable(
+  "live_window",
+  {
+    id: integer("id").primaryKey().default(1),
+    days: integer("days").notNull(),
+    since: instant("since").notNull(),
+    until: instant("until").notNull(),
+    ads: integer("ads").notNull(),
+    computedAt: instant("computed_at").notNull(),
+  },
+  (t) => [check("live_window_one_row", sql`${t.id} = 1`)],
 );
 
 export const adSkills = pgTable(
@@ -143,7 +179,7 @@ export const reports = pgTable("reports", {
   /** nanoid */
   id: text("id").primaryKey(),
   createdAt: instant("created_at").notNull().defaultNow(),
-  payload: jsonb("payload").$type<ReportPayload>().notNull(),
+  payload: jsonb("payload").$type<StoredReport>().notNull(),
 });
 
 export const trendMonths = pgTable(
@@ -171,6 +207,29 @@ export const trendTotals = pgTable("trend_totals", {
   status: trendStatusEnum("status").notNull(),
   /** Why the month is partial or a gap. */
   reason: text("reason"),
+});
+
+/** Hacker News "Who is hiring?" aggregates; no post text, author or link. */
+export const hnQuarters = pgTable(
+  "hn_quarters",
+  {
+    /** `YYYY-Qn` */
+    quarter: text("quarter").notNull(),
+    skillSlug: text("skill_slug")
+      .notNull()
+      .references(() => skills.slug),
+    ads: integer("ads").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.quarter, t.skillSlug] }),
+    index("hn_quarters_skill_idx").on(t.skillSlug, t.quarter),
+  ],
+);
+
+export const hnTotals = pgTable("hn_totals", {
+  quarter: text("quarter").primaryKey(),
+  threads: integer("threads").notNull(),
+  ads: integer("ads").notNull(),
 });
 
 export const rateBuckets = pgTable(

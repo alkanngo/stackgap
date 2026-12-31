@@ -112,7 +112,11 @@ describe("field scoring", () => {
     expect(() =>
       fieldPayloadSchema.parse({
         ...field,
-        v: 1,
+        v: 2,
+        regions: [0, 0, 0, 0],
+        languageCodes: [],
+        languages: [-1, -1, -1, -1],
+        window: { days: 45, since: "2025-11-17T00:00:00Z", until: "2026-01-01T00:00:00Z" },
         generatedAt: "2026-01-01T00:00:00Z",
         ids: ads,
         titles: ads,

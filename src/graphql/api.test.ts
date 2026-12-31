@@ -1,7 +1,7 @@
 import { getIntrospectionQuery } from "graphql";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { closeDb, getSql } from "@/db/client";
-import { fieldPayloadSchema, reportPayloadSchema } from "@/contract";
+import { fieldPayloadSchema, REGIONS, reportPayloadV2Schema } from "@/contract";
 import { GET as getCsv } from "@/app/trends.csv/route";
 import { GET as getField } from "@/app/api/field/route";
 import { METRICS } from "@/lib/metrics/registry";
@@ -99,6 +99,7 @@ describe("queries", () => {
         { source: "PLATSBANKEN", ads: 20 },
         { source: "GREENHOUSE", ads: 5 },
         { source: "ASHBY", ads: 5 },
+        { source: "LEVER", ads: 0 },
       ],
     });
     const skills = res.data.skills as { slug: string; ads: number }[];
@@ -395,7 +396,7 @@ describe("reports", () => {
     const { id } = created.data.createReport;
     const before = await gql<{ report: Record<string, unknown> }>(READ, { id });
     expect(before.data.report).toMatchObject({
-      version: 1,
+      version: 2,
       dataDate: "2026-12-20T01:00:00.000Z",
       skills: [{ slug: "react", ads: 20 }],
       counts: { scored: 20, unscored: 10, over: 0, short: 20 },
@@ -406,11 +407,16 @@ describe("reports", () => {
     });
     const [row] = await getSql()<{ payload: string }[]>`
       select payload::text as payload from reports where id = ${id}`;
-    reportPayloadSchema.parse(JSON.parse(row!.payload));
+    const stored = reportPayloadV2Schema.parse(JSON.parse(row!.payload));
+    expect(stored.region).toBe("worldwide");
+    expect(Object.keys(stored.regions).sort()).toEqual([...REGIONS].sort());
 
-    await getSql()`update ads set closed_at = now() where id = 'platsbanken:00'`;
+    // gone from the live set, and then back
+    await getSql()`create table gone as select * from live_ads where ad_id = 'platsbanken:00'`;
+    await getSql()`delete from live_ads where ad_id in (select ad_id from gone)`;
     const after = await gql(READ, { id });
-    await getSql()`update ads set closed_at = null where id = 'platsbanken:00'`;
+    await getSql()`insert into live_ads select * from gone`;
+    await getSql()`drop table gone`;
     expect(after.data.report).toEqual(before.data.report);
     expect((await gql(READ, { id: "missing" })).data.report).toBeNull();
   });
@@ -433,6 +439,54 @@ describe("reports", () => {
     expect(over.status).toBe(429);
     expect(over.headers.get("retry-after")).toBe("1800");
     expect(over.errors?.[0]?.extensions?.code).toBe("RATE_LIMITED");
+  });
+});
+
+describe("regions", () => {
+  test("region arguments answer for that region, and a job lists its places", async () => {
+    const res = await gql<{
+      stats: { liveAds: number };
+      skills: { slug: string; ads: number }[];
+      jobs: { totalCount: number; edges: { node: { locations: unknown[] } }[] };
+      elsewhere: { totalCount: number };
+    }>(`{
+      stats(region: SWEDEN) { liveAds }
+      skills(region: SWEDEN) { slug ads }
+      jobs(filter: { region: SWEDEN }, sort: NEWEST, first: 1) {
+        totalCount edges { node { locations { city country area url } } } }
+      elsewhere: jobs(filter: { region: NORTH_AMERICA }, sort: NEWEST, first: 0) { totalCount }
+    }`);
+    expect(res.errors).toBeUndefined();
+    expect(res.data.stats.liveAds).toBe(10);
+    expect(res.data.jobs.totalCount).toBe(10);
+    expect(res.data.elsewhere.totalCount).toBe(0);
+    expect(res.data.jobs.edges[0]!.node.locations).toEqual([
+      {
+        city: null,
+        country: "SE",
+        area: "EUROPE",
+        url: expect.stringMatching(/^https:\/\/example\.test\//),
+      },
+    ]);
+    expect(Math.max(...res.data.skills.map((s) => s.ads))).toBeLessThanOrEqual(10);
+  });
+
+  test("a report is made for a region and shows any other", async () => {
+    const created = await gql<{ createReport: { id: string } }>(
+      `mutation { createReport(skills: ["react"], region: SWEDEN) { id } }`,
+    );
+    expect(created.errors).toBeUndefined();
+    const { id } = created.data.createReport;
+    const res = await gql(
+      `query($id: ID!) {
+        own: report(id: $id) { region madeFor totals { liveAds } }
+        all: report(id: $id, region: WORLDWIDE) { region madeFor totals { liveAds } } }`,
+      { id },
+    );
+    expect(res.data).toEqual({
+      own: { region: "SWEDEN", madeFor: "SWEDEN", totals: { liveAds: 10 } },
+      all: { region: "WORLDWIDE", madeFor: "SWEDEN", totals: { liveAds: 30 } },
+    });
   });
 });
 
@@ -512,8 +566,10 @@ describe("field and metrics", () => {
   test("every metric runs", async () => {
     const values = Object.fromEntries(
       await Promise.all(
-        // The parameterised ones are checked in src/lib/metrics/metrics.test.ts.
-        METRICS.filter((m) => !m.params).map(async (m) => [m.id, await runMetric(m.id)] as const),
+        // Those that need parameters are checked in src/lib/metrics/metrics.test.ts.
+        METRICS.filter((m) => !m.params || m.params.safeParse({}).success).map(
+          async (m) => [m.id, await runMetric(m.id)] as const,
+        ),
       ),
     );
     expect(values).toMatchObject({

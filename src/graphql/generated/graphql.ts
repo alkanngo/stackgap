@@ -4,14 +4,22 @@ import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+/** Where a known place lies; a place without an area is unknown. */
+export type Area =
+  | 'ASIA_PACIFIC'
+  | 'ELSEWHERE'
+  | 'EUROPE'
+  | 'NORTH_AMERICA';
+
 export type JobFilter = {
-  /** ISO 3166-1 alpha-2. */
+  /** ISO 3166-1 alpha-2; matches any location of the ad. */
   country?: string | null | undefined;
   /** Whole percent, 0 to 100. Unscored ads never pass. */
   minMatch?: number | null | undefined;
   /** True: only over the line. False: only scored ads short of it. */
   over?: boolean | null | undefined;
   q?: string | null | undefined;
+  region?: Region | null | undefined;
   /** Skill slugs; an ad must ask for all of them. */
   skills?: Array<string> | null | undefined;
   sources?: Array<Source> | null | undefined;
@@ -21,6 +29,15 @@ export type JobFilter = {
 export type JobSort =
   | 'MATCH'
   | 'NEWEST';
+
+/** Europe includes Sweden. WORLDWIDE is every live ad. */
+export type Region =
+  | 'ASIA_PACIFIC'
+  | 'EUROPE'
+  | 'NORTH_AMERICA'
+  | 'REMOTE'
+  | 'SWEDEN'
+  | 'WORLDWIDE';
 
 export type Requirement =
   | 'PREFERRED'
@@ -44,6 +61,7 @@ export type SkillCategory =
 export type Source =
   | 'ASHBY'
   | 'GREENHOUSE'
+  | 'LEVER'
   | 'PLATSBANKEN';
 
 export type TrendStatus =
@@ -88,7 +106,7 @@ export type JobsQueryVariables = Exact<{
 
 export type JobsQuery = { jobs: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { ' $fragmentRefs'?: { 'JobCardFragment': JobCardFragment } } }> } };
 
-export type JobCardFragment = { id: string, source: Source, title: string, company: string, city: string | null, country: string | null, workplace: Workplace, url: string, publishedAt: string | null, closedAt: string | null, saved: boolean, skills: Array<{ slug: string, name: string, requirement: Requirement }> } & { ' $fragmentName'?: 'JobCardFragment' };
+export type JobCardFragment = { id: string, source: Source, title: string, company: string, city: string | null, country: string | null, language: string | null, workplace: Workplace, url: string, publishedAt: string | null, closedAt: string | null, saved: boolean, locations: Array<{ city: string | null, region: string | null, country: string | null, area: Area | null, url: string }>, skills: Array<{ slug: string, name: string, requirement: Requirement }> } & { ' $fragmentName'?: 'JobCardFragment' };
 
 export type JobQueryVariables = Exact<{
   id: string | number;
@@ -96,7 +114,7 @@ export type JobQueryVariables = Exact<{
 
 
 export type JobQuery = { job: (
-    { region: string | null, language: string | null, firstSeenAt: string, lastSeenAt: string, skills: Array<{ slug: string, category: SkillCategory, snippet: string }> }
+    { region: string | null, firstSeenAt: string, lastSeenAt: string, skills: Array<{ slug: string, category: SkillCategory, snippet: string }> }
     & { ' $fragmentRefs'?: { 'JobCardFragment': JobCardFragment } }
   ) | null };
 
@@ -130,6 +148,7 @@ export type UnsaveJobMutation = { unsaveJob: { id: string, saved: boolean } };
 
 export type CreateReportMutationVariables = Exact<{
   skills: Array<string> | string;
+  region?: Region | null | undefined;
 }>;
 
 
@@ -161,6 +180,14 @@ export const JobCardFragmentDoc = new TypedDocumentString(`
   company
   city
   country
+  locations {
+    city
+    region
+    country
+    area
+    url
+  }
+  language
   workplace
   url
   publishedAt
@@ -238,6 +265,14 @@ export const JobsDocument = new TypedDocumentString(`
   company
   city
   country
+  locations {
+    city
+    region
+    country
+    area
+    url
+  }
+  language
   workplace
   url
   publishedAt
@@ -254,7 +289,6 @@ export const JobDocument = new TypedDocumentString(`
   job(id: $id) {
     ...JobCard
     region
-    language
     firstSeenAt
     lastSeenAt
     skills {
@@ -271,6 +305,14 @@ export const JobDocument = new TypedDocumentString(`
   company
   city
   country
+  locations {
+    city
+    region
+    country
+    area
+    url
+  }
+  language
   workplace
   url
   publishedAt
@@ -295,6 +337,14 @@ export const SavedJobsDocument = new TypedDocumentString(`
   company
   city
   country
+  locations {
+    city
+    region
+    country
+    area
+    url
+  }
+  language
   workplace
   url
   publishedAt
@@ -340,8 +390,8 @@ export const UnsaveJobDocument = new TypedDocumentString(`
 }
     `) as unknown as TypedDocumentString<UnsaveJobMutation, UnsaveJobMutationVariables>;
 export const CreateReportDocument = new TypedDocumentString(`
-    mutation CreateReport($skills: [String!]!) {
-  createReport(skills: $skills) {
+    mutation CreateReport($skills: [String!]!, $region: Region) {
+  createReport(skills: $skills, region: $region) {
     id
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
-import { eligibility, limitsRegion } from "./geo";
+import { parsePlaces, placesOf } from "./geo";
+import { detectLanguage } from "./language";
+import { fetchLever } from "./lever";
 import { fetchGreenhouse } from "./greenhouse";
 import { htmlToText } from "./html";
 import { createFetchJson } from "./http";
@@ -11,6 +13,8 @@ import { isTechRole } from "./roles";
 // Hand-written payloads in the documented shapes; no real ads.
 const board = (source: Board["source"]): Board => ({ source, token: "test", company: "Test Co" });
 const respond = (body: unknown) => async () => body;
+const label = (p: { city: string | null; country: string | null; area: string | null }) =>
+  [p.city, p.country, p.area].filter(Boolean).join(" ");
 
 describe("html to text", () => {
   test("keeps headings, bullets and lines", () => {
@@ -36,7 +40,7 @@ describe("greenhouse", () => {
     language: "en",
   });
 
-  test("keeps eligible tech roles and normalises them", async () => {
+  test("keeps tech roles anywhere in the world, with every place", async () => {
     const result = await fetchGreenhouse(
       respond({
         jobs: [
@@ -47,24 +51,36 @@ describe("greenhouse", () => {
           job(5, "Software Engineer", "Hybrid", ["Dubai"]),
           job(6, "Software Engineer", "Remote, US", ["Germany (Remote)"]),
           job(7, "Software Engineer", "Remote UK", ["Remote UK", "Remote Spain"]),
-          job(8, "Software Engineer", "Remote UK", ["Remote UK"]),
+          job(8, "Software Engineer", "Remote", ["San Francisco"]),
+          job(9, "Distributed Systems Engineer", "Bangalore, Karnataka; Singapore"),
         ],
-        meta: { total: 8 },
+        meta: { total: 9 },
       }),
       board("greenhouse"),
     );
-    expect(result).toMatchObject({ fetched: 8, apiTotal: 8, complete: true, invalid: 0 });
-    expect(result.ads.map((a) => a.externalId)).toEqual(["1", "4", "5", "7"]);
+    expect(result).toMatchObject({ fetched: 9, apiTotal: 9, complete: true, invalid: 0 });
+    expect(
+      result.ads.map((a) => [a.externalId, a.workplace, a.locations.map(label).join(" + ")]),
+    ).toEqual([
+      ["1", "unknown", "Madrid ES europe"],
+      ["3", "unknown", "New York US north-america"],
+      // A bare "Remote" takes the whole area an office names, and no office's home town.
+      ["4", "remote", "europe"],
+      ["5", "hybrid", "Dubai AE elsewhere"],
+      // A clear location wins over the offices.
+      ["6", "remote", "US north-america"],
+      ["7", "remote", "GB europe"],
+      ["8", "remote", ""],
+      ["9", "unknown", "Bengaluru IN asia-pacific + SG asia-pacific"],
+    ]);
     expect(result.ads[0]).toMatchObject({
       city: "Madrid",
       country: "ES",
-      workplace: "unknown",
       company: "Test Co",
       publishedAt: "2026-01-02T08:04:05.000Z",
       text: "We write Python services.",
     });
-    expect(result.ads[1]).toMatchObject({ title: "Data Engineer", workplace: "remote" });
-    expect(result.ads[2]).toMatchObject({ country: "AE", workplace: "hybrid" });
+    expect(result.ads[2]).toMatchObject({ title: "Data Engineer", city: null, country: null });
   });
 
   test("is incomplete when fewer jobs arrive than the total", async () => {
@@ -106,107 +122,258 @@ describe("ashby", () => {
           }),
           job("d", { workplaceType: "OnSite", location: "Barcelona" }),
           job("e", { isListed: false }),
-          job("f", { workplaceType: null, location: "Remote, EMEA" }),
+          job("f", {
+            workplaceType: null,
+            location: "Remote, EMEA",
+            secondaryLocations: [
+              {
+                location: "HQ",
+                address: {
+                  postalAddress: {
+                    addressCountry: "United Kingdom",
+                    addressLocality: "Cambridge",
+                  },
+                },
+              },
+            ],
+          }),
         ],
       }),
       board("ashby"),
     );
-    expect(result.ads.map((a) => [a.externalId, a.workplace, a.country])).toEqual([
-      ["a", "remote", "DE"],
-      ["d", "onsite", "ES"],
-      ["f", "remote", null],
+    expect(
+      result.ads.map((a) => [a.externalId, a.workplace, a.locations.map(label).join(" + ")]),
+    ).toEqual([
+      ["a", "remote", "Berlin DE europe"],
+      ["b", "hybrid", "Berlin DE europe"],
+      ["c", "remote", "US north-america"],
+      ["d", "onsite", "Barcelona ES europe"],
+      ["f", "remote", "Cambridge GB europe"],
     ]);
     expect(result).toMatchObject({ fetched: 6, apiTotal: null, complete: true });
   });
 });
 
-describe("location rule", () => {
-  test.each([
-    [["Madrid, Spain"], false, "ES"],
-    [["Dubai"], false, "AE"],
-    [["Remote, Germany"], true, "DE"],
-    [["Home based - EMEA"], true, null],
-    [["Remote"], true, null],
-    [["Europe or US"], true, null],
-    [["Remote, US", "Remote, Germany"], true, "DE"],
-    [["Home based - Worldwide"], true, null],
-    [["London; Barcelona"], false, "ES"],
-  ])("accepts %j (remote %s)", (locations, remote, country) => {
-    expect(eligibility({ locations, remote })).toMatchObject({ country });
+describe("lever", () => {
+  const posting = (id: string, over: Record<string, unknown>) => ({
+    id,
+    text: "Software Engineer",
+    hostedUrl: `https://example.test/${id}`,
+    createdAt: Date.UTC(2026, 0, 2),
+    categories: { department: "Engineering", location: "Tokyo", allLocations: ["Tokyo"] },
+    country: "JP",
+    workplaceType: "hybrid",
+    description: "<div>We build things.</div>",
+    lists: [{ text: "Requirements", content: "<li>Java</li><li>Docker</li>" }],
+    additional: "<div>Welcome.</div>",
+    ...over,
   });
 
-  test.each([
-    [["London, UK"], false],
-    [["Remote - US"], true],
-    [["Remote, Americas"], true],
-    [["Cambridge, MA"], true],
-    [["Valencia, CA"], false],
-    [["Remote, APAC"], true],
-    [["Remote, US"], true],
-    [["Remote, UK"], true],
-    [["Remote - Switzerland"], true],
-    [["Remote", "United States"], true],
-    [["Anywhere in the United States"], true],
-    [["Remote, Anywhere in LATAM"], true],
-  ])("rejects %j (remote %s)", (locations, remote) => {
-    expect(eligibility({ locations, remote })).toBeNull();
+  test("reads the lists under their headings, every location and the country", async () => {
+    const result = await fetchLever(
+      respond([
+        posting("a", {}),
+        posting("b", {
+          categories: { location: "HQ", allLocations: ["HQ", "Sydney", "Remote - India"] },
+          country: "AU",
+          workplaceType: "remote",
+        }),
+        posting("c", { text: "Account Executive" }),
+        posting("d", { categories: { location: "Remote" }, country: null, workplaceType: null }),
+      ]),
+      board("lever"),
+    );
+    expect(result).toMatchObject({ fetched: 4, apiTotal: null, complete: true, invalid: 0 });
+    expect(
+      result.ads.map((a) => [a.externalId, a.workplace, a.locations.map(label).join(" + ")]),
+    ).toEqual([
+      ["a", "hybrid", "Tokyo JP asia-pacific"],
+      // The posting's country belongs to its main location only.
+      ["b", "remote", "Sydney AU asia-pacific + IN asia-pacific"],
+      ["d", "remote", ""],
+    ]);
+    expect(result.ads[0]).toMatchObject({
+      source: "lever",
+      publishedAt: "2026-01-02T00:00:00.000Z",
+      text: "We build things.\n## Requirements\n- Java\n- Docker\nWelcome.",
+    });
   });
 });
 
-describe("the stored place is one real place", () => {
-  const at = (name: string, city: string, country: string) => ({ name, city, country });
-
+describe("where a location string is", () => {
   test.each([
-    // A foreign main office and an eligible second one: the second is stored, whole.
-    [[at("Berlin", "Berlin", "Germany"), at("Spain", "", "Spain")], false, "ES", null],
-    [
-      [at("London", "London", "United Kingdom"), at("Madrid", "Madrid", "Spain")],
-      false,
-      "ES",
-      "Madrid",
-    ],
-    [["London, UK", "Spain (Remote)"], true, "ES", null],
-    [["Berlin", "Barcelona, Spain"], false, "ES", "Barcelona"],
-    [["Remote UK", "Remote Poland"], true, "PL", null],
-    [["Germany"], true, "DE", null],
-    [["Remote - EMEA"], true, null, null],
-    [["Toledo, Spain"], false, "ES", "Toledo"],
-    [["Remote, Spain"], true, "ES", null],
-    [["Amsterdam or Paris"], true, "NL", "Amsterdam"],
-    // An address that contradicts the location's own name is not used.
-    [[at("Spain", "London", "United Kingdom")], false, "ES", null],
-    [[at("Madrid Office", "London", "Spain")], false, "ES", "Madrid"],
-  ])("%j", (locations, remote, country, city) => {
-    expect(eligibility({ locations, remote })).toMatchObject({ country, city });
+    ["Madrid, Spain", "Madrid ES europe"],
+    ["Dubai", "Dubai AE elsewhere"],
+    ["Remote, Germany", "DE europe"],
+    ["Home based - EMEA", "europe"],
+    ["Remote", ""],
+    ["Europe or US", "europe + US north-america"],
+    ["Remote, US", "US north-america"],
+    ["Home based - Worldwide", ""],
+    ["Anywhere", ""],
+    ["London; Barcelona", "London GB europe + Barcelona ES europe"],
+    ["London, UK", "London GB europe"],
+    ["London, ON", "London CA north-america"],
+    ["London, CA", "London CA north-america"],
+    ["Remote - US", "US north-america"],
+    ["Remote, Americas", "north-america + elsewhere"],
+    ["Cambridge, MA", "Cambridge US north-america"],
+    ["Cambridge, UK", "Cambridge GB europe"],
+    ["Cambridge", ""],
+    ["Birmingham", ""],
+    ["Birmingham, AL", "Birmingham US north-america"],
+    ["San José", ""],
+    ["San José, Costa Rica", "San Jose CR elsewhere"],
+    ["San Jose, CA", "San Jose US north-america"],
+    ["Valencia, CA", "Valencia US north-america"],
+    ["San Francisco, CA", "San Francisco US north-america"],
+    ["Toronto, CA", "Toronto CA north-america"],
+    ["CA", ""],
+    ["Remote, CA", ""],
+    ["Georgia", ""],
+    ["Atlanta, Georgia", "Atlanta US north-america"],
+    ["Tbilisi, Georgia", "Tbilisi GE elsewhere"],
+    ["Indianapolis, IN", "Indianapolis US north-america"],
+    ["Bangalore, IN", "Bengaluru IN asia-pacific"],
+    ["IN - Bangalore", "Bengaluru IN asia-pacific"],
+    ["Bangalore, Karnataka", "Bengaluru IN asia-pacific"],
+    ["Berlin, DE", "Berlin DE europe"],
+    ["Wilmington, DE", ""],
+    ["Paris, TX", "Paris US north-america"],
+    ["Washington, D.C.", "Washington D.C. US north-america"],
+    ["New York or Remote", "New York US north-america"],
+    ["US-NYC", "New York US north-america"],
+    ["US-CA-Menlo Park", "Menlo Park US north-america"],
+    ["SF / NYC", "San Francisco US north-america + New York US north-america"],
+    ["New York, NY & London", "New York US north-america + London GB europe"],
+    ["HQ", ""],
+    ["Hybrid - Berlin", "Berlin DE europe"],
+    ["APAC", "asia-pacific"],
+    ["EMEA", "europe"],
+    ["LATAM", "elsewhere"],
+    ["Remote, Europe", "europe"],
+    ["Remote, APAC", "asia-pacific"],
+    ["Remote - Switzerland", "CH europe"],
+    ["Anywhere in the United States", "US north-america"],
+    ["Toledo, Spain", "Toledo ES europe"],
+    ["Toledo", ""],
+    ["Sydney, NSW", "Sydney AU asia-pacific"],
+    ["Melbourne, Victoria, Australia", "Melbourne AU asia-pacific"],
+    ["東京", "Tokyo JP asia-pacific"],
+    ["Deutschland", "DE europe"],
+    ["Amsterdam or Paris", "Amsterdam NL europe + Paris FR europe"],
+    ["Join us", ""],
+    ["Amsterdam, NH", "Amsterdam NL europe"],
+    ["CH - Shanghai, China", "Shanghai CN asia-pacific"],
+    ["Wallops Island, VA", "Wallops Island US north-america"],
+    ["New York, NY; New York", "New York US north-america"],
+    ["San Francisco Office (Fremont St)", "San Francisco US north-america"],
+    ["Herzliya, Tel Aviv District, Israel", "Herzliya IL elsewhere"],
+    ["IN-Bangalore-MSO", "Bengaluru IN asia-pacific"],
+    ["CA-Ontario-Toronto", "Toronto CA north-america"],
+    ["DE-Berlin-Trion Building", "Berlin DE europe"],
+    ["NY office", "US north-america"],
+    ["Oakland, California, United States, AMER", "Oakland US north-america"],
+    ["New England, United States", "US north-america"],
+    ["Washington, District of Columbia, United States", "Washington D.C. US north-america"],
+  ])("%s", (location, expected) => {
+    expect(parsePlaces(location).map(label).join(" + ")).toBe(expected);
+  });
+
+  test("a structured address fills what the words leave open and never overrules them", () => {
+    const at = (name: string, city: string, country: string) => ({ name, city, country });
+    const read = (location: Parameters<typeof placesOf>[0][number]) =>
+      placesOf([location]).map(label).join(" + ");
+    expect(read(at("Berlin", "Berlin", "Germany"))).toBe("Berlin DE europe");
+    expect(read(at("Spain", "London", "United Kingdom"))).toBe("ES europe");
+    expect(read(at("Madrid Office", "London", "Spain"))).toBe("Madrid ES europe");
+    expect(read(at("HQ", "London", "United Kingdom"))).toBe("London GB europe");
+    expect(read(at("Cambridge", "Cambridge", "United Kingdom"))).toBe("Cambridge GB europe");
+    expect(read(at("Remote", "", "United States"))).toBe("US north-america");
   });
 });
 
 describe("a bare Remote", () => {
+  // The ad text is never read for a place: not for a limit, not for a guess.
   test.each([
     "You must be based in the US.",
     "This role is remote within the United States.",
     "Candidates should be authorized to work in Canada.",
-    "US only.",
-    "We are looking for US-based candidates.",
-    "Backend Engineer (Remote - US)",
+    "We are a US-based company with a team across the world.",
+    "You can be based in Europe or in the US.",
     "You must work Pacific Time hours.",
-  ])("is limited by %s", (text) => {
-    expect(limitsRegion(text)).toBe(true);
-    expect(eligibility({ locations: ["Remote"], remote: true, text })).toBeNull();
+  ])("stays unknown beside %s", async (text) => {
+    const result = await fetchAshby(
+      respond({
+        jobs: [
+          {
+            id: "a",
+            title: "Software Engineer",
+            location: "Remote",
+            workplaceType: "Remote",
+            jobUrl: "https://example.test/a",
+            descriptionHtml: `<p>${text}</p>`,
+          },
+        ],
+      }),
+      board("ashby"),
+    );
+    expect(result.ads[0]).toMatchObject({ workplace: "remote", country: null, locations: [] });
+  });
+});
+
+describe("language", () => {
+  // Invented sentences.
+  test.each([
+    ["en", "We are looking for you to join the team and work with our data."],
+    ["sv", "Vi söker dig som vill arbeta med oss och utveckla system för våra kunder."],
+    [
+      "de",
+      "Wir suchen eine Person für unser Team, die mit uns die Plattform weiterentwickelt und betreibt.",
+    ],
+    [
+      "fr",
+      "Nous recherchons une personne pour rejoindre notre équipe et travailler sur les données avec vous.",
+    ],
+    [
+      "es",
+      "Buscamos una persona para el equipo que trabaje con los datos de nuestros clientes en Madrid.",
+    ],
+    [
+      "pt",
+      "Procuramos uma pessoa para o nosso time que trabalhe com os dados dos clientes em nossa empresa.",
+    ],
+    ["it", "Cerchiamo una persona per il nostro team che lavori con i dati della nostra azienda."],
+    [
+      "nl",
+      "Wij zoeken een collega voor het team die met ons aan de producten van onze klanten werkt.",
+    ],
+    [
+      "pl",
+      "Szukamy osoby do zespołu, która będzie pracować z danymi i rozwijać system dla naszej firmy oraz klientów.",
+    ],
+    [
+      "da",
+      "Vi søger en kollega, som vil arbejde med os og udvikle systemer til vores kunder af høj kvalitet.",
+    ],
+    [
+      "no",
+      "Vi søker en kollega som vil jobbe med oss og utvikle systemer for våre kunder, og lære av å være her.",
+    ],
+    ["fi", "Olet kehittäjä ja haluat tehdä töitä meidän kanssa sekä oppia uutta, että kehittyä."],
+    [
+      "ja",
+      "私たちのチームでソフトウェアを開発するエンジニアを募集しています。AWSとTypeScriptを使います。",
+    ],
+    ["zh", "我们正在招聘软件工程师，负责开发和维护平台服务，要求熟悉分布式系统和数据库。"],
+    ["ko", "우리 팀에서 함께 플랫폼 서비스를 개발하고 운영할 백엔드 엔지니어를 찾고 있습니다."],
+  ])("reads %s", (code, text) => {
+    expect(detectLanguage(text)).toBe(code);
   });
 
-  test.each([
-    "We are a US-based company with a team across the world.",
-    "Work from anywhere. Our customers are in the US.",
-    "You can be based in Europe or in the US.",
-    "Remote, anywhere.",
-    "For US-based applicants: this role is covered by a union agreement.",
-    "The pay range for applicants based within the United States is higher.",
-    "We target time zones between UTC-8 and UTC+3, with overlap with US Eastern Time.",
-  ])("stays open with %s", (text) => {
-    expect(eligibility({ locations: ["Remote"], remote: true, text })).toMatchObject({
-      country: null,
-    });
+  test("is null when not clear", () => {
+    expect(detectLanguage("Java, Docker, Kubernetes")).toBeNull();
+    expect(detectLanguage("")).toBeNull();
   });
 });
 
@@ -217,6 +384,43 @@ describe("role rule", () => {
     expect(isTechRole("Engineering Recruiter", "Engineering")).toBe(false);
     expect(isTechRole("Product Designer", "Engineering")).toBe(false);
     expect(isTechRole("Office Coordinator", "Operations")).toBe(false);
+  });
+
+  // Titles in the shapes the boards use.
+  test.each([
+    "Software Engineer, Financial Platform",
+    "Senior Data Engineer, Marketing & GTM",
+    "Staff Data Scientist, Financial Crime",
+    "Solutions Engineer, Embedded Finance",
+    "Senior Sales Engineer, DACH",
+    "Electrical Engineering Software Engineer",
+    "シニア MLOpsエンジニア",
+    "资深服务端工程师(Golang)",
+    "Desenvolvedor Backend",
+    "Senior Solutions Architect (Pre-Sales)",
+    "Développeur Java",
+  ])("takes %s", (title) => {
+    expect(isTechRole(title, "")).toBe(true);
+  });
+
+  test.each([
+    ["Product Marketing Engineer", "Marketing"],
+    ["Recruiter, Software Engineering", "People"],
+    ["GTM Engineer", "Sales"],
+    ["Legal Engineer", "Legal"],
+    ["Senior Mechanical Engineer", "Engineering"],
+    ["Electrical Engineer II", "Electrical Engineering"],
+    ["Manufacturing Engineer", "Engineering"],
+    ["Chief of Staff, Compute Architecture", "Technology"],
+    ["Commissioning Lead - Data Centers", "Data Center Business"],
+    ["Trainingsentwickler (m/w/d)", "Operations"],
+    ["Inside Business Developer B2B", "Business Development"],
+    ["Data Center Physical Security Lead", "Security"],
+    ["Senior User Experience Researcher", "Product & Design"],
+    ["Engineer, Technical Services", "Pharmacy Sterile Compounding"],
+    ["廠務設備工程師", "Facilities"],
+  ])("leaves %s", (title, department) => {
+    expect(isTechRole(title, department)).toBe(false);
   });
 });
 

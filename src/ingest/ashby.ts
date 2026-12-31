@@ -1,9 +1,9 @@
 /** Ashby posting API: one request returns every listed job of a board. */
 import { z } from "zod";
-import { eligibility, isRemoteText } from "./geo";
+import { isRemoteText, placesOf } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
-import { toResult, type Draft } from "./normalize";
+import { at, toResult, type Draft } from "./normalize";
 import { isTechRole } from "./roles";
 import type { Board } from "./boards";
 
@@ -58,14 +58,12 @@ function workplaceOf(job: AshbyJob): Draft["workplace"] {
 function toDraft(job: AshbyJob, board: Board): Draft | null {
   if (job.isListed === false) return null;
   if (!isTechRole(job.title, `${job.department ?? ""} ${job.team ?? ""}`)) return null;
-  const workplace = workplaceOf(job);
-  const located = (name: string | null | undefined, at: AshbyJob["address"]) => {
-    const postal = at?.postalAddress;
-    const label = name || postal?.addressCountry;
-    if (!label) return [];
+  const located = (name: string | null | undefined, address: AshbyJob["address"]) => {
+    const postal = address?.postalAddress;
+    if (!name && !postal?.addressCountry) return [];
     return [
       {
-        name: label,
+        name: name ?? "",
         country: postal?.addressCountry,
         city: postal?.addressLocality,
         region: postal?.addressRegion,
@@ -76,24 +74,17 @@ function toDraft(job: AshbyJob, board: Board): Draft | null {
     ...located(job.location, job.address),
     ...(job.secondaryLocations ?? []).flatMap((s) => located(s.location, s.address)),
   ];
-  const text = htmlToText(job.descriptionHtml ?? "") || (job.descriptionPlain ?? "");
-  const place = eligibility({
-    locations,
-    remote: workplace === "remote",
-    text: `${job.title}\n${text}`,
-  });
-  if (!place) return null;
   return {
     source: "ashby",
     externalId: job.id,
     board: board.token,
     title: job.title,
     company: board.company,
-    ...place,
-    workplace,
+    ...at(placesOf(locations)),
+    workplace: workplaceOf(job),
     url: job.jobUrl,
     publishedAt: job.publishedAt ? new Date(job.publishedAt).toISOString() : null,
-    text,
+    text: htmlToText(job.descriptionHtml ?? "") || (job.descriptionPlain ?? ""),
   };
 }
 

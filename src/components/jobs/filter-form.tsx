@@ -128,6 +128,8 @@ export function FilterForm({
       // On a phone the line stays with the two counts: it would only cut through the controls.
       className="max-sm:bg-surface"
     >
+      {/* without scripts, a submitted search keeps the region */}
+      {params.region !== "worldwide" && <input type="hidden" name="region" value={params.region} />}
       {/* A real checkbox, so the filters open on a narrow screen without script. */}
       <input type="checkbox" id="more-filters" className="peer sr-only md:hidden" />
       {/* At `xl` one row: the search, the choices and the switch, on one baseline. */}
@@ -296,11 +298,11 @@ export function FilterForm({
             ))}
             <li>
               <Link
-                href={jobsHref({ ...NO_FILTERS, sort: params.sort })}
+                href={jobsHref({ ...NO_FILTERS, sort: params.sort, region: params.region })}
                 onClick={(e) => {
                   e.preventDefault();
                   setText({ of: "", value: "" });
-                  apply({ ...NO_FILTERS, sort: params.sort });
+                  apply({ ...NO_FILTERS, sort: params.sort, region: params.region });
                 }}
                 className="flex min-h-11 items-center px-1 text-sm font-semibold underline underline-offset-4"
               >

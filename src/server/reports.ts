@@ -4,11 +4,20 @@ import { z } from "zod";
 import { getDb, getSql } from "@/db/client";
 import { reports } from "@/db/schema";
 import {
+  regionSchema,
+  REGIONS,
   REPORT_VERSION,
-  reportPayloadSchema,
+  REPORT_VERSION_2,
+  reportBlockSchema,
+  reportPayloadV2Schema,
+  SOURCES,
+  storedReportSchema,
   type FieldPayload,
-  type ReportPayload,
+  type Region,
+  type ReportBlock,
+  type ReportPayloadV2,
   type Source,
+  type StoredReport,
 } from "@/contract";
 import { closers } from "@/field/model";
 import { adLine, closestAds, closestSteps, FEW, fieldModel } from "@/field/summary";
@@ -27,7 +36,7 @@ import { bestStep } from "@/field/offer";
 import { getDataDate } from "./data-date";
 import { AppError } from "./errors";
 import { toFieldPayload } from "./field";
-import { loadLiveAds, type LiveAd } from "./live-ads";
+import { getLiveWindow, loadLiveAds, type LiveAd } from "./live-ads";
 import { findSkill, MAX_REPORT_SKILLS, parseSkillSlugs } from "./skills";
 
 const NAMED_ADS = 5;
@@ -48,6 +57,8 @@ const namedSchema = z.object({
       percent: z.int(),
       held: z.int(),
       skills: z.int(),
+      /** ISO 639-1; kept for the tag beside a title that is not English. */
+      language: z.string().nullish(),
     }),
   ),
   /** The skills that each move the most ads over the line, most first. */
@@ -83,12 +94,35 @@ const namedSchema = z.object({
 });
 export type ReportNamed = z.infer<typeof namedSchema>;
 
+/** One region of a stored report, as `/r/[id]` and the API show it. */
 export type Report = {
   id: string;
   createdAt: string;
-  payload: ReportPayload;
+  /** The region of the numbers in `payload`. A version 1 report is Worldwide. */
+  region: Region;
+  /** The region the report was made for. */
+  madeFor: Region;
+  payload: ReportBlock & { version: typeof REPORT_VERSION | typeof REPORT_VERSION_2 };
   named: ReportNamed | null;
+  /**
+   * What the region selector shows, frozen with the report; null for a version 1 report, which
+   * has one set of numbers and no selector.
+   */
+  regions: {
+    counts: Record<Region, number>;
+    windowDays: number | null;
+    /** Live ads elsewhere or with no stated place. */
+    outside: number | null;
+  } | null;
 };
+
+/** What version 2 keeps beside the contract's blocks. */
+const extrasSchema = z.object({
+  named: z.partialRecord(regionSchema, namedSchema).optional(),
+  windowDays: z.int().nullish(),
+  outside: z.int().nullish(),
+});
+type Extras = z.infer<typeof extrasSchema>;
 
 const ID_LENGTH = 12;
 
@@ -117,6 +151,7 @@ function bestMatches(ads: readonly LiveAd[], slugs: string[]): ReportNamed["matc
       percent: Math.floor((100 * score.have) / score.total),
       held,
       skills: ad.skills.length,
+      language: ad.language,
     });
     if (seen.size === NAMED_ADS) break;
   }
@@ -184,84 +219,145 @@ function groupsShort(ads: readonly LiveAd[], slugs: string[]): NonNullable<Repor
   return groups;
 }
 
-/** Computes the report from one consistent snapshot of the data. */
-async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named: ReportNamed }> {
+/** The numbers and names of one set of ads: what a version 1 report held. */
+function blockOf(
+  ads: readonly LiveAd[],
+  slugs: string[],
+  dataDate: string,
+): { block: ReportBlock; named: ReportNamed } {
+  const field = toFieldPayload(ads, dataDate);
+  const index = createFieldIndex(field);
+  const scores = scoreAll(index, slugs);
+  const summary = summarize(index, slugs, scores);
+  const adCounts = skillAdCounts(index);
+  const bySource = Object.fromEntries(SOURCES.map((source) => [source, 0])) as Record<
+    Source,
+    number
+  >;
+  for (const ad of ads) bySource[ad.source] += 1;
+
+  // As the front page reads the ads, newest first: its ties between ads are broken that way.
+  const shown = toFieldPayload(
+    [...ads].sort((a, b) => a.newest - b.newest),
+    dataDate,
+  );
+  const next = topNextSkills(index, slugs, NEXT_SKILLS, scores);
+  const pairs = nextPairs(shown, slugs);
+  const named = namedSchema.parse({
+    rings: ringsOf(shown, slugs, next, pairs),
+    matches: bestMatches(ads, slugs),
+    next,
+    groups: groupsShort(ads, slugs),
+    pairs,
+    ...(summary.over === 0 && { closest: closestMatches(shown, slugs) }),
+  });
+  const block = reportBlockSchema.parse({
+    dataDate,
+    skills: slugs.map((slug) => {
+      const i = index.indexBySlug.get(slug);
+      return { ...findSkill(slug), ads: i === undefined ? 0 : (adCounts[i] ?? 0) };
+    }),
+    counts: {
+      scored: summary.scored,
+      unscored: summary.unscored,
+      over: summary.over,
+      short: summary.short,
+    },
+    totals: { liveAds: summary.liveAds, bySource },
+    histogram: summary.histogram,
+    // An unscored ad is stored as 0 of 0.
+    scores: {
+      have: Array.from(scores.have, (have, i) => (index.scored[i] ? have : 0)),
+      total: Array.from(index.totals, (total, i) => (index.scored[i] ? total : 0)),
+    },
+    nextBest: summary.nextBest,
+  });
+  return { block, named };
+}
+
+const PLACED = ["north-america", "europe", "sweden", "asia-pacific"];
+
+/** Computes all six regions from one read of the live ads. */
+async function compute(slugs: string[], region: Region): Promise<ReportPayloadV2 & Extras> {
   // The transaction only reads; repeatable read keeps ads, skills and data date consistent.
   return getSql().begin("isolation level repeatable read read only", async (sql) => {
     const ads = await loadLiveAds(sql);
     if (ads.length === 0) throw new AppError("NO_DATA", "There are no live ads to report on.");
     const [seen] = await sql<{ at: string }[]>`
-      select to_char(max(last_seen_at) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at
-      from ads where closed_at is null`;
-    const dataDate = (await getDataDate(sql)) ?? seen?.at;
+      select to_char(max(a.last_seen_at) at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at
+      from live_ads l join ads a on a.id = l.ad_id`;
+    const dataDate = (await getDataDate(sql)) ?? seen!.at;
+    const window = await getLiveWindow(sql);
 
-    const field = toFieldPayload(ads, dataDate ?? "");
-    const index = createFieldIndex(field);
-    const scores = scoreAll(index, slugs);
-    const summary = summarize(index, slugs, scores);
-    const adCounts = skillAdCounts(index);
-    const bySource: Record<Source, number> = { platsbanken: 0, greenhouse: 0, ashby: 0 };
-    for (const ad of ads) bySource[ad.source] += 1;
-
-    // As the front page reads the ads, newest first: its ties between ads are broken that way.
-    const shown = toFieldPayload(
-      [...ads].sort((a, b) => a.newest - b.newest),
-      field.generatedAt,
-    );
-    const next = topNextSkills(index, slugs, NEXT_SKILLS, scores);
-    const pairs = nextPairs(shown, slugs);
-    const named = namedSchema.parse({
-      rings: ringsOf(shown, slugs, next, pairs),
-      matches: bestMatches(ads, slugs),
-      next,
-      groups: groupsShort(ads, slugs),
-      pairs,
-      ...(summary.over === 0 && { closest: closestMatches(shown, slugs) }),
+    const made = REGIONS.map((one) => {
+      const within = one === "worldwide" ? ads : ads.filter((ad) => ad.regions.includes(one));
+      return [one, blockOf(within, slugs, dataDate)] as const;
     });
-    const payload = reportPayloadSchema.parse({
-      version: REPORT_VERSION,
-      dataDate,
-      skills: slugs.map((slug) => {
-        const i = index.indexBySlug.get(slug);
-        return { ...findSkill(slug), ads: i === undefined ? 0 : (adCounts[i] ?? 0) };
-      }),
-      counts: {
-        scored: summary.scored,
-        unscored: summary.unscored,
-        over: summary.over,
-        short: summary.short,
-      },
-      totals: { liveAds: summary.liveAds, bySource },
-      histogram: summary.histogram,
-      // An unscored ad is stored as 0 of 0.
-      scores: {
-        have: Array.from(scores.have, (have, i) => (index.scored[i] ? have : 0)),
-        total: Array.from(index.totals, (total, i) => (index.scored[i] ? total : 0)),
-      },
-      nextBest: summary.nextBest,
-    });
-    return { payload, named };
+    return {
+      version: REPORT_VERSION_2,
+      region,
+      regions: Object.fromEntries(made.map(([one, r]) => [one, r.block])) as Record<
+        Region,
+        ReportBlock
+      >,
+      named: Object.fromEntries(made.map(([one, r]) => [one, r.named])),
+      windowDays: window?.days ?? null,
+      outside: ads.filter((ad) => !ad.regions.some((r) => PLACED.includes(r))).length,
+    };
   });
 }
 
-export async function createReport(skills: readonly string[]): Promise<Report> {
-  const { payload, named } = await compute(parseReportSkills(skills));
+/** The stored payload read for one region; without one, the region it was made for. */
+function view(id: string, createdAt: Date, raw: unknown, wanted?: Region | null): Report {
+  const stored = storedReportSchema.parse(raw);
+  const common = { id, createdAt: createdAt.toISOString() };
+  if (stored.version === REPORT_VERSION) {
+    const named = z.object({ named: namedSchema.optional() }).parse(raw).named ?? null;
+    return {
+      ...common,
+      region: "worldwide",
+      madeFor: "worldwide",
+      payload: stored,
+      named,
+      regions: null,
+    };
+  }
+  const extras = extrasSchema.parse(raw);
+  const region = wanted ?? stored.region;
+  return {
+    ...common,
+    region,
+    madeFor: stored.region,
+    payload: { version: stored.version, ...stored.regions[region] },
+    named: extras.named?.[region] ?? null,
+    regions: {
+      counts: Object.fromEntries(
+        REGIONS.map((one) => [one, stored.regions[one].totals.liveAds]),
+      ) as Record<Region, number>,
+      windowDays: extras.windowDays ?? null,
+      outside: extras.outside ?? null,
+    },
+  };
+}
+
+export async function createReport(
+  skills: readonly string[],
+  region: Region = "worldwide",
+): Promise<Report> {
+  const stored = await compute(parseReportSkills(skills), region);
+  reportPayloadV2Schema.parse(stored);
   const id = nanoid(ID_LENGTH);
-  const stored = { ...payload, named };
-  const [row] = await getDb().insert(reports).values({ id, payload: stored }).returning();
+  const [row] = await getDb()
+    .insert(reports)
+    .values({ id, payload: stored as StoredReport })
+    .returning();
   if (!row) throw new Error("report insert returned no row");
-  return { id, createdAt: row.createdAt.toISOString(), payload, named };
+  return view(id, row.createdAt, stored);
 }
 
 /** The stored payload as it was written; it is never recomputed. */
-export async function findReport(id: string): Promise<Report | null> {
+export async function findReport(id: string, region?: Region | null): Promise<Report | null> {
   if (!/^[\w-]{1,40}$/.test(id)) return null;
   const [row] = await getDb().select().from(reports).where(eq(reports.id, id));
-  if (!row) return null;
-  return {
-    id: row.id,
-    createdAt: row.createdAt.toISOString(),
-    payload: reportPayloadSchema.parse(row.payload),
-    named: z.object({ named: namedSchema.optional() }).parse(row.payload).named ?? null,
-  };
+  return row ? view(row.id, row.createdAt, row.payload, region) : null;
 }

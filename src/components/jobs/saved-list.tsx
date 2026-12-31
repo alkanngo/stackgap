@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/button";
 import { EmptyState } from "@/components/states";
@@ -8,6 +7,7 @@ import { JobRowItem } from "./job-row";
 import { useRestorePlace } from "./place";
 import type { JobRow } from "./model";
 import { SaveNote } from "./save-note";
+import { RegionLink } from "@/components/region-link";
 import { useSavedJobs } from "./use-saved";
 import { ThinHeading } from "./thin-heading";
 import { FULL_SKILLS } from "@/lib/match/rank";
@@ -27,9 +27,9 @@ export function SavedList({ initial, mine }: { initial: JobRow[]; mine: Readonly
         <EmptyState
           title="Nothing saved yet"
           action={
-            <Link href="/jobs" className={buttonClass()}>
+            <RegionLink href="/jobs" className={buttonClass()}>
               See live ads
-            </Link>
+            </RegionLink>
           }
         >
           Use Save on any ad and it is kept here.

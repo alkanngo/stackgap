@@ -1,22 +1,39 @@
 import { normalizedAdSchema, type NormalizedAd, type SourceFetchResult } from "../contract";
+import { areaOfCountry } from "../lib/regions";
+import { detectLanguage } from "./language";
 import { redactContacts, scrubTitle } from "./scrub";
 
-export type Draft = Omit<NormalizedAd, "language"> & { language?: string | null };
+export { detectLanguage };
 
-const SWEDISH = /(?<![\p{L}])(?:och|att|för|med|som|på|är|du|vi|av|till)(?![\p{L}])/giu;
-const ENGLISH = /(?<![\p{L}])(?:the|and|to|of|with|you|we|for|is|are|our)(?![\p{L}])/giu;
+export type Draft = Omit<NormalizedAd, "language" | "locations"> & {
+  language?: string | null;
+  /** Left out: one place made of `city`, `region` and `country`, or none. */
+  locations?: NormalizedAd["locations"];
+};
 
-/** Swedish or English by function words; null when neither is clear. */
-export function detectLanguage(text: string): "sv" | "en" | null {
-  const sample = text.slice(0, 4000);
-  const sv = sample.match(SWEDISH)?.length ?? 0;
-  const en = sample.match(ENGLISH)?.length ?? 0;
-  if (Math.max(sv, en) < 3) return null;
-  return sv > en ? "sv" : "en";
+/**
+ * The source's language, else the detected one. "en" is also what a board says when nobody chose,
+ * so a text that is clearly in another language wins over it.
+ */
+function languageOf(stated: string | null | undefined, text: string): string | null {
+  const found = detectLanguage(text);
+  if (!stated) return found;
+  return stated === "en" && found ? found : stated;
+}
+
+/** The fields of a draft that come from its places: the first one, and all of them. */
+export function at(locations: NormalizedAd["locations"]) {
+  const { city = null, region = null, country = null } = locations[0] ?? {};
+  return { city, region, country, locations };
 }
 
 const clean = (value: string | null): string | null =>
   value === null ? null : redactContacts(value.replace(/\s+/g, " ").trim()) || null;
+
+function onePlace({ city, region, country }: Draft): NormalizedAd["locations"] {
+  if (!city && !region && !country) return [];
+  return [{ city, region, country, area: areaOfCountry(country) }];
+}
 
 /** Collects valid, scrubbed, de-duplicated ads; anything invalid makes the fetch incomplete. */
 export function toResult(
@@ -32,7 +49,12 @@ export function toResult(
       company: clean(draft.company),
       city: clean(draft.city),
       region: clean(draft.region),
-      language: draft.language ?? detectLanguage(draft.text),
+      language: languageOf(draft.language, draft.text),
+      locations: (draft.locations ?? onePlace(draft)).map((place) => ({
+        ...place,
+        city: clean(place.city),
+        region: clean(place.region),
+      })),
     });
     if (parsed.success) ads.set(parsed.data.externalId, parsed.data);
     else invalid++;
