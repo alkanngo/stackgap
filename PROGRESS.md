@@ -9,6 +9,10 @@ Rounds used: 4, then 3 in the owner's final run.
 - Then, on one commit on main: CI green twice, all checks, pictures light and dark, a fresh reviewer from a new clone (faults only), DEPLOY.md for Vercel and Supabase.
 - If time runs out: drop F6, then F5, then F4. Never F1 to F3.
 
+## International run (owner's order of 2026-12-31, from 12:24 UTC; at most 8 rounds or 10 hours: 22:24 UTC)
+- Decisions: SPEC §11. W1 merge, W2 live ads worldwide + Lever, W3 window and The Field's speed, W4 region, W5 advice, W6 Hacker News trends, W7 texts and sources. Then all checks on one commit on main, and a fresh fault-only reviewer from a new clone.
+- 12-31 12:25 W1: main fast-forwarded to 19d4a8d and pushed.
+
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
 - After the container restarts: start Postgres, `npm ci`, `npm run db:rebuild`.
