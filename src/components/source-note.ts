@@ -1,0 +1,5 @@
+/** What the ads are, said wherever a count could be read as a statement about the job market. */
+export const SOURCE_NOTE =
+  "Ads from company boards we chose and Sweden’s public job site, not every ad there is.";
+/** For a phone's list of jobs, where the line under the selector has room for no more. */
+export const SOURCE_NOTE_SHORT = "Not every ad: we chose the sources.";

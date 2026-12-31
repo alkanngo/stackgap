@@ -23,6 +23,7 @@ import { Fixed, formatDay, formatInstant } from "@/components/docs/values";
 import { formatCount, Metric } from "@/components/metric";
 import { SKILL_CATEGORIES, SNIPPET_MAX_LENGTH } from "@/contract";
 import { BOARDS } from "@/ingest/boards";
+import { FEW } from "@/field/summary";
 import { LIVE_CAP, WINDOW_DAYS } from "@/ingest/live-set";
 import { EXTRACTOR_VERSION } from "@/lib/extract";
 import { TAXONOMY } from "@/lib/skills/taxonomy";
@@ -67,7 +68,7 @@ const categoryName = (category: string) =>
 export default async function MethodsPage() {
   await connection();
   const [data, quality] = await Promise.all([loadMethodsData(), readQuality()]);
-  const { totals, example, next, names, stack } = data;
+  const { totals, example, next, over, names, stack } = data;
   const name = (slug: string) => names.get(slug) ?? slug;
   const stackNames = stack.map(name).join(", ");
   const unscoredShare = totals.live ? Math.round((100 * totals.unscored) / totals.live) : 0;
@@ -223,31 +224,22 @@ match  = scored && 10 * have >= 7 * total`}</Code>
                 {next.name}
               </p>
               <p className="mt-1 text-ink-2">
-                {next.basis === "line" ? (
-                  <>
-                    moves{" "}
-                    <Metric
-                      id="stack.moved"
-                      params={{ skills: stack, skill: next.slug }}
-                      value={next.moved}
-                      className="font-bold text-over"
-                    />{" "}
-                    more ads over the 70% line.
-                  </>
-                ) : (
-                  "moves no ad over the 70% line; it gives the largest gain in match."
-                )}
+                moves <Metric {...next.metric} value={next.moved} className="font-bold text-over" />{" "}
+                more {next.moved === 1 ? "ad" : "ads"} over the 70% line.
               </p>
             </>
           )
         }
       >
         <p>
-          Of the skills you do not have, the one that would turn the most scored ads into matches.
-          Ties go to the larger total gain in match, then to the name first in the alphabet. If no
-          single skill moves any ad, the one with the largest gain is shown and labelled as that.
-          Advice stays near what you know: two skills together are offered only if an ad they bring
-          over the line already names one of your skills.
+          Each skill you do not have is counted by the scored ads it alone would move over the line.
+          If the best of them moves fewer than <Fixed source="src/field/summary">{FEW}</Fixed> ads,
+          pairs are counted too: two skills that together move more ads than any single skill does,
+          where an ad they bring over already names one of your skills, or one of the two alone
+          moves an ad. The step named is the skill or pair that moves the most ads; a single skill
+          wins a tie with a pair. Ties between single skills go to the larger total gain in match,
+          then to the name first in the alphabet. If nothing moves an ad over, the front page offers
+          the skills that bring the most ads to one skill short.
         </p>
         <p>
           Only ads that name four skills or more count towards an offer, its number, the order of
@@ -255,12 +247,11 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           every ad that then matches, and if ads naming two or three skills cross too, the message
           after the crossing counts them apart.
         </p>
-        {next && (
-          <p>
-            For the example stack (<span data-number-source="skill names">{stackNames}</span>), you
-            match <Metric id="stack.over" params={{ skills: stack }} value={next.over} /> ads today.
-          </p>
-        )}
+        <p>
+          For the example stack (<span data-number-source="skill names">{stackNames}</span>), you
+          match <Metric id="stack.over" params={{ skills: stack }} value={over} /> ads today.
+          {!next && " No single skill and no two together move another ad over the line."}
+        </p>
         <p>
           It is a count over today&apos;s ads. It does not say how hard a skill is to learn or
           whether an employer would take you.

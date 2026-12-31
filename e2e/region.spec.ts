@@ -77,6 +77,16 @@ test("an ad, a report and the views of the trends keep it", async ({ page }) => 
   await page.getByRole("button", { name: "Share this result" }).click();
   await expect(page).toHaveURL(/\/r\/[\w-]+/);
   await keeps(page);
+  // the ads it names, in another region's block too
+  const report = new URL(page.url()).pathname;
+  for (const region of ["north-america", "europe"]) {
+    await page.goto(`${report}?region=${region}`);
+    const ads = page.locator('main a[href^="/jobs/"]');
+    await expect(ads.first()).toBeVisible();
+    for (const href of await ads.evaluateAll((all) => all.map((a) => a.getAttribute("href")!))) {
+      expect(href).toContain(`region=${region}`);
+    }
+  }
 
   // the other view, and a skill added there
   await page.goto(at("/trends"));

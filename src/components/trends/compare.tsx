@@ -161,7 +161,7 @@ export function Compare({
                 value={lead.today}
                 format={percent}
               />{" "}
-              of open ads today, up from{" "}
+              of open ads on Platsbanken today, up from{" "}
               <Metric
                 id="trend.period.share"
                 params={{ skill: lead.slug, from: before.from, to: before.to }}
@@ -238,7 +238,7 @@ export function Compare({
             </p>
           )}
           <p>
-            Today: ads open{readOn ? ` ${formatDate(readOn)}` : " at the last read"}. An
+            Today: Platsbanken ads open{readOn ? ` ${formatDate(readOn)}` : " at the last read"}. An
             employer&apos;s repeated copies count once.
           </p>
         </div>

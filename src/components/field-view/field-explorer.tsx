@@ -34,6 +34,7 @@ import {
   type SkillName,
   type SummaryRow,
 } from "@/field/summary";
+import { SOURCE_NOTE } from "@/components/source-note";
 import { FULL_SKILLS, skillAdCounts } from "@/lib/match";
 import {
   selectCanRedo,
@@ -1263,16 +1264,21 @@ export function FieldExplorer({
       </div>
 
       <div className="best">
-        <p className="field-source max-sm:hidden">
-          From {/* a source with no ads in the region is left out */}
-          {SOURCE_NAMES.filter(([source]) => shown.sources[source] > 0).map(([source, name], i) => (
-            <span key={source}>
-              {i > 0 && ", "}
-              {name} (<Metric id={`ads.live.${source}`} params={at} value={shown.sources[source]} />
-              )
-            </span>
-          ))}
-          .
+        <p className="field-source">
+          <span className="max-sm:hidden">
+            From {/* a source with no ads in the region is left out */}
+            {SOURCE_NAMES.filter(([source]) => shown.sources[source] > 0).map(
+              ([source, name], i) => (
+                <span key={source}>
+                  {i > 0 && ", "}
+                  {name} (
+                  <Metric id={`ads.live.${source}`} params={at} value={shown.sources[source]} />)
+                </span>
+              ),
+            )}
+            .{" "}
+          </span>
+          {SOURCE_NOTE}
         </p>
         {!none && stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
           <div data-testid="next-steps" className="max-w-2xl pt-4">
