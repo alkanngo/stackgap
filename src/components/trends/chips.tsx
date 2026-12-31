@@ -74,6 +74,7 @@ export function SkillChips({
                 also={also}
                 owned={new Set(selected)}
                 onAdd={onAdd}
+                onTakeOver={() => setSearching(true)}
               />
             ) : (
               <p className="text-sm text-ink-2">
