@@ -16,7 +16,8 @@ beforeAll(async () => {
   await insertAd({
     id: "near",
     title: "Test near",
-    skills: { react: "required", typescript: "required" },
+    // four skills: advice counts no ad that names fewer (SPEC 11.4)
+    skills: { react: "required", typescript: "required", css: "preferred", html: "preferred" },
   });
 });
 afterAll(() => database.drop());
@@ -58,7 +59,10 @@ test("closest ads each name a skill of the stack, and pairs are kept when single
     skills: { java: "required", sql: "required" },
   });
   for (const id of ["two-away", "two-away-too"]) {
-    await insertAd({ id, skills: { css: "preferred", go: "required", java: "required" } });
+    await insertAd({
+      id,
+      skills: { css: "preferred", go: "required", java: "required", python: "preferred" },
+    });
   }
   const { named, id } = await createReport(["css"]);
   expect(named!.closest!.map((ad) => ad.held)).not.toContain(0);
@@ -89,6 +93,7 @@ test("a version 1 report opens as before: one set of numbers, no selector", asyn
     madeFor: "worldwide",
     regions: null,
     payload: { version: 1, counts: made.payload.counts },
-    named: made.named,
+    // as JSON keeps it: a key with no value is not stored
+    named: JSON.parse(JSON.stringify(made.named)),
   });
 });

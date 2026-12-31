@@ -6,8 +6,8 @@ import { formatDate } from "@/components/jobs/model";
 import { Metric } from "@/components/metric";
 import { PAGE_TITLE } from "@/components/page-header";
 import { formatPercent } from "@/lib/format";
-import { Mark } from "./mark";
 import { MineDot, MineKey } from "./mine";
+import { ChartToggle, Track } from "./mover";
 import {
   fold,
   LEAD_MIN_AFTER,
@@ -20,9 +20,6 @@ import {
   scaleTop,
 } from "./model";
 import styles from "./trends.module.css";
-
-/** The width of the arrowhead, as in the stylesheet. */
-const HEAD = "0.625rem";
 
 type Props = {
   comparison: Comparison | null;
@@ -90,44 +87,24 @@ export function Compare({
   );
 
   const row = (m: Mover) => {
-    const up = m.change > 0;
     const name = nameOf(m.slug);
     const slot = slots.get(m.slug);
     const own = dotted.has(m.slug);
     return (
       <li key={m.slug} data-mover={m.slug} className={styles.row}>
-        {/* One toggle in one place, in the chart or not: focus stays on it. */}
-        <button
-          type="button"
-          aria-pressed={slot !== undefined}
-          aria-label={`${slot === undefined ? "Add to chart" : "In chart"}: ${name}${own ? `, ${dotWords}` : ""}`}
-          disabled={slot === undefined && full}
-          onClick={(e) =>
-            slot === undefined ? onAdd(m.slug, e.currentTarget) : onRemove(m.slug, e.currentTarget)
-          }
-          className={styles.toggle}
-        >
-          <span aria-hidden="true" className={styles.box}>
-            {slot === undefined ? "+" : <Mark slot={slot} />}
-          </span>
-          <span className="max-lg:hidden">{slot === undefined ? "Add to chart" : "In chart"}</span>
-        </button>
+        <ChartToggle
+          name={name}
+          slot={slot}
+          own={own ? dotWords : null}
+          full={full}
+          onAdd={(toggle) => onAdd(m.slug, toggle)}
+          onRemove={(toggle) => onRemove(m.slug, toggle)}
+        />
         <span className={`${styles.name} leading-tight font-semibold`}>
           {own && <MineDot words={dotWords} />}
           <span data-name>{name}</span>
         </span>
-        <span aria-hidden="true" className={styles.track}>
-          {/* The bar stops at the arrowhead's base, so that only its tip marks the value. */}
-          <span
-            className={up ? styles.rose : styles.fell}
-            style={{
-              left: up ? at(m.before) : `calc(${at(m.today)} + ${HEAD})`,
-              width: `max(0px, calc(${at(Math.abs(m.change))} - ${HEAD}))`,
-            }}
-          />
-          <span className={styles.start} style={{ left: at(m.before) }} />
-          <span className={up ? styles.endUp : styles.endDown} style={{ left: at(m.today) }} />
-        </span>
+        <Track before={m.before} now={m.today} top={top} />
         <span className={styles.then}>
           <span className="sr-only">{past}: </span>
           {share(m, before, m.before)}

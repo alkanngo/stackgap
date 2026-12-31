@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { REQUIREMENTS, type AdLocation } from "../src/contract";
 import * as schema from "../src/db/schema";
 import { migrateDatabase } from "../src/db/migrate";
-import { loadTrends } from "../src/history/load";
+import { loadHistory } from "../src/history/load";
 import { refreshLiveSet } from "../src/ingest/live-set";
 import { hasContact } from "../src/ingest/verify";
 import { areaOfCountry } from "../src/lib/regions";
@@ -97,7 +97,7 @@ export async function loadSnapshot(url: string): Promise<number> {
   assertMayOverwrite(url);
   await ensureDatabase(url);
   await migrateDatabase(url);
-  await loadTrends(url);
+  await loadHistory(url);
   const { recordedAt, ads } = readSnapshot();
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {

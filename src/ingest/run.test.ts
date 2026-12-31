@@ -203,6 +203,26 @@ describe("ingest run", () => {
     expect((await scanForContacts(sql)).violations).toEqual({ "ads.title": 1 });
   });
 
+  test("the contact scan passes over ad ids in a report, and nothing else there", async () => {
+    const stored = async (payload: object) => {
+      await sql`delete from reports`;
+      await sql`
+        insert into reports (id, payload) values ('r', ${JSON.stringify(payload)}::text::jsonb)`;
+      return (await scanForContacts(sql)).violations;
+    };
+    for (const id of ["9000000001", "greenhouse:9000000001"]) {
+      expect(await stored({ named: { matches: [{ id }] } })).toEqual({});
+    }
+    for (const payload of [
+      { named: { matches: [{ title: "9000000001" }] } },
+      { named: { matches: [{ id: "call 9000000001" }] } },
+      { named: { matches: [{ id: "someone@example.test" }] } },
+    ]) {
+      expect(await stored(payload)).toEqual({ "reports.payload": 1 });
+    }
+    await sql`delete from reports`;
+  });
+
   test("the contact scan reads every text column", async () => {
     await run(all);
     expect((await scanForContacts(sql)).violations).toEqual({});

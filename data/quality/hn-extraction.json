@@ -1,0 +1,25 @@
+{
+  "precision": 0.9424460431654677,
+  "recall": 0.8851351351351351,
+  "n": 40,
+  "precisionInterval": {
+    "low": 0.8905434391096732,
+    "high": 0.9705510985918451
+  },
+  "recallInterval": {
+    "low": 0.823747331111129,
+    "high": 0.9270357609370115
+  },
+  "classAccuracy": 0.8396946564885496,
+  "agreement": 0.9932885906040269,
+  "notAds": 2,
+  "extractorVersion": 6,
+  "date": "2026-12-31",
+  "labelledBy": "AI",
+  "labellers": "two instances of the same AI model, working blind, and an adjudicator",
+  "caveats": [
+    "AI-labelled: no person has checked the labels.",
+    "Both labellers are instances of the same AI model, so their agreement overstates how reliable the labels are.",
+    "A small sample: 40 posts."
+  ]
+}

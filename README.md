@@ -30,7 +30,7 @@ Every number in the interface comes from a named query, listed with its SQL on `
 | --- | --- |
 | `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens; on a phone the three best matches stand under the count, above the ads that are short of the line. Opens with example skills; "Enter my skills" takes yours |
 | `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more" (ads naming only two or three skills follow as "Too few skills to judge"), then the "70% line". A first visit is scored against the example skills, marked as such; with no skills there are no scores and the newest ads come first |
-| `/trends` | Share of Swedish IT ads per skill since January 2016, the chart first: the periods with complete texts side by side, or every month, the lost stretches closed up to breaks marked "Archive incomplete, not plotted" (to scale with minimums shown) |
+| `/trends` | Two views, never drawn together. First, the share of Hacker News "Who is hiring?" posts per skill, by quarter since 2016. Second (`?data=sweden`), the share of Swedish IT ads per skill since January 2016: the periods with complete texts side by side, or every month, the lost stretches marked "Archive incomplete, not plotted" |
 | `/r/[id]` | The front page's picture, frozen, to share: "n of m scored ads" matched, one more skill, best ads by name |
 | `/methods` | The match rule drawn on one live ad, then definitions, SQL per number, accuracy, known faults, privacy |
 | `/data` | A query with its live reply, then the public API, its limits, sources and licences |
@@ -103,6 +103,7 @@ undo history. Filters live in the URL.
     src/lib/         skills list, text-to-skills extractor, match rule, metrics registry
     src/ingest/      Platsbanken, Greenhouse, Ashby and Lever readers, the live set,, contact scrubber
     src/history/     historical ads to monthly totals (committed in data/trends/)
+    src/hn/          Hacker News threads to quarterly counts (committed in data/trends/)
     src/server/      queries used by the API and the pages
     src/graphql/     schema, loaders, limits and typed client
     src/simulator/   your skills, undo and redo
@@ -118,22 +119,45 @@ keeps metadata, the skills found and one short quote for each, with contact deta
 
 ## Data sources
 
-| Source | What is read | Terms, as read on 31 December 2026 |
-| --- | --- | --- |
-| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field | Ads licensed CC0. They ask those collecting all ads to use the stream API; we page the search API |
-| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles worldwide | No explicit licence for republishing; requests may be rate limited |
-| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same | No explicit licence for republishing |
-| [Lever](https://github.com/lever/postings-api) job boards | The same | No explicit licence for republishing; Lever says published postings may be scraped by third parties |
-| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Swedish Data/IT ads from 2016 to September 2026, stored as monthly totals | CC0 |
-| [Hacker News](https://hn.algolia.com/api) "Who is hiring?" | Counts per skill and quarter only; no text, author or link is kept | No licence for post text. Y Combinator's terms forbid scraping and data mining except as it authorizes; they do not name this API. API limit 10,000 requests an hour |
+| Source | What is read |
+| --- | --- |
+| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field |
+| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles worldwide |
+| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same |
+| [Lever](https://github.com/lever/postings-api) job boards | The same |
+| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Swedish Data/IT ads from 2016 to September 2026, stored as monthly totals |
+| [Hacker News](https://hn.algolia.com/api) "Who is hiring?" | The monthly threads since 2016; only counts per skill and quarter are kept |
+
+What their terms say, as read on 31 December 2026:
+
+- **Arbetsförmedlingen:** "Ads are licensed under CC0". Its documentation says of collecting all
+  ads: "We don't want you to use the search API for this." It points to the stream API. We collect
+  the ads of one occupation field through the search API all the same.
+- **Greenhouse:** "Requests may be rate limited for security and traffic reasons." We found no
+  explicit licence for others to republish the ads.
+- **Ashby:** "This API allows you to get data for all currently published Job Postings for your
+  organization." We found no explicit licence for others to republish the ads.
+- **Lever:** "This API is designed to help you create a job site." and "These jobs may be scraped
+  by third parties." That warns its customers about visibility; we found no explicit licence to
+  republish.
+- **Hacker News:** Y Combinator's terms say "you will not engage in or use any data mining, robots,
+  scraping or similar data gathering or extraction methods." They do not name the API, and nothing
+  we read says this use is allowed. There is no licence for the posts. The owner has chosen to read
+  these threads through the API; we keep counts only, no text, author or link. The API allows
+  10,000 requests an hour.
 
 Himalayas, Remotive and Arbeitnow are not used, because their terms limit passing ads on or showing
 them. The ads belong to the employers. Company boards are chosen by us, so a region's figures are
-not a sample of its job market. `/data` says more. Check the terms before reusing anything.
+not a sample of its job market, and Hacker News leans towards US and startup jobs. `/data` says
+more. Check the terms before reusing anything.
 
 ## History
 
-The trends are monthly totals from the archive, read with the same extractor. Within a month a
+The Hacker News view counts the posts of the monthly threads, one post as one ad, pooled by
+quarter (`npm run hn`, committed in `data/trends/hn.json`). `/methods` gives its accuracy, on 40
+posts labelled by AI, and its known errors.
+
+The Swedish view is monthly totals from the archive, read with the same extractor. Within a month a
 repost counts once: same employer, same skills and at least 90% of its five-word runs. Months that
 cannot be trusted are drawn as gaps or marked partial. The archive has removed sentences from the
 descriptions for long stretches, so those months undercount skills (see known faults).

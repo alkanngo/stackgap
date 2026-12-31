@@ -191,9 +191,10 @@ saved jobs accumulate and are not pruned; the growth per month was not measured.
 
 ## The sources' terms
 
-Read on 31 December 2026; `/data` and the README state them. Only the Swedish ads carry a named
-licence (CC0). The company boards give no explicit licence for republishing, and Y Combinator's
-terms forbid data mining of Hacker News except as it authorizes. Decide on these before you deploy.
+Read on 31 December 2026; `/data` and the README quote them. Only the Swedish ads carry a named
+licence (CC0). The company boards give no explicit licence for republishing. Y Combinator's terms
+forbid data mining and scraping of its site, and there is no licence for Hacker News posts; the
+owner has chosen to use the public API and these threads, keeping counts only.
 
 ## Costs to watch
 

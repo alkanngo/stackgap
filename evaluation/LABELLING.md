@@ -230,3 +230,19 @@ item: the class, or `null` when the ad does not ask for the skill.
 - `mes`: Manufacturing execution systems (manufacturing execution systems)
 - `solidworks-pdm`: PDM systems (product data management systems)
 - `doors`: IBM DOORS (IBM DOORS requirements tool)
+
+## Hacker News posts
+
+For the Hacker News sample the same rules apply, with these differences.
+
+- The folder is `evidence/hn-eval/`: 40 posts from the monthly "Who is hiring?" threads, one JSON
+  file each with `id`, `title` (the post's first line) and `text`, listed in `index.json`.
+- The output is `evaluation/hn/labels/a.json` or `evaluation/hn/labels/b.json`, as you were told.
+- A post that is not a job ad at all (a question, a comment on the thread, someone looking for
+  work) is still labelled by the same rules. In addition, list its id in `notAds`:
+
+```json
+{ "labeller": "a", "notAds": ["<id>"], "ads": { "<id>": [] } }
+```
+
+The adjudicator decides `notAds` where the two differ, as `notAds` in `adjudication.json`.

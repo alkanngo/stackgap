@@ -154,7 +154,7 @@ export function Readout({
             ads that month.{" "}
           </>
         )}
-        Today: <Metric id="ads.live.platsbanken" value={liveAds} /> open Platsbanken ads.
+        Today: <Metric id="trend.live.ads" value={liveAds} /> live Platsbanken ads.
       </p>
     </section>
   );

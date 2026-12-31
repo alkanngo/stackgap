@@ -34,6 +34,7 @@ const WEIGHTS: Record<string, number> = {
   "Query.job": 10,
   "Query.savedJobs": 50,
   "Query.trends": 100,
+  "Query.hiringTrends": 100,
   "Query.report": 20,
   "Mutation.saveJob": 50,
   "Mutation.unsaveJob": 50,

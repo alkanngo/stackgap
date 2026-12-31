@@ -12,6 +12,8 @@ import {
   type NextBestSkill,
   type Skill,
   type Source,
+  type HiringPoint,
+  type HiringSeries,
   type TrendPoint,
   type TrendSeries,
 } from "@/contract";
@@ -23,7 +25,7 @@ import { createReport, findReport, parseReportSkills, type Report } from "@/serv
 import { listSavedJobs, saveJob, unsaveJob } from "@/server/saved";
 import { listSkills, parseSkillSlugs, type SkillWithAds } from "@/server/skills";
 import { getStats, type Stats } from "@/server/stats";
-import { getTrends } from "@/server/trends";
+import { getHiringTrends, getTrends } from "@/server/trends";
 import { newVisitorCookie } from "@/server/visitor";
 import { builder } from "./builder";
 import { assertCsrfSafe } from "./csrf";
@@ -260,6 +262,24 @@ const TrendSeriesType = builder.objectRef<TrendSeries>("TrendSeries").implement(
   }),
 });
 
+const HiringPointType = builder.objectRef<HiringPoint>("HiringPoint").implement({
+  fields: (t) => ({
+    quarter: t.exposeString("quarter"),
+    threads: t.exposeInt("threads", { description: "Monthly threads pooled in the quarter." }),
+    ads: t.exposeInt("ads", { description: "Posts asking for the skill." }),
+    totalAds: t.exposeInt("totalAds"),
+    share: t.exposeFloat("share"),
+  }),
+});
+
+const HiringSeriesType = builder.objectRef<HiringSeries>("HiringSeries").implement({
+  fields: (t) => ({
+    slug: t.exposeString("slug"),
+    name: t.exposeString("name"),
+    points: t.field({ type: [HiringPointType], resolve: (s) => s.points }),
+  }),
+});
+
 type ReportSkill = Skill & { ads: number };
 type ReportPayload = Report["payload"];
 
@@ -388,6 +408,17 @@ builder.queryType({
         to: t.arg.string(),
       },
       resolve: (_root, args) => getTrends(args.skills, args.from, args.to),
+    }),
+    hiringTrends: t.field({
+      type: [HiringSeriesType],
+      description:
+        'Hacker News "Who is hiring?" by quarter. `from` and `to` are quarters, YYYY-Qn, inclusive.',
+      args: {
+        skills: t.arg.stringList({ required: true }),
+        from: t.arg.string(),
+        to: t.arg.string(),
+      },
+      resolve: (_root, args) => getHiringTrends(args.skills, args.from, args.to),
     }),
     report: t.field({
       type: ReportType,

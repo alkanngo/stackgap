@@ -2,19 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  useMemo,
-  useState,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Button, buttonClass } from "@/components/button";
 import { isExampleStack } from "@/components/jobs/basis";
 import { Metric } from "@/components/metric";
-import { SkillCombobox } from "@/components/skill-combobox";
 import { EmptyState } from "@/components/states";
 import type { TrendsData } from "@/app/trends/data";
 import { gqlFetch } from "@/graphql/client";
@@ -22,9 +14,7 @@ import { TrendsQuery } from "@/graphql/operations";
 import type { SkillWithAds } from "@/server/skills";
 import { selectHydrated, selectIsExample, selectSkills, useAppSelector } from "@/simulator";
 import { TrendChart, type Line } from "./chart";
-import { Mark } from "./mark";
 import {
-  assignSlots,
   defaultCursor,
   MAX_SKILLS,
   monthName,
@@ -38,11 +28,15 @@ import {
   type Selection,
   type Series,
 } from "./model";
-import { ChartNotice, type Notice } from "./chart-notice";
+import { ChartNotice } from "./chart-notice";
+import { SkillChips } from "./chips";
+import { CHOICE } from "./choice";
 import { Compare } from "./compare";
 import { PeriodChart } from "./period-chart";
 import { Readout } from "./readout";
+import { SourceSwitch } from "./switch";
 import { TrendTable } from "./table";
+import { useCompared } from "./use-compared";
 import styles from "./trends.module.css";
 
 async function fetchSeries(slug: string, signal: AbortSignal): Promise<Series> {
@@ -61,9 +55,6 @@ async function fetchSeries(slug: string, signal: AbortSignal): Promise<Series> {
     })),
   });
 }
-
-const CHOICE =
-  "min-h-11 rounded-control border border-edge px-3 text-sm text-ink-2 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface";
 
 /** "Aug–Dec 2022" gives up its year on a phone; "2016 to 2019" is all years. */
 function splitYear(name: string): { label: string; rest?: string } {
@@ -97,42 +88,6 @@ export function TrendsView({
   const selection = parseSelection(Object.fromEntries(searchParams), names, start);
   const yours = mine.size > 0 && selection.skills.join() === start.join();
   const [picked, setPicked] = useState<number | null>(null);
-  // Lines that were there from the start; any other draws itself in when it arrives.
-  const [still, setStill] = useState(() => new Set(selection.skills));
-  // What the last toggle did, until the chart has been seen.
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const seen = useCallback(() => setNotice(null), []);
-  // The list of the combobox is only filled once someone goes to it.
-  const [searching, setSearching] = useState(false);
-  const chosen = selection.skills.join();
-  // The chart stands over the table and may change its height with its skills: the toggle used
-  // is kept where it was on the screen.
-  const held = useRef<{ toggle: Element; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const hold = held.current;
-    held.current = null;
-    if (!hold?.toggle.isConnected) return;
-    const moved = hold.toggle.getBoundingClientRect().top - hold.top;
-    if (moved) window.scrollBy({ top: moved, behavior: "instant" });
-  }, [chosen]);
-  // Next learns of a new address once its own effects have run: a change made before that would
-  // leave the address and the page apart. False for the server and while hydrating; the render
-  // that makes it true comes after those effects.
-  const live = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-  const [marks, setMarks] = useState(() => ({
-    chosen,
-    slots: assignSlots(new Map(), selection.skills),
-  }));
-  // Adjusted while rendering, as React advises for state that follows a changed input.
-  if (marks.chosen !== chosen) {
-    setMarks({ chosen, slots: assignSlots(marks.slots, selection.skills) });
-  }
-  const { slots } = marks;
-
   const queries = useQueries({
     queries: selection.skills.map((slug) => ({
       queryKey: ["trend", slug],
@@ -142,37 +97,22 @@ export function TrendsView({
   });
 
   const change = (next: Selection) => {
-    if (!live) return;
-    window.history.replaceState(null, "", `/trends${toSearch(next, start)}`);
+    if (!compared.live) return;
+    const search = toSearch(next, start).slice(1);
+    window.history.replaceState(null, "", `/trends?data=sweden${search && `&${search}`}`);
   };
-  const add = (slug: string) => {
-    if (selection.skills.length >= MAX_SKILLS || selection.skills.includes(slug)) return;
-    change({ ...selection, skills: [...selection.skills, slug] });
-  };
-  const remove = (slug: string) => {
-    setStill((previous) => new Set([...previous].filter((s) => s !== slug)));
-    change({ ...selection, skills: selection.skills.filter((s) => s !== slug) });
-  };
+  const compared = useCompared(
+    selection.skills,
+    (slug) => names.get(slug) ?? slug,
+    (chosen) => change({ ...selection, skills: chosen }),
+  );
+  const { slots, still } = compared;
 
-  const nameOf = (slug: string) => names.get(slug) ?? slug;
-  const hold = (toggle: Element) => {
-    held.current = { toggle, top: toggle.getBoundingClientRect().top };
-  };
-  const addFrom = (slug: string, toggle: Element) => {
-    hold(toggle);
-    add(slug);
-    const full = selection.skills.length + 1 === MAX_SKILLS;
-    setNotice({ words: `${nameOf(slug)} added.${full ? " The chart is full." : ""}`, toggle });
-  };
-  const removeFrom = (slug: string, toggle: Element) => {
-    hold(toggle);
-    remove(slug);
-    setNotice({ words: `${nameOf(slug)} removed.`, toggle });
-  };
-
+  const sources = <SourceSwitch current="sweden" skills={searchParams.get("skills")} />;
   if (months.length === 0) {
     return (
       <main data-own-line>
+        {sources}
         <h1 className="sr-only">Trends</h1>
         <EmptyState title="No history loaded">
           The monthly counts are not in the database.
@@ -233,10 +173,13 @@ export function TrendsView({
   const dated = whole || presets.every((p) => !p.pressed);
   const gaps = spans(months).filter((s) => s.status === "gap");
   const damaged = spans(months, from, to).some((s) => s.status === "partial");
-  const csv = selection.skills.length ? `/trends.csv?skills=${selection.skills.join(",")}` : null;
+  const csv = selection.skills.length
+    ? `/trends.csv?data=sweden&skills=${selection.skills.join(",")}`
+    : null;
 
   return (
     <main data-own-line className={styles.palette}>
+      {sources}
       <Compare
         comparison={comparison}
         movers={data.movers}
@@ -247,8 +190,8 @@ export function TrendsView({
         dotWords={dotWords}
         slots={new Map(selection.skills.map((s) => [s, slots.get(s) ?? 0]))}
         full={selection.skills.length >= MAX_SKILLS}
-        onAdd={addFrom}
-        onRemove={removeFrom}
+        onAdd={compared.addFrom}
+        onRemove={compared.removeFrom}
       >
         <div className="mt-6 pb-3 md:mt-8">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -305,71 +248,27 @@ export function TrendsView({
           </p>
         </div>
 
-        <section aria-label="Choose what to compare" className="pb-2">
-          <div className="relative">
-            <div className="flex flex-wrap items-center gap-2">
-              <ul aria-label="Skills on the chart" className="contents">
-                {selection.skills.map((slug) => (
-                  <li
-                    key={slug}
-                    className="flex min-h-11 items-center gap-1.5 rounded-control border border-edge bg-raised pl-2.5 text-sm font-semibold md:gap-2 md:pl-3"
-                  >
-                    <Mark slot={slots.get(slug) ?? 0} />
-                    {names.get(slug)}
-                    {/* A narrow chart has no room for names at today's marks: the chip has both. */}
-                    <span className="font-normal whitespace-nowrap text-ink-2 md:hidden">
-                      <Metric
-                        id="trend.live.share"
-                        params={{ skill: slug }}
-                        value={data.live[slug] ?? 0}
-                        format={percent}
-                      />
-                      <span className="sr-only"> today</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => remove(slug)}
-                      aria-label={`Remove ${names.get(slug)}`}
-                      className="-ml-2 flex h-11 w-9 items-center justify-center md:-ml-2 md:w-11 rounded-control text-base font-normal text-ink-2 hover:text-ink"
-                    >
-                      <span aria-hidden="true">×</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div
-                className="min-w-36 flex-1 sm:w-56 sm:flex-none"
-                onFocus={() => setSearching(true)}
-                onPointerEnter={() => setSearching(true)}
-              >
-                {selection.skills.length < MAX_SKILLS ? (
-                  <SkillCombobox
-                    label="Add a skill"
-                    options={searching ? skills : []}
-                    // A skill no open ad names still has its history.
-                    also={data.historical}
-                    owned={new Set(selection.skills)}
-                    onAdd={add}
-                  />
-                ) : (
-                  <p className="text-sm text-ink-2">
-                    Six skills is the most. Remove one to add another.
-                  </p>
-                )}
-              </div>
-            </div>
-            {/* Over the space under the chips, which so takes none of its own. */}
-            <p role="status" className="absolute top-full text-xs text-ink-2">
-              {loading.length > 0 && `Loading ${loading.map((s) => names.get(s) ?? s).join(", ")}`}
-            </p>
-            {failed.length > 0 && (
-              <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                <p className="font-semibold">A line did not load.</p>
-                <Button onClick={() => failed.forEach((q) => void q.refetch())}>Try again</Button>
-              </div>
-            )}
-          </div>
-        </section>
+        <SkillChips
+          selected={selection.skills}
+          slots={slots}
+          skills={skills}
+          also={data.historical}
+          figure={(slug) => (
+            <>
+              <Metric
+                id="trend.live.share"
+                params={{ skill: slug }}
+                value={data.live[slug] ?? 0}
+                format={percent}
+              />
+              <span className="sr-only"> today</span>
+            </>
+          )}
+          loading={loading}
+          failed={failed.length ? () => failed.forEach((q) => void q.refetch()) : null}
+          onAdd={compared.add}
+          onRemove={compared.remove}
+        />
 
         {selection.skills.length === 0 ? (
           <EmptyState
@@ -556,7 +455,7 @@ export function TrendsView({
                     CSV of these skills
                   </a>
                 )}
-                <a href="/trends.csv" className={buttonClass("quiet")}>
+                <a href="/trends.csv?data=sweden" className={buttonClass("quiet")}>
                   CSV of everything
                 </a>
               </div>
@@ -564,7 +463,7 @@ export function TrendsView({
           </>
         )}
       </Compare>
-      <ChartNotice notice={notice} onSeen={seen} />
+      <ChartNotice notice={compared.notice} onSeen={compared.seen} />
     </main>
   );
 }
