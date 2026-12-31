@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
@@ -295,12 +296,18 @@ export function FieldExplorer({
     setList(null);
   }
 
-  const closeList = useSheetHistory(list !== null, () => setList(null));
-  const closeAd = useSheetHistory(opened >= 0, () => {
-    setOpened(-1);
-    setSelected(-1);
-    setTapped(null);
-  });
+  const router = useRouter();
+  const follow = (href: string) => router.push(href);
+  const closeList = useSheetHistory(list !== null, () => setList(null), follow);
+  const closeAd = useSheetHistory(
+    opened >= 0,
+    () => {
+      setOpened(-1);
+      setSelected(-1);
+      setTapped(null);
+    },
+    follow,
+  );
   const open = (ad: number, at?: { x: number; y: number }) => {
     if (ad < 0) {
       if (opened >= 0) closeAd();
