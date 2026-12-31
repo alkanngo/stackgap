@@ -12,5 +12,6 @@ scrubbing, the run loop and the live set.
   job. So are sentences that name a person with a role, and the employer's name as the subject of
   its own sentence is no mention of its product. One fetch of a board is enough; no text is stored.
 - `places.ts`, `geo.ts`: location strings to places. An ambiguous name gives no place.
+  A title or location that says "remote" in plain words makes the ad remote; body text never does.
 - `live-set.ts`: open ads of the latest window, one row per job (SPEC 11.3).
 - `live-check.ts`: what `npm run verify:data` checks about the live set.
