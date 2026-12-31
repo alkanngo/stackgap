@@ -10,6 +10,45 @@ const NOT_TECH =
   /account (?:executive|manager|director)|(?<!pre[- ]?)\bsales\b(?! (?:engineer|analytics))|marketing|recruit|talent|\bpeople\b|human resources|legal|counsel|financ|accountant|accounting|payroll|procurement|designer|product manag|program manag|project manag|customer success|business (?:develop(?:ment|er)|operations)|physical (?:security|safety)|loss prevention|pharmacy|compounding|\b(?:ux|user(?: experience)?) research|물리 ?보안|partner(?:ship)? manag|partnerships|\bwriter\b|advocate|\bevents?\b|communications|content|revenue|\bbdr\b|\bsdr\b|executive assistant|office manager|chief of staff|policy|go-to-market|\bgtm\b|compliance manager|deal desk/i;
 
 /**
+ * Jobs that a technical word in the title or the department carries along: people, partner,
+ * market, procurement and office work, laboratory sciences and healthcare networks.
+ */
+const NOT_ROLE = new RegExp(
+  [
+    String.raw`sourcer|strategic sourcing|sourcing (?:manager|lead)|\bhr\b|(?<!security )business partner`,
+    String.raw`enablement partner|compensation|account partner|ac?count executive|head of [\w &]*alliances|alliances director|marketplace (?:deal ops )?lead`,
+    String.raw`partner (?:business|development) manag|market(?:er\b| research)|experience researcher|public relations`,
+    String.raw`(?:agricultur\w+|biomedical|food) scientist|scientist, biomedical|formulation|recipe developer|food safety`,
+    String.raw`manager, (?:network (?:contracting|optimization|medical)|interchange)|underwriting|fp&a`,
+    String.raw`executive (?:business partner|operations)|program coordinator|strategic projects? lead|supply chain planning`,
+    String.raw`managing director|pricing operations|creative developer|learning (?:&|and) development`,
+    String.raw`(?:data ?cent(?:re|er) )?site security|workplace operations|industry lead|training manager|operations integrity|운영 ?기획|가격 ?운영|사무 ?보조|프레시`,
+  ].join("|"),
+  "i",
+);
+/** An auditor is technical only when the title says of what: IT, security, technology. */
+const AUDITOR = /\bauditor\b/i;
+const AUDITS_COMPUTING = /\bit\b|security|technology|information|cyber|software/i;
+/** Quality assurance and research are other jobs in these departments. */
+const OTHER_QA = /food|supply chain|credit|clinical|regulatory|compliance/i;
+const QA_TITLE = /\bqa\b|quality assurance|kontrolor/i;
+/** A title that ends in "Compliance" is that job, unless it says it is a computing one. */
+const COMPLIANCE = /\bcompliance\s*(?:\(|$)/i;
+const COMPUTING_COMPLIANCE = /security|engineer|analy|\bit\b|\bdata\b|\bgrc\b/i;
+const OTHER_RESEARCH = /marketing|design|\buxr?\b|user research/i;
+
+/** Whether the title or the department names one of those other jobs. */
+function otherRole(title: string, department: string): boolean {
+  if (NOT_ROLE.test(title)) return true;
+  if (COMPLIANCE.test(title) && !COMPUTING_COMPLIANCE.test(title)) return true;
+  if (AUDITOR.test(title) && !AUDITS_COMPUTING.test(title)) return true;
+  if (QA_TITLE.test(title) && !COMPUTING.test(title) && OTHER_QA.test(`${title} ${department}`)) {
+    return true;
+  }
+  return /\bresearcher\b/i.test(title) && !COMPUTING.test(title) && OTHER_RESEARCH.test(department);
+}
+
+/**
  * A job named outright. Its subject then says nothing against it: a "Software Engineer, Financial
  * Platform" or a "Data Engineer, Marketing" writes software, whatever it is for.
  */
@@ -49,6 +88,7 @@ const GRADE_AND_TEAM = /^(?:senior |sr\.? )?(?:staff|principal)\s*[,–—-]/i;
 export function isTechRole(title: string, department: string): boolean {
   if (NAMED_JOB.test(title) && !OTHER_JOB.test(title)) return true;
   if (NOT_TECH.test(title) || /\bpharmacy\b/i.test(department)) return false;
+  if (otherRole(title, department)) return false;
   if (OTHER_TRADE.test(title) && !COMPUTING.test(title)) return false;
   if (TECH_TITLE.test(title) || TECH_TITLE_ELSEWHERE.test(title)) return true;
   if (!TECH_DEPARTMENT.test(department) || !LEVEL.test(title)) return false;

@@ -577,3 +577,36 @@ describe("http", () => {
     expect(calls).toBe(4);
   });
 });
+
+describe("jobs that a technical word carries along", () => {
+  test.each([
+    ["Technical Sourcer, Applied Engineering Leadership", "People Recruiting"],
+    ["HR Business Partner - Product & Engineering", "Corporate"],
+    ["Manager, HR Business Partner, Engineering and Product", "Engineering"],
+    ["Compensation Business Partner, Engineering", "People"],
+    ["Data Cloud Account Partner", "Sales"],
+    ["Market Researcher", "User Research and Product Operations"],
+    ["Researcher", "Marketing"],
+    ["Manager, Network Contracting", "Business Operations"],
+    ["Agricultural Scientist", "Software Engineering Data"],
+    ["R&D Senior Formulation Developer", "Operations"],
+    ["Internal Auditor", "Internal Audit"],
+    ["Senior QA Specialist", "Operations & Supply Chain"],
+  ])("leaves %s (%s)", (title, department) => {
+    expect(isTechRole(title, department)).toBe(false);
+  });
+
+  test.each([
+    ["Research Scientist, Foundation Models", "Research"],
+    ["Senior Security Auditor", "Security"],
+    ["Manager, Software and Digital Assets Technology Audit", "Internal Audit"],
+    ["Principal Information Security Partner", "Engineering"],
+    ["Security Analyst, Compliance", "IT"],
+    ["Senior IT Systems Engineer - Compliance", "Data Center Business IT"],
+    ["Software Engineer, Compensation Systems", "Engineering"],
+    ["Senior Sourcing Security Assurance Analyst", "Information Security"],
+    ["LLM Researcher", "Machine Learning"],
+  ])("takes %s (%s)", (title, department) => {
+    expect(isTechRole(title, department)).toBe(true);
+  });
+});
