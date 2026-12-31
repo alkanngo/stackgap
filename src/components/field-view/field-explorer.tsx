@@ -612,7 +612,12 @@ export function FieldExplorer({
 
   // and those no offer counts, naming two or three skills: no skill is offered for them
   const thinAds = sections
-    ? restGroups(model!).one.filter((i) => model!.skillCount[i]! < FULL_SKILLS)
+    ? restGroups(model!)
+        .one.filter((i) => model!.skillCount[i]! < FULL_SKILLS)
+        .sort(
+          (a, b) =>
+            (adLine(payload!, model!, b).percent ?? 0) - (adLine(payload!, model!, a).percent ?? 0),
+        )
     : NONE;
   const thinOneAway = {
     title: "Naming only two or three skills",

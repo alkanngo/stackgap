@@ -13,7 +13,12 @@ function canvas() {
   const dots: Dot[] = [];
   const pictures: number[] = [];
   let path: { x: number; y: number }[] = [];
+  const origin = { x: 0, y: 0 };
   const ctx = {
+    translate: (x: number, y: number) => {
+      origin.x += x;
+      origin.y += y;
+    },
     globalAlpha: 1,
     fillStyle: "",
     strokeStyle: "",
@@ -27,7 +32,12 @@ function canvas() {
     arc: (x: number, y: number) => path.push({ x, y }),
     fill(given?: { at: { x: number; y: number }[] }) {
       for (const at of given?.at ?? path) {
-        dots.push({ ...at, alpha: ctx.globalAlpha, color: ctx.fillStyle });
+        dots.push({
+          x: at.x + origin.x,
+          y: at.y + origin.y,
+          alpha: ctx.globalAlpha,
+          color: ctx.fillStyle,
+        });
       }
     },
     stroke: () => {},

@@ -152,12 +152,15 @@ type Block = {
   /** On a phone: from where its words end to the foot of the block over it, where it now stands. */
   head: { top: number; rows: number };
   /** The dots that only slide with it, drawn once, and where each of them ends up. */
-  layer: HTMLCanvasElement;
+  layer: Sprite | null;
   stays: Point[];
   /** Those it gains and loses, at their places in the new block, in the order they come or go. */
   comes: Point[];
   goes: Point[];
 };
+
+/** A picture of some dots, no larger than they are, and where it lies on the canvas. */
+type Sprite = { picture: HTMLCanvasElement; x: number; y: number };
 
 type Move = {
   /** `arrive`: they cross towards the matches. `leave`: back from them. */
@@ -166,7 +169,7 @@ type Move = {
   crossers: Crosser[];
   blocks: Block[];
   /** The matches that stay, unless their size changes, and the ads without a score. */
-  still: HTMLCanvasElement;
+  still: Sprite[];
   held: Point[];
   /** Matches that stay but take another size: from where, to where. */
   resized: { from: Point; to: Point }[];
@@ -467,8 +470,9 @@ export class FieldRenderer {
       }
       // they leave from the far end inwards
       goes.reverse();
-      const layer = this.blank();
-      this.drawPoints(layer.getContext("2d")!, stays, TONE[key], grain[key].dot);
+      const layer = this.sprite(stays, grain[key].dot, (ctx) =>
+        this.drawPoints(ctx, stays, TONE[key], grain[key].dot),
+      );
       const from = blockSlot(before, before.blocks[key], 0, key);
       const to = blockSlot(layout, origin, shift, key);
       const slides = n0 > 0 && n1 > 0 && step > 0;
@@ -489,21 +493,24 @@ export class FieldRenderer {
     });
 
     const crossing = new Set(moved);
-    const still = this.blank();
-    const ctx = still.getContext("2d")!;
     const held: Point[] = [];
     const resized: Move["resized"] = [];
     for (let k = 0; k < stay; k++) {
       if (resize) resized.push({ from: matchSlot(before, k), to: matchSlot(layout, k) });
       else held.push(matchSlot(layout, k));
     }
-    this.drawPoints(ctx, held, "over", layout.mate.dot);
-    this.drawDots(
-      ctx,
-      rest.unscored.filter((i) => !crossing.has(i)),
-      layout,
-      () => "quiet",
-    );
+    // two pictures: they lie at the two ends of the field
+    const quiet = rest.unscored.filter((i) => !crossing.has(i));
+    const still = [
+      this.sprite(held, layout.mate.dot, (ctx) =>
+        this.drawPoints(ctx, held, "over", layout.mate.dot),
+      ),
+      this.sprite(
+        quiet.filter((i) => layout.size[i]).map((i) => ({ x: layout.x[i]!, y: layout.y[i]! })),
+        layout.grain.unscored.dot,
+        (ctx) => this.drawDots(ctx, quiet, layout, () => "quiet"),
+      ),
+    ].filter((sprite) => sprite !== null);
     return {
       kind,
       clock: at,
@@ -518,11 +525,42 @@ export class FieldRenderer {
     };
   }
 
-  private blank() {
+  private blank(width = this.canvas.width, height = this.canvas.height) {
     const picture = document.createElement("canvas");
-    picture.width = this.canvas.width;
-    picture.height = this.canvas.height;
+    picture.width = width;
+    picture.height = height;
     return picture;
+  }
+
+  /**
+   * What `draw` puts down of dots of up to `dot` device pixels at `points`, as a picture of their
+   * own size: a whole canvas copied in every frame of a flight costs a slow phone most of it.
+   */
+  private sprite(
+    points: readonly Point[],
+    dot: number,
+    draw: (ctx: CanvasRenderingContext2D) => void,
+  ): Sprite | null {
+    if (!points.length) return null;
+    const { dpr } = this.layout!;
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { x, y } of points) {
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+    // whole pixels, so that the dots fall on the same ones as when drawn on the canvas itself
+    const x = Math.floor(left * dpr - dot / 2) - 1;
+    const y = Math.floor(top * dpr - dot / 2) - 1;
+    const picture = this.blank(
+      Math.ceil(right * dpr + dot / 2) + 1 - x,
+      Math.ceil(bottom * dpr + dot / 2) + 1 - y,
+    );
+    const ctx = picture.getContext("2d")!;
+    ctx.translate(-x, -y);
+    draw(ctx);
+    return { picture, x, y };
   }
 
   private copy() {
@@ -788,11 +826,14 @@ export class FieldRenderer {
     const { dpr, dot } = this.layout!;
     const colors = this.colors!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.drawImage(move.still, 0, 0);
+    for (const { picture, x, y } of move.still) ctx.drawImage(picture, x, y);
     const { loose, offsets, words } = this.scene(move);
     const tally = { total: move.held.length, crossed: 0, words, one: 0, two: 0, more: 0 };
     move.blocks.forEach((block, at) => {
-      ctx.drawImage(block.layer, offsets[at]!.x * dpr, offsets[at]!.y * dpr);
+      const layer = block.layer;
+      if (!layer) return;
+      const { x, y } = offsets[at]!;
+      ctx.drawImage(layer.picture, layer.x + x * dpr, layer.y + y * dpr);
     });
     for (const { x, y, kind, alpha, large, group } of loose) {
       ctx.globalAlpha = alpha;

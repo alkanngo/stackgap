@@ -192,11 +192,16 @@ test("a moment after a step, the matches are all one size, on their grid", async
     const gaps = (of: number[]) =>
       places(of)
         .sort((a, b) => a - b)
-        .flatMap((v, i, all) => (i ? [Math.round(v - all[i - 1]!)] : []));
+        .flatMap((v, i, all) => (i ? [v - all[i - 1]!] : []));
+    const steps = [...gaps(over.map((dot) => dot.x)), ...gaps(over.map((dot) => dot.y))];
     return {
       sizes: new Set(over.map((dot) => dot.r)).size,
-      steps: new Set([...gaps(over.map((dot) => dot.x)), ...gaps(over.map((dot) => dot.y))]).size,
+      // one pitch, to the tenth of a pixel the places are read to: a pitch need not be whole
+      uneven: Math.max(...steps) - Math.min(...steps),
+      steps: steps.length,
     };
   });
-  expect(piled).toEqual({ sizes: 1, steps: 1 });
+  expect(piled.sizes).toBe(1);
+  expect(piled.steps).toBeGreaterThan(0);
+  expect(piled.uneven).toBeLessThanOrEqual(0.2);
 });
