@@ -24,9 +24,10 @@ export type Line = { series: Series; slot: number; live: number };
 
 /**
  * The height of a label of today's share, as a share of the plot's: figure and name, and more
- * for a name that takes a second line.
+ * for a name that takes a second line, or a word so long that a narrow phone breaks it.
  */
-const labelHeight = (name: string) => (name.length > 11 && name.includes(" ") ? 0.135 : 0.086);
+const labelHeight = (name: string) =>
+  (name.length > 11 && name.includes(" ")) || /\S{10}/.test(name) ? 0.135 : 0.086;
 /** The height of a mark on the plot, in percent of it, a little to spare. */
 const MARK = 4.2;
 
