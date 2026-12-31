@@ -294,13 +294,13 @@ test("the sentence says what a dot is, how many there are, from where and when",
   // under the field: only what the sentence above does not say
   const from = page.locator(".field-source");
   await expect(from).toHaveText(
-    /^From Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\)\.$/,
+    /^From Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\), Lever \([\d,]+\)\.$/,
   );
   const value = (part: string, id: string) =>
     page.locator(`${part} [data-metric="${id}"]`).getAttribute("data-value").then(Number);
   const [all, ...sources] = await Promise.all([
     value(".field-lede", "ads.live"),
-    ...["platsbanken", "greenhouse", "ashby"].map((source) =>
+    ...["platsbanken", "greenhouse", "ashby", "lever"].map((source) =>
       value(".field-source", `ads.live.${source}`),
     ),
   ]);
@@ -722,12 +722,14 @@ const SKILLS = [
 const LONG = "Senior Software Engineer for Distributed Embedded Platforms and Developer Tooling";
 
 function longPayload() {
-  // 30 ads are over the line as it is (Linux), 70 more once Python is added
-  const ads = Array.from({ length: 100 }, (_, i) => (i < 30 ? [1] : [1, 0]));
+  // 30 ads are over the line as it is (all four skills), 70 more once Python is added (two of
+  // four, then three): each names four, as an offer counts no other (SPEC 11.4)
+  const ads = Array.from({ length: 100 }, (_, i) => (i < 30 ? [1, 2, 3, 4] : [1, 2, 0, 7]));
+  const unowned = [["rust", "Rust"]];
   return {
     v: 2,
     generatedAt: "2026-01-01T00:00:00.000Z",
-    skills: SKILLS.map(([slug, name]) => ({ slug, name, category: "languages" })),
+    skills: [...SKILLS, ...unowned].map(([slug, name]) => ({ slug, name, category: "languages" })),
     ids: ads.map((_, i) => `greenhouse:${i}`),
     titles: ads.map((_, i) => `${LONG} ${i}`),
     companies: ads.map(() => "A Company With A Rather Long Registered Name AB"),
@@ -1079,6 +1081,8 @@ for (const [width, height] of [
       if (add) {
         await rows(page).first().click();
         await landed(page);
+        // the row of steps lies under the fold on a low screen: back to where the dots are pointed at
+        await page.evaluate(() => window.scrollTo(0, 0));
       }
       const pile = await pileBox(page);
       const mass = (await page.locator('[data-dots="mass"]').boundingBox())!;

@@ -1179,9 +1179,12 @@
       min-height: 2.75rem;
       padding: 0.25rem 0.75rem;
       font-size: var(--text-sm);
-      white-space: nowrap;
+      /* two are whole in the row at any names: a long one takes a second line */
+      max-width: calc((100vw - 2.5rem) / 2);
     }
     .next-scroll .next-count {
+      flex: none;
+      white-space: nowrap;
       font-size: var(--text-sm);
     }
     /* "+26": the number alone says it in a row of offers */
@@ -2510,5 +2513,12 @@ li.group-label.report-head {
 @media (min-width: 640px) {
   .field-region [data-region-select] {
     align-items: flex-end;
+  }
+}
+
+/* a phone's head gives up the air under the selector: the dots keep the first screen */
+@media (max-width: 639.98px) {
+  .field-top > .field-region {
+    margin-bottom: -0.375rem;
   }
 }

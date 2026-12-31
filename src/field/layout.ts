@@ -27,9 +27,9 @@ export const MASS_SHAPE = { aspect: 1.9, gap: 4, min: 9 } as const;
  */
 export const ROW_PITCH = 7.4;
 /** Up to this many scored ads a phone keeps that pitch; with more, the rows are drawn finer. */
-const ROW_ROOM = 4000;
-/** The finest pitch of a phone's rows: a dot of nearly five pixels. */
-export const ROW_PITCH_MIN = 6;
+const ROW_ROOM = 3400;
+/** The finest pitch of a phone's rows: a dot of four and a half pixels. */
+export const ROW_PITCH_MIN = 5.75;
 /** The pitch of a phone's rows for `scored` ads: finer the more there are, so that the nearest
  * groups keep to the first screen. */
 export const rowPitch = (scored: number) =>
