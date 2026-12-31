@@ -19,6 +19,7 @@ import {
   scoreAll,
   skillAdCounts,
   summarize,
+  topNextSkills,
   type AdSkill,
 } from "./index";
 import { fieldOf, random, randomAds } from "./fixtures";
@@ -72,6 +73,21 @@ describe("scoreAd", () => {
   });
 });
 
+/** One ad naming four skills, the fewest that advice counts. */
+const full = createFieldIndex(
+  fieldOf(
+    ["a", "b", "e", "f"],
+    [
+      [
+        ["a", "required"],
+        ["b", "required"],
+        ["e", "preferred"],
+        ["f", "preferred"],
+      ],
+    ],
+  ),
+);
+
 const field = fieldOf(
   ["a", "b", "c", "d"],
   [
@@ -117,49 +133,52 @@ describe("field scoring", () => {
   });
 
   it("previews the ads that would cross up", () => {
-    const preview = previewSkill(index, ["a"], "b");
+    const preview = previewSkill(full, ["a", "e"], "b");
     expect([...preview.crossing]).toEqual([0]);
-    expect(preview).toMatchObject({ adsMoved: 1, totalGain: 0.5 });
-    expect(previewSkill(index, ["a"], "a").adsMoved).toBe(0);
-    expect(previewSkill(index, ["a"], "zzz").crossing).toHaveLength(0);
+    expect(preview.adsMoved).toBe(1);
+    expect(preview.totalGain).toBeCloseTo(1 / 3, 9);
+    expect(previewSkill(full, ["a", "e"], "a").adsMoved).toBe(0);
+    expect(previewSkill(full, ["a", "e"], "zzz").crossing).toHaveLength(0);
     // The only ad asking for d has one skill, so d moves nothing.
     expect(previewSkill(index, [], "d")).toMatchObject({ adsMoved: 0, totalGain: 0 });
+    // and b would take the ad naming two over the line, which no offer counts
+    expect(previewSkill(index, ["a"], "b")).toMatchObject({ adsMoved: 0, totalGain: 0 });
   });
 
   it("names the next best skill", () => {
-    const next = nextBestSkill(index, ["a"]);
-    expect(next).toEqual({ slug: "b", name: "B", adsMoved: 1, totalGain: 0.5, basis: "line" });
+    const next = nextBestSkill(full, ["a", "e"]);
+    expect(next).toMatchObject({ slug: "b", name: "B", adsMoved: 1, basis: "line" });
+    expect(next!.totalGain).toBeCloseTo(1 / 3, 9);
     expect(nextBestSkillSchema.parse(next)).toEqual(next);
   });
 
   it("falls back to the largest gain when no single skill moves an ad", () => {
-    // Nothing owned: one skill gives at most 2/3 of an ad.
-    expect(nextBestSkill(index, [])).toMatchObject({ slug: "a", adsMoved: 0, basis: "gain" });
-    expect(describeSummary(summarize(index, []))).toContain(
+    // Nothing owned: one skill gives at most a third of an ad.
+    expect(nextBestSkill(full, [])).toMatchObject({ slug: "a", adsMoved: 0, basis: "gain" });
+    expect(describeSummary(summarize(full, []))).toContain(
       "No single skill moves an ad over the line. A gives the largest gain",
     );
   });
 
   it("breaks ties by total gain, then slug", () => {
+    const required = (...slugs: string[]) =>
+      slugs.map((slug): [string, "required"] => [slug, "required"]);
     const tied = createFieldIndex(
       fieldOf(
-        ["z", "y", "x"],
-        [
-          [
-            ["z", "required"],
-            ["y", "required"],
-          ],
-          [
-            ["x", "required"],
-            ["y", "required"],
-          ],
-        ],
+        ["z", "y", "x", "p", "q"],
+        [required("z", "y", "p", "q"), required("x", "y", "p", "q")],
       ),
     );
-    // Nothing moves; y is asked for twice, so it has the largest gain.
-    expect(nextBestSkill(tied, [])?.slug).toBe("y");
+    // Nothing moves; p, q and y are asked for twice, so they have the largest gain: by name then.
+    expect(nextBestSkill(tied, [])).toMatchObject({ slug: "p", adsMoved: 0 });
+    expect(nextBestSkill(tied, ["p"])).toMatchObject({ slug: "q", adsMoved: 0 });
     // x and z are equal on both counts.
-    expect(nextBestSkill(tied, ["y"])).toMatchObject({ slug: "x", adsMoved: 1 });
+    expect(topNextSkills(tied, ["y", "p"], 3).map((s) => [s.slug, s.adsMoved])).toEqual([
+      ["q", 2],
+      ["x", 1],
+      ["z", 1],
+    ]);
+    expect(nextBestSkill(tied, ["y", "p", "q"])).toMatchObject({ slug: "x", adsMoved: 0 });
   });
 
   it("returns null when nothing can change", () => {
@@ -211,16 +230,23 @@ describe("agreement with brute force on random fields", () => {
         const then = slow([...mine, slug]);
         const crossing = then.flatMap((r, i) => (r.over && !now[i]!.over ? [i] : []));
         // while nothing matches, only ads that name one of the stack count
-        const advice = { pair: false, matches: scores.counts.over, owned: mine.length };
+        const advice = (i: number) => ({
+          pair: false,
+          matches: scores.counts.over,
+          owned: mine.length,
+          skillCount: ads[i]!.length,
+        });
+        // and only ads naming four skills or more (SPEC 11.4)
+        const counted = crossing.filter((i) => ads[i]!.length >= 4);
         const gain = then.reduce(
           (sum, r, i) =>
-            r.scored && countsForAdvice(now[i]!.have, advice)
+            r.scored && countsForAdvice(now[i]!.have, advice(i))
               ? sum + (r.have - now[i]!.have) * (LCM / r.total)
               : sum,
           0,
         );
-        expect([...previewSkill(index, mine, slug, scores).crossing]).toEqual(crossing);
-        return { slug, adsMoved: crossing.length, gain };
+        expect([...previewSkill(index, mine, slug, scores).crossing]).toEqual(counted);
+        return { slug, adsMoved: counted.length, gain };
       })
       .filter((c) => c.gain > 0)
       .sort((a, b) => b.adsMoved - a.adsMoved || b.gain - a.gain || a.slug.localeCompare(b.slug));

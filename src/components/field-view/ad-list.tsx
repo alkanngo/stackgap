@@ -234,12 +234,15 @@ export function AdList({
   inline,
   tabs,
   sections,
+  others,
   onClose,
 }: {
   /** Part of the page, where another list stood, and no dialog over it. */
   inline?: boolean;
   /** In place of one list: the ads by the skill they miss. */
   sections?: Section[];
+  /** After the sections: the ads of the group that no section holds. */
+  others?: { title: string; total: number; ad: (n: number) => AdLine };
   title: string;
   /** Other lists of the same kind, to change to without closing. */
   tabs?: { key: string; label: React.ReactNode; selected: boolean; onSelect: () => void }[];
@@ -270,7 +273,17 @@ export function AdList({
       )}
       {/* a list of its own for each title, from the top */}
       {sections ? (
-        sections.map((section) => <Missing key={section.key} section={section} />)
+        <>
+          {sections.map((section) => (
+            <Missing key={section.key} section={section} />
+          ))}
+          {others && others.total > 0 && (
+            <section aria-label={others.title}>
+              <h3 className="mt-3 text-base font-bold">{others.title}</h3>
+              <Ads total={others.total} ad={others.ad} />
+            </section>
+          )}
+        </>
       ) : (
         <Ads key={title} total={total} ad={ad} adding={adding} />
       )}

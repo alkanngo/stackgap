@@ -1,7 +1,7 @@
 /** The field in words and numbers: what the server renders before the dots arrive. */
 import type { Source } from "../contract/core";
 import type { FieldPayload } from "../contract/field";
-import { createFieldIndex, isOver, nextBestSkill, scoreAll } from "../lib/match";
+import { createFieldIndex, FULL_SKILLS, isOver, nextBestSkill, scoreAll } from "../lib/match";
 import { SOURCE_ORDER } from "./sources";
 import { buildModel, percent, restGroups, stepCounts, ZONE, type FieldModel } from "./model";
 
@@ -204,6 +204,7 @@ export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5)
   const add = (map: Map<number, number>, key: number) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let ad = 0; ad < model.n; ad++) {
     if (model.zone[ad] !== ZONE.short || model.need[ad]! > 2) continue;
+    if (model.skillCount[ad]! < FULL_SKILLS) continue;
     const missing = missingOf(ad);
     const enough = missing.filter((m) => isOver(model.have[ad]! + m.weight, model.total[ad]!));
     enough.forEach((a, i) => {

@@ -3,6 +3,7 @@ import {
   compareBest,
   compareCandidates,
   countsForAdvice,
+  FULL_SKILLS,
   isOver,
   skillEffects,
   weightsShort,
@@ -19,7 +20,7 @@ export const MAX_ROWS = 5;
 
 export type Row = {
   skill: number;
-  /** Ads this skill alone would move over the line (the metric stack.moved). */
+  /** Ads naming `FULL_SKILLS` or more that this skill alone would move over the line. */
   moved: number;
   /** Those ads, best first by the order of the ads. */
   all: number[];
@@ -78,7 +79,8 @@ export function buildModel(
       missing.map((m) => m.weight),
     );
     need[i] = Math.min(added, 255);
-    if (added !== 1) continue;
+    // where the ad stands is its own; only a full ad is a reason to learn a skill (§11.4)
+    if (added !== 1 || index.skillCounts[i]! < FULL_SKILLS) continue;
     for (const m of missing) {
       if (!isOver(have + m.weight, total)) continue;
       const list = carriers.get(m.skill);
@@ -127,16 +129,24 @@ export function buildModel(
 
 /** The rule of advice (lib/match `countsForAdvice`) for one ad of the model. */
 export function advisable(model: FieldModel, ad: number, pair: boolean): boolean {
-  const advice = { pair, matches: model.over.length, owned: model.owned.length };
+  const advice = {
+    pair,
+    matches: model.over.length,
+    owned: model.owned.length,
+    skillCount: model.skillCount[ad]!,
+  };
   return countsForAdvice(model.have[ad]!, advice);
 }
 
-/** The ads short of the line that would be over it with `slugs` added, one skill or several. */
+/**
+ * The ads that the offer of `slugs`, one skill or several, speaks of: those naming `FULL_SKILLS`
+ * or more, short of the line, that would be over it with them added. Rings and lists show these.
+ */
 export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonly string[]) {
   const added = new Set(slugs);
   const moved: number[] = [];
   for (let i = 0; i < model.n; i++) {
-    if (model.zone[i] !== ZONE.short) continue;
+    if (model.zone[i] !== ZONE.short || model.skillCount[i]! < FULL_SKILLS) continue;
     let have = model.have[i]!;
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const slug = payload.skills[payload.skillIndexes[k]!]!.slug;
@@ -149,13 +159,14 @@ export function movedBy(payload: FieldPayload, model: FieldModel, slugs: readonl
 
 /**
  * For each skill, the ads it alone would take over the line, with what each would then hold; the
- * skill that takes most comes first.
+ * skill that takes most comes first. Full ads only, as every offer (§11.4).
  */
 export function carriers(payload: FieldPayload, model: FieldModel) {
   const owned = new Set(model.owned);
   const by = new Map<number, { ad: number; percent: number }[]>();
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] !== ZONE.short || model.need[i] !== 1) continue;
+    if (model.skillCount[i]! < FULL_SKILLS) continue;
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;
       const have = model.have[i]! + payload.halfWeights[k]!;
@@ -181,6 +192,7 @@ export function closers(payload: FieldPayload, model: FieldModel) {
   const near = new Map<number, number[]>();
   for (let i = 0; i < model.n; i++) {
     if (model.zone[i] !== ZONE.short || model.need[i]! <= 1) continue;
+    if (model.skillCount[i]! < FULL_SKILLS) continue;
     const missing: { skill: number; weight: number }[] = [];
     for (let k = payload.offsets[i]!; k < payload.offsets[i + 1]!; k++) {
       const skill = payload.skillIndexes[k]!;

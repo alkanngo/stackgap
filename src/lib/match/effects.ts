@@ -37,7 +37,12 @@ function effectOf(
   let totalGain = 0;
   for (let k = postingOffsets[skill]!; k < postingOffsets[skill + 1]!; k++) {
     const ad = postingAds[k]!;
-    const advice = { pair: false, matches: scores.counts.over, owned };
+    const advice = {
+      pair: false,
+      matches: scores.counts.over,
+      owned,
+      skillCount: index.skillCounts[ad]!,
+    };
     if (!scored[ad] || !countsForAdvice(scores.have[ad]!, advice)) continue;
     const weight = postingWeights[k]!;
     totalGain += weight / totals[ad]!;

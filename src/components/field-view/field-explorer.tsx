@@ -32,7 +32,7 @@ import {
   type SkillName,
   type SummaryRow,
 } from "@/field/summary";
-import { skillAdCounts } from "@/lib/match";
+import { FULL_SKILLS, skillAdCounts } from "@/lib/match";
 import {
   selectCanRedo,
   selectCanUndo,
@@ -395,7 +395,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     return restGroups(model)[key as "one" | "two" | "more" | "unscored"];
   };
   const groupTitle = (key: ListKey) => {
-    if (key.startsWith("skill:")) return `Ads that ${nameOf(key.slice(6))} moves over the 70% line`;
+    if (key.startsWith("skill:"))
+      return `Ads naming four skills or more that ${nameOf(key.slice(6))} moves over the 70% line`;
     if (key === "over") return isExample ? "Ads that match" : "Ads you match";
     if (key === "one") return "1 skill away";
     if (key === "two") return "2 skills away";
@@ -543,6 +544,16 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     });
   }, [list, payload, model]);
 
+  // and those no offer counts, naming two or three skills: no skill is offered for them
+  const thinAds = sections
+    ? restGroups(model!).one.filter((i) => model!.skillCount[i]! < FULL_SKILLS)
+    : NONE;
+  const thinOneAway = {
+    title: "Naming only two or three skills",
+    total: thinAds.length,
+    ad: (n: number) => adLine(payload!, model!, thinAds[n]!),
+  };
+
   // the list behind a row says what each match is now and what the skill would make of it
   const after = useMemo(() => {
     if (!payload || !list?.startsWith("skill:")) return null;
@@ -614,6 +625,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     gained && change.delta === 0 && change.added.length > 0 && change.removed.length === 0
       ? change
       : null;
+  // ads naming two or three skills cross too, though no offer counted them: said apart (§11.4)
+  const thinCrossed =
+    gained && change.added.length > 0 && change.removed.length === 0
+      ? change.fresh.filter((i) => model!.skillCount[i]! < FULL_SKILLS).length
+      : 0;
   // the newly near stand out for a moment; at rest the dots over the line are all one size
   const marked = onlyNearer ? onlyNearer.oneAway : NONE;
 
@@ -959,6 +975,15 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                                 </span>
                               </span>{" "}
                               {moved(change).words}
+                              {thinCrossed > 0 && (
+                                <span data-testid="thin" className="goal-thin">
+                                  <span data-number-source="difference">
+                                    {formatCount(thinCrossed)}
+                                  </span>{" "}
+                                  of them {plural(thinCrossed, "names", "name")} only two or three
+                                  skills
+                                </span>
+                              )}
                             </span>
                           )
                         ))
@@ -1192,6 +1217,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               addSkill(section.slug);
             },
           }))}
+          others={sections && thinOneAway}
           onClose={closeList}
         />
       )}
