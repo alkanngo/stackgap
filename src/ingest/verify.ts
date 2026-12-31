@@ -15,7 +15,7 @@ const BLUNT: readonly RegExp[] = [
   /(?<![\p{L}\p{N}_/=.-])(?:\+\s?\d{1,3}|0(?:7\d|8|[1-9]\d{1,2}))(?:[ .()–-]{0,3}\d){6,11}(?![\p{L}\p{N}_-])/u,
   // North American, Indian mobile and free-phone numbers written without a +.
   /(?<![\p{L}\p{N}_/=.-])(?:\(\d{3}\) ?|\d{3}[.-])\d{3}[.-]\d{4}(?![\p{L}\p{N}_-])/u,
-  /(?<![\p{L}\p{N}_/=.,$€£₹-])(?:[6-9]\d{4} (?<![05]000 )\d{5}|1[38]00 \d{3} \d{3})(?![\p{L}\p{N}_]|[.,]\d)/u,
+  /(?<![\p{L}\p{N}_/=.,$€£₹-])(?:[6-9]\d{4} \d{5}(?<!000 \d{2}000)|1[38]00 \d{3} \d{3})(?![\p{L}\p{N}_]|[.,]\d)/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact(?: [Pp]erson)?|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Kk]onsultchef|[Bb]usiness [Mm]anager|[Hh]iring [Mm]anager)\s*:\s*(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+[ -]\p{Lu}\p{Ll}+/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Rr]each out to|[Gg]et in touch with|[Pp]rata med)\s+(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u,
 ];

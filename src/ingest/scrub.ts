@@ -27,7 +27,7 @@ const PHONE_US = /(?<![\p{L}\p{N}_-])(?:\(\d{3}\)\s?|\d{3}[.-])\d{3}[.-]\d{4}(?!
 const PHONE_NATIONAL = new RegExp(
   String.raw`(?<![\p{L}\p{N}_/=#$€£¥₹.,-])(?:` +
     [
-      String.raw`[6-9]\d{4}[ -]\d{5}(?<![05]000 \d{5}|000-\d{5})`,
+      String.raw`[6-9]\d{4}[ -]\d{5}(?<!000[ -]\d{2}000)`,
       String.raw`[6-9]\d{9}`,
       String.raw`1[3-9]\d[ -]?\d{4}[ -]\d{4}`,
       String.raw`1[38]00[ -]\d{3}[ -]\d{3}`,
