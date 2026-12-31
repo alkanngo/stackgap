@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import {
   Code,
   DocHeader,

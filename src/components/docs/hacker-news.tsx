@@ -1,5 +1,5 @@
 /** The part of /methods about the Hacker News history, the view /trends opens on. */
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { Metric } from "@/components/metric";
 import { percent } from "@/components/trends/model";
 import { runMetric } from "@/lib/metrics/run";

@@ -1,5 +1,6 @@
 "use client";
 
+import { withRegion } from "@/components/region-href";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -31,7 +32,10 @@ export function ShareButton({ skills, className }: { skills: string[]; className
         region: region.toUpperCase().replace("-", "_") as GraphQLRegion,
       }),
     onSuccess: ({ createReport }) =>
-      startTransition(() => router.push(reportHref(createReport.id, region, region))),
+      // the region stays in the address, so that the links of the page keep it
+      startTransition(() =>
+        router.push(withRegion(reportHref(createReport.id, region, region), region)),
+      ),
   });
   const busy = create.isPending || leaving;
   const empty = skills.length === 0;

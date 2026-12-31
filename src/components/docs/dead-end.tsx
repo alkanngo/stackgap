@@ -2,7 +2,7 @@
  * The layout of the 404 and error pages: what happened short of the line, the ways on past it,
  * and one figure that stops before reaching it.
  */
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { PAGE_TITLE } from "@/components/page-header";
 
 const WAYS = [

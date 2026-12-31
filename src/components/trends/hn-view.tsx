@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { keepRegion } from "@/components/use-region";
+import { RegionLink as Link } from "@/components/region-link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ export function HnView({ data, skills }: { data: HnData; skills: readonly SkillW
 
   const choose = (chosen: readonly string[]) => {
     const search = chosen.join() === start.join() ? "" : `?skills=${chosen.join(",")}`;
-    window.history.replaceState(null, "", `/trends${search}`);
+    window.history.replaceState(null, "", keepRegion(`/trends${search}`));
   };
   const compared = useCompared(selected, nameOf, choose);
   const queries = useQueries({

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { CHOICE } from "./choice";
 
 /** The two views of /trends. They are two sources, never shown together. */

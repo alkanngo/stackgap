@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";

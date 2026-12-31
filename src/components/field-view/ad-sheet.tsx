@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/button";
 import { MatchBar } from "@/components/match-bar";
