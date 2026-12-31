@@ -84,10 +84,10 @@ history, reads the live ads from their sources and checks the result. It is safe
 | `npm run verify:layout` | No overlapping, cut or overflowing text, 320 to 1920 pixels (running app) |
 | `npm run eval:sample`, `npm run eval:score` | Draw ads for labelling; score the extractor against the labels |
 
-The browser tests do not read live ads. They run on a recorded snapshot of 30 December 2026
-(`e2e/snapshot/`), plus five made-up ads for edge cases, which exist only in the tests, in their
-own database (`E2E_DATABASE_URL`, by default `stackgap_e2e`). Live data is checked by
-`npm run verify:data` and by the daily ingest.
+The browser tests do not read live ads. They run on a recorded snapshot of 31 December 2026
+(`e2e/snapshot/`), with ads from every region and a few made-up ones for edge cases, which exist
+only in the tests, in their own database (`E2E_DATABASE_URL`, by default `stackgap_e2e`). Live data
+is checked by `npm run verify:data` and by the daily ingest.
 
 Test browsers: `npx playwright install --with-deps chromium webkit`. Deploying:
 [DEPLOY.md](DEPLOY.md).

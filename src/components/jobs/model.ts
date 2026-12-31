@@ -1,4 +1,5 @@
 /** One job as the pages use it, from the server queries or from GraphQL. */
+import { countryName, formatDate, languageName } from "@/lib/names";
 import type { Area, Region, Requirement, Source, Workplace } from "@/contract";
 import { areaOfCountry, REGION_NAMES } from "@/lib/regions";
 import { useFragment as unmask, type FragmentType } from "@/graphql/generated/fragment-masking";
@@ -140,15 +141,7 @@ export function skillLabel(skill: Pick<JobRowSkill, "name" | "requirement">): st
   return mark ? `${skill.name}\u00a0(${mark.replaceAll(" ", "\u00a0")})` : skill.name;
 }
 
-const regions = new Intl.DisplayNames(["en"], { type: "region" });
-
-export function countryName(code: string): string {
-  try {
-    return regions.of(code.toUpperCase()) ?? code;
-  } catch {
-    return code;
-  }
-}
+export { countryName, formatDate };
 
 export const NOT_STATED = "Location not stated";
 
@@ -214,26 +207,10 @@ export function placeOf(
     .join(" · ");
 }
 
-const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
-
 /** Says whose words the evidence is. A language that is not known is not guessed. */
 export function quotedFrom(language: string | null): string {
-  let name: string | undefined;
-  try {
-    name = language ? languages.of(language) : undefined;
-  } catch {
-    name = undefined;
-  }
+  const name = languageName(language);
   return name ? `Quoted from the ad, in ${name}` : "Quoted from the ad";
 }
-
-const dates = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-export const formatDate = (iso: string) => dates.format(new Date(iso));
 
 export const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;

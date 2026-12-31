@@ -81,7 +81,8 @@ export function NoneYet({
               value={step.ads}
             />{" "}
             {step.ads === 1 ? "ad" : "ads"} would {filter.over ? "match" : "be listed"}
-            {filtered && " under these filters"}.
+            {filtered && " under these filters"}. The step is chosen by ads naming four skills or
+            more.
           </>
         )}
         {step?.skills.length === 0 && (

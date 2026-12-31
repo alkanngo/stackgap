@@ -1,13 +1,8 @@
 /** Says that an ad is not in English (SPEC 11.1). An ad whose language is unknown gets no tag. */
-const languages = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+import { languageName as named } from "@/lib/names";
 
 export function languageName(code: string | null | undefined): string | null {
-  if (!code || code === "en") return null;
-  try {
-    return languages.of(code) ?? null;
-  } catch {
-    return null;
-  }
+  return code === "en" ? null : named(code);
 }
 
 export function LanguageTag({ language }: { language: string | null | undefined }) {

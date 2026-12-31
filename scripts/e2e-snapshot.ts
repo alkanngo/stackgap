@@ -10,7 +10,6 @@ import { migrateDatabase } from "../src/db/migrate";
 import { loadHistory } from "../src/history/load";
 import { refreshLiveSet } from "../src/ingest/live-set";
 import { hasContact } from "../src/ingest/verify";
-import { areaOfCountry } from "../src/lib/regions";
 import { ensureDatabase, splitDatabaseUrl } from "./db-rebuild-core";
 
 export const SNAPSHOT_FILE = fileURLToPath(new URL("../e2e/snapshot/ads.json.gz", import.meta.url));
@@ -37,8 +36,7 @@ export type SnapshotAd = [
   lastSeenAt: string,
   textHash: string | null,
   skills: SnapshotSkill[],
-  /** Absent in a snapshot recorded before ads had places of their own. */
-  locations?: AdLocation[],
+  locations: AdLocation[],
 ];
 
 export interface Snapshot {
@@ -85,13 +83,6 @@ export function assertMayOverwrite(
   }
 }
 
-const placeOf = ([, , , , , city, region, country]: SnapshotAd): AdLocation => ({
-  city,
-  region,
-  country,
-  area: areaOfCountry(country),
-});
-
 /** Creates the database if missing, migrates it, and puts the history and the snapshot in it. */
 export async function loadSnapshot(url: string): Promise<number> {
   assertMayOverwrite(url);
@@ -102,7 +93,7 @@ export async function loadSnapshot(url: string): Promise<number> {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql.begin(async (tx) => {
-      await tx`truncate ads, ad_skills, saved_ads, reports, ingest_runs restart identity cascade`;
+      await tx`truncate ads, ad_skills, saved_ads, reports, ingest_runs, rate_buckets restart identity cascade`;
       const rows = ads.map((a) => ({
         id: a[0],
         source: a[1],
@@ -120,7 +111,7 @@ export async function loadSnapshot(url: string): Promise<number> {
         first_seen_at: a[12],
         last_seen_at: a[13],
         text_hash: a[14],
-        locations: tx.json(a[16] ?? (a[7] ? [placeOf(a)] : [])),
+        locations: tx.json(a[16]),
         content_hash: "snapshot",
         extractor_version: 0,
       }));
