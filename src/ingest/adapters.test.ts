@@ -263,6 +263,19 @@ describe("where a location string is", () => {
     ["Deutschland", "DE europe"],
     ["Amsterdam or Paris", "Amsterdam NL europe + Paris FR europe"],
     ["Join us", ""],
+    ["Amsterdam, NH", "Amsterdam NL europe"],
+    ["CH - Shanghai, China", "Shanghai CN asia-pacific"],
+    ["Wallops Island, VA", "Wallops Island US north-america"],
+    ["New York, NY; New York", "New York US north-america"],
+    ["San Francisco Office (Fremont St)", "San Francisco US north-america"],
+    ["Herzliya, Tel Aviv District, Israel", "Herzliya IL elsewhere"],
+    ["IN-Bangalore-MSO", "Bengaluru IN asia-pacific"],
+    ["CA-Ontario-Toronto", "Toronto CA north-america"],
+    ["DE-Berlin-Trion Building", "Berlin DE europe"],
+    ["NY office", "US north-america"],
+    ["Oakland, California, United States, AMER", "Oakland US north-america"],
+    ["New England, United States", "US north-america"],
+    ["Washington, District of Columbia, United States", "Washington D.C. US north-america"],
   ])("%s", (location, expected) => {
     expect(parsePlaces(location).map(label).join(" + ")).toBe(expected);
   });
@@ -371,6 +384,43 @@ describe("role rule", () => {
     expect(isTechRole("Engineering Recruiter", "Engineering")).toBe(false);
     expect(isTechRole("Product Designer", "Engineering")).toBe(false);
     expect(isTechRole("Office Coordinator", "Operations")).toBe(false);
+  });
+
+  // Titles in the shapes the boards use.
+  test.each([
+    "Software Engineer, Financial Platform",
+    "Senior Data Engineer, Marketing & GTM",
+    "Staff Data Scientist, Financial Crime",
+    "Solutions Engineer, Embedded Finance",
+    "Senior Sales Engineer, DACH",
+    "Electrical Engineering Software Engineer",
+    "シニア MLOpsエンジニア",
+    "资深服务端工程师(Golang)",
+    "Desenvolvedor Backend",
+    "Senior Solutions Architect (Pre-Sales)",
+    "Développeur Java",
+  ])("takes %s", (title) => {
+    expect(isTechRole(title, "")).toBe(true);
+  });
+
+  test.each([
+    ["Product Marketing Engineer", "Marketing"],
+    ["Recruiter, Software Engineering", "People"],
+    ["GTM Engineer", "Sales"],
+    ["Legal Engineer", "Legal"],
+    ["Senior Mechanical Engineer", "Engineering"],
+    ["Electrical Engineer II", "Electrical Engineering"],
+    ["Manufacturing Engineer", "Engineering"],
+    ["Chief of Staff, Compute Architecture", "Technology"],
+    ["Commissioning Lead - Data Centers", "Data Center Business"],
+    ["Trainingsentwickler (m/w/d)", "Operations"],
+    ["Inside Business Developer B2B", "Business Development"],
+    ["Data Center Physical Security Lead", "Security"],
+    ["Senior User Experience Researcher", "Product & Design"],
+    ["Engineer, Technical Services", "Pharmacy Sterile Compounding"],
+    ["廠務設備工程師", "Facilities"],
+  ])("leaves %s", (title, department) => {
+    expect(isTechRole(title, department)).toBe(false);
   });
 });
 

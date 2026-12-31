@@ -64,7 +64,8 @@ for (const language of NAME_LANGUAGES) {
 for (const [code, aliases] of Object.entries(COUNTRY_ALIASES)) {
   for (const alias of aliases.split("|")) countryNames.set(fold(alias), code);
 }
-for (const ambiguous of ["georgia", "jersey"]) countryNames.delete(ambiguous);
+// "island" is Iceland in German and Swedish, and part of many English place names.
+for (const ambiguous of ["georgia", "jersey", "island"]) countryNames.delete(ambiguous);
 for (const [name, country] of countryNames) names.set(name, { type: "country", country });
 for (const [home, cities] of Object.entries(CITIES)) {
   for (const spellings of cities.split("|").filter(Boolean)) {
@@ -97,12 +98,12 @@ const NOISE = new Set(
     "greater region team teams in the of any work working from home first wfh preferred only " +
     "optional or and na tbd fully full time part within across all other select country countries " +
     "nationwide virtual telecommute travel required eligible hours timezone timezones zone zones " +
-    "us uk eu"
+    "us uk eu remoto perm blank international"
   ).split(" "),
 );
 
 const REMOTE =
-  /(?<![\p{L}])(?:remote|home[- ]based|distributed|anywhere|work from home|telecommute|wfh)(?![\p{L}])|リモート|远程/iu;
+  /(?<![\p{L}])(?:remote|home[- ]based|distributed|anywhere|work from home|telecommute|wfh)(?![\p{L}])|(?<![\p{L}])remoto(?![\p{L}])|リモート|远程/iu;
 export const isRemoteText = (value: string) => REMOTE.test(value);
 
 /** Location strings that say how one works and not where. */
@@ -147,7 +148,10 @@ type Read = Token & { comma?: boolean };
 
 /** One chunk between separators, as the entries it names. */
 function readChunk(chunk: string): Token[] {
-  const text = chunk.trim();
+  // "NY office", "OH Data Center": what follows the place says nothing about where it is.
+  const text = chunk
+    .trim()
+    .replace(/\s+(?:office|data cent(?:er|re)|hq|campus|headquarters)$/i, "");
   if (!text) return [];
   // "SF" and "NYC" are cities written short, not codes.
   if (
@@ -165,7 +169,11 @@ function readChunk(chunk: string): Token[] {
     const name = CJK_NAMES.find((n) => fold(text).includes(n));
     return name ? [names.get(name)!] : [];
   }
-  const words = text.split(/\s+/);
+  // "Berlin-Trion": a hyphenated word this table does not know is read as its parts.
+  const words = text
+    .split(/\s+/)
+    .flatMap((word) => (word.includes("-") && !names.has(fold(word)) ? word.split("-") : [word]))
+    .filter(Boolean);
   const found: Token[] = [];
   const unknown: string[] = [];
   for (let i = 0; i < words.length;) {
@@ -202,10 +210,15 @@ function read(location: string): Read[] {
   const text = location
     .normalize("NFC")
     .replace(/Washington,?\s+D\.?C\.?(?![\p{L}])/giu, "Washington DC")
+    .replace(/Washington,\s+District of Columbia/giu, "Washington DC")
     // "US-NYC", "US-CA-Menlo Park", "Remote-Europe": a dash beside a code or a way of working.
     .replace(/\b([A-Z]{2,3}|Remote|Hybrid|Onsite)-(?=\p{Lu})/gu, "$1 - ")
     .replace(/(?<=\p{L})-(?=(?:Remote|Hybrid)\b)/gu, " - ")
-    .replace(/\bN\/A\b/gi, " ");
+    .replace(/\bN\/A\b/gi, " ")
+    .replace(/(?<![\p{L}])D\.C\./gu, "DC")
+    // "(Fremont St)", "(260 Burwood Rd)": a street is not a town.
+    .replace(/\([^)]*\b(?:St|Street|Rd|Road|Ave|Avenue|Blvd)\b\.?[^)]*\)/g, " ")
+    .replace(/-(?=\s|$)/gu, " - ");
   const out: Read[] = [];
   for (const segment of text.split(/[;|•·\n+]|\/|\s(?:or|and|&|oder|eller|ou)\s|\s&|&\s/u)) {
     let comma = false;
@@ -244,7 +257,10 @@ const stateOf = (code: string, country: string | null): string | null =>
       ? CA_PROVINCES[code]
       : country === "AU"
         ? AU_STATES[code]
-        : undefined) ?? null;
+        : // "Amsterdam, NH" is North Holland, not New Hampshire.
+          country === "NL" && code === "NH"
+          ? "Noord-Holland"
+          : undefined) ?? null;
 
 /** A code with no city to lean on. */
 function loneCode(code: string): { country: string; region: string | null } | null {
@@ -315,7 +331,7 @@ export function parsePlaces(location: string): AdLocation[] {
           if (region) {
             draft.region = region;
             draft.country = token.home;
-          } else if (ISO_CODES.includes(code)) draft.country = code;
+          } else if (ISO_CODES.includes(code) && cityFits(token.name, code)) draft.country = code;
           else if (US_STATES[code]) {
             draft.region = US_STATES[code];
             draft.country = "US";
@@ -361,12 +377,16 @@ export function parsePlaces(location: string): AdLocation[] {
         }
         break;
       }
-      case "area":
+      case "area": {
+        // "Oakland, California, United States, AMER": a tag on the place just named.
+        const named = areaOfCountry(draft.country ?? draft.home);
+        if (token.comma && named && token.areas.includes(named)) break;
         flush();
         for (const area of token.areas) {
           places.push({ city: null, region: null, country: null, area });
         }
         break;
+      }
     }
     town = token.type === "town" ? token.name : null;
   }
@@ -376,7 +396,13 @@ export function parsePlaces(location: string): AdLocation[] {
 
 /** Drops repeats, and a country or area that a more exact place of the list already says. */
 export function tidy(places: readonly AdLocation[]): AdLocation[] {
-  const unique = new Map(places.map((p) => [`${p.country}|${p.city}|${p.region}|${p.area}`, p]));
+  // "New York; New York, NY" is one city: the entry that also names the state stands for it.
+  const unique = new Map<string, AdLocation>();
+  for (const p of places) {
+    const key = `${p.country}|${p.city}|${p.city ? "" : p.region}|${p.area}`;
+    const known = unique.get(key);
+    if (!known || (!known.region && p.region)) unique.set(key, p);
+  }
   const all = [...unique.values()];
   return all.filter((p) => {
     if (p.city) return true;
