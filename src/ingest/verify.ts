@@ -25,7 +25,7 @@ const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g
  * A person named with a role, as in "CEO, First Last". Written apart from the ingest's own rule, as
  * above, and read only in quoted sentences: a job title such as "Founder Associate" is no name.
  */
-const WORD = String.raw`(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The|Head|Chief|Senior|Staff|Engineering|Product|Office|General|Solutions?|Sales|Business|Digital|Global|Vice|Executive|Founder|Associate|Hiring|Manager)\b)\p{Lu}\p{Ll}+`;
+const WORD = String.raw`(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The|Head|Chief|Senior|Staff|Engineering|Product|Office|General|Solutions?|Sales|Business|Digital|Global|Vice|Executive|Founder|Associate|Hiring|Manager|Competency|Interviews?|Technical|Team|Talent|Final)\b)\p{Lu}\p{Ll}+`;
 const PERSON_ROLE = String.raw`(?:CEO|CTO|CIO|COO|CFO|CPO|[Cc]o-?[Ff]ounder|[Ff]ounder|[Hh]iring [Mm]anager)`;
 const PERSONS: readonly RegExp[] = [
   new RegExp(String.raw`(?<![\p{L}])${PERSON_ROLE}\s*[,:]?\s+${WORD} ${WORD}`, "u"),
@@ -33,7 +33,10 @@ const PERSONS: readonly RegExp[] = [
     String.raw`${WORD} ${WORD}\s*[,(–-]\s*(?:(?:our|the) )?${PERSON_ROLE}(?![\p{L}])`,
     "u",
   ),
-  new RegExp(String.raw`(?<![\p{L}])(?:[Ff]ounded|[Ll]ed) by ${WORD} ${WORD}`, "u"),
+  new RegExp(
+    String.raw`(?<![\p{L}])(?:[Ff]ounded|[Ll]ed|[Mm]entored|[Ss]upervised) by ${WORD} ${WORD}`,
+    "u",
+  ),
 ];
 
 export const hasPerson = (value: string): boolean => PERSONS.some((re) => re.test(value));

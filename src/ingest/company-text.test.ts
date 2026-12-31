@@ -107,6 +107,8 @@ describe("a sentence that names a person", () => {
     "Hiring Manager: Jane Example",
     "Hi, I'm Jane, Acme's Co-Founder and CTO.",
     "- Technical interview with Jane, our VP of Engineering",
+    "A paper on AI agents, mentored by Jane Example.",
+    "You have read “Python for Data Analysis” by Jane Example.",
   ])("is found: %s", (sentence) => {
     expect(namesPerson(sentence)).toBe(true);
   });
@@ -144,6 +146,7 @@ describe("the scan of stored quotes for persons", () => {
     "You will report to the CTO, Head of Data.",
     "Experience as a CTO or VP Engineering is a plus.",
     "Founder Associate, working with Kubernetes",
+    "Competency Interviews (Hiring manager screen on role fit)",
   ])("passes: %s", (value) => {
     expect(hasPerson(value)).toBe(false);
   });

@@ -167,6 +167,8 @@ const PERSON: readonly RegExp[] = [
     `(${NAME})(?:\\s*[,(–-]\\s*|\\s+is\\s+)(?:(?:our|the|a|an)\\s+)?${ROLE}(?![\\p{L}])`,
     "gu",
   ),
+  // A work and its author: “Title” by First Last.
+  new RegExp(`[”"]\\s+by (${NAME})`, "gu"),
   // A first name alone is a person when it comes with "our VP of ..." or "I'm ..., ... Founder".
   new RegExp(
     `(\\p{Lu}\\p{Ll}+), (?:our|the company['’]s) (?:VP|Vice President|Head|Director)(?![\\p{L}])`,
@@ -177,7 +179,7 @@ const PERSON: readonly RegExp[] = [
     "gu",
   ),
   new RegExp(
-    `(?<![\\p{L}])(?:[Ll]ed|[Ff]ounded|[Cc]o-[Ff]ounded|[Ss]tarted|[Cc]reated|[Ii]nvented|[Hh]eaded|[Rr]un) by (?:(?:our|the|a|an)\\s+)?(?:(?:former|ex-)\\s*)?(${NAME})`,
+    `(?<![\\p{L}])(?:[Ll]ed|[Ff]ounded|[Cc]o-[Ff]ounded|[Ss]tarted|[Cc]reated|[Ii]nvented|[Hh]eaded|[Rr]un|[Mm]entored|[Ss]upervised|[Aa]dvised|[Ww]ritten|[Aa]uthored) by (?:(?:our|the|a|an)\\s+)?(?:(?:former|ex-)\\s*)?(${NAME})`,
     "gu",
   ),
 ];
