@@ -12,6 +12,26 @@
   --band: color-mix(in srgb, var(--ink) 4%, var(--surface));
 }
 
+/*
+ * On a phone, lines of whole pixels over the table: a page scrolls by whole pixels, and a row has
+ * to stay under the finger to half a pixel while the chart above it grows. The ratios are those of
+ * the theme (globals.css), rounded up.
+ */
+@media (max-width: 639px) {
+  .palette :global(.text-xs) {
+    line-height: var(--tw-leading, round(up, 1.4em, 1px));
+  }
+  .palette :global(.text-sm) {
+    line-height: var(--tw-leading, round(up, 1.45em, 1px));
+  }
+  .palette :global(.text-base) {
+    line-height: var(--tw-leading, round(up, 1.55em, 1px));
+  }
+  .palette :global(.text-xl) {
+    line-height: var(--tw-leading, round(up, 1.15em, 1px));
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .palette {
     --s0: #4a94ea;

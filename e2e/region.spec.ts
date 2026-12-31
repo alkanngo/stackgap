@@ -64,13 +64,8 @@ test("an ad, a report and the views of the trends keep it", async ({ page }) => 
   test.slow();
   // an ad, reached from the list
   await page.goto(at("/jobs?skills=react,typescript"));
-  await page
-    .getByTestId("job-list")
-    .getByRole("listitem")
-    .first()
-    .getByRole("link")
-    .first()
-    .click();
+  // the title of a row: a heading in the list may hold links of its own
+  await page.getByTestId("job-list").locator("article h2 a").first().click();
   await expect(page).toHaveURL(/\/jobs\/[^?]+/);
   await keeps(page);
   await page.getByRole("link", { name: "Change skills" }).click();
