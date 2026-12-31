@@ -118,7 +118,11 @@ async function openFromSecondPage(page: Page) {
   return async () => {
     await expect(page).toHaveURL(/\/jobs\?sort=newest$/);
     // the title is the link's; a language tag may stand beside it in the heading
-    await expect(titles(page).nth(first + 2).getByRole("link")).toHaveText(title);
+    await expect(
+      titles(page)
+        .nth(first + 2)
+        .getByRole("link"),
+    ).toHaveText(title);
     await expect(titles(page).nth(first + 2)).toBeInViewport();
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(50);
     await expect
