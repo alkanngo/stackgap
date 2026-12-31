@@ -71,6 +71,26 @@ test("taps a dot and reads the ad", async ({ page }) => {
   await expect(page).toHaveURL(/\/jobs\/./);
 });
 
+test("closing a dot's card leaves the page where it was scrolled to", async ({ page }) => {
+  await open(page);
+  const label = page.locator(".group-label:visible").filter({ hasText: "2 skills away" });
+  await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const block = (await page.locator('[data-dots="two"]').boundingBox())!;
+  await page.touchscreen.tap(block.x + block.width / 2, block.y + block.height / 2);
+  const sheet = page.getByRole("region", { name: "Selected ad" });
+  await expect(sheet).toBeVisible();
+  const read = () => page.evaluate(() => scrollY);
+  await page.evaluate(() => scrollBy(0, 300));
+  const moved = await read();
+  await sheet.getByRole("button", { name: "Close" }).tap();
+  await expect(sheet).toBeHidden();
+  // the browser would have put the old place back a frame later
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await read()).toBe(moved);
+});
+
 test("shares the result and copies its link", async ({ page }) => {
   // the system's sheet and clipboard are stood in for: what is asked of them is what counts
   await page.addInitScript(() => {

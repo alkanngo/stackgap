@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FieldPayload } from "../contract/field";
 import { blockSizes, layoutField, MASS_SHAPE, type Box, type Frame, type Mode } from "./layout";
 import { ZONE } from "./model";
-import { DURATION_MS, FieldRenderer, MAX_STEP_MS, type Dots, type FieldColors } from "./renderer";
+import {
+  DURATION_MS,
+  FieldRenderer,
+  FLIGHT_DPR,
+  MAX_STEP_MS,
+  type Dots,
+  type FieldColors,
+} from "./renderer";
 import { fieldModel } from "./summary";
 
 /** One dot as painted: where, how opaque and in what colour. */
@@ -13,11 +20,10 @@ function canvas() {
   const dots: Dot[] = [];
   const pictures: number[] = [];
   let path: { x: number; y: number }[] = [];
-  const origin = { x: 0, y: 0 };
+  let [scale, left, top] = [1, 0, 0];
   const ctx = {
-    translate: (x: number, y: number) => {
-      origin.x += x;
-      origin.y += y;
+    setTransform: (a: number, _b: number, _c: number, _d: number, e: number, f: number) => {
+      [scale, left, top] = [a, e, f];
     },
     globalAlpha: 1,
     fillStyle: "",
@@ -33,8 +39,8 @@ function canvas() {
     fill(given?: { at: { x: number; y: number }[] }) {
       for (const at of given?.at ?? path) {
         dots.push({
-          x: at.x + origin.x,
-          y: at.y + origin.y,
+          x: at.x * scale + left,
+          y: at.y * scale + top,
           alpha: ctx.globalAlpha,
           color: ctx.fillStyle,
         });
@@ -217,6 +223,26 @@ describe("a change on the canvas", () => {
     { name: "adds hundreds", from: ["a"], to: ["a", "b", "c", "d", "e"] },
     { name: "starts from none", from: [], to: ["a", "b"] },
   ];
+
+  it("draws a flight at twice the CSS size at most, and lands at the screen's density", () => {
+    const surface = canvas();
+    const field = new FieldRenderer(surface as unknown as HTMLCanvasElement);
+    field.setColors(colors);
+    const at = (stack: string[]) => {
+      const placed = place(stack, screens[1]!);
+      return { ...placed, layout: { ...placed.layout, dpr: 2.75 } };
+    };
+    const [before, after] = [at(["a", "b"]), at(["a", "b", "c"])];
+    field.setLayout(before.layout, before.zone, false);
+    field.setLayout(after.layout, after.zone, true);
+    expect(surface.width).toBe(Math.round(after.layout.width * FLIGHT_DPR));
+    for (now = 0; next; now += 16) {
+      const run: (time: number) => void = next;
+      next = null;
+      run(now);
+    }
+    expect(surface.width).toBe(Math.round(after.layout.width * 2.75));
+  });
 
   describe.each(screens)("in $mode", (screen) => {
     it.each(changes)("flies every dot that crosses almost level over the line, $name", (c) => {

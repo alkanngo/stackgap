@@ -45,7 +45,13 @@ export const DURATION_MS = 1100;
  */
 export const MAX_STEP_MS = 70;
 const BATCH = 250;
-const FIRST_PARTS = 4;
+const FIRST_PARTS = 3;
+/**
+ * The most canvas pixels to a CSS pixel while dots are on their way. A slow phone spends most of a
+ * frame on the canvas itself; at twice the CSS size nobody sees it on dots that move, and the frame
+ * that lands is drawn at the screen's own density again.
+ */
+export const FLIGHT_DPR = 2;
 /** After landing, newcomers stand out this long: larger, then as the rest. */
 export const PULSE_MS = 1500;
 const PULSE_EDGE_MS = 250;
@@ -327,12 +333,7 @@ export class FieldRenderer {
     this.zone = zone;
     this.index = null;
 
-    const w = Math.round(layout.width * layout.dpr);
-    const h = Math.round(layout.height * layout.dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
+    this.size(1);
     if (first && this.colors) {
       this.drawInParts();
       return;
@@ -525,6 +526,22 @@ export class FieldRenderer {
     };
   }
 
+  /** Canvas pixels for each device pixel of the layout while dots move. */
+  private flight() {
+    return Math.min(1, FLIGHT_DPR / this.layout!.dpr);
+  }
+
+  /** Sizes the canvas to `res` of the screen's density; a canvas that changes size is wiped. */
+  private size(res: number) {
+    const { width, height, dpr } = this.layout!;
+    const w = Math.round(width * dpr * res);
+    const h = Math.round(height * dpr * res);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
+  }
+
   private blank(width = this.canvas.width, height = this.canvas.height) {
     const picture = document.createElement("canvas");
     picture.width = width;
@@ -550,15 +567,16 @@ export class FieldRenderer {
       right = Math.max(right, x);
       bottom = Math.max(bottom, y);
     }
-    // whole pixels, so that the dots fall on the same ones as when drawn on the canvas itself
-    const x = Math.floor(left * dpr - dot / 2) - 1;
-    const y = Math.floor(top * dpr - dot / 2) - 1;
+    // whole pixels of the flight's canvas, so that the picture is laid on it one to one
+    const res = this.flight();
+    const x = Math.floor((left * dpr - dot / 2 - 1) * res);
+    const y = Math.floor((top * dpr - dot / 2 - 1) * res);
     const picture = this.blank(
-      Math.ceil(right * dpr + dot / 2) + 1 - x,
-      Math.ceil(bottom * dpr + dot / 2) + 1 - y,
+      Math.ceil((right * dpr + dot / 2 + 1) * res) - x,
+      Math.ceil((bottom * dpr + dot / 2 + 1) * res) - y,
     );
     const ctx = picture.getContext("2d")!;
-    ctx.translate(-x, -y);
+    ctx.setTransform(res, 0, 0, res, -x, -y);
     draw(ctx);
     return { picture, x, y };
   }
@@ -588,6 +606,7 @@ export class FieldRenderer {
   }
 
   private run() {
+    this.size(this.flight());
     this.paint();
     this.frame = requestAnimationFrame(this.step);
   }
@@ -825,6 +844,8 @@ export class FieldRenderer {
     const move = this.move!;
     const { dpr, dot } = this.layout!;
     const colors = this.colors!;
+    const res = this.flight();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     for (const { picture, x, y } of move.still) ctx.drawImage(picture, x, y);
     const { loose, offsets, words } = this.scene(move);
@@ -833,8 +854,11 @@ export class FieldRenderer {
       const layer = block.layer;
       if (!layer) return;
       const { x, y } = offsets[at]!;
-      ctx.drawImage(layer.picture, layer.x + x * dpr, layer.y + y * dpr);
+      // on whole pixels: between two of them a slow phone resamples the whole picture
+      const whole = (from: number, by: number) => Math.round(from + by * dpr * res);
+      ctx.drawImage(layer.picture, whole(layer.x, x), whole(layer.y, y));
     });
+    ctx.setTransform(res, 0, 0, res, 0, 0);
     for (const { x, y, kind, alpha, large, group } of loose) {
       ctx.globalAlpha = alpha;
       ctx.beginPath();
@@ -864,7 +888,7 @@ export class FieldRenderer {
     this.canvas.dataset.crossed = String(tally.crossed);
   }
 
-  /** The first paint: the dots a quarter at a time, each in a task of its own, so none is long. */
+  /** The first paint: the dots a third at a time, each in a task of its own, so none is long. */
   private drawInParts(part = 0) {
     if (part === 0) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const count = this.layout!.x.length;
@@ -881,6 +905,8 @@ export class FieldRenderer {
 
   private draw() {
     if (!this.layout || !this.colors) return;
+    this.size(1);
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.drawRange(0, this.layout.x.length);
     this.drawRing();

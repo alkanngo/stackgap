@@ -106,6 +106,8 @@ export async function dotsTake(
     const at = await inSight(page, spot);
     await paced(at.x, at.y);
     await expect(sheet, `group ${spot.group} at ${Math.round(spot.x)}`).toBeVisible();
+    // the sheet takes the focus a frame after it is shown, and Escape is its own key
+    await expect(sheet).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
   }

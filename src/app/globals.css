@@ -1725,6 +1725,15 @@
   order: 5;
   flex: 0 1 auto;
 }
+/* a phone's button keeps air under the region selector, taken from the air over the chips */
+@media (max-width: 639.98px) {
+  .skills[data-example] {
+    margin-top: 0.875rem;
+  }
+  .skills[data-example]::after {
+    margin-top: -0.75rem;
+  }
+}
 .add-open {
   display: none;
 }

@@ -13,10 +13,14 @@ const left = () => {
   leaving = false;
 };
 
+/** Where the page stood when it was asked to close the sheet. */
+let stood: number | null = null;
+
 /** Takes the sheet's step out of history, once however often it is asked. */
 function leave() {
   if (leaving) return;
   leaving = true;
+  stood = window.scrollY;
   window.addEventListener("popstate", left, { once: true });
   window.history.back();
 }
@@ -44,9 +48,16 @@ export function useSheetHistory(open: boolean, close: () => void) {
     if (!isSheet()) window.history.pushState({ sheet: true }, "");
     const back = () => {
       if (isSheet()) return;
-      latest.current();
-      // after the sheet has gone from the page
-      requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
+      const at = stood;
+      stood = null;
+      // the browser puts back where the page stood at the opening, by the next frame: the visitor's
+      // place is put back over it, and only then does the sheet go
+      requestAnimationFrame(() => {
+        if (at !== null) window.scrollTo({ top: at, behavior: "instant" });
+        latest.current();
+        // after the sheet has gone from the page
+        requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
+      });
     };
     // A modal dialog closes itself at once, while its step is still in history: a Back or an open
     // in that gap would go wrong. So it is held open until the step is gone.
