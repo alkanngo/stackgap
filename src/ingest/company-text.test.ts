@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extract } from "../lib/extract";
 import { companyTexts, describesTheJob, namesPerson, skillsOf } from "./company-text";
+import { hasPerson } from "./verify";
 
 const ad = (title: string, ...lines: string[]) => ({
   company: "Acme",
@@ -60,7 +61,12 @@ describe("a company's own text", () => {
     ["Familiarity with the tools that power AI agents", "required", true, true],
     ["AI agents are changing how the world works.", "other", false, false],
     ["The user experience of AI agents keeps getting better.", "other", false, false],
-    ["Acme is the leading observability platform across the technology stack.", "other", false, false],
+    [
+      "Acme is the leading observability platform across the technology stack.",
+      "other",
+      false,
+      false,
+    ],
     ["Applications are screened with AI and machine learning.", "required", true, false],
     ["- Our work takes us to generative AI and reinforcement learning.", "other", true, false],
   ])("reads %s under %s", (value, section, item, expected) => {
@@ -121,5 +127,24 @@ describe("a sentence that names a person", () => {
     const one = { company: "Acme", title: "Engineer", text };
     expect(extract(one).map((s) => s.slug)).toContain("vertex-ai");
     expect(skillsOf(one, new Set())).toEqual([]);
+  });
+});
+
+describe("the scan of stored quotes for persons", () => {
+  it.each([
+    "Our CEO, Jane Example, founded and led the platform.",
+    "Jane Example, co-founder of Acme, wrote the first service.",
+    "The company was founded by Jane Example.",
+    "Hiring Manager: Jane Example",
+  ])("catches: %s", (value) => {
+    expect(hasPerson(value)).toBe(true);
+  });
+
+  it.each([
+    "You will report to the CTO, Head of Data.",
+    "Experience as a CTO or VP Engineering is a plus.",
+    "Founder Associate, working with Kubernetes",
+  ])("passes: %s", (value) => {
+    expect(hasPerson(value)).toBe(false);
   });
 });

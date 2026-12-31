@@ -21,6 +21,23 @@ const BLUNT: readonly RegExp[] = [
 ];
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 
+/**
+ * A person named with a role, as in "CEO, First Last". Written apart from the ingest's own rule, as
+ * above, and read only in quoted sentences: a job title such as "Founder Associate" is no name.
+ */
+const WORD = String.raw`(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The|Head|Chief|Senior|Staff|Engineering|Product|Office|General|Solutions?|Sales|Business|Digital|Global|Vice|Executive|Founder|Associate|Hiring|Manager)\b)\p{Lu}\p{Ll}+`;
+const PERSON_ROLE = String.raw`(?:CEO|CTO|CIO|COO|CFO|CPO|[Cc]o-?[Ff]ounder|[Ff]ounder|[Hh]iring [Mm]anager)`;
+const PERSONS: readonly RegExp[] = [
+  new RegExp(String.raw`(?<![\p{L}])${PERSON_ROLE}\s*[,:]?\s+${WORD} ${WORD}`, "u"),
+  new RegExp(
+    String.raw`${WORD} ${WORD}\s*[,(–-]\s*(?:(?:our|the) )?${PERSON_ROLE}(?![\p{L}])`,
+    "u",
+  ),
+  new RegExp(String.raw`(?<![\p{L}])(?:[Ff]ounded|[Ll]ed) by ${WORD} ${WORD}`, "u"),
+];
+
+export const hasPerson = (value: string): boolean => PERSONS.some((re) => re.test(value));
+
 export function hasContact(value: string): boolean {
   const text = value.replace(UUID, " ");
   return findContacts(text).length > 0 || BLUNT.some((re) => re.test(text));
@@ -41,7 +58,7 @@ function strings(value: unknown, adIds = false): string[] {
 export interface Scan {
   columns: number;
   values: number;
-  /** `table.column` to the number of values holding contact details. */
+  /** `table.column` to the number of values holding contact details or a named person. */
   violations: Record<string, number>;
 }
 
@@ -69,7 +86,8 @@ export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
       for (const { value } of rows) {
         scan.values++;
         if (identifier && typeof value === "string" && SOURCE_ID.test(value)) continue;
-        if (strings(value, adIds).some(hasContact)) {
+        const quoted = column === "snippet" && typeof value === "string" && hasPerson(value);
+        if (quoted || strings(value, adIds).some(hasContact)) {
           const key = `${table}.${column}`;
           scan.violations[key] = (scan.violations[key] ?? 0) + 1;
         }

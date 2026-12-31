@@ -117,9 +117,7 @@ const PARTLY_REMOTE =
  * may name several places; one remote place among them is enough. Never read from body text.
  */
 export const saysRemote = (value: string): boolean =>
-  value
-    .split(/[;|•]/)
-    .some((part) => !PARTLY_REMOTE.test(part) && PLAINLY_REMOTE.test(part));
+  value.split(/[;|•]/).some((part) => !PARTLY_REMOTE.test(part) && PLAINLY_REMOTE.test(part));
 
 /** Location strings that say how one works and not where. */
 export const isPlaceless = (value: string) =>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saysRemote } from "./geo";
 
-
 describe("remote written plainly in a title or a location", () => {
   it.each([
     "Senior Software Engineer - Cloud Infrastructure - (US Remote)",

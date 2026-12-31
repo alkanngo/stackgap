@@ -127,10 +127,7 @@ interface Sentence {
 }
 
 /** True when a repeated sentence still says something about the job. */
-export function describesTheJob(
-  { value, section, item }: Sentence,
-  company: string,
-): boolean {
+export function describesTheJob({ value, section, item }: Sentence, company: string): boolean {
   if (NOTICE.test(value) || employerSubject(company).test(value)) return false;
   if (STACK.test(value) || ASKS.test(value) || IMPERATIVE.test(value)) return true;
   // A list item of the job: a duty or a demand, unless the employer is talking about itself.
@@ -171,8 +168,14 @@ const PERSON: readonly RegExp[] = [
     "gu",
   ),
   // A first name alone is a person when it comes with "our VP of ..." or "I'm ..., ... Founder".
-  new RegExp(`(\\p{Lu}\\p{Ll}+), (?:our|the company['’]s) (?:VP|Vice President|Head|Director)(?![\\p{L}])`, "gu"),
-  new RegExp(`(?<![\\p{L}])I(?:['’]m| am) (\\p{Lu}\\p{Ll}+),[^.!?]{0,40}?${ROLE}(?![\\p{L}])`, "gu"),
+  new RegExp(
+    `(\\p{Lu}\\p{Ll}+), (?:our|the company['’]s) (?:VP|Vice President|Head|Director)(?![\\p{L}])`,
+    "gu",
+  ),
+  new RegExp(
+    `(?<![\\p{L}])I(?:['’]m| am) (\\p{Lu}\\p{Ll}+),[^.!?]{0,40}?${ROLE}(?![\\p{L}])`,
+    "gu",
+  ),
   new RegExp(
     `(?<![\\p{L}])(?:[Ll]ed|[Ff]ounded|[Cc]o-[Ff]ounded|[Ss]tarted|[Cc]reated|[Ii]nvented|[Hh]eaded|[Rr]un) by (?:(?:our|the|a|an)\\s+)?(?:(?:former|ex-)\\s*)?(${NAME})`,
     "gu",
