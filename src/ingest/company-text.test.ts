@@ -67,6 +67,9 @@ describe("a company's own text", () => {
       false,
       false,
     ],
+    ["We collaborate every day over email, GitHub and Slack.", "other", false, true],
+    ["Notable customers include Nvidia, Cloudflare and Salesforce.", "other", false, false],
+    ["Our engineers share a passion for AI.", "self", false, false],
     ["Applications are screened with AI and machine learning.", "required", true, false],
     ["- Our work takes us to generative AI and reinforcement learning.", "other", true, false],
   ])("reads %s under %s", (value, section, item, expected) => {

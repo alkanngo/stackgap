@@ -87,12 +87,15 @@ export function companyTexts(ads: readonly Ad[]): ReadonlySet<string> {
 /** Hiring, legal and privacy notices ask nothing of the applicant's skills, however worded. */
 const NOTICE =
   /(?<![\p{L}])(?:equal (?:employment )?opportunit\p{L}+|hiring process|recruit(?:ment|ing) process|your (?:application|candidacy)|applications? (?:are|will)|screen\p{L}* (?:applications|candidates)|candidates? (?:data|information|privacy)|export control\p{L}*|privacy (?:notice|policy))(?![\p{L}])/iu;
+/** The company praising itself: who buys from it, what it plugs into, how its people feel. */
+const BRAG =
+  /(?<![\p{L}])(?:customers include|notable customers|trusted by|integrating seamlessly|Fortune \d{2,}|used daily across|share a passion)(?![\p{L}])/iu;
 /** Wording that asks the applicant for something. */
 const ASKS =
   /(?<![\p{L}])(?:(?:(?<!(?:user|customer|consumer|developer|employee|candidate) )experienced?|proficien\p{L}+|knowledge|familiar(?:ity)?|expertise|expert|skilled|fluen(?:t|cy)|background|hands[- ]on|understanding|comfortable) (?:\p{L}+ )?(?:with|in|of|using|on|building|writing)|(?!(?:user|customer|consumer|developer|employee|candidate|their) )\p{L}+ experience|experience\b.{0,40}\b(?:required|preferred)|years of|you (?:have|bring|know)|you['’]ve (?:built|used|worked|shipped)|ability to|you(?:['’]ll| will) (?:build|ship|design|develop|work with|use|own|lead|partner)|partner with (?:our|the)|(?:strong|solid|deep|proven) .{0,40}(?:skills|experience|knowledge)|track record|passion(?:ate)? (?:for|about)|certifications?|looking for (?:people|someone|engineers|candidates) who (?:use|have|know|can|are fluent)|a (?:strong )?plus|nice to have|erfarenhet|kunskap\p{L}*|du (?:har|kan|behärskar))(?![\p{L}])/iu;
 /** A sentence about the tools the work is done with. */
 const STACK =
-  /(?<![\p{L}])(?:(?:our|the) (?:(?:current|core|main) )?(?:(?:tech|technology|technical) )?stack|tech stack|stack:|technologies:|tools:|we (?:use|work with|deploy|build (?:with|in|on))|our (?:tools|technologies|codebase|ci(?:\/cd)?)|written in|built (?:in|with) \p{Lu}|vi använder|vi arbetar (?:med|i)|vi jobbar (?:med|i))(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:(?:our|the) (?:(?:current|core|main) )?(?:(?:tech|technology|technical) )?stack|tech stack|stack:|technologies:|tools:|we (?:use|work with|deploy|build (?:with|in|on)|collaborate .{0,60}?(?:over|using|through|via))|(?:development|engineering) teams? (?:at \p{L}+ )?(?:believe in|practi[sc]e)|our (?:tools|technologies|codebase|ci(?:\/cd)?)|written in|built (?:in|with) \p{Lu}|vi använder|vi arbetar (?:med|i)|vi jobbar (?:med|i))(?![\p{L}])/iu;
 /** Fields and ways of working: a list of them alone is how a company describes what it sells. */
 const CONCEPTS = new Set([
   "ai-agents",
@@ -128,7 +131,9 @@ interface Sentence {
 
 /** True when a repeated sentence still says something about the job. */
 export function describesTheJob({ value, section, item }: Sentence, company: string): boolean {
-  if (NOTICE.test(value) || employerSubject(company).test(value)) return false;
+  if (NOTICE.test(value) || BRAG.test(value) || employerSubject(company).test(value)) {
+    return false;
+  }
   if (STACK.test(value) || ASKS.test(value) || IMPERATIVE.test(value)) return true;
   // A list item of the job: a duty or a demand, unless the employer is talking about itself.
   if (item && section !== "self") {
