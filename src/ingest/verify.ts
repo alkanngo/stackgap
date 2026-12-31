@@ -27,10 +27,15 @@ export function hasContact(value: string): boolean {
 }
 
 /** Every string inside a JSON value, keys included. */
-function strings(value: unknown): string[] {
+/** Every key and string of a value; with `adIds`, an `id` that is a posting number is left out. */
+function strings(value: unknown, adIds = false): string[] {
   if (typeof value === "string") return [value];
   if (value === null || typeof value !== "object") return [];
-  return Object.entries(value).flatMap(([key, inner]) => [key, ...strings(inner)]);
+  return Object.entries(value).flatMap(([key, inner]) =>
+    adIds && key === "id" && typeof inner === "string" && SOURCE_ID.test(inner)
+      ? [key]
+      : [key, ...strings(inner, adIds)],
+  );
 }
 
 export interface Scan {
@@ -58,11 +63,13 @@ export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
     const query = sql<{ value: unknown }[]>`
       select ${sql(column)} as value from ${sql(table)} where ${sql(column)} is not null`;
     const identifier = ID_COLUMNS.has(column);
+    // a report names its ads by their ids
+    const adIds = table === "reports" && column === "payload";
     await query.cursor(1000, (rows) => {
       for (const { value } of rows) {
         scan.values++;
         if (identifier && typeof value === "string" && SOURCE_ID.test(value)) continue;
-        if (strings(value).some(hasContact)) {
+        if (strings(value, adIds).some(hasContact)) {
           const key = `${table}.${column}`;
           scan.violations[key] = (scan.violations[key] ?? 0) + 1;
         }
