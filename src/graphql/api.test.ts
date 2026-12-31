@@ -99,6 +99,7 @@ describe("queries", () => {
         { source: "PLATSBANKEN", ads: 20 },
         { source: "GREENHOUSE", ads: 5 },
         { source: "ASHBY", ads: 5 },
+        { source: "LEVER", ads: 0 },
       ],
     });
     const skills = res.data.skills as { slug: string; ads: number }[];

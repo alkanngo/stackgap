@@ -47,12 +47,14 @@ const SOURCE_NAMES = {
   platsbanken: "Platsbanken",
   greenhouse: "Greenhouse boards",
   ashby: "Ashby boards",
+  lever: "Lever boards",
 } as const;
 
 const SOURCE_NOTES = {
   platsbanken: "Read through its Data/IT occupation field.",
   greenhouse: "Technical roles based in Spain or Dubai, or remote and open to Europe.",
   ashby: "The same choice of roles as for Greenhouse.",
+  lever: "The same choice of roles as for Greenhouse.",
 } as const;
 
 const categoryName = (category: string) =>

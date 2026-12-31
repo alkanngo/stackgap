@@ -111,6 +111,7 @@ const SOURCE_NAMES: [Source, string][] = [
   ["platsbanken", "Platsbanken"],
   ["greenhouse", "Greenhouse"],
   ["ashby", "Ashby"],
+  ["lever", "Lever"],
 ];
 
 /** How many skills are offered to start with. */

@@ -12,6 +12,8 @@ import { TAXONOMY } from "@/lib/skills/taxonomy";
 import { getDataDate } from "./data-date";
 import { loadLiveAds, type LiveAd } from "./live-ads";
 
+const EPOCH = new Date(0).toISOString();
+
 /** The columnar form of `ads`, in the order given. */
 export function toFieldPayload(ads: readonly LiveAd[], generatedAt: string): FieldPayload {
   // Only the skills some ad asks for, in slug order.
@@ -30,6 +32,11 @@ export function toFieldPayload(ads: readonly LiveAd[], generatedAt: string): Fie
     companies: [],
     sources: [],
     workplaces: [],
+    // Filled from `live_ads` and `live_window` by the server's version of this function.
+    regions: [],
+    languageCodes: [],
+    languages: [],
+    window: { days: 45, since: generatedAt || EPOCH, until: generatedAt || EPOCH },
     offsets: [0],
     skillIndexes: [],
     halfWeights: [],
@@ -40,6 +47,8 @@ export function toFieldPayload(ads: readonly LiveAd[], generatedAt: string): Fie
     payload.companies.push(ad.company);
     payload.sources.push(SOURCES.indexOf(ad.source));
     payload.workplaces.push(WORKPLACES.indexOf(ad.workplace));
+    payload.regions.push(0);
+    payload.languages.push(-1);
     for (const { slug, requirement } of ad.skills) {
       const i = index.get(slug);
       if (i === undefined) continue;

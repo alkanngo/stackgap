@@ -14,6 +14,7 @@ export const SOURCE_NAMES = {
   platsbanken: "Platsbanken",
   greenhouse: "Greenhouse",
   ashby: "Ashby",
+  lever: "Lever",
 };
 
 export const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;

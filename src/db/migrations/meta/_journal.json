@@ -36,6 +36,13 @@
       "when": 1798469514926,
       "tag": "0004_trend_raw_ads",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798720234728,
+      "tag": "0005_worldwide",
+      "breakpoints": true
     }
   ]
 }

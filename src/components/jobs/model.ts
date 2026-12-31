@@ -100,6 +100,7 @@ export const SOURCE_NAMES: Record<Source, string> = {
   platsbanken: "Platsbanken",
   greenhouse: "Greenhouse",
   ashby: "Ashby",
+  lever: "Lever",
 };
 
 export const WORKPLACE_NAMES: Record<Workplace, string> = {

@@ -43,6 +43,7 @@ const ad = (id: string, text = "Requirements\n- Java\n- Docker"): NormalizedAd =
   city: null,
   region: null,
   country: "ES",
+  locations: [{ city: null, region: null, country: "ES", area: "europe" }],
   workplace: "remote",
   language: "en",
   url: `https://example.test/${id}`,

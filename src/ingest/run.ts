@@ -48,7 +48,8 @@ const chunks = <T>(items: readonly T[]) =>
   );
 
 export function contentHash(ad: NormalizedAd): string {
-  const { title, company, city, region, country, workplace, language, url, publishedAt, text } = ad;
+  const { title, company, city, region, country, locations, workplace } = ad;
+  const { language, url, publishedAt, text } = ad;
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -57,6 +58,7 @@ export function contentHash(ad: NormalizedAd): string {
         city,
         region,
         country,
+        locations,
         workplace,
         language,
         url,

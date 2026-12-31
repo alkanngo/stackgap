@@ -34,7 +34,11 @@ describe("migrations", () => {
     expect(rows.map((r) => r.table_name).sort()).toEqual([
       "ad_skills",
       "ads",
+      "hn_quarters",
+      "hn_totals",
       "ingest_runs",
+      "live_ads",
+      "live_window",
       "rate_buckets",
       "reports",
       "saved_ads",

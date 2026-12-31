@@ -200,7 +200,7 @@ async function compute(slugs: string[]): Promise<{ payload: ReportPayload; named
     const scores = scoreAll(index, slugs);
     const summary = summarize(index, slugs, scores);
     const adCounts = skillAdCounts(index);
-    const bySource: Record<Source, number> = { platsbanken: 0, greenhouse: 0, ashby: 0 };
+    const bySource: Record<Source, number> = { platsbanken: 0, greenhouse: 0, ashby: 0, lever: 0 };
     for (const ad of ads) bySource[ad.source] += 1;
 
     // As the front page reads the ads, newest first: its ties between ads are broken that way.

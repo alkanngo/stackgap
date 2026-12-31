@@ -67,7 +67,7 @@ function payload(ads: number): FieldPayload {
     category: "languages" as const,
   }));
   const out: FieldPayload = {
-    v: 1,
+    v: 2,
     generatedAt: "2026-01-01T00:00:00.000Z",
     skills,
     ids: [],
@@ -75,6 +75,10 @@ function payload(ads: number): FieldPayload {
     companies: [],
     sources: [],
     workplaces: [],
+    regions: [],
+    languageCodes: [],
+    languages: [],
+    window: { days: 45, since: "2025-11-17T00:00:00Z", until: "2026-01-01T00:00:00Z" },
     offsets: [0],
     skillIndexes: [],
     halfWeights: [],
@@ -90,6 +94,8 @@ function payload(ads: number): FieldPayload {
     out.companies.push("Company");
     out.sources.push(1);
     out.workplaces.push(0);
+    out.regions.push(0);
+    out.languages.push(-1);
     // as with real ads, most ask for three skills more than anyone here has
     // and one in twenty asks for the first two skills only
     const wanted =
