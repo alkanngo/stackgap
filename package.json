@@ -78,6 +78,7 @@
     "db:rebuild": "tsx --env-file-if-exists=.env scripts/db-rebuild.ts",
     "ingest": "tsx --env-file-if-exists=.env scripts/ingest.ts",
     "history": "tsx --env-file-if-exists=.env scripts/history.ts",
+    "hn": "tsx --env-file-if-exists=.env scripts/history-hn.ts",
     "verify:data": "tsx --env-file-if-exists=.env scripts/verify-data.ts",
     "verify:numbers": "tsx --env-file-if-exists=.env scripts/verify-numbers.ts",
     "verify:lighthouse": "tsx --env-file-if-exists=.env scripts/verify-lighthouse.ts",

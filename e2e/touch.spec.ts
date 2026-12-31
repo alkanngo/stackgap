@@ -128,7 +128,7 @@ test("adds, filters, opens, keeps and drops an ad on the jobs pages", async ({ p
 });
 
 test("adds a skill to the trends chart", async ({ page }) => {
-  await page.goto("/trends?view=month&skills=java,python");
+  await page.goto("/trends?data=sweden&view=month&skills=java,python");
   await expect(page.locator('[data-line="java"]')).toBeVisible();
   await pick(page, "Docker");
   await expect(page.locator('[data-line="docker"]')).toHaveCount(1);

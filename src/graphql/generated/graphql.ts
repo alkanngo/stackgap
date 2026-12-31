@@ -5,13 +5,14 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 export type JobFilter = {
-  /** ISO 3166-1 alpha-2. */
+  /** ISO 3166-1 alpha-2; matches any location of the ad. */
   country?: string | null | undefined;
   /** Whole percent, 0 to 100. Unscored ads never pass. */
   minMatch?: number | null | undefined;
   /** True: only over the line. False: only scored ads short of it. */
   over?: boolean | null | undefined;
   q?: string | null | undefined;
+  region?: Region | null | undefined;
   /** Skill slugs; an ad must ask for all of them. */
   skills?: Array<string> | null | undefined;
   sources?: Array<Source> | null | undefined;
@@ -21,6 +22,15 @@ export type JobFilter = {
 export type JobSort =
   | 'MATCH'
   | 'NEWEST';
+
+/** Europe includes Sweden. WORLDWIDE is every live ad. */
+export type Region =
+  | 'ASIA_PACIFIC'
+  | 'EUROPE'
+  | 'NORTH_AMERICA'
+  | 'REMOTE'
+  | 'SWEDEN'
+  | 'WORLDWIDE';
 
 export type Requirement =
   | 'PREFERRED'
@@ -44,6 +54,7 @@ export type SkillCategory =
 export type Source =
   | 'ASHBY'
   | 'GREENHOUSE'
+  | 'LEVER'
   | 'PLATSBANKEN';
 
 export type TrendStatus =
@@ -113,6 +124,13 @@ export type TrendsQueryVariables = Exact<{
 
 
 export type TrendsQuery = { trends: Array<{ slug: string, name: string, points: Array<{ month: string, status: TrendStatus, ads: number | null, totalAds: number | null, rawAds: number | null, share: number | null, reason: string | null }> }> };
+
+export type HiringTrendsQueryVariables = Exact<{
+  skills: Array<string> | string;
+}>;
+
+
+export type HiringTrendsQuery = { hiringTrends: Array<{ slug: string, name: string, points: Array<{ quarter: string, threads: number, ads: number, totalAds: number, share: number }> }> };
 
 export type SaveJobMutationVariables = Exact<{
   id: string | number;
@@ -323,6 +341,21 @@ export const TrendsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<TrendsQuery, TrendsQueryVariables>;
+export const HiringTrendsDocument = new TypedDocumentString(`
+    query HiringTrends($skills: [String!]!) {
+  hiringTrends(skills: $skills) {
+    slug
+    name
+    points {
+      quarter
+      threads
+      ads
+      totalAds
+      share
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<HiringTrendsQuery, HiringTrendsQueryVariables>;
 export const SaveJobDocument = new TypedDocumentString(`
     mutation SaveJob($id: ID!) {
   saveJob(id: $id) {

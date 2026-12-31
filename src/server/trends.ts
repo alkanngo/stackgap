@@ -1,5 +1,13 @@
 import { getSql } from "@/db/client";
-import { monthSchema, type TrendSeries, type TrendStatus } from "@/contract";
+import {
+  monthSchema,
+  quarterSchema,
+  type HiringSeries,
+  type TrendSeries,
+  type TrendStatus,
+} from "@/contract";
+import hn from "../../data/trends/hn.json";
+import { isUnfinished } from "@/hn/quarters";
 import { AppError } from "./errors";
 import { findSkill, parseSkillSlugs } from "./skills";
 
@@ -100,4 +108,80 @@ export async function trendsCsv(skills?: readonly string[] | null): Promise<stri
     return [...values, csvText(p.reason)].join(",");
   });
   return ["month,skill,status,ads,total_ads,raw_ads,share,reason", ...lines, ""].join("\r\n");
+}
+
+/** The day the committed Hacker News threads were read, `YYYY-MM-DD`. */
+export const HN_READ_ON: string = hn.generated;
+
+type HiringRow = {
+  slug: string;
+  quarter: string;
+  threads: number;
+  ads: number;
+  totalAds: number;
+};
+
+/** One row per quarter and skill; a skill no post of a quarter names has 0 there. */
+async function hiringRows(slugs: string[] | null, from: string | null, to: string | null) {
+  const sql = getSql();
+  const wanted = slugs
+    ? sql`select unnest(${slugs}::text[]) as slug`
+    : sql`select distinct skill_slug as slug from hn_quarters`;
+  return sql<HiringRow[]>`
+    select w.slug, t.quarter, t.threads, coalesce(k.ads, 0) as ads, t.ads as "totalAds"
+    from hn_totals t
+    cross join (${wanted}) w
+    left join hn_quarters k on k.quarter = t.quarter and k.skill_slug = w.slug
+    where t.ads > 0
+      and (${from}::text is null or t.quarter >= ${from}::text)
+      and (${to}::text is null or t.quarter <= ${to}::text)
+    order by t.quarter, w.slug collate "C"`;
+}
+
+function parseQuarter(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  if (!quarterSchema.safeParse(value).success) {
+    throw new AppError("BAD_USER_INPUT", "A quarter is written YYYY-Qn.");
+  }
+  return value;
+}
+
+export async function getHiringTrends(
+  skills: readonly string[],
+  from?: string | null,
+  to?: string | null,
+): Promise<HiringSeries[]> {
+  const slugs = parseSkillSlugs(skills, MAX_TREND_SKILLS);
+  const rows = await hiringRows(slugs, parseQuarter(from), parseQuarter(to));
+  return slugs.map((slug) => ({
+    slug,
+    name: findSkill(slug)?.name ?? slug,
+    points: rows
+      .filter((r) => r.slug === slug)
+      .map(({ quarter, threads, ads, totalAds }) => ({
+        quarter,
+        threads,
+        ads,
+        totalAds,
+        share: ads / totalAds,
+      })),
+  }));
+}
+
+/** Long format, ordered by quarter then skill. `unfinished` marks a quarter not yet over. */
+export async function hiringCsv(skills?: readonly string[] | null): Promise<string> {
+  const slugs = skills?.length ? parseSkillSlugs(skills) : null;
+  const rows = await hiringRows(slugs, null, null);
+  const lines = rows.map((r) =>
+    [
+      r.quarter,
+      r.slug,
+      r.ads,
+      r.totalAds,
+      (r.ads / r.totalAds).toFixed(6),
+      r.threads,
+      isUnfinished(r.quarter, HN_READ_ON) ? "yes" : "no",
+    ].join(","),
+  );
+  return ["quarter,skill,posts,total_posts,share,threads,unfinished", ...lines, ""].join("\r\n");
 }

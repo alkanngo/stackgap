@@ -116,7 +116,7 @@ describe("incomplete months", () => {
     expect(screen.queryByRole("switch")).toBeNull();
     expect(container.querySelectorAll("select")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "By month" }));
-    expect(replace).toHaveBeenCalledWith(null, "", "/trends?view=month");
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?data=sweden&view=month");
     replace.mockRestore();
   });
 
@@ -147,7 +147,7 @@ describe("incomplete months", () => {
     address = "skills=go&all=1";
     view();
     fireEvent.click(screen.getByRole("switch", { name: "Show minimums" }));
-    expect(replace).toHaveBeenCalledWith(null, "", "/trends?min=1");
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?data=sweden&min=1");
     replace.mockRestore();
     cleanup();
     address = "skills=go&min=1";
@@ -226,7 +226,7 @@ describe("the head of the page and the month shown", () => {
     const toggle = screen.getByRole("button", { name: "In chart: Go" });
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
-    expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?data=sweden&skills=");
     replace.mockRestore();
   });
 });
@@ -259,7 +259,7 @@ describe("a visitor with skills of their own", () => {
     expect(screen.getByRole("button", { name: "Remove Go" })).toBeTruthy();
     expect(document.querySelector('[data-mover="go"]')!.textContent).toContain("in my skills: ");
     fireEvent.click(screen.getByRole("button", { name: "Show the default" }));
-    expect(replace).toHaveBeenCalledWith(null, "", "/trends?skills=");
+    expect(replace).toHaveBeenCalledWith(null, "", "/trends?data=sweden&skills=");
     replace.mockRestore();
   });
 

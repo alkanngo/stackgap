@@ -6,6 +6,7 @@
 import { z } from "zod";
 import {
   monthSchema,
+  quarterSchema,
   skillSlugSchema,
   sourceSchema,
   trendStatusSchema,
@@ -300,14 +301,15 @@ where t.month between $2::text and $3::text and t.status = 'ok'`,
   metric(
     "trend.live.change",
     "Change from a period to today",
-    "The share of open Platsbanken ads that ask for the skill minus its share of the ads of the " +
+    "The share of live Platsbanken ads that ask for the skill minus its share of the ads of the " +
       "complete months of the period, both 0 to 1.",
     z.object({ skill, from: monthSchema, to: monthSchema }),
     `with open as (
-  select distinct on (company, coalesce(text_hash, id)) id
-  from ads
-  where closed_at is null and source = 'platsbanken'
-  order by company, coalesce(text_hash, id), published_at, id
+  select distinct on (a.company, coalesce(a.text_hash, a.id)) a.id
+  from live_ads v
+  join ads a on a.id = v.ad_id
+  where a.source = 'platsbanken'
+  order by a.company, coalesce(a.text_hash, a.id), a.published_at, a.id
 ),
 now as (
   select count(k.ad_id)::float8 / nullif(count(*), 0) as share
@@ -326,14 +328,15 @@ select now.share - then_.share as value from now cross join then_`,
     "trend.growth.top",
     "Largest growth of a skill's share",
     "The largest factor by which any skill's share of ads grew from the complete months of the " +
-      "period to the Platsbanken ads open now, among skills in at least 1 % of the ads then and " +
+      "period to the live Platsbanken ads, among skills in at least 1 % of the ads then and " +
       "5 % now.",
     z.object({ from: monthSchema, to: monthSchema }),
     `with open as (
-  select distinct on (company, coalesce(text_hash, id)) id
-  from ads
-  where closed_at is null and source = 'platsbanken'
-  order by company, coalesce(text_hash, id), published_at, id
+  select distinct on (a.company, coalesce(a.text_hash, a.id)) a.id
+  from live_ads v
+  join ads a on a.id = v.ad_id
+  where a.source = 'platsbanken'
+  order by a.company, coalesce(a.text_hash, a.id), a.published_at, a.id
 ),
 past as (
   select m.skill_slug, sum(m.ads)::float8 / (
@@ -358,20 +361,93 @@ where past.share >= 0.01 and present.share >= 0.05`,
   ),
   metric(
     "trend.live.share",
-    "Share of open Platsbanken ads",
-    "Platsbanken ads open at the last ingest that ask for the skill, divided by all of them, " +
-      "0 to 1. As in the history, an employer's copies of one text count once. Their texts are " +
-      "complete.",
+    "Share of live Platsbanken ads",
+    "Live Platsbanken ads that ask for the skill, divided by all of them, 0 to 1. As in the " +
+      "history, an employer's copies of one text count once. Their texts are complete.",
     z.object({ skill }),
     `with open as (
-  select distinct on (company, coalesce(text_hash, id)) id
-  from ads
-  where closed_at is null and source = 'platsbanken'
-  order by company, coalesce(text_hash, id), published_at, id
+  select distinct on (a.company, coalesce(a.text_hash, a.id)) a.id
+  from live_ads v
+  join ads a on a.id = v.ad_id
+  where a.source = 'platsbanken'
+  order by a.company, coalesce(a.text_hash, a.id), a.published_at, a.id
 )
 select count(k.ad_id)::float8 / nullif(count(*), 0) as value
 from open a
 left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text`,
+  ),
+  metric(
+    "trend.hn.quarter.total",
+    "Hacker News posts in a quarter",
+    'Top-level posts of the quarter\'s "Who is hiring?" threads; deleted and empty ones are left out.',
+    z.object({ quarter: quarterSchema }),
+    "select ads as value from hn_totals where quarter = $1::text",
+  ),
+  metric(
+    "trend.hn.quarter.ads",
+    "Hacker News posts asking for a skill in a quarter",
+    "Posts of the quarter that name the skill.",
+    z.object({ skill, quarter: quarterSchema }),
+    `select coalesce(q.ads, 0)::int as value
+from hn_totals t
+left join hn_quarters q on q.quarter = t.quarter and q.skill_slug = $1::text
+where t.quarter = $2::text`,
+  ),
+  metric(
+    "trend.hn.quarter.share",
+    "Share of a quarter's Hacker News posts",
+    "Posts naming the skill divided by all posts of the quarter, 0 to 1.",
+    z.object({ skill, quarter: quarterSchema }),
+    `select coalesce(q.ads, 0)::float8 / t.ads as value
+from hn_totals t
+left join hn_quarters q on q.quarter = t.quarter and q.skill_slug = $1::text
+where t.quarter = $2::text and t.ads > 0`,
+  ),
+  metric(
+    "trend.hn.period.posts",
+    "Hacker News posts in a period",
+    "Posts of the quarters from from to to.",
+    z.object({ from: quarterSchema, to: quarterSchema }),
+    "select sum(ads)::int as value from hn_totals where quarter between $1::text and $2::text",
+  ),
+  metric(
+    "trend.hn.period.share",
+    "Share of a period's Hacker News posts",
+    "Posts of the quarters from from to to that name the skill, divided by all their posts, " +
+      "0 to 1.",
+    z.object({ skill, from: quarterSchema, to: quarterSchema }),
+    `select sum(coalesce(q.ads, 0))::float8 / nullif(sum(t.ads), 0) as value
+from hn_totals t
+left join hn_quarters q on q.quarter = t.quarter and q.skill_slug = $1::text
+where t.quarter between $2::text and $3::text`,
+  ),
+  ...(["change", "growth"] as const).map((kind) =>
+    metric(
+      `trend.hn.${kind}`,
+      kind === "change"
+        ? "Change in share of Hacker News posts"
+        : "Growth of a skill's share of Hacker News posts",
+      kind === "change"
+        ? "The skill's share of the posts from since to until minus its share from from to to."
+        : "The skill's share of the posts from since to until divided by its share from from to to.",
+      z.object({
+        skill,
+        from: quarterSchema,
+        to: quarterSchema,
+        since: quarterSchema,
+        until: quarterSchema,
+      }),
+      `with shares as (
+  select
+    sum(coalesce(q.ads, 0)) filter (where t.quarter between $2::text and $3::text)::float8
+      / nullif(sum(t.ads) filter (where t.quarter between $2::text and $3::text), 0) as before,
+    sum(coalesce(q.ads, 0)) filter (where t.quarter between $4::text and $5::text)::float8
+      / nullif(sum(t.ads) filter (where t.quarter between $4::text and $5::text), 0) as after
+  from hn_totals t
+  left join hn_quarters q on q.quarter = t.quarter and q.skill_slug = $1::text
+)
+select ${kind === "change" ? "after - before" : "after / nullif(before, 0)"} as value from shares`,
+    ),
   ),
   metric(
     "boards.live.source",

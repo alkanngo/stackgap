@@ -15,15 +15,26 @@ export type Metric = SqlMetric | FileMetric;
 
 /** Written by the extraction evaluation; absent until it has been run. */
 export const QUALITY_FILE = "data/quality/extraction.json";
+/** The same for the Hacker News sample (evaluation/hn). */
+export const HN_QUALITY_FILE = "data/quality/hn-extraction.json";
 
 function fromSql(id: string, label: string, description: string, sql: string): SqlMetric {
   return { kind: "sql", id, label, description, sql };
 }
 
-function fromQualityFile(id: string, label: string, key: string, description: string): FileMetric {
-  const sql = `-- Not a database query: "${key}" in ${QUALITY_FILE}, committed to the repository.`;
-  return { kind: "file", id, label, description, sql, file: QUALITY_FILE, key };
+function fromQualityFile(
+  id: string,
+  label: string,
+  key: string,
+  description: string,
+  file = QUALITY_FILE,
+): FileMetric {
+  const sql = `-- Not a database query: "${key}" in ${file}, committed to the repository.`;
+  return { kind: "file", id, label, description, sql, file, key };
 }
+
+const hnQuality = (id: string, label: string, key: string, description: string) =>
+  fromQualityFile(`quality.hn.${id}`, label, key, description, HN_QUALITY_FILE);
 
 const liveBySource = (source: string, name: string) =>
   fromSql(
@@ -100,6 +111,57 @@ where status in ('ok', 'partial')`,
     "Historical ads analysed",
     "Distinct ads behind the monthly history, not counting gap months.",
     "select coalesce(sum(total_ads), 0)::int as value from trend_totals where status <> 'gap'",
+  ),
+  fromSql(
+    "trend.live.ads",
+    "Live Platsbanken ads behind today's shares",
+    "Ads of the live set that come from Platsbanken: today in the Swedish view.",
+    `select count(*)::int as value
+from live_ads v join ads a on a.id = v.ad_id
+where a.source = 'platsbanken'`,
+  ),
+  fromSql(
+    "trend.hn.posts",
+    "Hacker News posts analysed",
+    "Posts behind the quarterly shares.",
+    "select coalesce(sum(ads), 0)::int as value from hn_totals",
+  ),
+  fromSql(
+    "trend.hn.threads",
+    "Hacker News threads read",
+    'Monthly "Who is hiring?" threads behind the quarterly shares.',
+    "select coalesce(sum(threads), 0)::int as value from hn_totals",
+  ),
+  hnQuality(
+    "precision",
+    "Extraction precision on Hacker News",
+    "precision",
+    "Share of extracted skills that the AI-labelled posts confirm.",
+  ),
+  hnQuality(
+    "recall",
+    "Extraction recall on Hacker News",
+    "recall",
+    "Share of the AI-labelled posts' skills that the extractor found.",
+  ),
+  hnQuality("sample", "Hacker News posts labelled", "n", "Posts drawn at random and labelled."),
+  hnQuality(
+    "agreement",
+    "Agreement of the two AI labellers",
+    "agreement",
+    "F1 between the two labellers' skills, before adjudication.",
+  ),
+  hnQuality(
+    "class",
+    "Requirement class on Hacker News",
+    "classAccuracy",
+    "Share of the skills found in both whose class (must-have, nice to have, not marked) agrees.",
+  ),
+  hnQuality(
+    "other",
+    "Sampled posts that are not job ads",
+    "notAds",
+    "Counted as ads all the same.",
   ),
   fromQualityFile(
     "quality.precision",

@@ -23,6 +23,7 @@ type Documents = {
     "\n  query Job($id: ID!) {\n    job(id: $id) {\n      ...JobCard\n      region\n      language\n      firstSeenAt\n      lastSeenAt\n      skills {\n        slug\n        category\n        snippet\n      }\n    }\n  }\n": typeof types.JobDocument,
     "\n  query SavedJobs {\n    savedJobs {\n      ...JobCard\n    }\n  }\n": typeof types.SavedJobsDocument,
     "\n  query Trends($skills: [String!]!, $from: String, $to: String) {\n    trends(skills: $skills, from: $from, to: $to) {\n      slug\n      name\n      points {\n        month\n        status\n        ads\n        totalAds\n        rawAds\n        share\n        reason\n      }\n    }\n  }\n": typeof types.TrendsDocument,
+    "\n  query HiringTrends($skills: [String!]!) {\n    hiringTrends(skills: $skills) {\n      slug\n      name\n      points {\n        quarter\n        threads\n        ads\n        totalAds\n        share\n      }\n    }\n  }\n": typeof types.HiringTrendsDocument,
     "\n  mutation SaveJob($id: ID!) {\n    saveJob(id: $id) {\n      id\n      saved\n    }\n  }\n": typeof types.SaveJobDocument,
     "\n  mutation UnsaveJob($id: ID!) {\n    unsaveJob(id: $id) {\n      id\n      saved\n    }\n  }\n": typeof types.UnsaveJobDocument,
     "\n  mutation CreateReport($skills: [String!]!) {\n    createReport(skills: $skills) {\n      id\n    }\n  }\n": typeof types.CreateReportDocument,
@@ -36,6 +37,7 @@ const documents: Documents = {
     "\n  query Job($id: ID!) {\n    job(id: $id) {\n      ...JobCard\n      region\n      language\n      firstSeenAt\n      lastSeenAt\n      skills {\n        slug\n        category\n        snippet\n      }\n    }\n  }\n": types.JobDocument,
     "\n  query SavedJobs {\n    savedJobs {\n      ...JobCard\n    }\n  }\n": types.SavedJobsDocument,
     "\n  query Trends($skills: [String!]!, $from: String, $to: String) {\n    trends(skills: $skills, from: $from, to: $to) {\n      slug\n      name\n      points {\n        month\n        status\n        ads\n        totalAds\n        rawAds\n        share\n        reason\n      }\n    }\n  }\n": types.TrendsDocument,
+    "\n  query HiringTrends($skills: [String!]!) {\n    hiringTrends(skills: $skills) {\n      slug\n      name\n      points {\n        quarter\n        threads\n        ads\n        totalAds\n        share\n      }\n    }\n  }\n": types.HiringTrendsDocument,
     "\n  mutation SaveJob($id: ID!) {\n    saveJob(id: $id) {\n      id\n      saved\n    }\n  }\n": types.SaveJobDocument,
     "\n  mutation UnsaveJob($id: ID!) {\n    unsaveJob(id: $id) {\n      id\n      saved\n    }\n  }\n": types.UnsaveJobDocument,
     "\n  mutation CreateReport($skills: [String!]!) {\n    createReport(skills: $skills) {\n      id\n    }\n  }\n": types.CreateReportDocument,
@@ -73,6 +75,10 @@ export function graphql(source: "\n  query SavedJobs {\n    savedJobs {\n      .
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query Trends($skills: [String!]!, $from: String, $to: String) {\n    trends(skills: $skills, from: $from, to: $to) {\n      slug\n      name\n      points {\n        month\n        status\n        ads\n        totalAds\n        rawAds\n        share\n        reason\n      }\n    }\n  }\n"): typeof import('./graphql').TrendsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query HiringTrends($skills: [String!]!) {\n    hiringTrends(skills: $skills) {\n      slug\n      name\n      points {\n        quarter\n        threads\n        ads\n        totalAds\n        share\n      }\n    }\n  }\n"): typeof import('./graphql').HiringTrendsDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

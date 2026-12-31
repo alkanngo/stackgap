@@ -14,7 +14,7 @@ import {
   type Series,
 } from "@/components/trends/model";
 
-/** A skill's share in the first complete period, in the latest one and among today's open ads. */
+/** A skill's share in the first complete period, in the latest one and among today's live ads. */
 export type Mover = { slug: string; before: number; middle: number; today: number; change: number };
 export type Comparison = NonNullable<ReturnType<typeof comparablePeriods>>;
 
@@ -23,7 +23,7 @@ export type TrendsData = {
   series: Series[];
   counts: { ok: number; partial: number; gap: number; ads: number };
   /**
-   * Share of the open Platsbanken ads per skill, copies counted once as in the months; a skill
+   * Share of the live Platsbanken ads per skill, copies counted once as in the months; a skill
    * in none of them is missing.
    */
   live: Record<string, number>;
@@ -72,10 +72,11 @@ async function liveShares() {
   const sql = getSql();
   const rows = await sql<{ slug: string; share: number }[]>`
     with open as (
-      select distinct on (company, coalesce(text_hash, id)) id
-      from ads
-      where closed_at is null and source = 'platsbanken'
-      order by company, coalesce(text_hash, id), published_at, id
+      select distinct on (a.company, coalesce(a.text_hash, a.id)) a.id
+      from live_ads v
+      join ads a on a.id = v.ad_id
+      where a.source = 'platsbanken'
+      order by a.company, coalesce(a.text_hash, a.id), a.published_at, a.id
     ),
     total as (select count(*)::int as n from open)
     select k.skill_slug as slug, count(*)::float8 / total.n as share
@@ -97,7 +98,7 @@ async function findings() {
   const [shares, live, liveAds] = await Promise.all([
     comparison ? periodShares(comparison) : [],
     liveShares(),
-    runMetric("ads.live.platsbanken").then(Number),
+    runMetric("trend.live.ads").then(Number),
   ]);
   // With no open ads there is no "today" to compare with.
   const movers: Mover[] = liveAds
