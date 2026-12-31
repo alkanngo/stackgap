@@ -1,7 +1,8 @@
 /**
  * The role rule for company boards (Platsbanken is already limited to Data/IT by its API).
  * A role is technical when its title names a technical job, or when it sits in a technical
- * department and the title is a level such as "Staff" or "Manager". Commercial, people, legal,
+ * department and the title is a level such as "Staff" or "Manager" that also names a technical
+ * subject ("Head of IT", not "Warehouse Logistics Team Lead"). Commercial, people, legal,
  * finance, design and product-management titles are excluded first, whatever the department,
  * and so are the engineering trades that build things other than computing.
  */
@@ -27,7 +28,7 @@ const TECH_TITLE_ELSEWHERE =
 
 /** Engineers of machines, buildings and production lines. */
 const OTHER_TRADE =
-  /\b(?:mechanical|electrical|manufacturing|civil|structur(?:al|es?)|thermal|propulsion|industrial|chemical|facilit(?:y|ies)|welding|hvac|process|maintenance|packaging|commissioning|mechatronics?|mechanisms|tooling|construction|restraints|trim and lighting)\b/i;
+  /\b(?:mechanical|electrical|manufacturing|civil|structur(?:al|es?)|thermal|propulsion|industrial|chemical|facilit(?:y|ies)|welding|hvac|process|maintenance|packaging|commissioning|mechatronics?|mechanisms|tooling|construction|restraints|trim and lighting|fluids)\b/i;
 const COMPUTING =
   /software|firmware|embedded|\bdata\b(?! cent)|cloud|devops|\bai\b|machine learning|network|\bit\b|automation|platform/i;
 
@@ -35,10 +36,21 @@ const TECH_DEPARTMENT =
   /engineering|r&d|\bdata\b(?! cent)|security|infrastructure|technology|platform|research/i;
 const LEVEL = /\b(?:staff|principal|lead|head|manager|director|intern|graduate)\b/i;
 
+/** What a title that is otherwise only a level must be about. */
+const TECH_SUBJECT =
+  /\b(?:engineering|technology|technical|technician|software|sw|it|data(?! cent)|ai|ml|research|r&d|systems|platform|development|deployment|test|automation|sdet|qe|quant(?:itative)?|computational|image|cyber(?:security)?|threat|incident response|red team|detection|vulnerability|grc|release|infotainment|power apps)\b/i;
+/** Departments called technical also run these: sites, deals, policy of players and products. */
+const NOT_TECH_LEVEL =
+  /strateg|sourcing|vendor|\bsite (?:selection|due|development)|diligence|logistics|warehouse|\btrust\b|player safety|\behs\b|social|programme|investment(?! bank)|regulatory|pricing|trader|business analyst|commercial|client|customer|sales|\bdocs\b|\bpaid\b|\bof product\b|product (?:lead|operations)/i;
+
+/** "Staff, Payments": an engineering grade and its team. */
+const GRADE_AND_TEAM = /^(?:senior |sr\.? )?(?:staff|principal)\s*[,–—-]/i;
+
 export function isTechRole(title: string, department: string): boolean {
   if (NAMED_JOB.test(title) && !OTHER_JOB.test(title)) return true;
   if (NOT_TECH.test(title) || /\bpharmacy\b/i.test(department)) return false;
   if (OTHER_TRADE.test(title) && !COMPUTING.test(title)) return false;
   if (TECH_TITLE.test(title) || TECH_TITLE_ELSEWHERE.test(title)) return true;
-  return TECH_DEPARTMENT.test(department) && LEVEL.test(title);
+  if (!TECH_DEPARTMENT.test(department) || !LEVEL.test(title)) return false;
+  return (TECH_SUBJECT.test(title) || GRADE_AND_TEAM.test(title)) && !NOT_TECH_LEVEL.test(title);
 }
