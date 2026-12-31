@@ -48,6 +48,7 @@ export function AdLink({
       href={jobPath(ad.id)}
       prefetch={false}
       replace={replace}
+      data-replace={replace || undefined}
       data-number-source="ad"
       className={`group flex gap-2 py-1 sm:py-1.5 ${
         best ? "h-full min-h-16 items-start" : "min-h-12 items-baseline"

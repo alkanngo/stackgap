@@ -71,24 +71,51 @@ test("taps a dot and reads the ad", async ({ page }) => {
   await expect(page).toHaveURL(/\/jobs\/./);
 });
 
-test("closing a dot's card leaves the page where it was scrolled to", async ({ page }) => {
+/** Taps a dot, and once its card is up scrolls on. Says where the page then stands. */
+async function readADotAndScrollOn(page: Page) {
   await open(page);
   const label = page.locator(".group-label:visible").filter({ hasText: "2 skills away" });
   await label.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const block = (await page.locator('[data-dots="two"]').boundingBox())!;
   await page.touchscreen.tap(block.x + block.width / 2, block.y + block.height / 2);
   const sheet = page.getByRole("region", { name: "Selected ad" });
-  await expect(sheet).toBeVisible();
-  const read = () => page.evaluate(() => scrollY);
+  await expect(sheet).toBeFocused();
   await page.evaluate(() => scrollBy(0, 300));
-  const moved = await read();
+  return { sheet, moved: await page.evaluate(() => scrollY) };
+}
+
+/** Where the page stands once two frames have been drawn: a browser's own scroll has come by then. */
+const stands = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY))),
+      ),
+  );
+
+test("closing a dot's card leaves the page where it was scrolled to", async ({ page }) => {
+  const { sheet, moved } = await readADotAndScrollOn(page);
   await sheet.getByRole("button", { name: "Close" }).tap();
   await expect(sheet).toBeHidden();
-  // the browser would have put the old place back a frame later
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  expect(await read()).toBe(moved);
+  expect(await stands(page)).toBe(moved);
+});
+
+test("the browser's Back closes only the card, and the page stays", async ({ page }) => {
+  const { sheet, moved } = await readADotAndScrollOn(page);
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await stands(page)).toBe(moved);
+});
+
+test("Back from a card's ad returns to where the page was left", async ({ page }) => {
+  const { sheet, moved } = await readADotAndScrollOn(page);
+  await sheet.getByRole("link", { name: "Read the ad" }).tap();
+  await expect(page).toHaveURL(/\/jobs\/./);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(moved);
+  await expect(sheet).toBeHidden();
 });
 
 test("shares the result and copies its link", async ({ page }) => {

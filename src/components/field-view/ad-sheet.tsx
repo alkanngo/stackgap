@@ -160,7 +160,13 @@ export function AdSheet({
               </Button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <Link href={jobPath(payload.ids[ad]!)} prefetch={false} replace className={link}>
+              <Link
+                href={jobPath(payload.ids[ad]!)}
+                prefetch={false}
+                replace
+                data-replace
+                className={link}
+              >
                 Read the ad
               </Link>
               <button type="button" onClick={onAll} className={`cursor-pointer ${link}`}>
@@ -234,6 +240,7 @@ export function AdSheet({
             href={jobPath(payload.ids[ad]!)}
             prefetch={false}
             replace
+            data-replace
             className={`mt-1 ${link}`}
           >
             Ad details
