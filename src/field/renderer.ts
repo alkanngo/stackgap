@@ -45,7 +45,7 @@ export const DURATION_MS = 1100;
  */
 export const MAX_STEP_MS = 70;
 const BATCH = 250;
-const FIRST_PARTS = 4;
+const FIRST_PARTS = 3;
 /**
  * The most canvas pixels to a CSS pixel while dots are on their way. A slow phone spends most of a
  * frame on the canvas itself; at twice the CSS size nobody sees it on dots that move, and the frame
@@ -888,7 +888,7 @@ export class FieldRenderer {
     this.canvas.dataset.crossed = String(tally.crossed);
   }
 
-  /** The first paint: the dots a quarter at a time, each in a task of its own, so none is long. */
+  /** The first paint: the dots a third at a time, each in a task of its own, so none is long. */
   private drawInParts(part = 0) {
     if (part === 0) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const count = this.layout!.x.length;
