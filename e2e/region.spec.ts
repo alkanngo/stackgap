@@ -85,6 +85,8 @@ test("an ad, a report and the views of the trends keep it", async ({ page }) => 
   expect(inRegion(page.url())).toBe(true);
   for (const path of ["/trends", "/trends?data=sweden"]) {
     await page.goto(at(path));
+    // typing before the page has come alive is lost
+    await page.waitForLoadState("networkidle");
     const before = page.url();
     const box = page.getByRole("combobox", { name: /skill/i }).first();
     await box.fill("Kotlin");
