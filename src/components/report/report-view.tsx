@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { REPORT_VERSION_2 } from "@/contract";
 import { buttonClass } from "@/components/button";
 import { AdLink } from "@/components/field-view/ad-list";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_NEXT } from "@/components/list-words";
@@ -11,6 +12,7 @@ import { plural } from "@/lib/plural";
 import { noAdvice } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
+import { FULL_SKILLS } from "@/lib/match/rank";
 import { frozenOf, groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
 import { ReportRegion } from "./report-region";
 import { longDate, regionWords, reportHref } from "./words";
@@ -166,7 +168,8 @@ export function ReportView({ report }: { report: Report }) {
                           value={named.groups.one}
                           className="font-bold"
                         />{" "}
-                        {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
+                        {named.groups.one === 1 ? "ad is" : "ads are"}{" "}
+                        <span data-number-source="definition">1 skill</span> away
                       </p>
                     )}
                   </div>
@@ -390,6 +393,12 @@ function NextSkills({ report }: { report: Report }) {
   return (
     <section aria-labelledby="next">
       <h2 id="next">{LEARN_NEXT}</h2>
+      {/* SPEC 11.4; a version 1 report counted every ad */}
+      {report.payload.version === REPORT_VERSION_2 && (
+        <p className="text-xs text-ink-3" data-number-source="definition">
+          Counted among ads that name {FULL_SKILLS} skills or more.
+        </p>
+      )}
       <ul>
         {steps.map(({ slugs, name, count, number }) => (
           <li key={slugs.join(" ")}>

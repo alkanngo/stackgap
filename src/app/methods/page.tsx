@@ -150,8 +150,8 @@ export default async function MethodsPage() {
               finished read of the sources, not before today.
             </>
           )}{" "}
-          The window is <Fixed source="src/ingest/live-set.ts">{WINDOW_DAYS[0]}</Fixed> days. If
-          more than <Fixed source="src/ingest/live-set.ts">{formatCount(LIVE_CAP)}</Fixed> ads
+          The window starts at <Fixed source="src/ingest/live-set.ts">{WINDOW_DAYS[0]}</Fixed> days.
+          If more than <Fixed source="src/ingest/live-set.ts">{formatCount(LIVE_CAP)}</Fixed> ads
           remain after merging, it is shortened by whole weeks until they fit. An ad without a
           publication date is left out.
         </p>
