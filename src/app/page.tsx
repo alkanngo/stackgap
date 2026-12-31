@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import { OwnStackGuard } from "@/components/jobs/own-stack";
 import { EmptyState } from "@/components/states";
 import { payloadForRegion } from "@/field/region";
@@ -31,6 +32,8 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export default async function HomePage({ searchParams }: Props) {
   const region = parseRegion((await searchParams).region);
+  // the dots' data is asked for with the page, not once its scripts have run
+  preload("/api/field", { as: "fetch", crossOrigin: "anonymous" });
   const [all, regions] = await Promise.all([getFieldPayload(), getRegionInfo()]);
   if (all.ids.length === 0) {
     return (

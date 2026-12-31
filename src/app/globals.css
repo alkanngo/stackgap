@@ -1753,6 +1753,13 @@
   .add-open .add-rest {
     display: none;
   }
+  /* one row in any font: the words give way, to a second line of their own, before anything
+     drops below them, which the font's arrival would then take back */
+  .skills[data-example] > h2 {
+    flex: 1 1 0;
+    min-width: 5rem;
+    max-width: max-content;
+  }
   /* beside the words and the button, on their one row */
   .skills[data-example] > .skills-keep {
     min-height: 2.25rem;
