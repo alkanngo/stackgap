@@ -2,11 +2,27 @@
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { trendsFileSchema, type TrendsFile } from "../contract";
+import { readHn, writeHnRows } from "../hn/load";
 import { TRENDS_PATH } from "./aggregate";
 
 export async function loadTrends(url: string, path = TRENDS_PATH) {
   const file = trendsFileSchema.parse(JSON.parse(await readFile(path, "utf8")));
   return writeTrendRows(url, file);
+}
+
+/** Both committed histories: the Swedish months and the Hacker News quarters. */
+export async function loadHistory(url: string) {
+  return { ...(await loadTrends(url)), ...(await loadHn(url)) };
+}
+
+export async function loadHn(url: string, path?: string) {
+  const file = await readHn(path);
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    return await sql.begin((tx) => writeHnRows(tx, file));
+  } finally {
+    await sql.end();
+  }
 }
 
 export async function writeTrendRows(url: string, file: TrendsFile) {

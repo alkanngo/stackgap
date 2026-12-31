@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import postgres from "postgres";
 import { REQUIREMENTS } from "../src/contract";
 import { migrateDatabase } from "../src/db/migrate";
-import { loadTrends } from "../src/history/load";
+import { loadHistory } from "../src/history/load";
 import { hasContact } from "../src/ingest/verify";
 import { ensureDatabase, splitDatabaseUrl } from "./db-rebuild-core";
 
@@ -84,7 +84,7 @@ export async function loadSnapshot(url: string): Promise<number> {
   assertMayOverwrite(url);
   await ensureDatabase(url);
   await migrateDatabase(url);
-  await loadTrends(url);
+  await loadHistory(url);
   const { recordedAt, ads } = readSnapshot();
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
