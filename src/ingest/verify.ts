@@ -15,7 +15,7 @@ const BLUNT: readonly RegExp[] = [
   /(?<![\p{L}\p{N}_/=.-])(?:\+\s?\d{1,3}|0(?:7\d|8|[1-9]\d{1,2}))(?:[ .()–-]{0,3}\d){6,11}(?![\p{L}\p{N}_-])/u,
   // North American, Indian mobile and free-phone numbers written without a +.
   /(?<![\p{L}\p{N}_/=.-])(?:\(\d{3}\) ?|\d{3}[.-])\d{3}[.-]\d{4}(?![\p{L}\p{N}_-])/u,
-  /(?<![\p{L}\p{N}_/=.,$€£₹-])(?:[6-9]\d{4} (?<![05]000 )\d{5}|1[38]00 \d{3} \d{3})(?![\p{L}\p{N}_]|[.,]\d)/u,
+  /(?<![\p{L}\p{N}_/=.,$€£₹-])(?:[6-9]\d{4} \d{5}(?<!000 \d{2}000)|1[38]00 \d{3} \d{3})(?![\p{L}\p{N}_]|[.,]\d)/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact(?: [Pp]erson)?|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Kk]onsultchef|[Bb]usiness [Mm]anager|[Hh]iring [Mm]anager)\s*:\s*(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+[ -]\p{Lu}\p{Ll}+/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Rr]each out to|[Gg]et in touch with|[Pp]rata med)\s+(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u,
 ];
@@ -75,13 +75,15 @@ export async function duplicates(sql: postgres.Sql) {
   return row!;
 }
 
-export async function liveBySource(sql: postgres.Sql) {
-  return sql<{ source: string; live: number; closed: number; boards: number }[]>`
-    select source::text,
-      (count(*) filter (where closed_at is null))::int as live,
-      (count(*) filter (where closed_at is not null))::int as closed,
-      (count(distinct board) filter (where closed_at is null))::int as boards
-    from ads group by 1 order by 1`;
+/** Open at the source and closed ads per source, with the rows of each in the live set. */
+export async function adsBySource(sql: postgres.Sql) {
+  return sql<{ source: string; open: number; live: number; closed: number; boards: number }[]>`
+    select a.source::text,
+      (count(*) filter (where a.closed_at is null))::int as open,
+      count(l.ad_id)::int as live,
+      (count(*) filter (where a.closed_at is not null))::int as closed,
+      (count(distinct a.board) filter (where a.closed_at is null))::int as boards
+    from ads a left join live_ads l on l.ad_id = a.id group by 1 order by 1`;
 }
 
 /** Stored places whose city or area cannot go with their country. */
