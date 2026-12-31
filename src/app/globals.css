@@ -445,6 +445,24 @@
   .goal {
     position: relative;
   }
+  .goal-thin {
+    display: block;
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    color: var(--ink-2);
+  }
+  /* which ads the offers count: quiet, in the heading's own line, so that it takes no height */
+  .next .next-title > .next-rule {
+    flex: 0 1 auto;
+    min-width: 5rem;
+    font-size: 0.6875rem;
+    line-height: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .next .next-title > .tools {
+    flex: 1 1 auto;
+    min-width: min-content;
+  }
   /* what a change brought or cost, in figures that are read at once */
   .goal-gain {
     display: inline;
@@ -594,8 +612,43 @@
     .next-title {
       column-gap: 0.5rem;
     }
+    /* on a phone it stands under the heading, inside the height of the buttons beside them */
+    .next .next-title {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content max-content;
+      grid-template-areas: "head see tools" "rule see tools";
+    }
+    .next .next-title > h2 {
+      grid-area: head;
+      align-self: end;
+      line-height: 1.125rem;
+    }
+    .next .next-title > .field-see {
+      grid-area: see;
+    }
+    .next .next-title > .tools {
+      grid-area: tools;
+    }
+    .next .next-title > .next-rule {
+      grid-area: rule;
+      align-self: start;
+      min-width: 0;
+    }
     .skills-history > button {
       padding-inline: 0;
+    }
+    /* too narrow for three columns: the line takes a row of its own */
+    @media (max-width: 359px) {
+      .next .next-title {
+        display: flex;
+      }
+      .next .next-title > h2 {
+        align-self: center;
+      }
+      .next .next-title > .next-rule {
+        order: 1;
+        flex: 1 1 100%;
+      }
     }
     .field-top {
       padding-top: 0.25rem;
@@ -858,6 +911,7 @@
        beside the buttons, so that nothing under it moves */
     .next-title {
       flex-wrap: nowrap;
+      column-gap: 0.5rem;
     }
     .next-title > :not(.tools) {
       flex: none;

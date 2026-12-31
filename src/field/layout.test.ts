@@ -327,7 +327,10 @@ describe("the groups", () => {
   });
 
   it("put the next best skill first", () => {
-    expect(summary.rows[0]!.moved).toBe(Math.max(...summary.rows.map((r) => r.moved)));
+    // a wider stack than above: one skill alone takes no ad naming four or more over the line
+    const { rows } = summarize(data, fieldModel(data, ["a", "b", "c"]));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows[0]!.moved).toBe(Math.max(...rows.map((r) => r.moved)));
   });
 
   it("list the matches naming four skills or more first, each group by match, then weight", () => {
@@ -355,6 +358,7 @@ describe("the ads a skill brings to one short of the line", () => {
         const nearer = Array.from({ length: before.n }, (_, i) => i).filter(
           (i) =>
             before.zone[i] === 0 &&
+            before.skillCount[i]! >= FULL_SKILLS &&
             before.need[i]! > 1 &&
             after.zone[i] === 0 &&
             after.need[i] === 1,
