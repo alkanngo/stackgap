@@ -252,6 +252,24 @@ test("an employer's copies of one text count once in today's share", async () =>
   }
 });
 
+test("today's share counts the live set, not every open ad", async () => {
+  const sql = getSql();
+  const platsbanken = [...ads].filter(([id]) => id.startsWith("platsbanken:"));
+  const react = platsbanken.filter(([, a]) => a.some((s) => s.slug === "react"));
+  const [out] = react[0]!;
+  await sql`create table gone as select * from live_ads where ad_id = ${out}`;
+  await sql`delete from live_ads where ad_id = ${out}`;
+  try {
+    expect(await runMetric("trend.live.ads")).toBe(platsbanken.length - 1);
+    expect(await runMetric("trend.live.share", { skill: "react" })).toBe(
+      (react.length - 1) / (platsbanken.length - 1),
+    );
+  } finally {
+    await sql`insert into live_ads select * from gone`;
+    await sql`drop table gone`;
+  }
+});
+
 test("report numbers are the frozen ones", async () => {
   const { id, payload } = await createReport(["react", "css"]);
   for (const count of ["scored", "unscored", "over", "short"] as const) {

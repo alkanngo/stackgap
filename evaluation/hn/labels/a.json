@@ -1,0 +1,676 @@
+{
+  "labeller": "a",
+  "notAds": ["hn:34228889", "hn:50849380"],
+  "ads": {
+    "hn:12203751": [
+      {
+        "slug": "cassandra",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "scala",
+        "requirement": "required"
+      },
+      {
+        "slug": "kafka",
+        "requirement": "required"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "required"
+      },
+      {
+        "slug": "css",
+        "requirement": "required"
+      },
+      {
+        "slug": "html",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "preferred"
+      }
+    ],
+    "hn:12630888": [
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "html",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ios",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "android",
+        "requirement": "preferred"
+      }
+    ],
+    "hn:11614942": [
+      {
+        "slug": "ruby",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "elasticsearch",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "docker",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:15618722": [],
+    "hn:15385638": [
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ios",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "android",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:15387043": [
+      {
+        "slug": "express",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "docker",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "redux",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:13331764": [
+      {
+        "slug": "linux",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ios",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:16063410": [
+      {
+        "slug": "r",
+        "requirement": "required"
+      },
+      {
+        "slug": "cpp",
+        "requirement": "required"
+      }
+    ],
+    "hn:16060818": [
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "dynamodb",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "amazon-s3",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws-lambda",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:16970256": [],
+    "hn:16739775": [
+      {
+        "slug": "scala",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rust",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ruby",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "hadoop",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "redshift",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "spark",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kafka",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:21138050": [
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:21685611": [
+      {
+        "slug": "go",
+        "requirement": "required"
+      },
+      {
+        "slug": "python",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "c-sharp",
+        "requirement": "required"
+      },
+      {
+        "slug": "dotnet",
+        "requirement": "required"
+      },
+      {
+        "slug": "microservices",
+        "requirement": "required"
+      },
+      {
+        "slug": "react",
+        "requirement": "preferred"
+      }
+    ],
+    "hn:19547466": [],
+    "hn:23707763": [],
+    "hn:22230075": [
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "scala",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "docker",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "gcp",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "spark",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "tensorflow",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "agile",
+        "requirement": "required"
+      }
+    ],
+    "hn:23043190": [],
+    "hn:29092379": [
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "terraform",
+        "requirement": "preferred"
+      }
+    ],
+    "hn:27360399": [],
+    "hn:28383620": [
+      {
+        "slug": "android",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:27459565": [
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "elasticsearch",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "angular",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:33422607": [
+      {
+        "slug": "ios",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "android",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "dart",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "flutter",
+        "requirement": "required"
+      },
+      {
+        "slug": "swift",
+        "requirement": "required"
+      },
+      {
+        "slug": "kotlin",
+        "requirement": "required"
+      },
+      {
+        "slug": "java",
+        "requirement": "required"
+      },
+      {
+        "slug": "react-native",
+        "requirement": "required"
+      }
+    ],
+    "hn:30179009": [
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rails",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "ruby",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "java",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "angular",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:30167086": [
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "graphql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "redis",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:30519065": [
+      {
+        "slug": "ios",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "macos",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "swift",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "objective-c",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rest-api",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "graphql",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:37851408": [],
+    "hn:34220054": [
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:34228889": [],
+    "hn:40570383": [
+      {
+        "slug": "rest-api",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "graphql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "grpc",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:39588339": [
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "kubernetes",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:40224688": [
+      {
+        "slug": "machine-learning",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "amazon-eks",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "nestjs",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "graphql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "postgresql",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "vault",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "go",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "sagemaker",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:40234389": [
+      {
+        "slug": "machine-learning",
+        "requirement": "preferred"
+      },
+      {
+        "slug": "nlp",
+        "requirement": "preferred"
+      }
+    ],
+    "hn:43553761": [],
+    "hn:45113539": [
+      {
+        "slug": "hpc",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rust",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "cpp",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:45822516": [
+      {
+        "slug": "llm",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:44435764": [
+      {
+        "slug": "ruby",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rails",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:47611910": [],
+    "hn:49928826": [
+      {
+        "slug": "computer-vision",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "python",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:46899806": [
+      {
+        "slug": "typescript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "mongodb",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "aws",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react-native",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "computer-vision",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "machine-learning",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "rust",
+        "requirement": "unknown"
+      }
+    ],
+    "hn:50849380": [
+      {
+        "slug": "react-native",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "javascript",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "react",
+        "requirement": "unknown"
+      },
+      {
+        "slug": "nodejs",
+        "requirement": "unknown"
+      }
+    ]
+  }
+}

@@ -132,6 +132,13 @@ export type TrendsQueryVariables = Exact<{
 
 export type TrendsQuery = { trends: Array<{ slug: string, name: string, points: Array<{ month: string, status: TrendStatus, ads: number | null, totalAds: number | null, rawAds: number | null, share: number | null, reason: string | null }> }> };
 
+export type HiringTrendsQueryVariables = Exact<{
+  skills: Array<string> | string;
+}>;
+
+
+export type HiringTrendsQuery = { hiringTrends: Array<{ slug: string, name: string, points: Array<{ quarter: string, threads: number, ads: number, totalAds: number, share: number }> }> };
+
 export type SaveJobMutationVariables = Exact<{
   id: string | number;
 }>;
@@ -373,6 +380,21 @@ export const TrendsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<TrendsQuery, TrendsQueryVariables>;
+export const HiringTrendsDocument = new TypedDocumentString(`
+    query HiringTrends($skills: [String!]!) {
+  hiringTrends(skills: $skills) {
+    slug
+    name
+    points {
+      quarter
+      threads
+      ads
+      totalAds
+      share
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<HiringTrendsQuery, HiringTrendsQueryVariables>;
 export const SaveJobDocument = new TypedDocumentString(`
     mutation SaveJob($id: ID!) {
   saveJob(id: $id) {

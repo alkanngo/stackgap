@@ -63,10 +63,17 @@ test("another site cannot make a change", async ({ request }) => {
 });
 
 test("history downloads as CSV and rejects unknown skills", async ({ request }) => {
-  const csv = await request.get("/trends.csv?skills=react");
+  const csv = await request.get("/trends.csv?data=sweden&skills=react");
   expect(csv.status()).toBe(200);
   expect(csv.headers()["content-type"]).toContain("text/csv");
   expect(await csv.text()).toMatch(/^month,skill,status,ads,total_ads,raw_ads,share,reason\r\n/);
+  expect((await request.get("/trends.csv?data=sweden&skills=no-such-skill")).status()).toBe(400);
+  // Without `data` the file is what /trends opens on: Hacker News by quarter.
+  const hn = await request.get("/trends.csv?skills=react");
+  expect(hn.status()).toBe(200);
+  expect(await hn.text()).toMatch(
+    /^quarter,skill,posts,total_posts,share,threads,unfinished\r\n2016-Q1,react,/,
+  );
   expect((await request.get("/trends.csv?skills=no-such-skill")).status()).toBe(400);
 });
 

@@ -1,0 +1,2611 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-31T12:38:42.075Z",
+  "seed": "stackgap-hn-eval-1",
+  "sampledAt": "2026-12-31T12:37:31.840Z",
+  "extractorVersion": 6,
+  "sampleSize": 40,
+  "notAds": ["hn:34228889", "hn:50849380"],
+  "presence": {
+    "micro": {
+      "tp": 131,
+      "fp": 8,
+      "fn": 17,
+      "precision": 0.9424460431654677,
+      "recall": 0.8851351351351351,
+      "f1": 0.9128919860627178,
+      "precisionInterval": {
+        "low": 0.8905434391096732,
+        "high": 0.9705510985918451
+      },
+      "recallInterval": {
+        "low": 0.823747331111129,
+        "high": 0.9270357609370115
+      }
+    },
+    "macro": {
+      "precision": 0.9288888888888889,
+      "recall": 0.873989898989899,
+      "f1": 0.8523981550629517
+    },
+    "perSkill": [
+      {
+        "slug": "agile",
+        "tp": 1,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.6666666666666666,
+        "precisionInterval": {
+          "low": 0.09453120463920084,
+          "high": 0.9054687953607992
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "amazon-eks",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "amazon-s3",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "android",
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.5101091596030786,
+          "high": 0.9999999999999999
+        },
+        "recallInterval": {
+          "low": 0.5101091596030786,
+          "high": 0.9999999999999999
+        }
+      },
+      {
+        "slug": "angular",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "aws",
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.6755924316585924,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.6755924316585924,
+          "high": 1
+        }
+      },
+      {
+        "slug": "aws-lambda",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "c-sharp",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "cassandra",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "cloudflare",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0,
+        "recall": null,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": null
+      },
+      {
+        "slug": "computer-vision",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "cpp",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "css",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "dart",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "docker",
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "dotnet",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "dynamodb",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "elasticsearch",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "express",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "flutter",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "gcp",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "generative-ai",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0,
+        "recall": null,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": null
+      },
+      {
+        "slug": "go",
+        "tp": 9,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9,
+        "f1": 0.9473684210526315,
+        "precisionInterval": {
+          "low": 0.700854948272956,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.5958499704752279,
+          "high": 0.982123787103926
+        }
+      },
+      {
+        "slug": "graphql",
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.75,
+        "recall": 1,
+        "f1": 0.8571428571428571,
+        "precisionInterval": {
+          "low": 0.3006418400969081,
+          "high": 0.954412739704631
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "grpc",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0,
+        "recall": null,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": null
+      },
+      {
+        "slug": "hadoop",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "hpc",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "html",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "ios",
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.5655175313406071,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.5655175313406071,
+          "high": 1
+        }
+      },
+      {
+        "slug": "java",
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.5101091596030786,
+          "high": 0.9999999999999999
+        },
+        "recallInterval": {
+          "low": 0.5101091596030786,
+          "high": 0.9999999999999999
+        }
+      },
+      {
+        "slug": "javascript",
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.6096657083436265,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.6096657083436265,
+          "high": 1
+        }
+      },
+      {
+        "slug": "kafka",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "kotlin",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "kubernetes",
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "linux",
+        "tp": 0,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "llm",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "machine-learning",
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "macos",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "microservices",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "mongodb",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "nestjs",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "nlp",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "nodejs",
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.3006418400969081,
+          "high": 0.954412739704631
+        }
+      },
+      {
+        "slug": "npm",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0,
+        "recall": null,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": null
+      },
+      {
+        "slug": "objective-c",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "postgresql",
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.6456695613241317,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.6456695613241317,
+          "high": 1
+        }
+      },
+      {
+        "slug": "python",
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.6456695613241317,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.6456695613241317,
+          "high": 1
+        }
+      },
+      {
+        "slug": "r",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "rails",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "react",
+        "tp": 7,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1,
+        "recall": 0.7,
+        "f1": 0.8235294117647058,
+        "precisionInterval": {
+          "low": 0.6456695613241317,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.3967781453459709,
+          "high": 0.892208733443606
+        }
+      },
+      {
+        "slug": "react-native",
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "redis",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "redshift",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "redux",
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precisionInterval": null,
+        "recallInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        }
+      },
+      {
+        "slug": "rest-api",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "ruby",
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.1500389877440198,
+          "high": 0.8499610122559802
+        }
+      },
+      {
+        "slug": "rust",
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4385029643606804,
+          "high": 1
+        }
+      },
+      {
+        "slug": "sagemaker",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "scala",
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.20765959880782425,
+          "high": 0.9385080559790691
+        }
+      },
+      {
+        "slug": "spark",
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.09453120463920084,
+          "high": 0.9054687953607992
+        }
+      },
+      {
+        "slug": "swift",
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.34238022395464934,
+          "high": 1
+        }
+      },
+      {
+        "slug": "tensorflow",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "terraform",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "typescript",
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "precisionInterval": {
+          "low": 0.5655175313406071,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.4364971749742326,
+          "high": 0.969946630588185
+        }
+      },
+      {
+        "slug": "vault",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        },
+        "recallInterval": {
+          "low": 0.2065493117918027,
+          "high": 1
+        }
+      },
+      {
+        "slug": "windows",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0,
+        "recall": null,
+        "f1": 0,
+        "precisionInterval": {
+          "low": 0,
+          "high": 0.7934506882081973
+        },
+        "recallInterval": null
+      }
+    ]
+  },
+  "requirement": {
+    "n": 131,
+    "correct": 110,
+    "accuracy": 0.8396946564885496,
+    "accuracyInterval": {
+      "low": 0.767339861477286,
+      "high": 0.8926945280820018
+    },
+    "confusion": {
+      "required": {
+        "required": 7,
+        "preferred": 0,
+        "unknown": 14
+      },
+      "preferred": {
+        "required": 1,
+        "preferred": 6,
+        "unknown": 0
+      },
+      "unknown": {
+        "required": 4,
+        "preferred": 2,
+        "unknown": 97
+      }
+    }
+  },
+  "agreement": {
+    "presence": {
+      "f1": 0.9932885906040269,
+      "kappa": 0.9932340406836286,
+      "items": 18480
+    },
+    "requirement": {
+      "n": 148,
+      "agreement": 1,
+      "kappa": 1
+    }
+  },
+  "ads": [
+    {
+      "id": "hn:12203751",
+      "month": "2016-08",
+      "reference": [
+        {
+          "slug": "cassandra",
+          "requirement": "required"
+        },
+        {
+          "slug": "css",
+          "requirement": "required"
+        },
+        {
+          "slug": "html",
+          "requirement": "required"
+        },
+        {
+          "slug": "java",
+          "requirement": "required"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "required"
+        },
+        {
+          "slug": "kafka",
+          "requirement": "required"
+        },
+        {
+          "slug": "python",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "scala",
+          "requirement": "required"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "cassandra",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "css",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "html",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "java",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kafka",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "scala",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:12630888",
+      "month": "2016-10",
+      "reference": [
+        {
+          "slug": "android",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "html",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "android",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "html",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:11614942",
+      "month": "2016-05",
+      "reference": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "elasticsearch",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "elasticsearch",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:15618722",
+      "month": "2017-11",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:15385638",
+      "month": "2017-10",
+      "reference": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:15387043",
+      "month": "2017-10",
+      "reference": [
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "express",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "redux",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:13331764",
+      "month": "2017-01",
+      "reference": [
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "linux",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:16063410",
+      "month": "2018-01",
+      "reference": [
+        {
+          "slug": "cpp",
+          "requirement": "required"
+        },
+        {
+          "slug": "r",
+          "requirement": "required"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "cpp",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "r",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:16060818",
+      "month": "2018-01",
+      "reference": [
+        {
+          "slug": "amazon-s3",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws-lambda",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "dynamodb",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "amazon-s3",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws-lambda",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "dynamodb",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:16970256",
+      "month": "2018-05",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:16739775",
+      "month": "2018-04",
+      "reference": [
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "hadoop",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kafka",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "redshift",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "scala",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "spark",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "hadoop",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kafka",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "redshift",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "scala",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "spark",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:21138050",
+      "month": "2019-10",
+      "reference": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:21685611",
+      "month": "2019-12",
+      "reference": [
+        {
+          "slug": "c-sharp",
+          "requirement": "required"
+        },
+        {
+          "slug": "dotnet",
+          "requirement": "required"
+        },
+        {
+          "slug": "go",
+          "requirement": "required"
+        },
+        {
+          "slug": "java",
+          "requirement": "required"
+        },
+        {
+          "slug": "microservices",
+          "requirement": "required"
+        },
+        {
+          "slug": "python",
+          "requirement": "required"
+        },
+        {
+          "slug": "react",
+          "requirement": "preferred"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "c-sharp",
+          "requirement": "required"
+        },
+        {
+          "slug": "dotnet",
+          "requirement": "required"
+        },
+        {
+          "slug": "go",
+          "requirement": "required"
+        },
+        {
+          "slug": "java",
+          "requirement": "required"
+        },
+        {
+          "slug": "microservices",
+          "requirement": "required"
+        },
+        {
+          "slug": "python",
+          "requirement": "required"
+        },
+        {
+          "slug": "react",
+          "requirement": "preferred"
+        }
+      ]
+    },
+    {
+      "id": "hn:19547466",
+      "month": "2019-04",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:23707763",
+      "month": "2020-07",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:22230075",
+      "month": "2020-02",
+      "reference": [
+        {
+          "slug": "agile",
+          "requirement": "required"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "gcp",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "scala",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "spark",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "tensorflow",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "agile",
+          "requirement": "required"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "docker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "tensorflow",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:23043190",
+      "month": "2020-05",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:29092379",
+      "month": "2021-11",
+      "reference": [
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "terraform",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "go",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "terraform",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "preferred"
+        }
+      ]
+    },
+    {
+      "id": "hn:27360399",
+      "month": "2021-06",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:28383620",
+      "month": "2021-09",
+      "reference": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:27459565",
+      "month": "2021-06",
+      "reference": [
+        {
+          "slug": "angular",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "elasticsearch",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "angular",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "elasticsearch",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:33422607",
+      "month": "2022-11",
+      "reference": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "dart",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "flutter",
+          "requirement": "required"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "java",
+          "requirement": "required"
+        },
+        {
+          "slug": "kotlin",
+          "requirement": "required"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "required"
+        },
+        {
+          "slug": "swift",
+          "requirement": "required"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "android",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "flutter",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "java",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kotlin",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "swift",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:30179009",
+      "month": "2022-02",
+      "reference": [
+        {
+          "slug": "angular",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "java",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rails",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "angular",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "java",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rails",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:30167086",
+      "month": "2022-02",
+      "reference": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "redis",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "redis",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:30519065",
+      "month": "2022-03",
+      "reference": [
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "macos",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "objective-c",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rest-api",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "swift",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ios",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "linux",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "macos",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "objective-c",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rest-api",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "swift",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "windows",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:37851408",
+      "month": "2023-10",
+      "reference": [],
+      "predicted": [
+        {
+          "slug": "agile",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:34220054",
+      "month": "2023-01",
+      "reference": [
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:34228889",
+      "month": "2023-01",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:40570383",
+      "month": "2024-06",
+      "reference": [
+        {
+          "slug": "rest-api",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "cloudflare",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "grpc",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "npm",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rest-api",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:39588339",
+      "month": "2024-03",
+      "reference": [
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "kubernetes",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:40224688",
+      "month": "2024-05",
+      "reference": [
+        {
+          "slug": "amazon-eks",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "machine-learning",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nestjs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "sagemaker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "vault",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "amazon-eks",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "generative-ai",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "go",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "graphql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "machine-learning",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nestjs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "postgresql",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "sagemaker",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "vault",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:40234389",
+      "month": "2024-05",
+      "reference": [
+        {
+          "slug": "machine-learning",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "nlp",
+          "requirement": "preferred"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "machine-learning",
+          "requirement": "preferred"
+        },
+        {
+          "slug": "nlp",
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "id": "hn:43553761",
+      "month": "2025-04",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:45113539",
+      "month": "2025-09",
+      "reference": [
+        {
+          "slug": "cpp",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "hpc",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "cpp",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:45822516",
+      "month": "2025-11",
+      "reference": [
+        {
+          "slug": "llm",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": []
+    },
+    {
+      "id": "hn:44435764",
+      "month": "2025-07",
+      "reference": [
+        {
+          "slug": "rails",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "rails",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "ruby",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:47611910",
+      "month": "2026-04",
+      "reference": [],
+      "predicted": []
+    },
+    {
+      "id": "hn:49928826",
+      "month": "2026-10",
+      "reference": [
+        {
+          "slug": "computer-vision",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "python",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "computer-vision",
+          "requirement": "required"
+        },
+        {
+          "slug": "python",
+          "requirement": "required"
+        }
+      ]
+    },
+    {
+      "id": "hn:46899806",
+      "month": "2026-02",
+      "reference": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "computer-vision",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "machine-learning",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "mongodb",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "aws",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "computer-vision",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "machine-learning",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "mongodb",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "rust",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "typescript",
+          "requirement": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "hn:50849380",
+      "month": "2026-12",
+      "reference": [
+        {
+          "slug": "javascript",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "nodejs",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react",
+          "requirement": "unknown"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "unknown"
+        }
+      ],
+      "predicted": [
+        {
+          "slug": "javascript",
+          "requirement": "required"
+        },
+        {
+          "slug": "react-native",
+          "requirement": "required"
+        }
+      ]
+    }
+  ]
+}

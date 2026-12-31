@@ -1,16 +1,21 @@
 import { AppError } from "@/server/errors";
-import { trendsCsv } from "@/server/trends";
+import { hiringCsv, trendsCsv } from "@/server/trends";
 
 export const dynamic = "force-dynamic";
 
-/** `GET /trends.csv`, optionally `?skills=react,go`. */
+/**
+ * `GET /trends.csv`: what /trends opens on, the Hacker News quarters; `?data=sweden` the Swedish
+ * months. Either optionally with `?skills=react,go`.
+ */
 export async function GET(request: Request) {
-  const skills = new URL(request.url).searchParams.get("skills")?.split(",").filter(Boolean);
+  const params = new URL(request.url).searchParams;
+  const skills = params.get("skills")?.split(",").filter(Boolean);
+  const sweden = params.get("data") === "sweden";
   try {
-    return new Response(await trendsCsv(skills), {
+    return new Response(await (sweden ? trendsCsv : hiringCsv)(skills), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8; header=present",
-        "Content-Disposition": 'attachment; filename="stackgap-trends.csv"',
+        "Content-Disposition": `attachment; filename="stackgap-trends${sweden ? "" : "-hn"}.csv"`,
         "Cache-Control": "public, max-age=300, s-maxage=3600",
       },
     });
