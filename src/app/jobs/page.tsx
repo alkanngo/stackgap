@@ -3,6 +3,7 @@ import { JobsView } from "@/components/jobs/jobs-view";
 import { parseParams, toSearch } from "@/components/jobs/params";
 import { listCountries, loadList, loadSaved } from "@/components/jobs/server";
 import { metadataBase } from "@/lib/site-url";
+import { getRegionInfo } from "@/server/regions";
 import { listSkills } from "@/server/skills";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -28,16 +29,18 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function JobsPage({ searchParams }: Props) {
   const params = parseParams(await searchParams);
   const all = { ...params, view: "all" as const };
-  const [list, saved, skills, countries] = await Promise.all([
+  const [list, saved, skills, countries, regions] = await Promise.all([
     loadList(all),
     loadSaved(),
-    listSkills(),
-    listCountries(),
+    listSkills(params.region),
+    listCountries(params.region),
+    getRegionInfo(),
   ]);
   // No Suspense boundary: the whole page must hydrate before the saved stack is read.
   return (
     <JobsView
       initial={{ search: toSearch(all), ...list }}
+      regions={regions}
       saved={saved}
       skills={skills.filter((s) => s.ads > 0).sort((a, b) => a.name.localeCompare(b.name, "en"))}
       countries={countries}

@@ -31,9 +31,14 @@ export function NoneYet({
   }).data;
   const filter = toFilter(params);
   /** Whether filters besides the match narrow the ads the step is taken from. */
-  const filtered = [filter.q, filter.sources, filter.workplace, filter.country, filter.skills].some(
-    Boolean,
-  );
+  const filtered = [
+    filter.region,
+    filter.q,
+    filter.sources,
+    filter.workplace,
+    filter.country,
+    filter.skills,
+  ].some(Boolean);
   const closest: JobsParams = { ...params, over: false, min: null, sort: "match" };
   return (
     <div data-empty>

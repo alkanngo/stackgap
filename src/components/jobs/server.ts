@@ -1,11 +1,13 @@
 /** What the pages read on the server, so that the first paint has the content. */
 import { cookies } from "next/headers";
 import { getSql } from "@/db/client";
+import type { Region } from "@/contract";
 import { findJobs, findJobSkills, type Job } from "@/server/jobs";
+import { inRegionSql } from "@/server/live-ads";
 import { listSavedJobs } from "@/server/saved";
 import { parseVisitorId, VISITOR_COOKIE } from "@/server/visitor";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
-import type { Counts, JobRow, JobsPage } from "./model";
+import { countryLiesIn, type Counts, type JobRow, type JobsPage } from "./model";
 import { toFilter, toSearch, type JobsParams } from "./params";
 import { countThinMatches } from "./thin-count";
 
@@ -18,8 +20,8 @@ async function withSkills(jobs: readonly Job[]): Promise<JobRow[]> {
     source: j.source,
     title: j.title,
     company: j.company,
-    city: j.city,
-    country: j.country,
+    locations: j.locations,
+    language: j.language,
     workplace: j.workplace,
     url: j.url,
     publishedAt: j.publishedAt,
@@ -69,11 +71,15 @@ export async function loadSaved(): Promise<JobRow[]> {
   return withSkills(await listSavedJobs(visitor));
 }
 
-/** Countries with a live ad, as ISO codes. */
-export async function listCountries(): Promise<string[]> {
-  const rows = await getSql()<{ code: string }[]>`
-    select distinct upper(country) as code
-    from ads
-    where closed_at is null and country ~* '^[a-z]{2}$'`;
-  return rows.map((r) => r.code);
+/**
+ * The countries that occur among the live ads of the region, as ISO codes: those of the places
+ * that lie in it, so that Europe offers no country of an ad's other places.
+ */
+export async function listCountries(region: Region = "worldwide"): Promise<string[]> {
+  const sql = getSql();
+  const rows = await sql<{ code: string }[]>`
+    select distinct p.place ->> 'country' as code
+    from live_ads l, jsonb_array_elements(l.locations) as p(place)
+    where p.place ->> 'country' is not null and ${inRegionSql(sql, region)}`;
+  return rows.map((r) => r.code).filter((code) => countryLiesIn(code, region));
 }
