@@ -6,6 +6,8 @@ import {
   LINE_DENOMINATOR,
   LINE_NUMERATOR,
   MIN_SKILLS_FOR_SCORE,
+  type LiveLocation,
+  type Region,
   type Requirement,
   type Skill,
   type Source,
@@ -13,6 +15,7 @@ import {
 } from "@/contract";
 import { FULL_SKILLS } from "@/lib/match/rank";
 import { AppError } from "./errors";
+import { inRegionSql } from "./live-ads";
 import { findSkill, parseSkillSlugs } from "./skills";
 import { isoColumn } from "./sql";
 
@@ -37,6 +40,9 @@ export type Job = {
   city: string | null;
   region: string | null;
   country: string | null;
+  /** Every place of the ad, each with the posting that names it; empty when none is stated. */
+  locations: LiveLocation[];
+  /** For a live ad, remote when any of its merged postings is. */
   workplace: Workplace;
   language: string | null;
   url: string;
@@ -55,6 +61,8 @@ export type JobFilter = {
   sources?: readonly Source[] | null;
   workplace?: readonly Workplace[] | null;
   skills?: readonly string[] | null;
+  region?: Region | null;
+  /** Matches any place of the ad. */
   country?: string | null;
   minMatch?: number | null;
   over?: boolean | null;
@@ -81,10 +89,18 @@ export type JobPage = {
   totalCount: number;
 };
 
-/** The columns of a `Job`, selected from `ads` under the alias `a`. */
+/**
+ * The columns of a `Job`, selected from `ads` under the alias `a` with `live_ads` left joined under
+ * `l`: a live ad has the places of all its postings, another its own.
+ */
 export function jobColumns(sql: postgres.ISql) {
   return sql`
-    a.id, a.source, a.title, a.company, a.city, a.region, a.country, a.workplace,
+    a.id, a.source, a.title, a.company, a.city, a.region, a.country,
+    coalesce(l.workplace, a.workplace) as workplace,
+    coalesce(l.locations, (
+      select coalesce(jsonb_agg(p.place || jsonb_build_object('url', a.url) order by p.n), '[]')
+      from jsonb_array_elements(a.locations) with ordinality as p(place, n)
+    )) as locations,
     a.language, a.url,
     ${isoColumn(sql, "a.published_at")} as "publishedAt",
     ${isoColumn(sql, "a.first_seen_at")} as "firstSeenAt",
@@ -147,7 +163,7 @@ function joinAnd(sql: postgres.ISql, conditions: postgres.Fragment[]) {
 }
 
 /**
- * The live ads that pass `filter`, with `published_at`, `id` and `rank`. `rank` is the SQL side of
+ * The live ads (`live_ads`) that pass `filter`, with `published_at`, `id` and `rank`. `rank` is the SQL side of
  * the match rule and of the order of the best ads; both agree with src/lib/match, which is tested.
  */
 export function matchingAds(
@@ -156,7 +172,7 @@ export function matchingAds(
   mySkills: string[] | null,
   needsScore: boolean,
 ) {
-  const where: postgres.Fragment[] = [sql`a.closed_at is null`];
+  const where: postgres.Fragment[] = [inRegionSql(sql, filter.region)];
   const q = filter.q?.trim();
   if (q) {
     if (q.length > MAX_QUERY_LENGTH) {
@@ -169,13 +185,16 @@ export function matchingAds(
     where.push(sql`a.source::text = any(${[...filter.sources]}::text[])`);
   }
   if (filter.workplace?.length) {
-    where.push(sql`a.workplace::text = any(${[...filter.workplace]}::text[])`);
+    where.push(sql`l.workplace::text = any(${[...filter.workplace]}::text[])`);
   }
   if (filter.country) {
     if (!/^[a-z]{2}$/i.test(filter.country)) {
       throw new AppError("BAD_USER_INPUT", "country is an ISO 3166-1 alpha-2 code.");
     }
-    where.push(sql`upper(a.country) = ${filter.country.toUpperCase()}`);
+    where.push(sql`exists (
+      select 1 from jsonb_array_elements(l.locations) as p(place)
+      where p.place ->> 'country' = ${filter.country.toUpperCase()}
+    )`);
   }
   if (filter.skills?.length) {
     const wanted = parseSkillSlugs(filter.skills);
@@ -188,7 +207,8 @@ export function matchingAds(
   if (!needsScore) {
     return sql`
       select a.id, a.published_at, 0::bigint as rank
-      from ads a where ${joinAnd(sql, where)}`;
+      from live_ads l join ads a on a.id = l.ad_id
+      where ${joinAnd(sql, where)}`;
   }
 
   const minMatch = filter.minMatch;
@@ -221,7 +241,8 @@ export function matchingAds(
         count(k.skill_slug) as n,
         coalesce(sum(${weight}), 0) as total,
         coalesce(sum(${weight}) filter (where k.skill_slug = any(${mySkills ?? []}::text[])), 0) as have
-      from ads a
+      from live_ads l
+      join ads a on a.id = l.ad_id
       left join ad_skills k on k.ad_id = a.id
       where ${joinAnd(sql, where)}
       group by a.id
@@ -297,7 +318,10 @@ export async function findJobsByIds(ids: readonly string[]): Promise<Map<string,
   if (ids.length === 0) return new Map();
   const sql = getSql();
   const rows = await sql<Job[]>`
-    select ${jobColumns(sql)} from ads a where a.id = any(${[...ids]}::text[])`;
+    select ${jobColumns(sql)}
+    from ads a
+    left join live_ads l on l.ad_id = a.id
+    where a.id = any(${[...ids]}::text[])`;
   return new Map(rows.map((r) => [r.id, r]));
 }
 

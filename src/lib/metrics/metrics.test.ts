@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { getSql } from "@/db/client";
 import type { Requirement, TrendsFile } from "@/contract";
 import { createFieldIndex, nextBestSkill, scoreAd, scoreAll } from "@/lib/match";
+import { FULL_SKILLS } from "@/lib/match/rank";
 import { getFieldPayload } from "@/server/field";
 import { loadTrendsPage } from "@/app/trends/data";
 import { findJobs, type JobFilter } from "@/server/jobs";
@@ -65,6 +66,13 @@ beforeAll(async () => {
 
 afterAll(() => database?.drop());
 
+/** The ads that `added` takes over the line. */
+const crossing = (skills: readonly string[], added: readonly string[]) =>
+  [...ads.values()].filter((ad) => {
+    const now = scoreAd(ad, new Set(skills));
+    return now.scored && !now.over && scoreAd(ad, new Set([...skills, ...added])).over;
+  });
+
 const stacks = [[], ["react"], ["react", "typescript", "css"], ["python", "sql", "go"], SLUGS];
 
 describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s })))(
@@ -105,7 +113,12 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
       const before = scoreAll(index, skills).counts.over;
       for (const skill of SLUGS) {
         const after = scoreAll(index, [...skills, skill]).counts.over;
-        expect(await runMetric("stack.moved", { skills, skill })).toBe(after - before);
+        const moved = crossing(skills, [skill]);
+        const full = moved.filter((ad) => ad.length >= FULL_SKILLS).length;
+        // advice counts ads naming four skills or more; those naming two or three stand apart
+        expect(await runMetric("stack.moved", { skills, skill })).toBe(full);
+        expect(await runMetric("stack.moved.thin", { skills, skill })).toBe(moved.length - full);
+        expect(moved.length).toBe(after - before);
       }
       const best = nextBestSkill(index, skills);
       if (best) {
@@ -117,12 +130,12 @@ describe.each(stacks.map((s) => ({ name: s.join(",") || "nothing", skills: s }))
       for (const [i, first] of SLUGS.entries()) {
         const second = SLUGS[(i + 1) % SLUGS.length]!;
         // ad by ad: every one that crosses the line with both added
-        const added = new Set([...skills, first, second]);
-        const moved = [...ads.values()].filter((ad) => {
-          const now = scoreAd(ad, new Set(skills));
-          return now.scored && !now.over && scoreAd(ad, added).over;
-        });
-        expect(await runMetric("stack.pair", { skills, first, second })).toBe(moved.length);
+        const moved = crossing(skills, [first, second]);
+        const full = moved.filter((ad) => ad.length >= FULL_SKILLS).length;
+        expect(await runMetric("stack.pair", { skills, first, second })).toBe(full);
+        expect(await runMetric("stack.pair.thin", { skills, first, second })).toBe(
+          moved.length - full,
+        );
       }
     });
 
@@ -278,7 +291,9 @@ test("report numbers are the frozen ones", async () => {
 test("wrong or unexpected parameters are refused", async () => {
   await expect(runMetric("skill.ads")).rejects.toThrow();
   await expect(runMetric("skill.ads", { skill: "react", extra: 1 })).rejects.toThrow();
-  await expect(runMetric("ads.live", { skill: "react" })).rejects.toThrow(/no parameters/);
+  await expect(runMetric("ads.live", { skill: "react" })).rejects.toThrow();
+  await expect(runMetric("ads.live", { region: "mars" })).rejects.toThrow();
+  await expect(runMetric("skills.tracked", { skill: "react" })).rejects.toThrow(/no parameters/);
 });
 
 test("every metric with parameters uses each placeholder it declares", () => {

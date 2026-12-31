@@ -6,8 +6,10 @@
  * The match SQL is written from SPEC section 2 on its own, not shared with src/lib/match or the
  * job list, so that it is an independent check of both. A test holds them together.
  */
+import { z } from "zod";
 import { MIN_SKILLS_FOR_SCORE, type MetricDefinition } from "../../contract";
 import { PARAMETERISED } from "./parameterised";
+import { inRegion, liveRegion } from "./region";
 
 export type SqlMetric = MetricDefinition & { kind: "sql" };
 export type FileMetric = MetricDefinition & { kind: "file"; file: string; key: string };
@@ -25,55 +27,87 @@ function fromQualityFile(id: string, label: string, key: string, description: st
   return { kind: "file", id, label, description, sql, file: QUALITY_FILE, key };
 }
 
+/** A number of live ads, of one region or, with none given, of every one. */
+function ofLive(id: string, label: string, description: string, sql: string): SqlMetric {
+  return {
+    ...fromSql(id, label, description, sql),
+    params: z.object({ region: liveRegion }),
+  };
+}
+
 const liveBySource = (source: string, name: string) =>
-  fromSql(
+  ofLive(
     `ads.live.${source}`,
     `Live ads from ${name}`,
-    `Ads from ${name} that were still published at the last ingest.`,
-    `select count(*)::int as value from ads where closed_at is null and source = '${source}'`,
+    `Live ads read from ${name}. An ad merged from several postings counts for the newest one.`,
+    `select count(*)::int as value
+from live_ads l
+join ads a on a.id = l.ad_id
+where a.source = '${source}' and ${inRegion(1)}`,
   );
 
+/** How many tracked skills the live ad under the alias `l` names. */
+const NAMED = "(select count(*) from ad_skills k where k.ad_id = l.ad_id)";
+
 export const METRICS: readonly Metric[] = [
-  fromSql(
+  ofLive(
     "ads.live",
     "Live ads",
-    "Ads that were still published at the last ingest.",
-    "select count(*)::int as value from ads where closed_at is null",
+    "The ads the site shows: published in the window before the last ingest and still open then. " +
+      "One ad posted in several places counts once.",
+    `select count(*)::int as value from live_ads l where ${inRegion(1)}`,
   ),
   liveBySource("platsbanken", "Platsbanken"),
   liveBySource("greenhouse", "Greenhouse boards"),
   liveBySource("ashby", "Ashby boards"),
+  liveBySource("lever", "Lever boards"),
   fromSql(
+    "ads.live.outside",
+    "Live ads outside the named regions",
+    "Live ads with no place in North America, Europe or Asia-Pacific: elsewhere or not stated.",
+    `select count(*)::int as value
+from live_ads
+where not regions && array['north-america', 'europe', 'sweden', 'asia-pacific']`,
+  ),
+  fromSql(
+    "live.window.days",
+    "Days of the window",
+    "Live ads were published in this many days before the last ingest.",
+    "select days as value from live_window where id = 1",
+  ),
+  ofLive(
     "ads.scored",
     "Ads with a score",
     `Live ads that name at least ${MIN_SKILLS_FOR_SCORE} tracked skills.`,
     `select count(*)::int as value
-from ads a
-where a.closed_at is null
-  and (select count(*) from ad_skills k where k.ad_id = a.id) >= ${MIN_SKILLS_FOR_SCORE}`,
+from live_ads l
+where ${NAMED} >= ${MIN_SKILLS_FOR_SCORE} and ${inRegion(1)}`,
   ),
-  fromSql(
+  ofLive(
     "ads.unscored",
     "Ads without a score",
     `Live ads that name fewer than ${MIN_SKILLS_FOR_SCORE} tracked skills.`,
     `select count(*)::int as value
-from ads a
-where a.closed_at is null
-  and (select count(*) from ad_skills k where k.ad_id = a.id) < ${MIN_SKILLS_FOR_SCORE}`,
+from live_ads l
+where ${NAMED} < ${MIN_SKILLS_FOR_SCORE} and ${inRegion(1)}`,
   ),
-  fromSql(
+  ofLive(
     "companies.live",
     "Companies",
     "Distinct company names on live ads, ignoring letter case.",
-    "select count(distinct lower(company))::int as value from ads where closed_at is null",
+    `select count(distinct lower(a.company))::int as value
+from live_ads l
+join ads a on a.id = l.ad_id
+where ${inRegion(1)}`,
   ),
-  fromSql(
+  ofLive(
     "boards.live",
     "Company job boards",
-    "Greenhouse and Ashby boards with at least one live ad.",
-    `select count(distinct (source, board))::int as value
-from ads
-where closed_at is null and source in ('greenhouse', 'ashby')`,
+    "Greenhouse, Ashby and Lever boards with at least one live ad.",
+    `select count(distinct (a.source, a.board))::int as value
+from live_ads l
+join ads a on a.id = l.ad_id
+where a.source in ('greenhouse', 'ashby', 'lever') and ${inRegion(1)}`,
   ),
   fromSql(
     "skills.tracked",

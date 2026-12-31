@@ -29,6 +29,7 @@ test("names the matching ads and next skills, and keeps them after a new ingest"
   expect(before.named!.groups).toEqual({ one: 1, two: 0, more: 0 });
 
   await getSql()`update ads set closed_at = now(), title = 'Test renamed'`;
+  await getSql()`delete from live_ads`;
   await insertAd({ id: "later", skills: { react: "required", css: "required" } });
   expect(await findReport(id)).toEqual(before);
 });

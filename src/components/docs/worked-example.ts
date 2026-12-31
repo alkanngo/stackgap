@@ -20,9 +20,10 @@ export async function findExampleAd(
   const mine = sql`k.skill_slug = any(${[...stack]}::text[])`;
   const [row] = await sql<{ id: string }[]>`
     select a.id
-    from ads a
+    from live_ads l
+    join ads a on a.id = l.ad_id
     join ad_skills k on k.ad_id = a.id
-    where a.closed_at is null and a.language = 'en'
+    where a.language = 'en'
     group by a.id
     having count(*) between 4 and 7
     order by
