@@ -77,3 +77,18 @@ test("of two openings equally close, the newer is named, as on the front page", 
   const { named } = await createReport(["kotlin"]);
   expect(named!.closest!.map((ad) => ad.id)).toEqual([expect.stringContaining("opening-b")]);
 });
+
+test("a version 1 report opens as before: one set of numbers, no selector", async () => {
+  const made = await createReport(["react"]);
+  const v1 = { ...made.payload, version: 1, named: made.named };
+  await getSql()`
+    insert into reports (id, payload) values ('version-one', ${JSON.stringify(v1)}::text::jsonb)`;
+  // whatever region the address asks for
+  expect(await findReport("version-one", "europe")).toMatchObject({
+    region: "worldwide",
+    madeFor: "worldwide",
+    regions: null,
+    payload: { version: 1, counts: made.payload.counts },
+    named: made.named,
+  });
+});
