@@ -7,12 +7,14 @@ import type { IngestRunResult } from "../src/contract";
 import { closeDb, getDb } from "../src/db/client";
 import { BOARDS } from "../src/ingest/boards";
 import { createFetchJson } from "../src/ingest/http";
+import { refreshLiveSet } from "../src/ingest/live-set";
 import { closeUnlisted, jobsFor, runIngest } from "../src/ingest/run";
 
 const { values } = parseArgs({
   options: { source: { type: "string" }, board: { type: "string" } },
 });
 
+const started = Date.now();
 const listed = jobsFor(createFetchJson(), BOARDS);
 const jobs = listed.filter(
   (job) =>
@@ -35,7 +37,13 @@ const runs = await runIngest(getDb(), jobs, { log });
 if (!values.source && !values.board && runs.every((r) => r.status !== "failed")) {
   runs.push(...(await closeUnlisted(getDb(), listed, log)));
 }
+const set = await refreshLiveSet(getDb());
 await closeDb();
+if (set) {
+  console.log(
+    `live set: ${set.rows.length} ads published in the ${set.window.days} days up to ${set.window.until}`,
+  );
+}
 
 const sum = (pick: (r: IngestRunResult) => number) => runs.reduce((n, r) => n + pick(r), 0);
 const failed = runs.filter((r) => r.status === "failed").length;
@@ -43,4 +51,5 @@ console.log(
   `total: boards=${jobs.length} failed=${failed} partial=${runs.filter((r) => r.status === "partial").length} ` +
     `inserted=${sum((r) => r.inserted)} updated=${sum((r) => r.updated)} closed=${sum((r) => r.closed)}`,
 );
+console.log(`ingest: ${Math.round((Date.now() - started) / 1000)} s`);
 process.exit(failed ? 1 : 0);
