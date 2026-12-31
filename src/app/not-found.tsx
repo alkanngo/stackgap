@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { buttonClass } from "@/components/button";
 import { DeadEnd } from "@/components/docs/dead-end";
 

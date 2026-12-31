@@ -1,6 +1,6 @@
 import { MatchRule } from "@/components/jobs/line-words";
 import { connection } from "next/server";
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { Evaluation } from "@/components/docs/evaluation";
 import { HackerNews } from "@/components/docs/hacker-news";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";

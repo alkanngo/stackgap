@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { keepRegion } from "@/components/use-region";
+import { RegionLink as Link } from "@/components/region-link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
@@ -99,7 +100,8 @@ export function TrendsView({
   const change = (next: Selection) => {
     if (!compared.live) return;
     const search = toSearch(next, start).slice(1);
-    window.history.replaceState(null, "", `/trends?data=sweden${search && `&${search}`}`);
+    const address = `/trends?data=sweden${search && `&${search}`}`;
+    window.history.replaceState(null, "", keepRegion(address));
   };
   const compared = useCompared(
     selection.skills,

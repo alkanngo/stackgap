@@ -2,7 +2,7 @@
  * The match rule in one picture: a live ad's skills as blocks, as wide as they weigh, the line at
  * 70%, and the sum written out. The bar is the ad page's.
  */
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import type { JobRowSkill } from "@/components/jobs/model";
 import { inBarOrder, SkillBar, SkillRow } from "@/components/jobs/skill-bar";
 import { Metric } from "@/components/metric";

@@ -61,6 +61,10 @@ You need Node 22 (22.22 or newer) and PostgreSQL 16 with the `pg_trgm` extension
     cp .env.example .env      # point DATABASE_URL at your PostgreSQL
     npm ci && npm run db:rebuild
 
+The role in `DATABASE_URL` needs no superuser. It needs `CREATE` on its database, so that the first
+migration can run `CREATE EXTENSION pg_trgm`, and the right to create databases (`CREATEDB`) for
+`npm test`, the browser tests and a `db:rebuild` into a database that does not exist yet.
+
 `db:rebuild` creates the database if it is missing, migrates it, loads the committed monthly
 history, reads the live ads from their sources and checks the result. It is safe to run again.
 
@@ -226,6 +230,8 @@ What the figures and checks do not cover:
   for.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
+- Each named skill is counted by itself: "Java or Kotlin" counts both, and knowing MySQL does not
+  count as knowing SQL, nor Redis as knowing NoSQL.
 - Playwright's WebKit test browser on Linux can crash its network process (heap corruption; a use
   after free in libsoup), and `page.goto` may then say `WebKit encountered an internal error`. On
   `/jobs`: 15 core dumps in 3,300 loads, one failed load. A longer keep-alive, a fresh browser

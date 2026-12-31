@@ -1,18 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import { PageFrame } from "@/components/page-frame";
 import { metadataBase } from "@/lib/site-url";
 import { Providers } from "./providers";
+import { archivo } from "@/components/fonts/archivo";
 import "./globals.css";
-
-// Archivo (SIL Open Font License, see src/components/fonts/OFL.txt): weight and width axes.
-const archivo = localFont({
-  src: "../components/fonts/archivo-latin-wdth-normal.woff2",
-  variable: "--font-archivo",
-  weight: "100 900",
-  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: metadataBase(),

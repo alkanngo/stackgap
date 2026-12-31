@@ -1,5 +1,6 @@
 "use client";
 
+import { keepRegion } from "@/components/use-region";
 import { RegionLink } from "@/components/region-link";
 import { useRouter } from "next/navigation";
 import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
@@ -40,7 +41,7 @@ export function Basis() {
   const example = isExampleStack(stack);
   const start = () => {
     dispatch(simulatorActions.setAll([]));
-    router.push("/");
+    router.push(keepRegion("/"));
     focusSkillInput();
   };
   const names = [...stack].sort().map((s) => SKILLS_BY_SLUG.get(s)?.name ?? s);

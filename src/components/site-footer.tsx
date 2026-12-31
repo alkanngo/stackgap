@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 
 export function SiteFooter() {
   return (

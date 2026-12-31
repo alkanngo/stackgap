@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { RegionLink } from "@/components/region-link";
 import { formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -385,9 +386,9 @@ function MatchHeading({ counts, allThin }: { counts: CountsData; allThin: boolea
         <RuleWords />
       </p>
       <p className="text-sm">
-        <Link href="/methods" className="underline underline-offset-4">
+        <RegionLink href="/methods" className="underline underline-offset-4">
           How it works
-        </Link>
+        </RegionLink>
       </p>
     </div>
   );

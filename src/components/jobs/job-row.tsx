@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { Fragment } from "react";
 import { LanguageTag } from "@/components/language-tag";
 import type { Region } from "@/contract";

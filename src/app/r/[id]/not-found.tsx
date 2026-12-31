@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RegionLink as Link } from "@/components/region-link";
 import { buttonClass } from "@/components/button";
 import { EmptyState } from "@/components/states";
 

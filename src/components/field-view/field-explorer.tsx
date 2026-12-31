@@ -97,6 +97,8 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 
 /** A group of dots, or all the ads one more skill would move. */
 type ListKey = GroupKey | `skill:${string}`;
+/** The skills of a `skill:` list: one, or the two of a pair. */
+const addedBy = (key: string) => key.slice("skill:".length).split(" ");
 
 const NONE: number[] = [];
 
@@ -251,6 +253,7 @@ export function FieldExplorer({
       slug,
     [options, names],
   );
+  const namesOf = (slugs: readonly string[]) => slugs.map(nameOf).join(" and ");
 
   /** The model before this one, for what the change did. */
   const [track, setTrack] = useState<{
@@ -437,12 +440,14 @@ export function FieldExplorer({
   const groupAds = (key: ListKey): number[] => {
     if (!model) return NONE;
     if (key === "over") return model.over;
-    if (key.startsWith("skill:")) return movedBy(payload!, model, [key.slice(6)]);
+    if (key.startsWith("skill:")) return movedBy(payload!, model, addedBy(key));
     return restGroups(model)[key as "one" | "two" | "more" | "unscored"];
   };
   const groupTitle = (key: ListKey) => {
     if (key.startsWith("skill:"))
-      return `Ads naming four skills or more that ${nameOf(key.slice(6))} moves over the 70% line`;
+      return `Ads naming four skills or more that ${namesOf(addedBy(key))} ${
+        addedBy(key).length > 1 ? "together move" : "moves"
+      } over the 70% line`;
     if (key === "over") return isExample ? "Ads that match" : "Ads you match";
     if (key === "one") return "1 skill away";
     if (key === "two") return "2 skills away";
@@ -569,7 +574,7 @@ export function FieldExplorer({
       ? pointed
       : bestStep(steps.filter(brings));
   // those on offer are ringed where they stand; with a skill's list beside the field, its own
-  const onShow = (docked && steps.find((step) => step.added.join() === docked)) || offered;
+  const onShow = (docked && steps.find((step) => step.added.join(" ") === docked)) || offered;
   const offeredKey = docked ?? onShow?.added.join(" ") ?? "";
   const ringed = useMemo(
     () => (payload && model && offeredKey ? movedBy(payload, model, offeredKey.split(" ")) : NONE),
@@ -623,7 +628,7 @@ export function FieldExplorer({
   // the list behind a row says what each match is now and what the skill would make of it
   const after = useMemo(() => {
     if (!payload || !list?.startsWith("skill:")) return null;
-    return fieldModel(payload, [...owned, list.slice(6)]);
+    return fieldModel(payload, [...owned, ...addedBy(list)]);
   }, [payload, owned, list]);
   const listed = list ? groupAds(list) : NONE;
   // a group short of the line, and the ads a skill would move, read from the closest down
@@ -668,7 +673,7 @@ export function FieldExplorer({
   const scored = view.live - view.unscored;
   // the lists of the row's skills, one tab each
   const tabs = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.count > 0
+    (step.metric.id === "stack.moved" || step.metric.id === "stack.pair") && step.count > 0
       ? [
           {
             key: step.key,
@@ -897,7 +902,7 @@ export function FieldExplorer({
             steps={empty ? [] : steps}
             busy={busy}
             onTake={take}
-            onSee={(skill) => openList(`skill:${skill}`)}
+            onSee={(step) => openList(`skill:${step}`)}
             onPoint={setPointed}
             ringed={offered?.key}
             tools={
@@ -1146,7 +1151,7 @@ export function FieldExplorer({
                 title={groupTitle(list!)}
                 total={sorted.length}
                 ad={listLine}
-                adding={nameOf(docked)}
+                adding={namesOf(docked.split(" "))}
                 onClose={closeList}
               />
             )}
@@ -1250,8 +1255,8 @@ export function FieldExplorer({
 
       <div className="best">
         <p className="field-source max-sm:hidden">
-          From{" "}
-          {SOURCE_NAMES.map(([source, name], i) => (
+          From {/* a source with no ads in the region is left out */}
+          {SOURCE_NAMES.filter(([source]) => shown.sources[source] > 0).map(([source, name], i) => (
             <span key={source}>
               {i > 0 && ", "}
               {name} (<Metric id={`ads.live.${source}`} params={at} value={shown.sources[source]} />
@@ -1304,7 +1309,7 @@ export function FieldExplorer({
           title={groupTitle(list)}
           total={sorted.length}
           ad={listLine}
-          adding={list.startsWith("skill:") ? nameOf(list.slice(6)) : undefined}
+          adding={list.startsWith("skill:") ? namesOf(addedBy(list)) : undefined}
           panel={panel}
           sections={sections?.map((section) => ({
             ...section,
