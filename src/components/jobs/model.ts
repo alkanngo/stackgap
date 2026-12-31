@@ -213,3 +213,19 @@ export function quotedFrom(language: string | null): string {
 }
 
 export const jobPath = (id: string) => `/jobs/${encodeURIComponent(id)}`;
+
+/**
+ * Where and when each of a row's openings is. Two that would read the same are told apart by the
+ * source's own number of the ad.
+ */
+export function openingLabels(openings: readonly JobRow[]): { ad: JobRow; words: string }[] {
+  const plain = openings.map((job) => {
+    const where = job.locations[0] ? shortPlace(job.locations[0]) : SOURCE_NAMES[job.source];
+    return job.publishedAt ? `${where}, ${formatDate(job.publishedAt)}` : where;
+  });
+  return openings.map((ad, i) => {
+    const words = plain[i]!;
+    const alike = plain.indexOf(words) !== plain.lastIndexOf(words);
+    return { ad, words: alike ? `${words}, ad ${ad.id.slice(ad.id.indexOf(":") + 1)}` : words };
+  });
+}

@@ -15,6 +15,7 @@ import { Metric } from "./metric";
 export type RegionInfo = {
   /** Live ads per region; a region left out shows no number. */
   counts?: Partial<Record<Region, number>>;
+  publicSite?: Region[];
   /** The live set's window in days (`live_window`). */
   windowDays?: number | null;
   /** Live ads that lie outside every named region or have no stated place. */
