@@ -385,6 +385,41 @@ describe("role rule", () => {
     expect(isTechRole("Product Designer", "Engineering")).toBe(false);
     expect(isTechRole("Office Coordinator", "Operations")).toBe(false);
   });
+
+  // Titles in the shapes the boards use.
+  test.each([
+    "Software Engineer, Financial Platform",
+    "Senior Data Engineer, Marketing & GTM",
+    "Staff Data Scientist, Financial Crime",
+    "Solutions Engineer, Embedded Finance",
+    "Senior Sales Engineer, DACH",
+    "Electrical Engineering Software Engineer",
+    "シニア MLOpsエンジニア",
+    "资深服务端工程师(Golang)",
+    "Desenvolvedor Backend",
+    "Senior Solutions Architect (Pre-Sales)",
+    "Développeur Java",
+  ])("takes %s", (title) => {
+    expect(isTechRole(title, "")).toBe(true);
+  });
+
+  test.each([
+    ["Product Marketing Engineer", "Marketing"],
+    ["Recruiter, Software Engineering", "People"],
+    ["GTM Engineer", "Sales"],
+    ["Legal Engineer", "Legal"],
+    ["Senior Mechanical Engineer", "Engineering"],
+    ["Electrical Engineer II", "Electrical Engineering"],
+    ["Manufacturing Engineer", "Engineering"],
+    ["Chief of Staff, Compute Architecture", "Technology"],
+    ["Commissioning Lead - Data Centers", "Data Center Business"],
+    ["Trainingsentwickler (m/w/d)", "Operations"],
+    ["Inside Business Developer B2B", "Business Development"],
+    ["Data Center Physical Security Lead", "Security"],
+    ["廠務設備工程師", "Facilities"],
+  ])("leaves %s", (title, department) => {
+    expect(isTechRole(title, department)).toBe(false);
+  });
 });
 
 /** Answers like Jobsearch: inclusive date bounds, oldest first, offsets. */
