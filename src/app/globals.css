@@ -228,10 +228,6 @@
   @media (max-width: 639px) {
     /* the choice says itself; the word for it is kept for a screen reader, and the line under it
        stands below the dots. A finger's height, of which the page gives up part */
-    .field-region label {
-      font-size: 0;
-      margin-block: -0.375rem;
-    }
     .field-region [data-region-note] {
       display: none;
     }
@@ -992,7 +988,8 @@
       --big: min(6rem, 75cqw);
     }
     .result {
-      align-self: start;
+      /* as wide as the panel, however short the titles: the tint is its ground */
+      align-self: stretch;
       padding-left: var(--gap);
       border-top: 0;
     }
@@ -2499,5 +2496,13 @@ li.group-label.report-head {
     content: " with both";
     content: " with both" / "";
     white-space: pre;
+  }
+}
+
+/* outside the layers: over the selector's own type size. On a phone the choice says itself, and
+   the word for it is kept for a screen reader */
+@media (max-width: 639.98px) {
+  .field-region label {
+    font-size: 0;
   }
 }
