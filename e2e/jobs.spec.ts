@@ -1444,7 +1444,7 @@ test("a list emptied by one's skills says so, offers the next step and the close
   page: opened,
 }) => {
   let page = opened;
-  await page.goto("/jobs?skills=cobol");
+  await page.goto("/jobs?skills=excel");
   await ready(page);
   await page.getByRole("checkbox", { name: "Only ads I match" }).check();
   await expect(page.getByRole("heading", { name: "You match none yet" })).toBeVisible();
@@ -1481,10 +1481,22 @@ test("at 390 every skill's button stands in one column at the right", async ({ p
   }
 });
 
+// No ad with four skills or more that names COBOL is near: nothing is offered (SPEC 11.4).
+test("an empty list with no step to offer says so, and offers no skill", async ({ page }) => {
+  await page.goto("/jobs?skills=cobol&over=1");
+  await ready(page);
+  const empty = page.locator("[data-empty]");
+  await expect(empty).toContainText(
+    "No ad with four skills or more that names COBOL is within two skills of a match.",
+  );
+  await expect(empty.getByRole("button", { name: /^Add / })).toHaveCount(0);
+  await expect(empty.getByRole("link", { name: "Show the closest ads" })).toBeVisible();
+});
+
 // The step offered where a list is empty is taken within the filters, and keeps its number.
 for (const filters of [
-  "country=se&skills=cobol",
-  "source=platsbanken&skills=cobol",
+  "country=se&skills=excel",
+  "source=platsbanken&skills=android",
   "source=greenhouse&skills=excel",
   "country=se&skills=android",
   "q=engineer&skills=excel",

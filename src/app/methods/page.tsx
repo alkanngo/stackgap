@@ -173,8 +173,8 @@ export default async function MethodsPage() {
           <li>
             <strong>Places are never guessed</strong> from a company&apos;s home, a currency or the
             ad text. &ldquo;Anywhere&rdquo;, &ldquo;Worldwide&rdquo; and a bare &ldquo;Remote&rdquo;
-            are unknown, shown as &ldquo;Location not stated&rdquo;. Ads that lie elsewhere or have
-            no stated place count under Worldwide (and Remote) only: now{" "}
+            are unknown, shown as &ldquo;Location not stated&rdquo;. Ads that are elsewhere or state
+            no place count under Worldwide (and Remote) only: now{" "}
             <Metric id="ads.live.outside" value={totals.outside} />.
           </li>
           <li>

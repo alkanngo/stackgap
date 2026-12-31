@@ -101,7 +101,7 @@ undo history. Filters live in the URL.
     src/contract/    types and schemas shared by everything
     src/db/          schema and migrations
     src/lib/         skills list, text-to-skills extractor, match rule, metrics registry
-    src/ingest/      Platsbanken, Greenhouse, Ashby and Lever readers, the live set,, contact scrubber
+    src/ingest/      Platsbanken, Greenhouse, Ashby and Lever readers, the live set, contact scrubber
     src/history/     historical ads to monthly totals (committed in data/trends/)
     src/hn/          Hacker News threads to quarterly counts (committed in data/trends/)
     src/server/      queries used by the API and the pages

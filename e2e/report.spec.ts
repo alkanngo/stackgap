@@ -207,7 +207,7 @@ test("one list to learn next, the ringed step first and a pair said to be two", 
   page,
   request,
 }) => {
-  for (const skills of [["cobol"], PAIRED, STACKS.many]) {
+  for (const skills of [["excel"], PAIRED, STACKS.many]) {
     await page.goto(await reportOf(request, skills));
     const list = page.getByRole("region", { name: "Learn next" });
     await expect(page.getByRole("heading", { name: /^Learn/ })).toHaveText(["Learn next"]);
@@ -220,6 +220,16 @@ test("one list to learn next, the ringed step first and a pair said to be two", 
     await expect(first).toContainText(`+${count}`);
     await expect(first.getByText("Two together")).toHaveCount(name!.includes(" and ") ? 1 : 0);
   }
+});
+
+test("a report with no step to offer says which ads it looked at", async ({ page, request }) => {
+  await page.goto(await reportOf(request, ["cobol"]));
+  await expect(page.getByRole("main")).toContainText(
+    "No ad with four skills or more that names COBOL is within two skills of a match.",
+  );
+  await expect(page.getByRole("region", { name: "Learn next" }).getByRole("listitem")).toHaveCount(
+    0,
+  );
 });
 
 for (const [head, stack] of [
