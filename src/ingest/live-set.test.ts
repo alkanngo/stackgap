@@ -7,6 +7,7 @@ import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
 import { areaOfCountry } from "../lib/regions";
+import { checkLiveSet, countRegions } from "./live-check";
 import { refreshLiveSet } from "./live-set";
 
 // A real, throwaway PostgreSQL database. All ads are made up for these tests.
@@ -252,4 +253,25 @@ test("a rerun changes nothing", async () => {
   await refreshLiveSet(db);
   expect(await sql`select * from live_ads order by ad_id`).toEqual(before);
   expect(await window()).toEqual(madeWith);
+});
+
+test("verify:data sees a live set that is not what a fresh computation gives", async () => {
+  await store([{ id: "1" }, { id: "2", at: [stockholm] }]);
+  await refreshLiveSet(db);
+  const clean = await checkLiveSet(db);
+  expect(clean).toMatchObject({ violations: [], differing: 0 });
+  expect(countRegions(clean.rows)).toMatchObject({
+    europe: 2,
+    sweden: 1,
+    "europe-outside-sweden": 1,
+    unknown: 0,
+  });
+  await sql`delete from live_ads where ad_id = 'ashby:2'`;
+  expect((await checkLiveSet(db)).violations).toEqual(
+    expect.arrayContaining([
+      "live set differs from a fresh computation",
+      "live_window counts another number of ads",
+      "wrong count for region sweden",
+    ]),
+  );
 });

@@ -75,13 +75,15 @@ export async function duplicates(sql: postgres.Sql) {
   return row!;
 }
 
-export async function liveBySource(sql: postgres.Sql) {
-  return sql<{ source: string; live: number; closed: number; boards: number }[]>`
-    select source::text,
-      (count(*) filter (where closed_at is null))::int as live,
-      (count(*) filter (where closed_at is not null))::int as closed,
-      (count(distinct board) filter (where closed_at is null))::int as boards
-    from ads group by 1 order by 1`;
+/** Open at the source and closed ads per source, with the rows of each in the live set. */
+export async function adsBySource(sql: postgres.Sql) {
+  return sql<{ source: string; open: number; live: number; closed: number; boards: number }[]>`
+    select a.source::text,
+      (count(*) filter (where a.closed_at is null))::int as open,
+      count(l.ad_id)::int as live,
+      (count(*) filter (where a.closed_at is not null))::int as closed,
+      (count(distinct a.board) filter (where a.closed_at is null))::int as boards
+    from ads a left join live_ads l on l.ad_id = a.id group by 1 order by 1`;
 }
 
 /** Stored places whose city or area cannot go with their country. */
