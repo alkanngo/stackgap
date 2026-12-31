@@ -2,6 +2,7 @@ import { MatchRule } from "@/components/jobs/line-words";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Evaluation } from "@/components/docs/evaluation";
+import { HackerNews } from "@/components/docs/hacker-news";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
 import {
   Code,
@@ -41,6 +42,7 @@ const CONTENTS: Contents = [
   { id: "sources", title: "Sources" },
   { id: "numbers", title: "Every number and its query" },
   { id: "accuracy", title: "Accuracy" },
+  { id: "hacker-news", title: "Hacker News history" },
   { id: "faults", title: "Known faults" },
   { id: "privacy", title: "Privacy" },
 ];
@@ -370,13 +372,13 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             {totals.months > 0 && (
               <>
                 <Entry
-                  term="History: months"
+                  term="Swedish history: months"
                   value={<Metric id="trends.months" value={totals.months} />}
                 >
                   Months of the archive that can be drawn.
                 </Entry>
                 <Entry
-                  term="History: ads"
+                  term="Swedish history: ads"
                   value={<Metric id="trends.ads" value={totals.historical} />}
                 >
                   Distinct Data/IT ads behind those months.
@@ -393,13 +395,20 @@ match  = scored && 10 * have >= 7 * total`}</Code>
               as much as the one before closes nothing.
             </p>
             <p>
-              The{" "}
               <Link href="/trends" className="underline">
-                trends
+                Trends
               </Link>{" "}
-              come from Arbetsförmedlingen&apos;s archive of published ads, Data/IT only, read with
-              the same extractor and stored as monthly totals. An ad repeated within a month counts
-              once: same employer, same skills and at least{" "}
+              has two views, never drawn together. It opens on the Hacker News threads (see{" "}
+              <a href="#hacker-news" className="underline">
+                below
+              </a>
+              ). The second, the{" "}
+              <Link href="/trends?data=sweden" className="underline">
+                Swedish history
+              </Link>
+              , comes from Arbetsförmedlingen&apos;s archive of published ads, Data/IT only, read
+              with the same extractor and stored as monthly totals. An ad repeated within a month
+              counts once: same employer, same skills and at least{" "}
               <Fixed source="src/history/reposts.ts">90%</Fixed> of its five-word runs, ignoring
               case, digits and punctuation. Months that cannot be trusted are drawn as gaps or
               marked partial. The archive has removed sentences from the descriptions for long
@@ -408,7 +417,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
                 known faults
               </a>
               ), so those months undercount skills and are not comparable with the others.
-              {totals.months === 0 && " No history is loaded in this database yet."}
+              {totals.months === 0 && " No Swedish history is loaded in this database yet."}
             </p>
             <details className="border-b border-hairline">
               <summary className="flex min-h-11 cursor-pointer items-center">
@@ -442,8 +451,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
 
       <Evaluation quality={quality} />
 
-      {/* Hacker News (SPEC 11.5): the trends executor's section, with its own accuracy figures,
-          goes here, and its entry in CONTENTS. */}
+      <HackerNews />
 
       <DocSection
         id="faults"

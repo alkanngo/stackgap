@@ -62,6 +62,7 @@ const LIMIT_ROWS: readonly [term: string, value: string, detail?: string][] = [
 const LINK = "underline underline-offset-4";
 
 const PATHS = [
+  ["/trends.csv?skills=react,python", "The Hacker News quarters, limited to chosen skills."],
   ["/trends.csv?data=sweden&skills=react,python", "The Swedish history, limited to chosen skills."],
   [
     "/api/field",
@@ -75,13 +76,13 @@ function Source({
   name,
   href,
   link,
-  unclear,
+  note,
   children,
 }: {
   name: string;
   href: string;
   link: string;
-  unclear: string;
+  note: string;
   children: React.ReactNode;
 }) {
   return (
@@ -97,7 +98,7 @@ function Source({
           </p>
         </div>
         <p className="mt-2 max-w-prose text-sm text-ink-2">
-          <strong className="text-ink">Unclear:</strong> {unclear}
+          <strong className="text-ink">Note:</strong> {note}
         </p>
       </div>
     </div>
@@ -126,8 +127,8 @@ export default async function DataPage() {
               (read <time dateTime={last}>{formatDay(last)}</time>)
             </>
           )}
-          , their skills and the monthly history can be read by anyone. No key and no sign up. The
-          ads are tech jobs from company boards worldwide and from Sweden&apos;s public job ads.
+          , their skills and both histories can be read by anyone. No key and no sign up. The ads
+          are tech jobs from company boards worldwide and from Sweden&apos;s public job ads.
         </p>
       </DocHeader>
 
@@ -184,6 +185,16 @@ export default async function DataPage() {
           </dl>
         }
       >
+        <p>
+          The Hacker News history as CSV: one row per quarter and skill, with the posts asking for
+          the skill, all posts of the quarter, the share, the number of monthly threads and whether
+          the quarter was unfinished when read.
+        </p>
+        <p>
+          <a href="/trends.csv" download className={buttonClass()}>
+            Download the Hacker News history as CSV
+          </a>
+        </p>
         <p>
           The Swedish monthly history as CSV: one row per month and skill, with the status of the
           month, the ads asking for the skill, all ads of the month and the share. A gap has empty
@@ -255,56 +266,63 @@ export default async function DataPage() {
               name="Platsbanken and the historical ads (Arbetsförmedlingen)"
               link="Arbetsförmedlingen: open data portal"
               href="https://data.arbetsformedlingen.se/"
-              unclear="Its documentation asks those who collect all ads to use its stream API. This site reads one occupation field page by page through the search API."
+              note="Its documentation says of collecting all ads: “We don't want you to use the search API for this.” It points to the stream API. This site collects the ads of one occupation field through the search API all the same."
             >
               <p>
-                The search API&apos;s description says the ads are licensed under CC0, and the data
-                portal names Creative Commons CC0. Ad texts are written by employers.
+                The search API&apos;s description says &ldquo;Ads are licensed under CC0&rdquo;, and
+                the data portal names Creative Commons CC0. Ad texts are written by employers.
               </p>
             </Source>
             <Source
               name="Greenhouse job boards"
               link="Greenhouse Job Board API documentation"
               href="https://docs.greenhouse.io/job-board.html"
-              unclear="No explicit licence for republishing by others, and no attribution rule. The ads belong to the employers who publish them."
+              note="We found no explicit licence for others to republish the ads, and no attribution rule. The ads belong to the employers who publish them."
             >
               <p>
-                The Job Board API gives a company&apos;s published jobs, needs no key for reading
-                and may be rate limited.
+                The API reads a company&apos;s published jobs without a key. Its documentation says:
+                &ldquo;Requests may be rate limited for security and traffic reasons.&rdquo;
               </p>
             </Source>
             <Source
               name="Ashby job boards"
               link="Ashby job posting API documentation"
               href="https://developers.ashbyhq.com/docs/public-job-posting-api"
-              unclear="No explicit licence for republishing by others, and no attribution rule. The ads belong to the employers who publish them."
+              note="We found no explicit licence for others to republish the ads, and no attribution rule. The ads belong to the employers who publish them."
             >
               <p>
-                The public job posting API gives an organisation&apos;s published postings, and is
-                described as a way to fill its own careers page.
+                Its documentation says: &ldquo;This API allows you to get data for all currently
+                published Job Postings for your organization.&rdquo; It is described as a way to
+                fill the organisation&apos;s own careers page.
               </p>
             </Source>
             <Source
               name="Lever job boards"
               link="Lever Postings API documentation"
               href="https://github.com/lever/postings-api"
-              unclear="This is Lever telling its customers what is visible, not a licence to republish. The ads belong to the employers who publish them."
+              note="We found no explicit licence for others to republish the ads. Lever's sentence warns its customers about what is visible; it grants nothing. The ads belong to the employers who publish them."
             >
               <p>
-                The Postings API is described as a way to create a job site. Lever says published
-                postings are publicly viewable and may be scraped by third parties.
+                Its documentation says: &ldquo;This API is designed to help you create a job
+                site.&rdquo; And of published postings: &ldquo;These jobs may be scraped by third
+                parties.&rdquo;
               </p>
             </Source>
             <Source
               name="Hacker News (the trends only)"
-              link="HN Search API"
-              href="https://hn.algolia.com/api"
-              unclear="There is no licence for the text of the posts. Y Combinator's terms of use forbid scraping and data mining of its site except as it authorizes. They do not name this API, and nothing we read says this use is allowed."
+              link="Y Combinator's terms of use"
+              href="https://www.ycombinator.com/legal/"
+              note="There is no licence for the posts. The terms do not name the API, and nothing we read says this use is allowed. We have chosen to read these threads through it, and keep counts per skill and quarter only: no text, author or link."
             >
               <p>
-                The monthly &ldquo;Who is hiring?&rdquo; threads are read through the Algolia search
-                API, which allows <Fixed source="hn.algolia.com/api">10,000</Fixed> requests an hour
-                per address. Only counts per skill and quarter are kept: no text, author or link.
+                Y Combinator&apos;s terms say: &ldquo;you will not engage in or use any data mining,
+                robots, scraping or similar data gathering or extraction methods.&rdquo; The monthly
+                &ldquo;Who is hiring?&rdquo; threads are read through the{" "}
+                <a href="https://hn.algolia.com/api" rel="noopener" className={LINK}>
+                  HN Search API
+                </a>
+                , which allows <Fixed source="hn.algolia.com/api">10,000</Fixed> requests an hour
+                per address.
               </p>
             </Source>
           </div>
