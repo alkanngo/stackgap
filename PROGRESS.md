@@ -17,6 +17,12 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-31 14:05 Early fault-only reviewer (c6cf229), 8 serious: company text counted as requirements, roles that are not technical, a person's name in a quote, the region lost on ad pages and in Trends, "See which ads" without the pair's ads, "either/or" and MySQL/SQL, advice far from one's field. The first five mended; the last two are the match rule, which the owner has closed for changes, so the pages say it plainly.
 - 12-31 14:30 CI red on c6cf229 (run 52976574623): 980 passed, 52 failed, all / on the new snapshot (work already going on in wt/field) and one 0.7 px shift in Trends in WebKit (mended 72608ac).
 - 12-31 16:07 All merged (2fa146a): 6,710 live ads; North America 2,299, Europe 3,499 (outside Sweden 1,028), Sweden 2,471, Asia-Pacific 844, Remote 943. Unit 1311. Second round on The Field's speed.
+- 12-31 17:00 CI on 2fa146a (run 52997527377): 1039 passed, 1 failed (WebKit typed before the page was alive; mended on the page: a skill box takes over what already stands in it).
+- 12-31 18:40 The Field on a Pixel 5 with the processor 4x slower, 6,710 ads: 64 frames in the crossing, median 17 ms, 95th percentile 17 ms (before: 31 frames, 33 and 50 ms); 8,000 ads: 17 and 33 ms. Changing region 290 to 360 ms, above the goal of 200 ms, without a long task.
+- 12-31 18:40 A tap on a dot in WebKit was rarely lost: the browser put back an old scroll place after a card had closed. Mended; over 100 runs without a failure.
+- 12-31 18:55 Fresh fault-only reviewer from a clone of 6c763d6: 2 serious (Methods named another next step than the front page; no page said that the boards are chosen by hand), 6 minor (names of sole traders, roles, PDM, language, region in a report's links, Platsbanken in Trends). All mended.
+- 12-31 19:26 Database from nothing: 6,603 live ads (North America 2,237, Europe outside Sweden 1,006, Sweden 2,469, Asia-Pacific 825, Remote 929), 93 MB, ingest 198 s.
+- 12-31 19:32 CI on 6c763d6 (run 53019079134): 1051 passed, 1 failed (a WebKit test of many stacks reached its 30 s limit; the same stacks are now shared out among more tests).
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
