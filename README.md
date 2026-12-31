@@ -2,15 +2,19 @@
 
 Which skills do developer job ads really ask for, and which one should you learn next?
 
-Stackgap reads live job ads, records which technologies each one asks for, and shows how your
-match changes if you learn one more. You match an ad when your skills cover at least 70% of what
+Stackgap reads live tech job ads from around the world, records which technologies each one asks
+for, and shows how your match changes if you learn one more. Choose a region: Worldwide, North
+America, Europe (with Sweden), Sweden, Asia-Pacific or Remote. You match an ad when your skills cover at least 70% of what
 it asks for: the "70% line". A must-have weighs 2, a nice to have 1, and a skill not marked
 either way 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
 
-A skill to learn is advised only if it brings an ad that names one of your skills; the number
-beside it is every ad that would cross the line.
+A skill to learn is advised only if it brings an ad that names one of your skills. Advice counts
+only ads that name four skills or more; ads naming two or three that also cross are counted apart.
+
+"Live" means open and published in the last 45 days before the newest read of the sources (shorter
+if more than 8,000 ads would remain). Ads with one company and title in several places are one ad.
 
 The best ads are ordered by whether you match; among matches, ads that name four skills or more
 come before those that name two or three; then by the match, the weight of your skills, and newest.
@@ -97,7 +101,7 @@ undo history. Filters live in the URL.
     src/contract/    types and schemas shared by everything
     src/db/          schema and migrations
     src/lib/         skills list, text-to-skills extractor, match rule, metrics registry
-    src/ingest/      Platsbanken, Greenhouse and Ashby readers, contact scrubber
+    src/ingest/      Platsbanken, Greenhouse, Ashby and Lever readers, the live set,, contact scrubber
     src/history/     historical ads to monthly totals (committed in data/trends/)
     src/server/      queries used by the API and the pages
     src/graphql/     schema, loaders, limits and typed client
@@ -114,16 +118,18 @@ keeps metadata, the skills found and one short quote for each, with contact deta
 
 ## Data sources
 
-| Source | What is read |
-| --- | --- |
-| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field |
-| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles in Spain or Dubai, or remote and open to Europe |
-| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same |
-| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Data/IT ads from 2016 to September 2026, stored as monthly totals |
+| Source | What is read | Terms, as read on 31 December 2026 |
+| --- | --- | --- |
+| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field | Ads licensed CC0. They ask those collecting all ads to use the stream API; we page the search API |
+| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles worldwide | No explicit licence for republishing; requests may be rate limited |
+| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same | No explicit licence for republishing |
+| [Lever](https://github.com/lever/postings-api) job boards | The same | No explicit licence for republishing; Lever says published postings may be scraped by third parties |
+| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Swedish Data/IT ads from 2016 to September 2026, stored as monthly totals | CC0 |
+| [Hacker News](https://hn.algolia.com/api) "Who is hiring?" | Counts per skill and quarter only; no text, author or link is kept | No licence for post text. Y Combinator's terms forbid scraping and data mining except as it authorizes; they do not name this API. API limit 10,000 requests an hour |
 
-Reuse terms, as read on 28 December 2026: Arbetsförmedlingen says its open data and APIs are free
-to use, but the pages read name no licence. Greenhouse and Ashby state no terms for third parties,
-and the ads belong to the employers. `/data` says more. Check them before reusing anything.
+Himalayas, Remotive and Arbeitnow are not used, because their terms limit passing ads on or showing
+them. The ads belong to the employers. Company boards are chosen by us, so a region's figures are
+not a sample of its job market. `/data` says more. Check the terms before reusing anything.
 
 ## History
 
@@ -152,6 +158,10 @@ The sample contains none of the ads of the two earlier rounds that the extractor
 ([evaluation/development/](evaluation/development/)). The method is in
 [evaluation/LABELLING.md](evaluation/LABELLING.md), intervals are on `/methods`.
 
+The sample was drawn on 28 December 2026, before the ads became worldwide: it holds Swedish and
+European ads. The figures may not hold for other languages; requirement words are read in English
+and Swedish only.
+
 ## Limits
 
 The API takes no key. Outside callers get 60 requests a minute per address, the site's own pages
@@ -173,14 +183,17 @@ What the figures and checks do not cover:
 
 - Many ads get no score: they name fewer than two tracked technologies. The current count is on
   `/methods`.
-- The same job can be counted twice, from a company board and from Platsbanken.
+- Merging can count a job twice, or two as one: ads merge on company and title, across places.
+- Regions are not samples of their job markets: the boards are chosen by us.
+- Some places are unknown. They are never guessed, and such ads count under Worldwide (and Remote).
+- Other languages are read less well: requirement words are read in English and Swedish only.
 - Some Platsbanken ads are not labelled Data/IT, about 5% of what its field filter returns. They
   are kept.
-- Which board jobs are kept is decided by rules on title, department and location.
+- Which board jobs are kept is decided by rules on title and department.
 - Older history is classified differently: before 2020 by occupation code, not field label.
 - The historical archive has lost sentences from 2020-01 to 2022-07 and from 2023-01 on. Those
   months are marked partial and undercount skills.
-- Reuse terms are not fully stated by the sources.
+- Reuse terms are not fully stated by the sources (see Data sources).
 - An employer's internal names can be counted when they match a technology.
 - Some bare product names are missed, such as "Oracle" or "Elastic" outside a list.
 - Must-haves and nice to haves are read from headings and phrases, and can be wrong.

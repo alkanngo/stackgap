@@ -19,10 +19,11 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     id: "duplicates",
     area: "Counting",
-    title: "The same job can be counted twice",
+    title: "Merging can count a job twice, or two as one",
     detail:
-      "A job published both on a company board and on Platsbanken is stored once for each source. " +
-      "The two are not matched up.",
+      "Ads with the same company and title in different places are merged. A job posted under another " +
+      "title or company name on a second source is counted twice, and two different jobs with one " +
+      "title in different places are counted as one.",
   },
   {
     id: "field-filter",
@@ -37,9 +38,24 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     area: "Sources and history",
     title: "Which board jobs are kept is decided by rules",
     detail:
-      "Company boards give free text. Whether a job is a technical role, and whether it is open " +
-      "from Europe, Spain or Dubai, is read from its title, department and location. Some jobs " +
-      "are wrongly kept or left out.",
+      "Company boards give free text. Whether a job is a technical role is read from its title and " +
+      "department. Some jobs are wrongly kept or left out.",
+  },
+  {
+    id: "regions",
+    area: "Sources and history",
+    title: "Regions are not samples of their job markets",
+    detail:
+      "The company boards are chosen by us, and Platsbanken covers Sweden alone. A region's " +
+      "figures describe these ads, not the demand in that part of the world.",
+  },
+  {
+    id: "places",
+    area: "Sources and history",
+    title: "Some places are unknown",
+    detail:
+      "A place is read from what the ad states and never guessed. An ad with no stated place " +
+      "counts under Worldwide, and under Remote if it is remote, and in no other region.",
   },
   {
     id: "old-history",
@@ -64,8 +80,9 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     area: "Sources and history",
     title: "Reuse terms are not fully stated by the sources",
     detail:
-      "We found no named licence for any of the three sources. See the sources section of the " +
-      "data page before reusing anything.",
+      "Only the Swedish job ads carry a named licence (CC0). The company boards give no explicit " +
+      "licence for republishing, and the terms of Hacker News restrict data mining. See the sources " +
+      "section of the data page before reusing anything.",
   },
   {
     id: "product-names",
@@ -107,6 +124,14 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     detail:
       "A technology named only where an employer describes itself can be counted as asked for. " +
       "This is a known kind of false positive.",
+  },
+  {
+    id: "languages",
+    area: "Reading ads",
+    title: "Other languages are read less well",
+    detail:
+      "Requirement words are read in English and Swedish only, and the published accuracy was " +
+      "measured on Swedish and European ads before the ads became worldwide.",
   },
   {
     id: "taxonomy",

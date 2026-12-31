@@ -15,7 +15,10 @@ import { openingsOf, type JobRow } from "./model";
 import { SaveButton } from "./save-button";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ back: vi.fn(), push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 afterEach(() => {
   cleanup();

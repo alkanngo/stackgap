@@ -25,6 +25,8 @@ export async function loadMethodsData() {
       "skills.tracked",
       "trends.months",
       "trends.ads",
+      "live.window.days",
+      "ads.live.outside",
     ]),
   ]);
   const next = nextBestSkill(createFieldIndex(toFieldPayload(ads, "")), stack);
@@ -50,6 +52,9 @@ export async function loadMethodsData() {
       tracked: Number(totals["skills.tracked"]),
       months: Number(totals["trends.months"]),
       historical: Number(totals["trends.ads"]),
+      /** Null before the first ingest. */
+      windowDays: totals["live.window.days"] === null ? null : Number(totals["live.window.days"]),
+      outside: Number(totals["ads.live.outside"]),
     },
     sources,
     names: new Map(TAXONOMY.map((s) => [s.slug, s.name])),
