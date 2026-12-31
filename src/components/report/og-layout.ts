@@ -107,6 +107,7 @@ function heads(
 }
 
 export function ogLayout({
+  brand: name = "Stackgap",
   title,
   skills,
   match,
@@ -114,6 +115,7 @@ export function ogLayout({
   over,
   footer,
 }: {
+  brand?: string;
   title: string;
   skills: string;
   /** The word over shares of a match, or nothing. */
@@ -124,7 +126,7 @@ export function ogLayout({
 }) {
   const left = BOX.left;
   const room = LINE - left - 32;
-  const brand = one("Stackgap", 26, left, 28);
+  const brand = one(name, 26, left, 28);
   const heading = paragraph(title, [40, 34, 28], left, brand.y + brand.height + 10, room);
   const below = heading.y + heading.height + 8;
   const list = paragraph(skills, [22, 19, 16], left, below, room);

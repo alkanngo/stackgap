@@ -2,24 +2,34 @@ import Link from "next/link";
 import { buttonClass } from "@/components/button";
 import { AdLink } from "@/components/field-view/ad-list";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_NEXT } from "@/components/list-words";
+import { LanguageTag, languageName } from "@/components/language-tag";
 import { Metric } from "@/components/metric";
+import { withRegion } from "@/components/region-href";
 import { bestStep } from "@/field/offer";
 import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { noAdvice } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
-import { groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
-import { longDate } from "./words";
+import { frozenOf, groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
+import { ReportRegion } from "./report-region";
+import { longDate, regionWords, reportHref } from "./words";
 
 /**
  * Everything on this page comes from the stored report; nothing is computed from today's ads.
  * First one picture of it all against the line, then the ads and skills by name.
  */
 export function ReportView({ report }: { report: Report }) {
-  const { id, payload, createdAt, named } = report;
+  const { id, payload, createdAt, named, region, madeFor, regions } = report;
   const next = payload.nextBest;
-  const retry = `/?skills=${payload.skills.map((s) => encodeURIComponent(s.slug)).join(",")}`;
+  const of = frozenOf(report);
+  const { before, after } = regionWords(region);
+  const retry = withRegion(
+    `/?skills=${payload.skills.map((s) => encodeURIComponent(s.slug)).join(",")}`,
+    region,
+  );
+  // With nothing to score there is no field to draw: a region can hold no such ad.
+  const empty = payload.counts.scored === 0;
   const { over } = payload.counts;
   const groups = groupsOf(report);
   // the rings, frozen with the rest
@@ -38,7 +48,7 @@ export function ReportView({ report }: { report: Report }) {
   ]);
   const count = (name: "over" | "scored" | "unscored") => ({
     id: "report.count",
-    params: { id, count: name },
+    params: { ...of, count: name },
     value: payload.counts[name],
   });
   return (
@@ -57,10 +67,11 @@ export function ReportView({ report }: { report: Report }) {
               <p className="text-sm text-ink-2">
                 Frozen on <time dateTime={createdAt}>{longDate(createdAt)}</time>
               </p>
+              {regions && <ReportRegion id={id} madeFor={madeFor} value={region} info={regions} />}
               {/* one hero, in words */}
               <p className="wide mt-3 text-xl leading-tight font-extrabold sm:text-[2.25rem] lg:text-[1.875rem]">
                 {over === 0 ? (
-                  `No ad matches ${payload.skills.length === 1 ? "this skill" : "these skills"} yet.`
+                  `No ${before}ad${after} matches ${payload.skills.length === 1 ? "this skill" : "these skills"} yet.`
                 ) : (
                   <>
                     {payload.skills.length === 1 ? (
@@ -77,7 +88,7 @@ export function ReportView({ report }: { report: Report }) {
                       <Metric {...count("over")} className="text-[length:1.75em] text-over" /> of{" "}
                       <Metric {...count("scored")} />
                     </span>{" "}
-                    scored ads.
+                    scored {before}ads{after}.
                   </>
                 )}
               </p>
@@ -90,7 +101,7 @@ export function ReportView({ report }: { report: Report }) {
               </p>
             </div>
             <div className="mt-2 shrink-0 print:hidden">
-              <LinkActions path={`/r/${id}`}>
+              <LinkActions path={reportHref(id, region, madeFor)}>
                 {/* a full page load: that is when the skills in the address are read */}
                 <a href={retry} className={buttonClass("outline")}>
                   Try these skills now
@@ -108,7 +119,7 @@ export function ReportView({ report }: { report: Report }) {
                 <span className="text-sm text-ink-3">
                   <Metric
                     id="report.skill.ads"
-                    params={{ id, skill: skill.slug }}
+                    params={{ ...of, skill: skill.slug }}
                     value={skill.ads}
                   />{" "}
                   {plural(skill.ads, "ad", "ads")}
@@ -118,91 +129,101 @@ export function ReportView({ report }: { report: Report }) {
           </ul>
         </header>
 
-        <div className="report-next">
-          <NextSkills report={report} />
-        </div>
-
-        <section aria-label="Ads that match" className="report-band">
-          <div className="report-figure">
-            <p className="report-line">
-              <span className="line-name">
-                <span data-number-source="definition">{formatPercent(70)}</span> match line
-              </span>{" "}
-              <span className="report-rule">
-                An ad matches when the skills cover{" "}
-                <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
-                <span className="line-weigh">Must-haves weigh most.</span>
-              </span>
-            </p>
-            {over === 0 ? (
-              <div className="report-none">
-                {named?.groups && named.groups.one > 0 && (
-                  <p className="text-sm">
-                    <Metric
-                      id="report.reach"
-                      params={{ id, group: "one" }}
-                      value={named.groups.one}
-                      className="font-bold"
-                    />{" "}
-                    {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        <div className="report-pile">
-          {over > 0 && (
-            <p aria-hidden="true" className="report-head-match">
-              match
-            </p>
-          )}
-          {over === 0 && <p className="nothing-over">Nothing over the line yet</p>}
-          <Pile n={over} groups={groups} />
-        </div>
-
-        <section
-          aria-label={
-            named?.groups
-              ? "Ads short of the line, by how many skills away each is"
-              : "Ads short of the line, by match"
-          }
-          className="report-mass"
-        >
-          <Mass
-            groups={groups}
-            ringed={offered?.count ?? 0}
-            rings={named?.rings}
-            label={
-              offered && (
-                <span className="report-ring">
-                  <span aria-hidden="true" className="ring-mark" />
-                  <span className="font-bold text-over">{offered.number}</span> would cross with{" "}
-                  {offered.name}
-                </span>
-              )
-            }
-          />
-        </section>
-
-        {payload.counts.unscored > 0 && (
-          <section aria-label="Ads without a score" className="report-far">
-            <p className="text-xs text-ink-2">
-              <Metric {...count("unscored")} />{" "}
-              {plural(
-                payload.counts.unscored,
-                "more ad names fewer than two skills, so it has no score",
-                "more ads name fewer than two skills, so they have no score",
-              )}
-            </p>
-            <Unscored n={payload.counts.unscored} groups={groups} />
-          </section>
+        {empty && (
+          <p className="report-next py-3 text-sm font-semibold">
+            No {before}ad{after} names two or more of the technologies we track, so there is nothing
+            to score.
+          </p>
         )}
+        {!empty && (
+          <>
+            <div className="report-next">
+              <NextSkills report={report} />
+            </div>
 
-        <div className="report-matches">
-          <Matches report={report} />
-        </div>
+            <section aria-label="Ads that match" className="report-band">
+              <div className="report-figure">
+                <p className="report-line">
+                  <span className="line-name">
+                    <span data-number-source="definition">{formatPercent(70)}</span> match line
+                  </span>{" "}
+                  <span className="report-rule">
+                    An ad matches when the skills cover{" "}
+                    <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
+                    <span className="line-weigh">Must-haves weigh most.</span>
+                  </span>
+                </p>
+                {over === 0 ? (
+                  <div className="report-none">
+                    {named?.groups && named.groups.one > 0 && (
+                      <p className="text-sm">
+                        <Metric
+                          id="report.reach"
+                          params={{ ...of, group: "one" }}
+                          value={named.groups.one}
+                          className="font-bold"
+                        />{" "}
+                        {named.groups.one === 1 ? "ad is" : "ads are"} 1 skill away
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+            <div className="report-pile">
+              {over > 0 && (
+                <p aria-hidden="true" className="report-head-match">
+                  match
+                </p>
+              )}
+              {over === 0 && <p className="nothing-over">Nothing over the line yet</p>}
+              <Pile n={over} groups={groups} />
+            </div>
+
+            <section
+              aria-label={
+                named?.groups
+                  ? "Ads short of the line, by how many skills away each is"
+                  : "Ads short of the line, by match"
+              }
+              className="report-mass"
+            >
+              <Mass
+                groups={groups}
+                ringed={offered?.count ?? 0}
+                rings={named?.rings}
+                label={
+                  offered && (
+                    <span className="report-ring">
+                      <span aria-hidden="true" className="ring-mark" />
+                      <span className="font-bold text-over">{offered.number}</span> would cross with{" "}
+                      {offered.name}
+                    </span>
+                  )
+                }
+              />
+            </section>
+
+            {payload.counts.unscored > 0 && (
+              <section aria-label="Ads without a score" className="report-far">
+                <p className="text-xs text-ink-2">
+                  <Metric {...count("unscored")} />{" "}
+                  {plural(
+                    payload.counts.unscored,
+                    "more ad names fewer than two skills, so it has no score",
+                    "more ads name fewer than two skills, so they have no score",
+                  )}
+                </p>
+                <Unscored n={payload.counts.unscored} groups={groups} />
+              </section>
+            )}
+
+            <div className="report-matches">
+              <Matches report={report} />
+            </div>
+          </>
+        )}
 
         <div className="report-notes space-y-2 pt-4 pb-6 text-sm text-ink-2">
           {!next && over > 0 && <p>These skills cover everything the ads ask for.</p>}
@@ -214,14 +235,10 @@ export function ReportView({ report }: { report: Report }) {
             {!named?.groups && " This report did not keep how many skills each ad was short."}
           </p>
           <p className="max-w-prose">
-            Of <Metric id="report.live" params={{ id }} value={payload.totals.liveAds} /> live{" "}
-            {plural(payload.totals.liveAds, "ad", "ads")},{" "}
-            <Metric
-              id="report.count"
-              params={{ id, count: "scored" }}
-              value={payload.counts.scored}
-            />{" "}
-            could be scored. <Metric {...count("unscored")} /> named fewer than two technologies, so{" "}
+            Of <Metric id="report.live" params={of} value={payload.totals.liveAds} /> live {before}
+            {plural(payload.totals.liveAds, "ad", "ads")}
+            {after}, <Metric {...count("scored")} /> could be scored.{" "}
+            <Metric {...count("unscored")} /> named fewer than two technologies, so{" "}
             {plural(payload.counts.unscored, "it", "they")} got no score.
           </p>
         </div>
@@ -237,7 +254,9 @@ function Note({ children }: { children: React.ReactNode }) {
 /** How many matches the panel names: as the front page, about as high as the mass beside it. */
 const MATCHES_SHOWN = 4;
 
-function Matches({ report: { id, payload, named } }: { report: Report }) {
+function Matches({ report }: { report: Report }) {
+  const { payload, named } = report;
+  const of = frozenOf(report);
   const { over } = payload.counts;
   const none = over === 0;
   const ads: (NonNullable<typeof named>["matches"][number] & { missing?: string[] })[] =
@@ -273,18 +292,24 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
                     none ? undefined : (
                       <Metric
                         id="report.match.percent"
-                        params={{ id, ad: ad.id }}
+                        params={{ ...of, ad: ad.id }}
                         value={ad.percent}
                         format={formatPercent}
                       />
                     )
                   }
                   note={
-                    ad.missing && (
+                    ad.missing ? (
                       <span className="result-missing">
                         Missing{" "}
                         <span data-number-source="skill names">{ad.missing.join(", ")}</span>
                       </span>
+                    ) : (
+                      languageName(ad.language) && (
+                        <span className="block">
+                          <LanguageTag language={ad.language} />
+                        </span>
+                      )
                     )
                   }
                 />
@@ -303,15 +328,17 @@ function Matches({ report: { id, payload, named } }: { report: Report }) {
 
 /** The skills that each move the most ads; an older report kept only the first. */
 /** The skills that would add the most, best first, as they were when the report was made. */
-function nextSkills({ id, payload, named }: Report) {
+function nextSkills(report: Report) {
+  const { payload, named } = report;
+  const of = frozenOf(report);
   const best = payload.nextBest;
   const skills = named
     ? named.next.map((skill) => ({
         ...skill,
-        metric: { id: "report.next.moved", params: { id, skill: skill.slug } },
+        metric: { id: "report.next.moved", params: { ...of, skill: skill.slug } },
       }))
     : best?.basis === "line"
-      ? [{ ...best, metric: { id: "report.moved", params: { id } } }]
+      ? [{ ...best, metric: { id: "report.moved", params: of } }]
       : [];
   return skills;
 }
@@ -363,7 +390,12 @@ function NextSkills({ report }: { report: Report }) {
       <ul>
         {steps.map(({ slugs, name, count, number }) => (
           <li key={slugs.join(" ")}>
-            <a href={`/?skills=${[...have, ...slugs].map(encodeURIComponent).join(",")}`}>
+            <a
+              href={withRegion(
+                `/?skills=${[...have, ...slugs].map(encodeURIComponent).join(",")}`,
+                report.region,
+              )}
+            >
               <span className="sr-only">Try with </span>
               <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>{" "}
               <span className="narrow font-bold lg:text-lg">

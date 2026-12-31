@@ -4,8 +4,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Button } from "@/components/button";
+import { useRegion } from "@/components/use-region";
 import { gqlFetch, GraphQLRequestError } from "@/graphql/client";
+import type { Region as GraphQLRegion } from "@/graphql/generated/graphql";
 import { CreateReportMutation } from "@/graphql/operations";
+import { reportHref } from "./words";
 
 function reason(error: Error) {
   if (error instanceof GraphQLRequestError) {
@@ -15,13 +18,20 @@ function reason(error: Error) {
   return "The report could not be made. Check the connection and try again.";
 }
 
-/** Freezes the stack's numbers as a report and goes there. */
+/** Freezes the stack's numbers as a report, for the region in the address, and goes there. */
 export function ShareButton({ skills, className }: { skills: string[]; className?: string }) {
   const router = useRouter();
+  const [region] = useRegion();
   const [leaving, startTransition] = useTransition();
   const create = useMutation({
-    mutationFn: () => gqlFetch(CreateReportMutation, { skills }),
-    onSuccess: ({ createReport }) => startTransition(() => router.push(`/r/${createReport.id}`)),
+    // the region's enum name, as the API spells it
+    mutationFn: () =>
+      gqlFetch(CreateReportMutation, {
+        skills,
+        region: region.toUpperCase().replace("-", "_") as GraphQLRegion,
+      }),
+    onSuccess: ({ createReport }) =>
+      startTransition(() => router.push(reportHref(createReport.id, region, region))),
   });
   const busy = create.isPending || leaving;
   const empty = skills.length === 0;

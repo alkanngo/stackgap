@@ -4,16 +4,14 @@ import { plural } from "@/lib/plural";
 import { groupsOf, SHAPES } from "@/components/report/picture";
 import { BOX, HEAD, HEIGHT, LINE, WIDTH, ogLayout } from "@/components/report/og-layout";
 import type { TextBox } from "@/components/report/og-layout";
-import { gain, longDate, skillList } from "@/components/report/words";
+import { gain, longDate, regionWords, skillList } from "@/components/report/words";
 import { mass, pile } from "@/lib/dot-grid";
 import { formatCount } from "@/lib/format";
+import { parseRegion } from "@/lib/regions";
 import { findReport } from "@/server/reports";
 
 export const dynamic = "force-dynamic";
-export const size = { width: WIDTH, height: HEIGHT };
-export const contentType = "image/png";
-export const alt =
-  "A frozen Stackgap report: every scored ad as a dot, short of the line or over it";
+const size = { width: WIDTH, height: HEIGHT };
 
 const INK = "#121517";
 const OVER = "#bd3806";
@@ -51,8 +49,13 @@ function Words({
   );
 }
 
-export default async function Image({ params }: { params: Promise<{ id: string }> }) {
-  const report = await findReport((await params).id);
+/** A route and not the file convention, which does not see `?region=`. */
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const region = new URL(request.url).searchParams.get("region");
+  const report = await findReport(
+    (await params).id,
+    region === null ? undefined : parseRegion(region),
+  );
   if (!report) notFound();
   const { payload } = report;
   const { counts } = payload;
@@ -65,7 +68,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const cell = BOX.width / layout.width;
   const room = (size.width - LINE - 48) / cell;
   const dots = pile(counts.over, room, (BOX.height - 40) / cell, heap);
+  const { before, after } = regionWords(report.region);
   const at = ogLayout({
+    // the region, where it is not every ad
+    brand: before || after ? `Stackgap: ${before}ads${after}` : "Stackgap",
     title: gain(report),
     skills: skillList(payload.skills),
     match: groups[0]!.metric.id === "report.reach" ? "" : "Match",

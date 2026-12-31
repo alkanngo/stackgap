@@ -16,16 +16,26 @@ export type Group = {
   metric: { id: string; params: Record<string, string> };
 };
 
+/** What a metric of a report is asked with: the region only where it is not the made one. */
+export function frozenOf({
+  id,
+  region,
+  madeFor,
+}: Pick<Report, "id" | "region" | "madeFor">): Record<string, string> {
+  return region === madeFor ? { id } : { id, region };
+}
+
 /** The three groups, far to near: by skills short where the report kept that, else by match. */
-export function groupsOf({ id, payload, named }: Report): Group[] {
+export function groupsOf({ id, payload, named, region, madeFor }: Report): Group[] {
   const groups = named?.groups;
+  const of = frozenOf({ id, region, madeFor });
   if (groups) {
     return SHORT_GROUPS.map(([key, skills, away]) => ({
       key,
       n: groups[key],
       // held together, so that a narrow head breaks before "away" only
       label: `${skills.replaceAll(" ", "\u00a0")} ${away}`,
-      metric: { id: "report.reach", params: { id, group: key } },
+      metric: { id: "report.reach", params: { ...of, group: key } },
     }));
   }
   const h = payload.histogram;
@@ -39,7 +49,7 @@ export function groupsOf({ id, payload, named }: Report): Group[] {
     key,
     n: h.slice(from, to).reduce((a, b) => a + b, 0),
     label,
-    metric: { id: "report.match.band", params: { id, band: key } },
+    metric: { id: "report.match.band", params: { ...of, band: key } },
   }));
 }
 
