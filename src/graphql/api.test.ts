@@ -402,8 +402,9 @@ describe("reports", () => {
       counts: { scored: 20, unscored: 10, over: 0, short: 20 },
       totals: { liveAds: 30 },
       histogram: [0, 0, 10, 0, 0, 0, 10, 0, 0, 0],
-      // typescript moves the ten react + typescript ads over the line.
-      nextBest: { slug: "typescript", adsMoved: 10, basis: "LINE" },
+      // typescript would move the ten react + typescript ads over the line, but they name two
+      // skills, and advice counts only ads that name four or more (SPEC 11.4).
+      nextBest: null,
     });
     const [row] = await getSql()<{ payload: string }[]>`
       select payload::text as payload from reports where id = ${id}`;
@@ -419,6 +420,30 @@ describe("reports", () => {
     await getSql()`drop table gone`;
     expect(after.data.report).toEqual(before.data.report);
     expect((await gql(READ, { id: "missing" })).data.report).toBeNull();
+  });
+
+  test("the next best skill counts an ad that names four skills", async () => {
+    await insertAd({
+      id: "four",
+      source: "greenhouse",
+      skills: { react: "required", typescript: "required", css: "preferred", html: "preferred" },
+    });
+    try {
+      const created = await gql<{ createReport: { id: string } }>(CREATE, {
+        skills: ["react", "css"],
+      });
+      const res = await gql<{ report: { nextBest: unknown } }>(READ, {
+        id: created.data.createReport.id,
+      });
+      expect(res.data.report.nextBest).toMatchObject({
+        slug: "typescript",
+        adsMoved: 1,
+        basis: "LINE",
+      });
+    } finally {
+      await getSql()`delete from live_ads where ad_id = 'greenhouse:four'`;
+      await getSql()`delete from ads where id = 'greenhouse:four'`;
+    }
   });
 
   test("skills are validated", async () => {
