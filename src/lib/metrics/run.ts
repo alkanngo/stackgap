@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getSql } from "@/db/client";
 import { bindParams, type MetricParams } from "./bind";
-import { METRICS, type Metric } from "./registry";
+import { HN_QUALITY_FILE, METRICS, type Metric } from "./registry";
 
 /** Null when there is nothing to show (no ingest yet, no evaluation file): never a made-up value. */
 export type MetricValue = number | string | null;
@@ -13,11 +13,16 @@ export function getMetric(id: string): Metric {
   return metric;
 }
 
-async function fromFile(key: string): Promise<MetricValue> {
+async function fromFile(file: string, key: string): Promise<MetricValue> {
   let text: string;
   try {
-    // Spelled out: the build traces exactly this file, not the whole project (QUALITY_FILE).
-    text = await readFile(join(process.cwd(), "data/quality/extraction.json"), "utf8");
+    // Spelled out: the build traces exactly these files, not the whole project.
+    text = await readFile(
+      file === HN_QUALITY_FILE
+        ? join(process.cwd(), "data/quality/hn-extraction.json")
+        : join(process.cwd(), "data/quality/extraction.json"),
+      "utf8",
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -29,7 +34,7 @@ async function fromFile(key: string): Promise<MetricValue> {
 export async function runMetric(id: string, params?: MetricParams): Promise<MetricValue> {
   const metric = getMetric(id);
   const values = bindParams(metric, params);
-  if (metric.kind === "file") return fromFile(metric.key);
+  if (metric.kind === "file") return fromFile(metric.file, metric.key);
   const [row] = await getSql().unsafe<{ value: MetricValue }[]>(metric.sql, values);
   return row?.value ?? null;
 }

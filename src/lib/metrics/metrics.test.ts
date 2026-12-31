@@ -32,6 +32,15 @@ const months: TrendsFile["months"] = [
   { month: "2026-03", status: "partial", totalAds: 9, rawAds: 12, skills: { go: 2 } },
 ];
 
+/** Every open ad in the live set, as an ingest with all of them in its window would leave it. */
+async function fillLiveSet() {
+  const sql = getSql();
+  await sql`delete from live_ads`;
+  await sql`
+    insert into live_ads (ad_id, locations, regions, workplace, copies)
+    select id, '[]'::jsonb, '{}'::text[], workplace, 1 from ads where closed_at is null`;
+}
+
 beforeAll(async () => {
   database = await createTestDatabase();
   for (let i = 0; i < 90; i++) {
@@ -54,6 +63,7 @@ beforeAll(async () => {
   }
   await insertAd({ id: "closed", closedAt: "2026-01-01T00:00:00Z", skills: { react: "required" } });
   const sql = getSql();
+  await fillLiveSet();
   for (const m of months) {
     await sql`insert into trend_totals (month, total_ads, raw_ads, status)
       values (${m.month}, ${m.totalAds}, ${m.rawAds}, ${m.status})`;
@@ -225,6 +235,7 @@ test("an employer's copies of one text count once in today's share", async () =>
     await insertAd({ id, company: "Copying AB", skills: { react: "required" } });
   }
   try {
+    await fillLiveSet();
     const withReact = (before as number) * open;
     // Without a fingerprint every copy counts.
     expect(await share()).toBeCloseTo((withReact + 3) / (open + 3), 12);
@@ -236,6 +247,22 @@ test("an employer's copies of one text count once in today's share", async () =>
     );
   } finally {
     await sql`delete from ads where external_id = any(${copies})`;
+  }
+});
+
+test("today's share counts the live set, not every open ad", async () => {
+  const sql = getSql();
+  const platsbanken = [...ads].filter(([id]) => id.startsWith("platsbanken:"));
+  const react = platsbanken.filter(([, a]) => a.some((s) => s.slug === "react"));
+  const [out] = react[0]!;
+  await sql`delete from live_ads where ad_id = ${out}`;
+  try {
+    expect(await runMetric("trend.live.ads")).toBe(platsbanken.length - 1);
+    expect(await runMetric("trend.live.share", { skill: "react" })).toBe(
+      (react.length - 1) / (platsbanken.length - 1),
+    );
+  } finally {
+    await fillLiveSet();
   }
 });
 

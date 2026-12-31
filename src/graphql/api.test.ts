@@ -474,7 +474,7 @@ describe("trends", () => {
   });
 
   test("csv has a header, a stable order, a status and empty values for gaps", async () => {
-    const res = await getCsv(new Request("http://localhost/trends.csv"));
+    const res = await getCsv(new Request("http://localhost/trends.csv?data=sweden"));
     expect(res.headers.get("content-disposition")).toBe(
       'attachment; filename="stackgap-trends.csv"',
     );
@@ -490,7 +490,7 @@ describe("trends", () => {
       '2026-04,react,partial,0,100,100,0.000000,"sentences removed; 40 % of ""usual"""',
       "",
     ]);
-    const bad = await getCsv(new Request("http://localhost/trends.csv?skills=nope"));
+    const bad = await getCsv(new Request("http://localhost/trends.csv?data=sweden&skills=nope"));
     expect(bad.status).toBe(400);
   });
 });

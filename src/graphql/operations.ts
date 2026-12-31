@@ -114,6 +114,22 @@ export const TrendsQuery = graphql(`
   }
 `);
 
+export const HiringTrendsQuery = graphql(`
+  query HiringTrends($skills: [String!]!) {
+    hiringTrends(skills: $skills) {
+      slug
+      name
+      points {
+        quarter
+        threads
+        ads
+        totalAds
+        share
+      }
+    }
+  }
+`);
+
 export const SaveJobMutation = graphql(`
   mutation SaveJob($id: ID!) {
     saveJob(id: $id) {
