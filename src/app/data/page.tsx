@@ -128,7 +128,8 @@ export default async function DataPage() {
             </>
           )}
           , their skills and both histories can be read by anyone. No key and no sign up. The ads
-          are tech jobs from company boards worldwide and from Sweden&apos;s public job ads.
+          are tech jobs from company boards we chose and from Sweden&apos;s public job ads, not
+          every ad there is: a region&apos;s figures are not a sample of its job market.
         </p>
       </DocHeader>
 

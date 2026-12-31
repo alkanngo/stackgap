@@ -1,7 +1,10 @@
 "use client";
 
 import { formatPercent } from "@/lib/format";
+import NextLink from "next/link";
 import { RegionLink as Link } from "@/components/region-link";
+import { withRegion } from "@/components/region-href";
+import type { Region } from "@/contract";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
@@ -22,6 +25,7 @@ export function AdLink({
   note,
   openings = 1,
   figure,
+  region,
 }: {
   ad: AdLine;
   /** In a list by missing skill: the match with that skill. */
@@ -42,10 +46,13 @@ export function AdLink({
   openings?: number;
   /** Among the best matches: what stands for the percentage, where it is a metric of its own. */
   figure?: React.ReactNode;
+  /** A report's region, which its ads keep though the address may not name it. */
+  region?: Region;
 }) {
+  const Row = region ? NextLink : Link;
   return (
-    <Link
-      href={jobPath(ad.id)}
+    <Row
+      href={region ? withRegion(jobPath(ad.id), region) : jobPath(ad.id)}
       prefetch={false}
       replace={replace}
       data-replace={replace || undefined}
@@ -109,7 +116,7 @@ export function AdLink({
           )}
         </span>
       ) : null}
-    </Link>
+    </Row>
   );
 }
 

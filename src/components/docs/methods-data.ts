@@ -3,9 +3,9 @@ import { getSql } from "@/db/client";
 import { SOURCES } from "@/contract";
 import type { MetricParams } from "@/lib/metrics/bind";
 import { runMetric, runMetrics } from "@/lib/metrics/run";
-import { createFieldIndex, nextBestSkill } from "@/lib/match";
+import { fieldModel, offeredStep } from "@/field/summary";
 import { TAXONOMY } from "@/lib/skills/taxonomy";
-import { toFieldPayload } from "@/server/field";
+import { getFieldPayload } from "@/server/field";
 import { findJob, findJobSkills } from "@/server/jobs";
 import { loadLiveAds } from "@/server/live-ads";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
@@ -29,7 +29,11 @@ export async function loadMethodsData() {
       "ads.live.outside",
     ]),
   ]);
-  const next = nextBestSkill(createFieldIndex(toFieldPayload(ads, "")), stack);
+  // the step / names, by the same function over the same payload
+  const payload = await getFieldPayload(getSql());
+  const offered = offeredStep(payload, fieldModel(payload, stack));
+  const step = offered?.skills.map((i) => payload.skills[i]!);
+  const [first, second] = step?.map((s) => s.slug) ?? [];
   const exampleId = await findExampleAd(getSql(), stack);
   const example = ads.find((ad) => ad.id === exampleId);
 
@@ -67,10 +71,15 @@ export async function loadMethodsData() {
       ),
       percent: await count("job.match", { id: example.id, skills: stack }),
     },
-    next: next && {
-      ...next,
-      over: await count("stack.over", { skills: stack }),
-      moved: await count("stack.moved", { skills: stack, skill: next.slug }),
+    over: await count("stack.over", { skills: stack }),
+    next: step && {
+      name: step.map((s) => s.name).join(" and "),
+      metric: second
+        ? { id: "stack.pair", params: { skills: stack, first: first!, second } }
+        : { id: "stack.moved", params: { skills: stack, skill: first! } },
+      moved: second
+        ? await count("stack.pair", { skills: stack, first: first!, second })
+        : await count("stack.moved", { skills: stack, skill: first! }),
     },
   };
 }

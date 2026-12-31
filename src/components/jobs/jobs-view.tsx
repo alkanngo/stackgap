@@ -11,6 +11,7 @@ import { Button, buttonClass } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { ErrorState, LoadingState } from "@/components/states";
 import { RegionSelect, type RegionInfo } from "@/components/region-select";
+import { SOURCE_NOTE, SOURCE_NOTE_SHORT } from "@/components/source-note";
 import type { SkillOption } from "@/components/skill-combobox";
 import type { Region } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
@@ -122,7 +123,17 @@ export function JobsView({ initial, saved, skills, countries, regions }: JobsVie
         <SavedList initial={saved} mine={mineSet} />
       ) : (
         <>
-          <RegionSelect {...regions} value={address.region} onChange={chooseRegion} />
+          <RegionSelect
+            {...regions}
+            value={address.region}
+            onChange={chooseRegion}
+            after={
+              <>
+                <span className="sm:hidden">{SOURCE_NOTE_SHORT}</span>
+                <span className="max-sm:hidden">{SOURCE_NOTE}</span>
+              </>
+            }
+          />
           <FilterForm
             params={params}
             skills={skills}

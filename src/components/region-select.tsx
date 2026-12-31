@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 /**
  * The one region selector of /, /jobs and reports (SPEC 11.3): a native select in the form
  * language of the filters, the live ads of each region in its choices, and one quiet line under it.
@@ -31,7 +32,10 @@ export function RegionSelect({
   outside,
   frozen = false,
   className = "",
+  after,
 }: RegionInfo & {
+  /** Words that close the line under the selector. */
+  after?: ReactNode;
   value: Region;
   onChange: (next: Region) => void;
   /** The numbers are a report's, not today's: no live query stands behind them. */
@@ -99,7 +103,7 @@ export function RegionSelect({
           </svg>
         </span>
       </label>
-      {(windowDays || note) && (
+      {(windowDays || note || after) && (
         <p data-region-note className="pt-0.5 text-xs text-ink-2">
           {windowDays ? (
             <>
@@ -114,6 +118,8 @@ export function RegionSelect({
           ) : null}
           {windowDays && note ? " " : null}
           {note}
+          {after && " "}
+          {after}
         </p>
       )}
     </div>

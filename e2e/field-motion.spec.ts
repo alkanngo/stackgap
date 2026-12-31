@@ -293,7 +293,7 @@ test("the sentence says what a dot is, how many there are, from where and when",
   // under the field: only what the sentence above does not say
   const from = page.locator(".field-source");
   await expect(from).toHaveText(
-    /^From Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\), Lever \([\d,]+\)\.$/,
+    /^From Platsbanken \([\d,]+\), Greenhouse \([\d,]+\), Ashby \([\d,]+\), Lever \([\d,]+\)\. Ads from company boards we chose and Sweden’s public job site, not every ad there is\.$/,
   );
   const value = (part: string, id: string) =>
     page.locator(`${part} [data-metric="${id}"]`).getAttribute("data-value").then(Number);

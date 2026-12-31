@@ -2,6 +2,7 @@
 import type { Source } from "../contract/core";
 import type { FieldPayload } from "../contract/field";
 import { createFieldIndex, FULL_SKILLS, isOver, nextBestSkill, scoreAll } from "../lib/match";
+import { bestStep } from "./offer";
 import { SOURCE_ORDER } from "./sources";
 import { buildModel, percent, restGroups, stepCounts, ZONE, type FieldModel } from "./model";
 
@@ -181,6 +182,25 @@ export type Closest = {
 
 /** A single skill that brings fewer ads than this is a poor next step on its own. */
 export const FEW = 5;
+
+/**
+ * The step the front page names for this stack: the single skills and, where the best of them
+ * moves fewer than FEW ads, the pairs; of those the one that moves most (`bestStep`).
+ */
+export function offeredStep(
+  payload: FieldPayload,
+  model: FieldModel,
+): { count: number; skills: number[] } | undefined {
+  const singles = model.rows.map((row) => ({ count: row.moved, skills: [row.skill] }));
+  const pairs =
+    (model.rows[0]?.moved ?? 0) < FEW
+      ? closestSteps(payload, model).pairs.map((pair) => ({
+          count: pair.ads,
+          skills: [pair.first, pair.second],
+        }))
+      : [];
+  return bestStep([...singles, ...pairs]);
+}
 
 /** The next step over the line for a stack that no single skill takes far. */
 export function closestSteps(payload: FieldPayload, model: FieldModel, most = 5): Closest {

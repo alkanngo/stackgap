@@ -46,7 +46,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
   await expect(heading).toHaveText(/ grew [a-z]+fold in Swedish IT job ads$/);
   await expect(heading.locator('[data-metric="trend.growth.top"]')).toBeVisible();
   await expect(lead.locator("p")).toHaveText(
-    /^It is in [\d.]+% of open ads today, up from [\d.]+% in 2016 to 2019\.\*$/,
+    /^It is in [\d.]+% of open ads on Platsbanken today, up from [\d.]+% in 2016 to 2019\.\*$/,
   );
   const rule = page.getByTestId("lead-rule");
   await expect(rule).toContainText("The largest multiple among skills in at least 1%");
@@ -67,7 +67,7 @@ test("opens with the multiple, its rule and the proof, then three lines", async 
     );
   for (const list of lists) expect(list).toEqual([...list].sort((a, b) => b - a));
   await expect(page.locator("#movers li").filter({ hasText: name })).toHaveCount(1);
-  await expect(page.locator("#movers")).toContainText("Today: ads open");
+  await expect(page.locator("#movers")).toContainText("Today: Platsbanken ads open");
   // Three lines, the headline's among them, and no month beside today until one is picked.
   await expect(chips(page)).toHaveCount(3);
   await expect(page.getByRole("button", { name: `Remove ${name}`, exact: true })).toBeVisible();

@@ -179,7 +179,7 @@ describe("the head of the page and the month shown", () => {
     const lead = screen.getByTestId("lead");
     expect(lead.querySelector("h1")!.textContent).toBe("Go grew 1.2-fold in Swedish IT job ads");
     expect(lead.querySelector("p")!.textContent).toBe(
-      "It is in 12.0% of open ads today, up from 10.0% in Jan 2020 to Jan 2020.*",
+      "It is in 12.0% of open ads on Platsbanken today, up from 10.0% in Jan 2020 to Jan 2020.*",
     );
     expect(screen.getByTestId("lead-rule").textContent).toContain(
       "The largest multiple among skills in at least 1% of ads then",

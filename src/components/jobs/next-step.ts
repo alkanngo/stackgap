@@ -1,7 +1,6 @@
 "use server";
 
-import { closestSteps, FEW, fieldModel } from "@/field/summary";
-import { bestStep } from "@/field/offer";
+import { fieldModel, offeredStep } from "@/field/summary";
 import { getSql } from "@/db/client";
 import { toFieldPayload } from "@/server/field";
 import { findJobs, matchingAds } from "@/server/jobs";
@@ -38,15 +37,10 @@ export async function findNextStep(search: string, mySkills: string[]): Promise<
   );
   const model = fieldModel(payload, slugs);
   const named = (i: number) => ({ slug: payload.skills[i]!.slug, name: payload.skills[i]!.name });
-  const singles = model.rows.map((row) => ({ count: row.moved, skills: [named(row.skill)] }));
-  const few = (model.rows[0]?.moved ?? 0) < FEW;
-  const pairs = (few ? closestSteps(payload, model).pairs : []).map((pair) => ({
-    count: pair.ads,
-    skills: [named(pair.first), named(pair.second)],
-  }));
+  const offered = offeredStep(payload, model);
+  const best = offered && { skills: offered.skills.map(named) };
   // by the taxonomy: no ad left by the filters may name them
   const mine = slugs.map((slug) => findSkill(slug)!.name);
-  const best = bestStep([...singles, ...pairs]);
   if (!best) return { skills: [], ads: 0, mine };
   const then = [...slugs, ...best.skills.map((skill) => skill.slug)];
   const { totalCount } = await findJobs({ filter, mySkills: then, first: 0 });
