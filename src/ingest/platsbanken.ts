@@ -6,6 +6,7 @@ import { countryByName } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
 import { at, toResult, type Draft } from "./normalize";
+import { isPersonName, SOLE_TRADER } from "./sole-trader";
 
 export const PLATSBANKEN_URL = "https://jobsearch.api.jobtechdev.se/search";
 export const OCCUPATION_FIELD = "apaJ_2ja_LuF";
@@ -141,12 +142,13 @@ function toDraft(hit: PlatsbankenHit): Draft {
     countryByName(address?.country) ?? (address?.country || !(city || region) ? null : "SE");
   const places =
     city || region || country ? [{ city, region, country, area: areaOfCountry(country) }] : [];
+  const employer = hit.employer?.name || hit.employer?.workplace || "Employer not stated";
   return {
     source: "platsbanken",
     externalId: hit.id,
     board: PLATSBANKEN_BOARD,
     title: hit.headline ?? "",
-    company: hit.employer?.name || hit.employer?.workplace || "Employer not stated",
+    company: isPersonName(employer) ? SOLE_TRADER : employer,
     ...at(places),
     workplace: workplaceOf(hit.workplace_model?.label),
     url: hit.webpage_url || `https://arbetsformedlingen.se/platsbanken/annonser/${hit.id}`,

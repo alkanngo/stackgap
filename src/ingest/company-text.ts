@@ -211,6 +211,10 @@ function without(text: string, drop: (sentence: Sentence) => boolean): string {
 const inside = (sentence: string, snippet: string) =>
   normal(sentence).includes(normal(snippet.replace(/^…|…$/g, "")));
 
+/** "PDM" is also a Partner Development Manager: as a system it stands among product-data words. */
+const PRODUCT_DATA =
+  /(?<![\p{L}])(?:PLM|CAD|product ?data|produktdata|SolidWorks|Windchill|Teamcenter|ENOVIA|ERP|MRP|MES|BOM|PDM[- ]?(?:system|tool|verktyg))/iu;
+
 /** The skills of one ad, read without the company's own text. */
 export function skillsOf(ad: Ad, repeated: ReadonlySet<string>): ExtractedSkill[] {
   const full = unfold(ad.text);
@@ -246,5 +250,9 @@ export function skillsOf(ad: Ad, repeated: ReadonlySet<string>): ExtractedSkill[
     const others = readWithout((s) => companyText(s) || subject.test(s.value));
     skills = [...skills.filter((s) => !own.has(s.slug)), ...others.filter((s) => own.has(s.slug))];
   }
-  return skills.filter((s) => !namesPerson(s.snippet));
+  return skills.filter(
+    (s) =>
+      !namesPerson(s.snippet) &&
+      (s.slug !== "solidworks-pdm" || PRODUCT_DATA.test(`${ad.title}\n${s.snippet}`)),
+  );
 }

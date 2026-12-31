@@ -18,8 +18,8 @@ export type Draft = Omit<NormalizedAd, "language" | "locations"> & {
  * The source's language, else the detected one. "en" is also what a board says when nobody chose,
  * so a text that is clearly in another language wins over it.
  */
-function languageOf(stated: string | null | undefined, text: string): string | null {
-  const found = detectLanguage(text);
+function languageOf(stated: string | null | undefined, text: string, title: string): string | null {
+  const found = detectLanguage(text, title);
   if (!stated) return found;
   return stated === "en" && found ? found : stated;
 }
@@ -56,7 +56,7 @@ export function toResult(
       company: clean(draft.company),
       city: clean(draft.city),
       region: clean(draft.region),
-      language: languageOf(draft.language, draft.text),
+      language: languageOf(draft.language, draft.text, draft.title),
       locations: (draft.locations ?? onePlace(draft)).map((place) => ({
         ...place,
         city: clean(place.city),

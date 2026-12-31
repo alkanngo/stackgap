@@ -41,6 +41,16 @@ const PERSONS: readonly RegExp[] = [
 
 export const hasPerson = (value: string): boolean => PERSONS.some((re) => re.test(value));
 
+/**
+ * An employer written as a person, "Surname, Firstname": two or three words around one comma, none
+ * of them a company's. Written apart from the adapter's rule.
+ */
+const PERSON_EMPLOYER = /^\p{Lu}[\p{L}'’-]+, \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?$/u;
+const FIRM =
+  /(?<![\p{L}])(?:ab|aktiebolag|inc|ltd|llc|gmbh|aps|group|sweden|sverige|filial)(?![\p{L}])/iu;
+export const isPersonEmployer = (value: string): boolean =>
+  PERSON_EMPLOYER.test(value) && !FIRM.test(value);
+
 export function hasContact(value: string): boolean {
   const text = value.replace(UUID, " ");
   return findContacts(text).length > 0 || BLUNT.some((re) => re.test(text));
@@ -90,7 +100,8 @@ export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
         scan.values++;
         if (identifier && typeof value === "string" && SOURCE_ID.test(value)) continue;
         const quoted = column === "snippet" && typeof value === "string" && hasPerson(value);
-        if (quoted || strings(value, adIds).some(hasContact)) {
+        const named = column === "company" && typeof value === "string" && isPersonEmployer(value);
+        if (quoted || named || strings(value, adIds).some(hasContact)) {
           const key = `${table}.${column}`;
           scan.violations[key] = (scan.violations[key] ?? 0) + 1;
         }

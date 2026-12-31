@@ -7,6 +7,7 @@ import { and, desc, eq, gte, isNotNull, isNull, lte, ne, sql } from "drizzle-orm
 import type { LiveLocation, LiveRegion, LiveWindow, Workplace } from "../contract";
 import type { Database } from "../db/client";
 import { ads, ingestRuns, liveAds, liveWindow } from "../db/schema";
+import { SOLE_TRADER } from "./sole-trader";
 
 /** The window in days, then shortened by whole weeks until the merged ads fit under the cap. */
 export const WINDOW_DAYS = [45, 38, 31, 24, 17, 10] as const;
@@ -76,7 +77,9 @@ export function mergeAds(open: readonly OpenAd[]): LiveRow[] {
   const byName = new Map<string, { ads: OpenAd[]; places: Set<string> }[]>();
   const groups: OpenAd[][] = [];
   for (const ad of newest) {
-    const name = `${fold(ad.company)}\n${fold(ad.title)}`;
+    // Two sole traders are two employers, though they are stored under one label.
+    const employer = ad.company === SOLE_TRADER ? ad.id : fold(ad.company);
+    const name = `${employer}\n${fold(ad.title)}`;
     const places = placesOf(ad);
     const candidates = byName.get(name) ?? [];
     let group = candidates.find((g) => places.every((place) => !g.places.has(place)));

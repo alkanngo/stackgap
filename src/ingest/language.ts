@@ -1,4 +1,7 @@
-/** The language of an ad by its script, or else by its function words. Unclear is null. */
+/**
+ * The language of an ad by its script, or else by the function words of its sentences: the bulk of
+ * the text decides, not its opening. Unclear is null.
+ */
 
 const WORDS: Record<string, string> = {
   en: "the and to of with you we for is are our will your as be this have",
@@ -29,7 +32,40 @@ const SCRIPTS: readonly (readonly [code: string, pattern: RegExp])[] = [
 
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
-export function detectLanguage(text: string): string | null {
+const words = (value: string): string[] => value.toLowerCase().match(/\p{L}+/gu) ?? [];
+
+/** The words of each language's list that `tokens` holds, most first. */
+function hits(tokens: readonly string[], lists = LISTS): [string, number][] {
+  const found = new Map<string, number>();
+  for (const word of tokens) {
+    for (const [code, list] of lists) {
+      if (list.has(word)) found.set(code, (found.get(code) ?? 0) + 1);
+    }
+  }
+  return [...found].sort((a, b) => b[1] - a[1]);
+}
+
+/** The one language ahead with at least `least` words, or null. */
+function ahead([best, second]: [string, number][], least: number): string | null {
+  return !best || best[1] < least || best[1] === second?.[1] ? null : best[0];
+}
+
+/** Words too common across languages to find one by, that still tell English sentences from others. */
+const ENGLISH_TOO = ["an", "or", "from", "new", "their", "such", "has", "can"];
+/** An English job title, where no function word says so. */
+const ENGLISH_TITLE =
+  /(?<![\p{L}])(?:experienced|engineer|developer|consultant|manager|analyst|specialist|architect|setup|lead)(?![\p{L}])/iu;
+
+function titleLanguage(title: string, lists: typeof LISTS): string | null {
+  const found = ahead(hits(words(title), lists), 1);
+  if (found) return found;
+  return ENGLISH_TITLE.test(title) && !/[åäöæøéèêàç]/i.test(title) ? "en" : null;
+}
+
+/** A sentence's share of the text is its length, so headings and a short opening weigh little. */
+const MAJORITY = 0.6;
+
+export function detectLanguage(text: string, title = ""): string | null {
   const sample = text.slice(0, 12000);
   const letters = count(sample, /\p{L}/gu);
   const kana = count(sample, /[\p{sc=Hiragana}\p{sc=Katakana}]/gu);
@@ -45,13 +81,27 @@ export function detectLanguage(text: string): string | null {
       return code === "ru" && /[іїєґ]/iu.test(sample) ? "uk" : code;
     }
   }
-  const found = new Map<string, number>();
-  for (const word of sample.toLowerCase().match(/\p{L}+/gu) ?? []) {
-    for (const [code, words] of LISTS) {
-      if (words.has(word)) found.set(code, (found.get(code) ?? 0) + 1);
-    }
+  const whole = hits(words(sample));
+  // Sentences choose among the text's two likeliest languages and English.
+  const close = new Set(["en", ...whole.slice(0, 2).map(([code]) => code)]);
+  const lists = LISTS.filter(([code]) => close.has(code)).map(
+    ([code, list]) =>
+      [code, code === "en" ? new Set([...list, ...ENGLISH_TOO]) : list] as (typeof LISTS)[number],
+  );
+  const votes = new Map<string, number>();
+  let voted = 0;
+  for (const sentence of sample.split(/(?<=[.!?])\s+|\n+/)) {
+    const tokens = words(sentence);
+    const code = ahead(hits(tokens, lists), 1);
+    if (!code) continue;
+    votes.set(code, (votes.get(code) ?? 0) + tokens.length);
+    voted += tokens.length;
   }
-  const [best, second] = [...found].sort((a, b) => b[1] - a[1]);
-  if (!best || best[1] < 3 || best[1] === second?.[1]) return null;
-  return best[0];
+  const clear = [...votes].find(([, weight]) => weight > MAJORITY * voted);
+  const found = ahead(whole, 3);
+  if (!found) return null;
+  const named = titleLanguage(title, lists);
+  // The title decides only for a language that a fair part of the text is in.
+  const likely = named !== null && (votes.get(named) ?? 0) >= 0.25 * voted;
+  return clear?.[0] ?? (likely ? named : null) ?? found;
 }

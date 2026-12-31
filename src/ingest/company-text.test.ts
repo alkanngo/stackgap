@@ -154,3 +154,23 @@ describe("the scan of stored quotes for persons", () => {
     expect(hasPerson(value)).toBe(false);
   });
 });
+
+describe("PDM", () => {
+  const read = (line: string) =>
+    skillsOf({ company: "Acme", title: "Engineer", text: line }, new Set()).map((s) => s.slug);
+
+  it("is no system when it is a partner manager", () => {
+    const line = "The PDM will enable partners and build joint sales plans with the PDM team.";
+    expect(extract({ title: "Engineer", text: line }).map((s) => s.slug)).toContain(
+      "solidworks-pdm",
+    );
+    expect(read(line)).not.toContain("solidworks-pdm");
+  });
+
+  it.each(["Experience with PLM/PDM.", "Several years of CAD, with PDM experience desirable."])(
+    "is one among product-data words: %s",
+    (line) => {
+      expect(read(line)).toContain("solidworks-pdm");
+    },
+  );
+});
