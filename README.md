@@ -44,7 +44,8 @@ the live ads.
 
 ## Screenshots
 
-Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`.
+Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`. All ads
+worldwide first:
 
 ![The front page on a wide screen](docs/screenshots/field-1440-light.png)
 
@@ -52,7 +53,12 @@ Taken from the running app with real ads, by `node docs/screenshots/capture.mjs`
 
 ![The front page on a phone, dark](docs/screenshots/field-390-dark.png)
 
-Every page at both widths is in [docs/screenshots/](docs/screenshots/).
+One region, Sweden:
+
+![The front page for Sweden on a wide screen](docs/screenshots/field-sweden-1440-light.png)
+
+Every page at 390 and 1440 pixels, light and dark, is in [docs/screenshots/](docs/screenshots/), the
+field, jobs, ad, trends and report pages also for Sweden.
 
 ## Set up
 
