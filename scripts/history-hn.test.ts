@@ -27,12 +27,14 @@ describe("the sample", () => {
   });
 
   test("no post that was developed on, nor a repost of one", () => {
-    const developed = order(posts, DEVELOPMENT_SEED).slice(0, 1500);
-    const reposts = developed.map((p) => ({ ...p, id: `${p.id}-again` }));
-    const ids = new Set(developed.map((p) => p.id));
-    for (const post of drawSample([...posts, ...reposts])) {
-      expect(ids.has(post.id.replace(/-again$/, ""))).toBe(false);
-    }
+    const again = posts.map((p) => ({ ...p, id: `${p.id}-again` }));
+    const all = [...posts, ...again];
+    const developed = new Set(
+      order(all, DEVELOPMENT_SEED)
+        .slice(0, 1500)
+        .map((p) => p.textHash),
+    );
+    for (const post of drawSample(all)) expect(developed.has(post.textHash)).toBe(false);
   });
 });
 
