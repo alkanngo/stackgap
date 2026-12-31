@@ -80,6 +80,7 @@ function toDraft(job: AshbyJob, board: Board): Draft | null {
     board: board.token,
     title: job.title,
     company: board.company,
+    said: [job.location, ...(job.secondaryLocations ?? []).map((s) => s.location)],
     ...at(placesOf(locations)),
     workplace: workplaceOf(job),
     url: job.jobUrl,

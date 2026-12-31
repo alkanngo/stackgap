@@ -1,5 +1,6 @@
 import { normalizedAdSchema, type NormalizedAd, type SourceFetchResult } from "../contract";
 import { areaOfCountry } from "../lib/regions";
+import { saysRemote } from "./geo";
 import { detectLanguage } from "./language";
 import { redactContacts, scrubTitle } from "./scrub";
 
@@ -9,6 +10,8 @@ export type Draft = Omit<NormalizedAd, "language" | "locations"> & {
   language?: string | null;
   /** Left out: one place made of `city`, `region` and `country`, or none. */
   locations?: NormalizedAd["locations"];
+  /** The source's location strings, as written. */
+  said?: readonly (string | null | undefined)[];
 };
 
 /**
@@ -45,6 +48,10 @@ export function toResult(
   for (const draft of drafts) {
     const parsed = normalizedAdSchema.safeParse({
       ...draft,
+      // Remote written plainly in the title or the location wins over the source's own field.
+      workplace: [draft.title, ...(draft.said ?? [])].some((v) => v && saysRemote(v))
+        ? "remote"
+        : draft.workplace,
       title: scrubTitle(draft.title),
       company: clean(draft.company),
       city: clean(draft.city),

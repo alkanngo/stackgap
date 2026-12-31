@@ -12,10 +12,11 @@ import {
 } from "../contract";
 import type { Database } from "../db/client";
 import { adSkills, ads, ingestRuns } from "../db/schema";
-import { extract, EXTRACTOR_VERSION } from "../lib/extract";
+import { EXTRACTOR_VERSION } from "../lib/extract";
 import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
+import { companyTexts, skillsOf } from "./company-text";
 import { fetchGreenhouse } from "./greenhouse";
 import { fetchLever } from "./lever";
 import { mapLimit, type FetchJson } from "./http";
@@ -50,7 +51,11 @@ const chunks = <T>(items: readonly T[]) =>
     items.slice(i * CHUNK, (i + 1) * CHUNK),
   );
 
-export function contentHash(ad: NormalizedAd): string {
+/**
+ * What is stored of an ad. The skills are part of it: they also change with the rules that read
+ * the board's other ads, when the ad itself does not.
+ */
+export function contentHash(ad: NormalizedAd, skills: readonly object[] = []): string {
   const { title, company, city, region, country, locations, workplace } = ad;
   const { language, url, publishedAt, text } = ad;
   return createHash("sha256")
@@ -67,6 +72,7 @@ export function contentHash(ad: NormalizedAd): string {
         url,
         publishedAt,
         text,
+        skills,
       ]),
     )
     .digest("hex");
@@ -89,9 +95,15 @@ export function textHash(text: string): string | null {
 }
 
 /** The ad's text is read here and goes no further. */
-function toRows(ad: NormalizedAd, now: Date) {
+function toRows(ad: NormalizedAd, now: Date, repeated: ReadonlySet<string>) {
   const id = adId(ad.source, ad.externalId);
   const { text, publishedAt, ...meta } = ad;
+  const skills = skillsOf(ad, repeated).map((skill) => ({
+    adId: id,
+    skillSlug: skill.slug,
+    requirement: skill.requirement,
+    snippet: cleanSnippet(skill.snippet),
+  }));
   return {
     ad: {
       ...meta,
@@ -100,16 +112,11 @@ function toRows(ad: NormalizedAd, now: Date) {
       firstSeenAt: now,
       lastSeenAt: now,
       closedAt: null,
-      contentHash: contentHash(ad),
       textHash: textHash(text),
       extractorVersion: EXTRACTOR_VERSION,
+      contentHash: contentHash(ad, skills),
     },
-    skills: extract({ title: ad.title, text, company: ad.company }).map((skill) => ({
-      adId: id,
-      skillSlug: skill.slug,
-      requirement: skill.requirement,
-      snippet: cleanSnippet(skill.snippet),
-    })),
+    skills,
   };
 }
 
@@ -144,7 +151,8 @@ export async function store(
       .limit(1);
     const small = !!previous && result.fetched < previous.fetched * SUSPICIOUS_SHARE;
 
-    const rows = result.ads.map((ad) => toRows(ad, now));
+    const repeated = companyTexts(result.ads);
+    const rows = result.ads.map((ad) => toRows(ad, now, repeated));
     const known = new Map<string, { hash: string; version: number; closedAt: Date | null }>();
     for (const part of chunks(rows.map((r) => r.ad.id))) {
       const found = await tx

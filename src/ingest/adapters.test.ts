@@ -422,6 +422,32 @@ describe("role rule", () => {
   ])("leaves %s", (title, department) => {
     expect(isTechRole(title, department)).toBe(false);
   });
+
+  // A level in a technical department is not enough: the title must be about something technical.
+  test.each([
+    ["Head of IT", "Engineering"],
+    ["Data Science Manager, Activity Ranking", "Data"],
+    ["Engineering Manager", "Engineering"],
+    ["Research Intern (PhD), Safety and Alignment", "Research"],
+    ["Manager, Red Team", "Engineering"],
+    ["Lead Analyst, Insider Threat", "Security"],
+    ["Director of Enterprise Technology", "Engineering"],
+  ])("takes %s of %s", (title, department) => {
+    expect(isTechRole(title, department)).toBe(true);
+  });
+
+  test.each([
+    ["Warehouse Logistics Team Lead", "Product & Infrastructure"],
+    ["Associate Manager, Growth Strategy & Operations – Restaurant Supply", "Platform Operations"],
+    ["Client Lead", "Media & Data"],
+    ["Associate Director, SEM", "Media & Data"],
+    ["EHS Lead: LifeScience R&D Labs", "Security"],
+    ["Player Safety Manager", "Player Platform"],
+    ["Site Selection Manager, Nordics", "Infrastructure"],
+    ["Director, Trust & Safety", "Security"],
+  ])("leaves %s of %s", (title, department) => {
+    expect(isTechRole(title, department)).toBe(false);
+  });
 });
 
 /** Answers like Jobsearch: inclusive date bounds, oldest first, offsets. */
