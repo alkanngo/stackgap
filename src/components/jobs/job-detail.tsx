@@ -289,6 +289,10 @@ export function JobDetail({
                       .
                     </p>
                   )}
+                  <p>
+                    Each skill counts by itself: “Java or Kotlin” counts both, and MySQL does not
+                    count as SQL.
+                  </p>
                   {match.percent !== null && (
                     <p data-number-source="match rule">
                       One segment per skill, as wide as its weight, yours first and filled: a

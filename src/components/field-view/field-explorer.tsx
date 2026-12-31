@@ -1250,8 +1250,8 @@ export function FieldExplorer({
 
       <div className="best">
         <p className="field-source max-sm:hidden">
-          From{" "}
-          {SOURCE_NAMES.map(([source, name], i) => (
+          From {/* a source with no ads in the region is left out */}
+          {SOURCE_NAMES.filter(([source]) => shown.sources[source] > 0).map(([source, name], i) => (
             <span key={source}>
               {i > 0 && ", "}
               {name} (<Metric id={`ads.live.${source}`} params={at} value={shown.sources[source]} />

@@ -67,6 +67,7 @@ export function FieldData({
           <div className="field-window">
             Published in the last <Metric id="live.window.days" value={windowDays} /> days.
             {region === "europe" && " Europe includes Sweden."}
+            {region === "remote" && " Remote ads often require living in the named country."}
             {region === "worldwide" && outside ? (
               <>
                 {" "}

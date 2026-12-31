@@ -147,4 +147,12 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "The reference labels come from AI agents. They can share blind spots with each other and " +
       "with the rules they are checking.",
   },
+  {
+    id: "single-names",
+    area: "Counting",
+    title: "Each named skill is counted by itself",
+    detail:
+      "An ad that asks for “Java or Kotlin” counts both. Knowing MySQL does not count as knowing " +
+      "SQL, nor Redis as knowing NoSQL.",
+  },
 ];

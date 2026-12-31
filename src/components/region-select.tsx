@@ -41,6 +41,8 @@ export function RegionSelect({
   const note =
     value === "europe" ? (
       "Includes Sweden."
+    ) : value === "remote" ? (
+      "Remote ads often require living in the named country."
     ) : value === "worldwide" && outside ? (
       <>
         {frozen ? (

@@ -394,11 +394,11 @@ function NextSkills({ report }: { report: Report }) {
     <section aria-labelledby="next">
       <h2 id="next">{LEARN_NEXT}</h2>
       {/* SPEC 11.4; a version 1 report counted every ad */}
-      {report.payload.version === REPORT_VERSION_2 && (
-        <p className="text-xs text-ink-3" data-number-source="definition">
-          Counted among ads that name {FULL_SKILLS} skills or more.
-        </p>
-      )}
+      <p className="text-xs text-ink-3" data-number-source="definition">
+        {report.payload.version === REPORT_VERSION_2 &&
+          `Counted among ads that name ${FULL_SKILLS} skills or more. `}
+        It counts ads; it does not know your field or what you want to work with.
+      </p>
       <ul>
         {steps.map(({ slugs, name, count, number }) => (
           <li key={slugs.join(" ")}>

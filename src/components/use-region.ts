@@ -16,7 +16,8 @@ export function keepRegion(href: string): string {
 }
 
 export function useRegion(): [Region, (next: Region) => void] {
-  const region = parseRegion(useSearchParams().get("region"));
+  // no query outside the app's router (a component rendered on its own): Worldwide then
+  const region = parseRegion(useSearchParams()?.get("region") ?? null);
   const choose = useCallback((next: Region) => {
     const { pathname, search, hash } = window.location;
     window.history.pushState(null, "", withRegion(pathname + search, next) + hash);

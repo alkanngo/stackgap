@@ -8,7 +8,7 @@ import { plural } from "@/lib/plural";
 
 /** One button of the row under the field: a skill, or two that only count together. */
 /** Which ads the counts of an offer are of (SPEC 11.4). */
-export const ADVICE_RULE = "Counts are ads naming four skills or more.";
+export const ADVICE_RULE = "Counts ads naming four skills or more, not your field or wishes.";
 
 /** How long rows that have changed places do not take a tap. */
 const SETTLE_MS = 600;
