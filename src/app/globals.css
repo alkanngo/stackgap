@@ -512,7 +512,7 @@
     .next .next-title > .next-rule {
       order: 1;
       flex: 0 0 100%;
-      margin: -0.75rem 0 0.25rem;
+      margin-bottom: 0.25rem;
     }
   }
   /* what a change brought or cost, in figures that are read at once */
@@ -1179,12 +1179,9 @@
       min-height: 2.75rem;
       padding: 0.25rem 0.75rem;
       font-size: var(--text-sm);
-      /* two are whole in the row at any names: a long one takes a second line */
-      max-width: calc((100vw - 2.5rem) / 2);
+      white-space: nowrap;
     }
     .next-scroll .next-count {
-      flex: none;
-      white-space: nowrap;
       font-size: var(--text-sm);
     }
     /* "+26": the number alone says it in a row of offers */
@@ -2415,8 +2412,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .on-field .result .best-list a {
-    /* the height of a title on two lines over its employer: one row is as high as the next */
-    min-height: 3.125rem;
+    /* a finger's height and a little, the same for every row */
+    min-height: 2.875rem;
     align-items: center;
     padding-block: 0;
   }
@@ -2527,5 +2524,28 @@ li.group-label.report-head {
 @media (max-width: 639.98px) {
   .field-top > .field-region {
     margin-bottom: -0.375rem;
+  }
+}
+
+/* the line that says which ads are counted takes three lines of a phone's heading: the air around
+   the steps makes up for it, so that the dots keep the first screen */
+@media (max-width: 639.98px) {
+  .on-field .next {
+    gap: 0.25rem;
+    padding-block: 0.25rem;
+  }
+  .skills {
+    row-gap: 0.625rem;
+  }
+}
+
+/* a phone's steps: a long name and the next one are both whole in the row */
+@media (max-width: 639.98px) {
+  .next-scroll .field-pill {
+    gap: 0.375rem;
+    padding-inline: 0.5rem;
+  }
+  .next-scroll .next-name {
+    font-size: 0.8125rem;
   }
 }

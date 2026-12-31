@@ -481,7 +481,12 @@ export function layoutField(
   if (mode === "phone" ? over : mass) {
     layout.match =
       mode === "phone"
-        ? { x: over!.left, y: over!.top + over!.height }
+        ? // large matches stay as far over the line as at the full pitch, however fine the rows:
+          // that air is what the words and the button under the line are pressed by
+          {
+            x: over!.left,
+            y: over!.top + over!.height - (mate.cells > 1 ? ROW_PITCH - mate.pitch / 2 : 0),
+          }
         : { x: frame.lineX + LINE_AIR, y: mass!.top };
     pile.forEach((i, k) => {
       put(i, matchSlot(layout, k), mate.dot);

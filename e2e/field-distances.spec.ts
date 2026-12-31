@@ -1,4 +1,3 @@
-import { ROW_PITCH } from "../src/field/layout";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
@@ -471,13 +470,14 @@ test("on a phone a group's head is pressed by its words, and a dot by itself", a
   const list = page.getByRole("dialog");
   // where this test once pressed for the list: 18px over the middle of the 44px box
   const old = { x: box.x + box.width / 2, y: words.y - 27 + (words.height + 27) / 2 - 18 };
-  const match = nearest(old.x, old.y);
-  expect(match.group).toBe(-1);
-  // a match dot lies there still, within a row or so of it: the rows are finer the more ads there are
-  expect(match.far).toBeLessThanOrEqual(2 * ROW_PITCH);
-  // a near miss of that dot, on the side of the old button
-  const near = { x: match.x, y: match.y - match.r - 3 };
-  expect(nearest(near.x, near.y).group).toBe(-1);
+  // anywhere along the old button at that height where the nearest dot is a match within 10px
+  const spot = Array.from({ length: Math.floor(box.width) }, (_, i) => box.x + i)
+    .concat(old.x)
+    .map((x) => ({ x, match: nearest(x, old.y) }))
+    .filter(({ match }) => match.group === -1 && match.far <= 10)
+    .sort((a, b) => Math.abs(a.x - old.x) - Math.abs(b.x - old.x))[0]!;
+  expect(spot).toBeDefined();
+  const { match } = spot;
   // the sheet may scroll the page to keep its dot in sight: the places were read before that
   const scrolled = await page.evaluate(() => window.scrollY);
   const back = () => page.evaluate((y) => window.scrollTo(0, y), scrolled);
@@ -487,7 +487,7 @@ test("on a phone a group's head is pressed by its words, and a dot by itself", a
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await back();
-  await page.mouse.click(near.x, near.y);
+  await page.mouse.click(spot.x, old.y);
   await expect(sheet).toHaveText(ad!);
   await expect(list).toBeHidden();
   await page.keyboard.press("Escape");

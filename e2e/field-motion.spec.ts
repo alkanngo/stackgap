@@ -450,7 +450,7 @@ test("the numbers move with the dots: one for each that passes the line, either 
   }
   // short of the line the accent is that of those waiting, which fill, and none is left filled there
   expect(there.start.lit).toBeGreaterThan(0);
-  expect(there.samples.some((at) => at.lit > there.start.lit && at.crossed < all)).toBe(true);
+  expect(there.samples.some((at) => at.lit > there.start.lit && at.crossed < added)).toBe(true);
   // a stream: many stages, never going back
   const stages = there.samples.map((f) => f.crossed);
   expect(new Set(stages).size).toBeGreaterThan(5);
