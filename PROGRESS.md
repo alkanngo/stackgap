@@ -28,6 +28,8 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-31 20:19 Database from nothing: 6,580 live ads (North America 2,244, Europe outside Sweden 1,009, Sweden 2,451, Asia-Pacific 826, Remote 927, unknown place 37), 94 MB, ingest 180 s. All 48 README pictures taken again and looked at.
 - 12-31 20:47 Fourth fresh reviewer from a clone of fc8c1dc: 0 serious, 3 minor (the source sentence named Sweden's job site in regions without its ads, two alike openings in one row, "Poland, Poland"). All mended.
 - 12-31 20:58 Database from nothing: 6,575 live ads (North America 2,239, Europe outside Sweden 1,009, Sweden 2,451, Asia-Pacific 826, Remote 927, unknown place 37), 94 MB, ingest 182 s.
+- 12-31 21:12 CI on fc8c1dc: the branch run (53033271372) 1194 passed; the main run (53033271300) 1193 passed, 1 failed: WebKit report.spec:239, a click on a plain link did not leave the page within 5 s. KNOWN FAULT, cause not shown: 150 of 150 green afterwards, 90 of them on a loaded machine. No test changed.
+- 12-31 22:11 CI on main c3c6315 (run 53039257304, first attempt): 1377 unit tests and 1194 browser tests passed, 0 failed, skipped or retried; the branch run (53039257215) the same. On the same commit locally: verify:data --rerun, numbers (212), axe, layout, Lighthouse mobile (performance 94 to 100, accessibility 100) ok; the field at 4x slower: median 17 ms, 95th percentile 17 ms.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
