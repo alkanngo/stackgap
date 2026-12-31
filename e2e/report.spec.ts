@@ -447,3 +447,77 @@ for (const skills of BEST_STEPS) {
     else await expect(offered).toHaveCount(0);
   });
 }
+
+/* The longest names the taxonomy has, as a pair: today's ads may offer no such step, so it is set. */
+const LONG_PAIR = "Microsoft Configuration Manager and Model-based systems engineering";
+const PAIR_PLACES = [
+  { path: null, name: ".report-step-name" },
+  { path: "/", name: ".next .next-name" },
+  { path: "/methods", name: "section#next p.wide" },
+  { path: "/jobs?skills=excel&over=1", name: "[data-empty] button" },
+];
+
+for (const width of [320, 360]) {
+  test(`a long pair's name stays within ${width} px wherever a step is named`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const report = await reportOf(request, [...EXAMPLE_SKILLS]);
+    for (const place of PAIR_PLACES) {
+      await page.goto(place.path ?? report);
+      const name = page.locator(place.name).first();
+      await expect(name).toBeAttached();
+      await page.waitForLoadState("networkidle");
+      const right = await name.evaluate((element, long) => {
+        element.textContent = element.tagName === "BUTTON" ? `Add ${long}` : long;
+        return element.getBoundingClientRect().right;
+      }, LONG_PAIR);
+      // on / the steps are a row that scrolls sideways, a name to a line: the page stays as wide
+      if (place.path !== "/") expect(right, place.name).toBeLessThanOrEqual(width);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, place.name).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+for (const saved of [null, ["cobol", "docker"]]) {
+  const which = saved ? "over saved skills, saying so" : "with nothing saved";
+  test(`"Try these skills now" opens the shared stack ${which}`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const report = await reportOf(request, ["react", "git"]);
+    const stored = () => page.evaluate(() => localStorage.getItem("stackgap:simulator:v1"));
+    await page.goto(report);
+    if (saved) {
+      await page.evaluate(
+        (skills) => localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills })),
+        saved,
+      );
+      await page.reload();
+    }
+    const before = await stored();
+    const name = saved ? "Try these skills now (replaces yours)" : "Try these skills now";
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toBeVisible();
+    await page.reload();
+    await expect(link).toBeVisible();
+    // reading a report changes nothing of the visitor's
+    expect(await stored()).toBe(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+
+    await link.click();
+    await expect(page).toHaveURL(/\/$/);
+    const shared = async () => JSON.parse((await stored()) ?? "null")?.skills;
+    await expect.poll(shared).toEqual(["react", "git"]);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(await shared()).toEqual(["react", "git"]);
+    // the saved stack is now the report's: the button has nothing to replace
+    await page.goto(report);
+    await expect(
+      page.getByRole("link", { name: "Try these skills now", exact: true }),
+    ).toBeVisible();
+  });
+}

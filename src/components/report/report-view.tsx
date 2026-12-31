@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { REPORT_VERSION_2 } from "@/contract";
-import { buttonClass } from "@/components/button";
 import { AdLink } from "@/components/field-view/ad-list";
 import { SOURCE_NOTE } from "@/components/source-note";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_NEXT } from "@/components/list-words";
@@ -13,6 +12,7 @@ import { plural } from "@/lib/plural";
 import { noAdvice } from "@/lib/match/advice";
 import type { Report } from "@/server/reports";
 import { LinkActions } from "./link-actions";
+import { RetryLink } from "./retry-link";
 import { FULL_SKILLS } from "@/lib/match/rank";
 import { frozenOf, groupsOf, Mass, Pile, pileShare, Unscored } from "./picture";
 import { ReportRegion } from "./report-region";
@@ -109,10 +109,7 @@ export function ReportView({ report }: { report: Report }) {
             </div>
             <div className="mt-2 shrink-0 print:hidden">
               <LinkActions path={reportHref(id, region, madeFor)}>
-                {/* a full page load: that is when the skills in the address are read */}
-                <a href={retry} className={buttonClass("outline")}>
-                  Try these skills now
-                </a>
+                <RetryLink href={retry} skills={payload.skills.map((skill) => skill.slug)} />
               </LinkActions>
             </div>
           </div>
@@ -412,7 +409,9 @@ function NextSkills({ report }: { report: Report }) {
               )}
             >
               <span className="sr-only">Try with </span>
-              <span className="min-w-0 text-sm font-bold lg:text-base">{name}</span>{" "}
+              <span className="report-step-name min-w-0 text-sm font-bold lg:text-base">
+                {name}
+              </span>{" "}
               <span className="narrow font-bold lg:text-lg">
                 <span className="text-over">+{number}</span> <span className="sr-only">more </span>
                 {plural(count, "ad", "ads")}

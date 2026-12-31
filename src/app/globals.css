@@ -1581,6 +1581,10 @@
 .report-next li {
   max-width: 100%;
 }
+/* two long names are wider than a narrow phone: they alone wrap, and only where they do not fit */
+.report-next a > .report-step-name {
+  white-space: normal;
+}
 .report-next a:hover {
   background: var(--raised);
 }
