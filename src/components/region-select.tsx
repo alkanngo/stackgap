@@ -48,7 +48,7 @@ export function RegionSelect({
         ) : (
           <Metric id="ads.live.outside" value={outside} />
         )}{" "}
-        {outside === 1 ? "ad lies" : "ads lie"} elsewhere or in no stated place.
+        {outside === 1 ? "ad is elsewhere or states" : "ads are elsewhere or state"} no place.
       </>
     ) : null;
   return (

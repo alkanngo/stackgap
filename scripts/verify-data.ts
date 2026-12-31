@@ -117,9 +117,9 @@ if (wrong.length) violations.push("city and country disagree");
 const [skills] = await sql<{ rows: number; ads: number; unscored: number }[]>`
   select
     (select count(*)::int from ad_skills) as rows,
-    (select count(*)::int from ads where closed_at is null) as ads,
-    (select count(*)::int from ads a where closed_at is null
-      and (select count(*) from ad_skills s where s.ad_id = a.id) < 2) as unscored`;
+    (select count(*)::int from live_ads) as ads,
+    (select count(*)::int from live_ads l
+      where (select count(*) from ad_skills s where s.ad_id = l.ad_id) < 2) as unscored`;
 console.log(
   `ad_skills: ${skills!.rows} rows; live ads with fewer than 2 skills: ${skills!.unscored}`,
 );
