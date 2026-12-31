@@ -520,9 +520,11 @@ export function FieldExplorer({
   // with no skills yet, the ones asked for most
   const asked = [...options].sort((a, b) => b.ads - a.ads).slice(0, ASKED);
   // when no skill alone moves an ad over: which bring the most to one skill short
+  // worked out only then: it takes a slow phone a tenth of a second
+  const stalled = view.rows.length === 0;
   const near = useMemo(
-    () => (payload && model && model.owned.length > 0 ? closers(payload, model) : null),
-    [payload, model],
+    () => (stalled && payload && model && model.owned.length > 0 ? closers(payload, model) : null),
+    [stalled, payload, model],
   );
   const closer = (slug: string, name: string, count: number): Step => ({
     key: slug,
