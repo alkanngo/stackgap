@@ -263,6 +263,8 @@ describe("where a location string is", () => {
     ["Deutschland", "DE europe"],
     ["Amsterdam or Paris", "Amsterdam NL europe + Paris FR europe"],
     ["Join us", ""],
+    ["Amsterdam, NH", "Amsterdam NL europe"],
+    ["CH - Shanghai, China", "Shanghai CN asia-pacific"],
     ["Wallops Island, VA", "Wallops Island US north-america"],
     ["New York, NY; New York", "New York US north-america"],
     ["San Francisco Office (Fremont St)", "San Francisco US north-america"],

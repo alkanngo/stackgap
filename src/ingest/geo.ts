@@ -257,7 +257,10 @@ const stateOf = (code: string, country: string | null): string | null =>
       ? CA_PROVINCES[code]
       : country === "AU"
         ? AU_STATES[code]
-        : undefined) ?? null;
+        : // "Amsterdam, NH" is North Holland, not New Hampshire.
+          country === "NL" && code === "NH"
+          ? "Noord-Holland"
+          : undefined) ?? null;
 
 /** A code with no city to lean on. */
 function loneCode(code: string): { country: string; region: string | null } | null {
@@ -328,7 +331,7 @@ export function parsePlaces(location: string): AdLocation[] {
           if (region) {
             draft.region = region;
             draft.country = token.home;
-          } else if (ISO_CODES.includes(code)) draft.country = code;
+          } else if (ISO_CODES.includes(code) && cityFits(token.name, code)) draft.country = code;
           else if (US_STATES[code]) {
             draft.region = US_STATES[code];
             draft.country = "US";

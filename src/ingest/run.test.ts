@@ -196,6 +196,13 @@ describe("ingest run", () => {
     expect(describeError(error)).not.toContain("secret");
   });
 
+  test("the contact scan passes over posting numbers in id columns only", async () => {
+    await run([{ ...ad("9000000001"), title: "Test engineer" }]);
+    expect((await scanForContacts(sql)).violations).toEqual({});
+    await sql`update ads set title = '9000000001'`;
+    expect((await scanForContacts(sql)).violations).toEqual({ "ads.title": 1 });
+  });
+
   test("the contact scan reads every text column", async () => {
     await run(all);
     expect((await scanForContacts(sql)).violations).toEqual({});

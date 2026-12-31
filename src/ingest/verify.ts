@@ -40,6 +40,10 @@ export interface Scan {
   violations: Record<string, number>;
 }
 
+/** A posting number as a source assigns it, alone or behind its source; not a phone number. */
+const SOURCE_ID = /^(?:(?:platsbanken|greenhouse|ashby|lever):)?\d+$/;
+const ID_COLUMNS = new Set(["id", "ad_id", "external_id"]);
+
 /** Reads every text and JSON column of every table in the public schema. */
 export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
   const columns = await sql<{ table: string; column: string }[]>`
@@ -53,9 +57,11 @@ export async function scanForContacts(sql: postgres.Sql): Promise<Scan> {
   for (const { table, column } of columns) {
     const query = sql<{ value: unknown }[]>`
       select ${sql(column)} as value from ${sql(table)} where ${sql(column)} is not null`;
+    const identifier = ID_COLUMNS.has(column);
     await query.cursor(1000, (rows) => {
       for (const { value } of rows) {
         scan.values++;
+        if (identifier && typeof value === "string" && SOURCE_ID.test(value)) continue;
         if (strings(value).some(hasContact)) {
           const key = `${table}.${column}`;
           scan.violations[key] = (scan.violations[key] ?? 0) + 1;
