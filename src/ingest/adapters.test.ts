@@ -416,6 +416,8 @@ describe("role rule", () => {
     ["Trainingsentwickler (m/w/d)", "Operations"],
     ["Inside Business Developer B2B", "Business Development"],
     ["Data Center Physical Security Lead", "Security"],
+    ["Senior User Experience Researcher", "Product & Design"],
+    ["Engineer, Technical Services", "Pharmacy Sterile Compounding"],
     ["廠務設備工程師", "Facilities"],
   ])("leaves %s", (title, department) => {
     expect(isTechRole(title, department)).toBe(false);

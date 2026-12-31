@@ -6,7 +6,7 @@
  * and so are the engineering trades that build things other than computing.
  */
 const NOT_TECH =
-  /account (?:executive|manager|director)|(?<!pre[- ]?)\bsales\b(?! (?:engineer|analytics))|marketing|recruit|talent|\bpeople\b|human resources|legal|counsel|financ|accountant|accounting|payroll|procurement|designer|product manag|program manag|project manag|customer success|business (?:develop(?:ment|er)|operations)|physical security|loss prevention|물리 ?보안|partner(?:ship)? manag|partnerships|\bwriter\b|advocate|\bevents?\b|communications|content|revenue|\bbdr\b|\bsdr\b|executive assistant|office manager|chief of staff|policy|go-to-market|\bgtm\b|compliance manager|deal desk/i;
+  /account (?:executive|manager|director)|(?<!pre[- ]?)\bsales\b(?! (?:engineer|analytics))|marketing|recruit|talent|\bpeople\b|human resources|legal|counsel|financ|accountant|accounting|payroll|procurement|designer|product manag|program manag|project manag|customer success|business (?:develop(?:ment|er)|operations)|physical (?:security|safety)|loss prevention|pharmacy|compounding|\b(?:ux|user(?: experience)?) research|물리 ?보안|partner(?:ship)? manag|partnerships|\bwriter\b|advocate|\bevents?\b|communications|content|revenue|\bbdr\b|\bsdr\b|executive assistant|office manager|chief of staff|policy|go-to-market|\bgtm\b|compliance manager|deal desk/i;
 
 /**
  * A job named outright. Its subject then says nothing against it: a "Software Engineer, Financial
@@ -37,7 +37,7 @@ const LEVEL = /\b(?:staff|principal|lead|head|manager|director|intern|graduate)\
 
 export function isTechRole(title: string, department: string): boolean {
   if (NAMED_JOB.test(title) && !OTHER_JOB.test(title)) return true;
-  if (NOT_TECH.test(title)) return false;
+  if (NOT_TECH.test(title) || /\bpharmacy\b/i.test(department)) return false;
   if (OTHER_TRADE.test(title) && !COMPUTING.test(title)) return false;
   if (TECH_TITLE.test(title) || TECH_TITLE_ELSEWHERE.test(title)) return true;
   return TECH_DEPARTMENT.test(department) && LEVEL.test(title);
