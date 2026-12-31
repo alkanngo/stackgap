@@ -45,10 +45,9 @@ test("the data page states limits, sources and the CSV file", async ({ page }) =
   await page.goto("/data");
   await expect(page.getByTestId("limits")).toContainText("Query depth");
   await expect(page.getByRole("heading", { name: "Sources and licences" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Download the history as CSV" })).toHaveAttribute(
-    "href",
-    "/trends.csv",
-  );
+  await expect(
+    page.getByRole("link", { name: "Download the Swedish history as CSV" }),
+  ).toHaveAttribute("href", "/trends.csv?data=sweden");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/data$/);
 });
 

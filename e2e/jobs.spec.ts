@@ -117,7 +117,8 @@ async function openFromSecondPage(page: Page) {
 
   return async () => {
     await expect(page).toHaveURL(/\/jobs\?sort=newest$/);
-    await expect(titles(page).nth(first + 2)).toHaveText(title);
+    // the title is the link's; a language tag may stand beside it in the heading
+    await expect(titles(page).nth(first + 2).getByRole("link")).toHaveText(title);
     await expect(titles(page).nth(first + 2)).toBeInViewport();
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(50);
     await expect
@@ -702,7 +703,10 @@ test("on a phone the list starts high and its controls end at one edge", async (
   const start = await box(page.getByRole("button", { name: "Start with mine" }));
   const stack = await box(page.getByText(/^Example stack:/));
   expect(start.y + start.height / 2).toBeCloseTo(stack.y + stack.height / 2, -1);
-  expect((await box(titles(page).first())).y).toBeLessThanOrEqual(340);
+  // the region selector (SPEC 11.3) stands above the filters; the rest keeps the old budget
+  const region = await box(page.locator("[data-region-select]"));
+  expect(region.height).toBeLessThanOrEqual(80);
+  expect((await box(titles(page).first())).y - region.height).toBeLessThanOrEqual(340);
 });
 
 test("on a phone an ad reads title, company, score, actions, whose skills, bar", async ({
