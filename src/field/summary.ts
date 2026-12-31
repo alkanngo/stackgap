@@ -9,6 +9,8 @@ export type AdLine = {
   id: string;
   title: string;
   company: string;
+  /** The ad's language where it is known: an ad that is not in English says so. */
+  language?: string | null;
   /** Whole percent, or null without a score. */
   percent: number | null;
   /** How many of the ad's skills are owned, and how many it asks for; null without a score. */
@@ -49,6 +51,7 @@ export function adLine(payload: FieldPayload, model: FieldModel, ad: number): Ad
     id: payload.ids[ad]!,
     title: payload.titles[ad]!,
     company: payload.companies[ad]!,
+    language: payload.languageCodes[payload.languages[ad]!] ?? null,
     percent: scored ? percent(model, ad) : null,
     skills: scored ? { matched, asked: to - from } : null,
   };

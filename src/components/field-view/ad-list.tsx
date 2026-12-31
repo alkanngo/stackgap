@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { Dialog } from "@/components/dialog";
 import type { AdLine } from "@/field/summary";
 import { jobPath } from "./ad-sheet";
+import { AdTitle } from "./ad-title";
 
 const PAGE = 30;
 
@@ -57,7 +58,7 @@ export function AdLink({
           // whole, on as many lines as it takes: nothing of an ad is cut
           className="block text-xs leading-tight font-semibold wrap-anywhere group-hover:underline sm:text-sm"
         >
-          {ad.title}
+          <AdTitle title={ad.title} language={ad.language} />
         </span>
         {/* a long company name gives way, never the count after it */}
         <span className="flex text-xs text-ink-3">

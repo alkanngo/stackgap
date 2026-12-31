@@ -66,7 +66,7 @@ export function massGrid(
   const columns = (rows: number) => {
     const farRows = Math.floor(rows / FAR);
     return counts.map((n, k) =>
-      k === 0 ? (Math.ceil(n / farRows) * rows) / farRows : Math.ceil(n / rows),
+      n === 0 ? 0 : k === 0 ? (Math.ceil(n / farRows) * rows) / farRows : Math.ceil(n / rows),
     );
   };
   // two cells to a group at least, to tell it from the next

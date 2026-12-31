@@ -17,7 +17,8 @@ const archivo = localFont({
 export const metadata: Metadata = {
   metadataBase: metadataBase(),
   title: { default: "Stackgap", template: "%s · Stackgap" },
-  description: "Which technologies live job ads ask for, and what learning one more changes.",
+  description:
+    "Which technologies live tech job ads around the world ask for, and what learning one more changes.",
   icons: { icon: "/icon.svg" },
 };
 
