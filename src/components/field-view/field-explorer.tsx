@@ -8,7 +8,8 @@ import { formatCount, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { ShareButton } from "@/components/report/share-button";
 import type { SkillOption } from "@/components/skill-combobox";
-import type { FieldPayload, Source } from "@/contract";
+import type { FieldPayload, Region, Source } from "@/contract";
+import { REGION_NAMES } from "@/lib/regions";
 import { noAdvice as noAdviceText } from "@/lib/match/advice";
 import { FieldCanvas, type Spot } from "@/field/field-canvas";
 import type { Tally } from "@/field/renderer";
@@ -47,6 +48,7 @@ import {
 } from "@/simulator";
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet, dockOf, type Dock } from "./ad-sheet";
+import { AdTitle } from "./ad-title";
 import { createTallies, Live } from "./live";
 import { FieldTable } from "./field-table";
 import { LearnNext, type Step } from "./learn-next";
@@ -56,8 +58,25 @@ import { AddSkill } from "./add-skill";
 import { Starter } from "./starter";
 import { useSheetHistory } from "./use-sheet-history";
 
+/** Where the ads of each region are, as the sentence under the headline says it. */
+const WHERE: Record<Region, string> = {
+  worldwide: "from around the world",
+  "north-america": "in North America",
+  europe: "in Europe",
+  sweden: "in Sweden",
+  "asia-pacific": "in Asia-Pacific",
+  remote: "for remote work",
+};
+
 export type FieldExplorerProps = {
-  /** The dots' data; absent until it has loaded. */
+  region: Region;
+  /** The region that `initial` and `bare` were made for. */
+  serverRegion: Region;
+  /** The way to choose the region, in the head of the page. */
+  selector: React.ReactNode;
+  /** When the ads were published, and what lies outside the regions: said again on a phone. */
+  note: React.ReactNode;
+  /** The dots' data, of the region; absent until it has loaded. */
   payload?: FieldPayload;
   /** The example stack's field, computed on the server: what is shown until then. */
   initial: FieldSummary;
@@ -180,7 +199,19 @@ function nearerBy(was: FieldModel, model: FieldModel) {
 }
 
 /** The Field page body. Needs the providers above it. */
-export function FieldExplorer({ payload, initial, bare, names, failed }: FieldExplorerProps) {
+export function FieldExplorer({
+  region,
+  serverRegion,
+  selector,
+  note,
+  payload,
+  initial,
+  bare,
+  names,
+  failed,
+}: FieldExplorerProps) {
+  /** What every count of this page was counted within: nothing for Worldwide. */
+  const at = useMemo(() => (region === "worldwide" ? {} : { region }), [region]);
   const dispatch = useAppDispatch();
   useUndoRedoShortcuts();
   const skills = useAppSelector(selectSkills);
@@ -222,14 +253,16 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   );
 
   /** The model before this one, for what the change did. */
-  const [track, setTrack] = useState<{ model: FieldModel | null; was: FieldModel | null }>({
-    model,
-    was: null,
-  });
+  const [track, setTrack] = useState<{
+    model: FieldModel | null;
+    was: FieldModel | null;
+    region: Region;
+  }>({ model, was: null, region });
   /** The model whose dots have landed. */
   const [landedOn, setLandedOn] = useState<FieldModel | null>(null);
   if (model && track.model !== model) {
-    setTrack({ model, was: track.model });
+    // another region is other ads and no movement: a cut, with nothing gained or lost
+    setTrack({ model, was: track.region === region ? track.model : null, region });
     setLandedOn(null);
   }
   /** True from a change until its dots are where they belong. */
@@ -248,6 +281,16 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const stack = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   const [tallies] = useState(createTallies);
+
+  // an ad and a list are of one region's dots
+  const [seenRegion, setSeenRegion] = useState(region);
+  if (seenRegion !== region) {
+    setSeenRegion(region);
+    setSelected(-1);
+    setOpened(-1);
+    setTapped(null);
+    setList(null);
+  }
 
   const closeList = useSheetHistory(list !== null, () => setList(null));
   const closeAd = useSheetHistory(opened >= 0, () => {
@@ -361,7 +404,9 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     const over = model!.zone[ad] === ZONE.over;
     return (
       <>
-        <p className="leading-snug font-semibold wrap-anywhere">{line.title}</p>
+        <p className="leading-snug font-semibold wrap-anywhere">
+          <AdTitle title={line.title} language={line.language} />
+        </p>
         <p className="wrap-anywhere text-ink-2">{line.company}</p>
         <p className={over ? "font-semibold text-over" : "text-ink-3"}>
           {line.percent === null
@@ -421,26 +466,32 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const thin = view.owned.length > 0 && (stuck || view.rows[0]!.moved < FEW);
   // pairing every skill with every other takes a while: in a task of its own, and only when the
   // single skills offer little
-  const [paired, setPaired] = useState<{ steps: Closest; owned: string[] } | null>(null);
+  const [paired, setPaired] = useState<{
+    steps: Closest;
+    owned: string[];
+    of: FieldPayload;
+  } | null>(null);
   const basis = model;
   useEffect(() => {
     if (!payload || !basis || !thin) return;
     const later = window.setTimeout(() =>
-      setPaired({ steps: closestSteps(payload, basis), owned: basis.owned }),
+      setPaired({ steps: closestSteps(payload, basis), owned: basis.owned, of: payload }),
     );
     return () => clearTimeout(later);
   }, [payload, basis, thin]);
-  const next = thin && paired?.owned.join() === view.owned.join() ? paired : null;
+  const next =
+    thin && paired?.of === payload && paired?.owned.join() === view.owned.join() ? paired : null;
 
   const empty = view.owned.length === 0;
   /** No one skill and no two together reach a match: said where the offer would be named. */
-  const noAdvice = !empty && view.rows.length === 0 && next?.steps.pairs.length === 0;
+  const noAdvice =
+    !empty && view.live > 0 && view.rows.length === 0 && next?.steps.pairs.length === 0;
   const single = (row: SummaryRow): Step => ({
     key: row.slug,
     name: row.name,
     added: [row.slug],
     count: row.moved,
-    metric: { id: "stack.moved", params: { skills: view.owned, skill: row.slug } },
+    metric: { id: "stack.moved", params: { skills: view.owned, skill: row.slug, ...at } },
   });
   const pairs = (next?.steps.pairs ?? []).map((pair): Step => {
     const [first, second] = [slugOf(pair.first), slugOf(pair.second)];
@@ -449,7 +500,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       name: `${nameOf(first)} and ${nameOf(second)}`,
       added: [first, second],
       count: pair.ads,
-      metric: { id: "stack.pair", params: { skills: next!.owned, first, second } },
+      metric: { id: "stack.pair", params: { skills: next!.owned, first, second, ...at } },
     };
   });
   // with no skills yet, the ones asked for most
@@ -532,7 +583,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           <span>
             <Metric
               id="stack.moved"
-              params={{ skills: model.owned, skill: slug }}
+              params={{ skills: model.owned, skill: slug, ...at }}
               value={ads.length}
             />{" "}
             {plural(ads.length, "ad", "ads")}
@@ -543,7 +594,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
         slug,
       };
     });
-  }, [list, payload, model]);
+  }, [list, payload, model, at]);
 
   // and those no offer counts, naming two or three skills: no skill is offered for them
   const thinAds = sections
@@ -578,7 +629,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
   const extra = skills.filter((slug) => !example.includes(slug));
   const dropped = example.some((slug) => !skills.includes(slug));
   const changed = extra.length > 0 || dropped;
-  const params = { skills: view.owned };
+  const params = { skills: view.owned, ...at };
   /** Nothing matches: the column past the line says what would, instead of a nought. */
   const none = (model ? model.over.length : shown.over) === 0;
   const unmatched = (model ? model.over.length : shown.over) === 0;
@@ -631,6 +682,29 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
     gained && change.added.length > 0 && change.removed.length === 0
       ? change.fresh.filter((i) => model!.skillCount[i]! < FULL_SKILLS).length
       : 0;
+  const thinFigure =
+    thinCrossed > 0 && change!.added.length <= 2 ? (
+      change!.added.length === 1 ? (
+        <Metric
+          id="stack.moved.thin"
+          params={{ skills: change!.before, skill: change!.added[0]!, ...at }}
+          value={thinCrossed}
+        />
+      ) : (
+        <Metric
+          id="stack.pair.thin"
+          params={{
+            skills: change!.before,
+            first: change!.added[0]!,
+            second: change!.added[1]!,
+            ...at,
+          }}
+          value={thinCrossed}
+        />
+      )
+    ) : (
+      <span data-number-source="difference">{formatCount(thinCrossed)}</span>
+    );
   // the newly near stand out for a moment; at rest the dots over the line are all one size
   const marked = onlyNearer ? onlyNearer.oneAway : NONE;
 
@@ -642,7 +716,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
         <Live tallies={tallies} of={model} landed={landed} pick={(t) => t[key]}>
           {(n) =>
             key === "one" ? (
-              <Metric id="stack.reach.one" params={{ skills: view.owned }} value={n ?? oneAway} />
+              <Metric id="stack.reach.one" params={params} value={n ?? oneAway} />
             ) : (
               <span data-number-source="/api/field">{formatCount(n ?? count)}</span>
             )
@@ -708,6 +782,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       options={options}
       owned={owned}
       asked={asked}
+      at={at}
       onAdd={(slug) => {
         addSkill(slug);
         focusAdd();
@@ -722,17 +797,21 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
       data-empty={empty || undefined}
       // a stack of one's own, and only the example's figures to show until the dots are in
       data-waiting={
-        (hydrated && !model && skills.length > 0 && !sameSkills(skills, example)) || undefined
+        (!model &&
+          (region !== serverRegion ||
+            (hydrated && skills.length > 0 && !sameSkills(skills, example)))) ||
+        undefined
       }
     >
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>
         <p className="field-lede">
           <span className="max-sm:hidden">Each dot is one of </span>
-          <Metric id="ads.live" value={shown.live} /> live tech{" "}
+          <Metric id="ads.live" params={at} value={shown.live} /> live tech{" "}
           <span className="max-sm:hidden">job </span>ads
           <span className="max-sm:hidden">
-            , mostly in Sweden,{" "}
+            {" "}
+            {WHERE[region]},{" "}
             <time className="inline-block whitespace-nowrap" dateTime={shown.generatedAt}>
               {dateFormat.format(new Date(shown.generatedAt))}
             </time>
@@ -740,6 +819,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           .<span className="cue-point"> Point at a dot to read its ad.</span>
           <span className="cue-tap"> Tap a dot to read its ad.</span>
         </p>
+        <div className="field-region">{selector}</div>
         <section
           ref={stack}
           aria-labelledby="skills-heading"
@@ -778,11 +858,12 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
         {/* first, so that the words are painted over it where they take a pointer */}
         {model && (
           <FieldCanvas
+            key={region}
             model={model}
             marked={marked}
             offered={ringed}
             reserve={reserve}
-            label={`Field of live job ads. ${formatCount(model.over.length)} ${isExample ? "match" : "you match"}, ${formatCount(model.n - model.over.length - initial.unscored)} short of the 70% line, ${formatCount(initial.unscored)} without a score.`}
+            label={`Field of live job ads. ${formatCount(model.over.length)} ${isExample ? "match" : "you match"}, ${formatCount(model.n - model.over.length - shown.unscored)} short of the 70% line, ${formatCount(shown.unscored)} without a score.`}
             selected={selected}
             onSelect={setSelected}
             onOpen={open}
@@ -933,7 +1014,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <div className="answer">
                 <h2 className="sr-only">{isExample ? "Ads that match" : "Ads you match"}</h2>
-                {none && !empty && <p className="none-title">No match yet</p>}
+                {view.live === 0 ? (
+                  <p className="none-title">No live ads in {REGION_NAMES[region]} now</p>
+                ) : (
+                  none && !empty && <p className="none-title">No match yet</p>
+                )}
                 <div className="number-row">
                   <p
                     // said to a screen reader only where the eye has words instead of a nought
@@ -978,11 +1063,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
                               {moved(change).words}
                               {thinCrossed > 0 && (
                                 <span data-testid="thin" className="goal-thin">
-                                  <span data-number-source="difference">
-                                    {formatCount(thinCrossed)}
-                                  </span>{" "}
-                                  of them {plural(thinCrossed, "names", "name")} only two or three
-                                  skills
+                                  {thinFigure} of them {plural(thinCrossed, "names", "name")} only
+                                  two or three skills
                                 </span>
                               )}
                             </span>
@@ -1041,7 +1123,9 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
               </p>
               <div className="over-slot" data-line-across>
                 <Dots group="over" />
-                {none && !empty && <p className="nothing-over">Nothing over the line yet</p>}
+                {none && !empty && view.live > 0 && (
+                  <p className="nothing-over">Nothing over the line yet</p>
+                )}
               </div>
             </div>
 
@@ -1140,10 +1224,11 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           {/* every live ad is a dot: those with nothing to score, under the field */}
           <div data-flow className="far-all">
             <p>
-              <Metric id="ads.unscored" value={view.unscored} /> more ads name fewer than two
-              skills, so they have no score
+              <Metric id="ads.unscored" params={at} value={view.unscored} /> more ads name fewer
+              than two skills, so they have no score
             </p>
             <Dots group="unscored" />
+            {note}
           </div>
         </div>
 
@@ -1160,7 +1245,8 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
           {SOURCE_NAMES.map(([source, name], i) => (
             <span key={source}>
               {i > 0 && ", "}
-              {name} (<Metric id={`ads.live.${source}`} value={shown.sources[source]} />)
+              {name} (<Metric id={`ads.live.${source}`} params={at} value={shown.sources[source]} />
+              )
             </span>
           ))}
           .
@@ -1187,7 +1273,7 @@ export function FieldExplorer({ payload, initial, bare, names, failed }: FieldEx
             Read the field as a table
           </summary>
           <div className="max-w-2xl pt-2">
-            <FieldTable summary={shown} example={isExample} />
+            <FieldTable summary={shown} example={isExample} at={at} />
           </div>
         </details>
       </div>

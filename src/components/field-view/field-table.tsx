@@ -1,6 +1,7 @@
 import { DataTable } from "@/components/data-table";
 import { formatPercent } from "@/lib/format";
 import { Metric } from "@/components/metric";
+import type { Region } from "@/contract/core";
 import type { FieldSummary } from "@/field/summary";
 
 type Row = { key: string; label: string; value: React.ReactNode };
@@ -10,23 +11,34 @@ const derived = (value: number) => (
 );
 
 /** The field as text: every group of dots, and the same ads by ten-point match step. */
-export function FieldTable({ summary, example }: { summary: FieldSummary; example: boolean }) {
+export function FieldTable({
+  summary,
+  example,
+  at,
+}: {
+  summary: FieldSummary;
+  example: boolean;
+  /** The region the counts are of, as a metric's parameters. */
+  at?: { region?: Region };
+}) {
   const skills = summary.owned;
   const groups: Row[] = [
     {
       key: "over",
       label: example ? "Ads that match" : "Ads you match",
-      value: <Metric id="stack.over" params={{ skills }} value={summary.over} />,
+      value: <Metric id="stack.over" params={{ skills, ...at }} value={summary.over} />,
     },
     {
       key: "short",
       label: "Short of the 70% line",
-      value: <Metric id="stack.short" params={{ skills }} value={summary.short} />,
+      value: <Metric id="stack.short" params={{ skills, ...at }} value={summary.short} />,
     },
     ...summary.rows.map((row) => ({
       key: row.slug,
       label: `Short, and over the 70% line if you add ${row.name}`,
-      value: <Metric id="stack.moved" params={{ skills, skill: row.slug }} value={row.moved} />,
+      value: (
+        <Metric id="stack.moved" params={{ skills, skill: row.slug, ...at }} value={row.moved} />
+      ),
     })),
     { key: "one", label: "1 skill away", value: derived(summary.rest.one) },
     { key: "two", label: "2 skills away", value: derived(summary.rest.two) },
@@ -34,9 +46,13 @@ export function FieldTable({ summary, example }: { summary: FieldSummary; exampl
     {
       key: "none",
       label: "No score: fewer than 2 skills",
-      value: <Metric id="ads.unscored" value={summary.unscored} />,
+      value: <Metric id="ads.unscored" params={at} value={summary.unscored} />,
     },
-    { key: "all", label: "All live ads", value: <Metric id="ads.live" value={summary.live} /> },
+    {
+      key: "all",
+      label: "All live ads",
+      value: <Metric id="ads.live" params={at} value={summary.live} />,
+    },
   ];
   const steps: Row[] = summary.steps.map((value, step) => ({
     key: `s${step}`,

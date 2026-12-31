@@ -9,6 +9,7 @@ import type { AdLine } from "@/field/summary";
 import type { FieldPayload } from "@/contract";
 import { SOURCE_ORDER } from "@/field/sources";
 import { ZONE, type FieldModel } from "@/field/model";
+import { AdTitle } from "./ad-title";
 
 export const SOURCE_NAMES = {
   platsbanken: "Platsbanken",
@@ -96,6 +97,9 @@ export function AdSheet({
   for (let k = payload.offsets[ad]!; k < payload.offsets[ad + 1]!; k++) {
     skills.push({ ...payload.skills[payload.skillIndexes[k]!]!, weight: payload.halfWeights[k]! });
   }
+  const title = (
+    <AdTitle title={payload.titles[ad]!} language={payload.languageCodes[payload.languages[ad]!]} />
+  );
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const card = content.current!.parentElement!;
@@ -123,9 +127,7 @@ export function AdSheet({
           <div className="mx-auto max-w-2xl pt-2 pb-2">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-base leading-snug font-bold wrap-anywhere">
-                  {payload.titles[ad]}
-                </h2>
+                <h2 className="text-base leading-snug font-bold wrap-anywhere">{title}</h2>
                 <p className="text-sm text-ink-2">{payload.companies[ad]}</p>
               </div>
               <Button variant="quiet" onClick={onClose}>
@@ -184,9 +186,7 @@ export function AdSheet({
         <div className="mx-auto max-w-2xl pt-3 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-base leading-snug font-bold wrap-anywhere">
-                {payload.titles[ad]}
-              </h2>
+              <h2 className="text-base leading-snug font-bold wrap-anywhere">{title}</h2>
               <p className="text-sm text-ink-2">
                 {payload.companies[ad]} · {SOURCE_NAMES[SOURCE_ORDER[payload.sources[ad]!]!]}
               </p>

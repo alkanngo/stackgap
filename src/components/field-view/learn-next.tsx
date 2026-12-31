@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Metric } from "@/components/metric";
+import type { Region } from "@/contract/core";
 import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
 
@@ -20,9 +21,12 @@ export type Step = {
   count: number;
   /** What the count was counted for. */
   metric:
-    | { id: "stack.moved"; params: { skills: string[]; skill: string } }
-    | { id: "stack.pair"; params: { skills: string[]; first: string; second: string } }
-    | { id: "skill.ads"; params: { skill: string } }
+    | { id: "stack.moved"; params: { skills: string[]; skill: string; region?: Region } }
+    | {
+        id: "stack.pair";
+        params: { skills: string[]; first: string; second: string; region?: Region };
+      }
+    | { id: "skill.ads"; params: { skill: string; region?: Region } }
     /** Ads brought to need one skill: a difference of two counts, not a metric of its own. */
     | { id: "closer" };
 };
