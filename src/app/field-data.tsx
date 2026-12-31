@@ -64,7 +64,7 @@ export function FieldData({
       // on a phone the head has no room for the line under the selector: it stands under the dots
       note={
         windowDays ? (
-          <p className="field-window">
+          <div className="field-window">
             Published in the last <Metric id="live.window.days" value={windowDays} /> days.
             {region === "europe" && " Europe includes Sweden."}
             {region === "worldwide" && outside ? (
@@ -74,7 +74,7 @@ export function FieldData({
                 {outside === 1 ? "ad lies" : "ads lie"} elsewhere or in no stated place.
               </>
             ) : null}
-          </p>
+          </div>
         ) : null
       }
       payload={payload}

@@ -1,5 +1,3 @@
-import type { FieldPayload } from "../src/contract";
-import { fieldModel } from "../src/field/summary";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
@@ -22,6 +20,8 @@ import {
   nearBox,
   painted,
   embedded,
+  brought,
+  thinSaid,
 } from "./field-helpers";
 
 const row = (page: Page, slot: number) => page.locator(`.field-row[data-slot="${slot}"]`);
@@ -104,7 +104,12 @@ test("a first skill that brings little is shown beside pairs that bring more", a
   );
   expect(promised).toBeGreaterThan(best);
   await pair.getByRole("button").click();
-  await expect(over(page)).toHaveAttribute("data-value", String(before + promised));
+  // what the card said, and beside it those that name too few skills to be counted by an offer
+  await expect(done(page)).toBeVisible();
+  const moved = await brought(page, 2);
+  expect(moved.full).toBe(promised);
+  expect(await thinSaid(page)).toBe(moved.thin);
+  await expect(over(page)).toHaveAttribute("data-value", String(before + promised + moved.thin));
 });
 
 test("starting with one's own is no loss, and every first step leads on", async ({ page }) => {
@@ -132,15 +137,6 @@ test("starting with one's own is no loss, and every first step leads on", async 
   }
 });
 
-/** The matches the pair added to those of the first skill: every one, whatever it names. */
-async function crossed(page: Page, first: string) {
-  const owned = await page.evaluate(
-    () => JSON.parse(localStorage.getItem("stackgap:simulator:v1")!).skills as string[],
-  );
-  const payload = (await (await page.request.get("/api/field")).json()) as FieldPayload;
-  return fieldModel(payload, owned).over.length - fieldModel(payload, [first]).over.length;
-}
-
 test("a pair just shown takes the tap once it says it can", async ({ page }) => {
   await open(page);
   await startWithMine(page);
@@ -165,8 +161,11 @@ test("a pair just shown takes the tap once it says it can", async ({ page }) => 
   const promised = Number(await page.locator("body").getAttribute("data-tapped"));
   expect(promised).toBeGreaterThan(0);
   await expect(chips(page)).toHaveCount(3);
-  // what the card said: the matches after minus before
-  await expect.poll(() => crossed(page, "confluence")).toBe(promised);
+  // what the card said: the matches after minus before among ads naming four skills or more
+  await expect(done(page)).toBeVisible();
+  const moved = await brought(page, 2);
+  expect(moved.full).toBe(promised);
+  expect(await thinSaid(page)).toBe(moved.thin);
 });
 
 test("a pair takes over the line exactly as many ads as it says", async ({ page }) => {
@@ -185,8 +184,11 @@ test("a pair takes over the line exactly as many ads as it says", async ({ page 
   await page.waitForTimeout(600);
   await pair.click();
   await expect(chips(page)).toHaveCount(3);
-  // as many more matches as the card said
-  await expect.poll(() => crossed(page, "confluence")).toBe(promised);
+  // as many more matches as the card said, and those with fewer skills said beside them
+  await expect(done(page)).toBeVisible();
+  const moved = await brought(page, 2);
+  expect(moved.full).toBe(promised);
+  expect(await thinSaid(page)).toBe(moved.thin);
 });
 
 for (const way of ["Back", "Escape", "Close"] as const) {

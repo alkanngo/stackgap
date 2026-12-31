@@ -482,6 +482,15 @@ export function FieldExplorer({
   const next =
     thin && paired?.of === payload && paired?.owned.join() === view.owned.join() ? paired : null;
 
+  // a visitor's own stack is shown when it is whole: the pairs, where they are offered, come a
+  // task after the dots, and a row that arrived later would move what is under it
+  const unready =
+    !model &&
+    (region !== serverRegion || (hydrated && skills.length > 0 && !sameSkills(skills, example)));
+  const pairing = !!model && thin && !next && skills.length > 0 && !sameSkills(skills, example);
+  const [shownOnce, setShownOnce] = useState(false);
+  if (model && !pairing && !shownOnce) setShownOnce(true);
+
   const empty = view.owned.length === 0;
   /** No one skill and no two together reach a match: said where the offer would be named. */
   const noAdvice =
@@ -796,12 +805,7 @@ export function FieldExplorer({
       data-own-line
       data-empty={empty || undefined}
       // a stack of one's own, and only the example's figures to show until the dots are in
-      data-waiting={
-        (!model &&
-          (region !== serverRegion ||
-            (hydrated && skills.length > 0 && !sameSkills(skills, example)))) ||
-        undefined
-      }
+      data-waiting={unready || (pairing && !shownOnce) || undefined}
     >
       <div className="field-top">
         <h1 className="wide field-title">How far do your skills reach?</h1>

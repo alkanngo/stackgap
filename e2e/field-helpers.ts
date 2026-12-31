@@ -1,5 +1,8 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
+import type { FieldPayload } from "../src/contract";
+import { fieldModel } from "../src/field/summary";
+import { FULL_SKILLS } from "../src/lib/match";
 
 export const dots = (page: Page) => page.getByRole("application");
 export const over = (page: Page) => page.locator('main p [data-metric="stack.over"]');
@@ -242,3 +245,48 @@ export const embedded = (on: Page | BrowserContext) =>
       sessionStorage.setItem(key, "set");
     }
   }, EMBEDDED);
+
+/** The four of the data profile (SPEC 11.4), saved as the visitor's own: one step moves many ads. */
+export const dataStack = (page: Page) =>
+  page.addInitScript(() => {
+    const skills = ["python", "sql", "pandas", "airflow", "git"];
+    if (!localStorage.getItem("stackgap:simulator:v1"))
+      localStorage.setItem("stackgap:simulator:v1", JSON.stringify({ v: 1, skills }));
+  });
+
+/** What the words by the total say of the newly matched ads with only two or three skills. */
+export const thinSaid = async (page: Page) => {
+  const said = page.getByTestId("thin").locator("[data-value], [data-number-source]").first();
+  if (!(await page.getByTestId("thin").count())) return 0;
+  return Number(
+    (await said.getAttribute("data-value")) ?? (await said.textContent())!.replaceAll(",", ""),
+  );
+};
+
+/**
+ * The matches that the last `added` of the saved skills brought, worked out from the payload: those
+ * that name four skills or more, which an offer counts, and those that name fewer.
+ */
+export async function brought(page: Page, added: number) {
+  const owned = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("stackgap:simulator:v1")!).skills as string[],
+  );
+  const payload = (await (await page.request.get("/api/field")).json()) as FieldPayload;
+  const had = new Set(fieldModel(payload, owned.slice(0, -added)).over);
+  const fresh = [...fieldModel(payload, owned).over].filter((ad) => !had.has(ad));
+  const full = fresh.filter((ad) => payload.offsets[ad + 1]! - payload.offsets[ad]! >= FULL_SKILLS);
+  return { full: full.length, thin: fresh.length - full.length };
+}
+
+/**
+ * After a step is taken: the matches the offer promised are exactly those of four skills or more,
+ * those with fewer are said beside them, and the total holds both. Returns how many came in all.
+ */
+export async function expectMoved(page: Page, before: number, promised: number, added = 1) {
+  await expect(done(page)).toBeVisible();
+  const moved = await brought(page, added);
+  expect(moved.full).toBe(promised);
+  expect(await thinSaid(page)).toBe(moved.thin);
+  await expect(over(page)).toHaveAttribute("data-value", String(before + promised + moved.thin));
+  return promised + moved.thin;
+}

@@ -26,6 +26,14 @@ export const MASS_SHAPE = { aspect: 1.9, gap: 4, min: 9 } as const;
  * apart, or a little more, so that the rows end at both edges.
  */
 export const ROW_PITCH = 7.4;
+/** Up to this many scored ads a phone keeps that pitch; with more, the rows are drawn finer. */
+const ROW_ROOM = 4000;
+/** The finest pitch of a phone's rows: a dot of nearly five pixels. */
+export const ROW_PITCH_MIN = 6;
+/** The pitch of a phone's rows for `scored` ads: finer the more there are, so that the nearest
+ * groups keep to the first screen. */
+export const rowPitch = (scored: number) =>
+  Math.max(ROW_PITCH_MIN, ROW_PITCH * Math.min(1, Math.sqrt(ROW_ROOM / Math.max(1, scored))));
 /** The groups short of the line, the nearest first. */
 export const BLOCKS = ["one", "two", "more"] as const;
 export type BlockKey = (typeof BLOCKS)[number];
@@ -301,7 +309,8 @@ function gridOf(model: FieldModel, mode: Mode, boxes: readonly Box[]) {
   const rest = restGroups(model);
   if (mode === "phone") {
     const block = boxes.find((box) => box.key !== "mass");
-    const lines = block ? Math.floor(block.width / ROW_PITCH) : 0;
+    const scored = model.n - rest.unscored.length;
+    const lines = block ? Math.floor(block.width / rowPitch(scored)) : 0;
     return { step: block ? block.width / lines : 0, lines };
   }
   const mass = boxes.find((box) => box.key === "mass");

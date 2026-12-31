@@ -11,6 +11,7 @@ import {
   search,
   steps as rows,
   whose,
+  expectMoved,
 } from "./field-helpers";
 
 /** Every scored ad short of the line, as the groups count them. */
@@ -27,8 +28,8 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   expect(gain).toBeGreaterThan(0);
 
   await rows(page).first().click();
-  await expect(over(page)).toHaveAttribute("data-value", String(before + gain));
-  await expect.poll(() => short(page)).toBe(were - gain);
+  const came = await expectMoved(page, before, gain);
+  await expect.poll(() => short(page)).toBe(were - came);
   await expect(page.getByRole("status").filter({ hasText: /from / })).toBeAttached();
   // the rest of the stack is still the example's
   await expect(whose(page)).toHaveText("Example, edited");
@@ -38,7 +39,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(over(page)).toHaveAttribute("data-value", String(before));
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await expect(over(page)).toHaveAttribute("data-value", String(before + gain));
+  await expect(over(page)).toHaveAttribute("data-value", String(before + came));
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(over(page)).toHaveAttribute("data-value", String(before));
   await expect(page.getByRole("button", { name: "Reset" })).toBeFocused();
@@ -120,7 +121,7 @@ test("choosing a skill shifts nothing, at phone width too", async ({ page, brows
     const before = await count(page);
     const gain = await promised(page);
     await rows(page).first().click();
-    await expect(over(page)).toHaveAttribute("data-value", String(before + gain));
+    await expectMoved(page, before, gain);
     expect(await top(), `${browserName} ${size.width}`).toBe(start);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -173,6 +174,7 @@ test.describe("with reduced motion", () => {
     const before = await count(page);
     const gain = await promised(page);
     await rows(page).first().click();
-    expect(await count(page)).toBe(before + gain);
+    const now = await count(page);
+    expect(now).toBe(before + (await expectMoved(page, before, gain)));
   });
 });

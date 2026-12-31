@@ -217,9 +217,6 @@
       grid-row: 1 / span 2;
       align-self: center;
     }
-    .field-region [data-region-select] {
-      align-items: flex-end;
-    }
     .field-region [data-region-note] {
       max-width: 19rem;
       text-align: right;
@@ -503,15 +500,20 @@
   }
   /* which ads the offers count: quiet, in the heading's own line, so that it takes no height */
   .next .next-title > .next-rule {
-    flex: 0 1 auto;
-    min-width: 5rem;
     font-size: 0.6875rem;
     line-height: 0.8125rem;
     color: var(--ink-2);
   }
-  .next .next-title > .tools {
-    flex: 1 1 auto;
-    min-width: min-content;
+  /* on one line of its own under the heading, mostly in the room the buttons leave there */
+  @media (min-width: 640px) {
+    .next .next-title {
+      flex-wrap: wrap;
+    }
+    .next .next-title > .next-rule {
+      order: 1;
+      flex: 0 0 100%;
+      margin: -0.75rem 0 0.25rem;
+    }
   }
   /* what a change brought or cost, in figures that are read at once */
   .goal-gain {
@@ -907,9 +909,6 @@
     /* right of the line the matches stand in columns, and the words beside them */
     .stage .goal,
     .stage .result {
-      padding-left: var(--h-match, var(--match-room, 9rem));
-    }
-    .stage .goal {
       padding-left: var(--h-match, var(--match-room, 9rem));
     }
     /* no box: the name stands on the line's top, what it means quietly beside it */
@@ -2504,5 +2503,12 @@ li.group-label.report-head {
 @media (max-width: 639.98px) {
   .field-region label {
     font-size: 0;
+  }
+}
+
+/* the region's block ends where the grid does */
+@media (min-width: 640px) {
+  .field-region [data-region-select] {
+    align-items: flex-end;
   }
 }

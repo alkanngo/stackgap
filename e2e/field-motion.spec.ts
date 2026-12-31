@@ -25,6 +25,10 @@ import {
   pills,
   short,
   embedded,
+  brought,
+  dataStack,
+  expectMoved,
+  thinSaid,
 } from "./field-helpers";
 import { blockWebFont, freshPage, wideFallback } from "./pages";
 
@@ -85,15 +89,15 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   expect(seen.opacity).toBe(1);
   // counted up with the landing dots, not switched in one step
   expect(seen.totals.length).toBeGreaterThan(2);
-  await expect(over(page)).toHaveAttribute("data-value", String(before + added));
-  await expect(over(page)).toHaveText((before + added).toLocaleString("en-US"));
+  const came = await expectMoved(page, before, added);
+  await expect(over(page)).toHaveText((before + came).toLocaleString("en-US"));
   // beside the total, with what it came from
-  const n = added.toLocaleString("en-US");
+  const n = came.toLocaleString("en-US");
   await expect(done(page)).toHaveText(new RegExp(`^\\+${n} from .+`));
   // and backwards
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(dots(page)).toHaveAttribute("data-flight", "landed");
-  await expect(done(page)).toHaveText(new RegExp(`^−${added.toLocaleString("en-US")} without .+`));
+  await expect(done(page)).toHaveText(new RegExp(`^−${n} without .+`));
   await expect(over(page)).toHaveText(before.toLocaleString("en-US"));
   await expect(fresh(page)).toHaveCount(0);
 
@@ -103,7 +107,9 @@ test("the crossing: dots land, totals count along, the difference stays, the lis
   await landed(page);
   // the row is ranked anew, and takes a press once it has stood there a moment
   await page.waitForTimeout(600);
-  await rows(page)
+  // one skill, or two together where one alone moves no ad of four skills
+  await page
+    .locator(".field-row button.field-pill")
     .filter({ hasText: /\d more ads?/ })
     .first()
     .click();
@@ -226,7 +232,7 @@ test("every number changes with the dots: the total, the link to all and the mat
       seen.push({
         total: text(".reach-total [data-metric]"),
         all: text(".result-actions [data-number-source=stack]"),
-        names: text(".result .best-list"),
+        names: text('.result [aria-label="Best matches"]'),
       }),
     ).observe(document.querySelector("main")!, {
       subtree: true,
@@ -234,7 +240,7 @@ test("every number changes with the dots: the total, the link to all and the mat
       characterData: true,
     });
   });
-  const before = await page.locator(".result .best-list").textContent();
+  const before = await page.locator('.result [aria-label="Best matches"]').textContent();
   await rows(page).first().click();
   await landed(page);
   await expect(done(page)).toBeVisible();
@@ -269,9 +275,12 @@ test("with reduced motion the final state and the difference are there at once",
   const before = await count(page);
   const added = await gain(page);
   await rows(page).first().click();
-  expect(await count(page)).toBe(before + added);
+  const now = await count(page);
   expect(await dots(page).getAttribute("data-flight")).toBe("landed");
-  expect(await delta(page).textContent()).toBe(`+${added.toLocaleString("en-US")}`);
+  const said = await delta(page).textContent();
+  const came = await expectMoved(page, before, added);
+  expect(now).toBe(before + came);
+  expect(said).toBe(`+${came.toLocaleString("en-US")}`);
 });
 
 test("the sentence says what a dot is, how many there are, from where and when", async ({
@@ -279,7 +288,7 @@ test("the sentence says what a dot is, how many there are, from where and when",
 }) => {
   await open(page);
   await expect(page.locator(".field-lede")).toHaveText(
-    /^Each dot is one of [\d,]+ live tech job ads, mostly in Sweden, \d+ \w+ \d{4}\. Point at a dot to read its ad\.$/,
+    /^Each dot is one of [\d,]+ live tech job ads from around the world, \d+ \w+ \d{4}\. Point at a dot to read its ad\.$/,
     { useInnerText: true },
   );
   // under the field: only what the sentence above does not say
@@ -422,6 +431,7 @@ const watch = (page: Page, button: string) =>
 test("the numbers move with the dots: one for each that passes the line, either way", async ({
   page,
 }) => {
+  await dataStack(page);
   await open(page);
   const before = await count(page);
   const added = await gain(page);
@@ -430,6 +440,10 @@ test("the numbers move with the dots: one for each that passes the line, either 
   expect((await painted(page, nearBox)).blobs).toBe(0);
   const there = await watch(page, ".field-pill");
   expect(there.start.total).toBe(before);
+  // every newly matched ad crosses: those the offer counted, and those naming fewer skills
+  const moved = await brought(page, 1);
+  expect(moved.full).toBe(added);
+  const all = added + moved.thin;
   for (const at of there.samples) {
     expect(at.total).toBe(before + at.crossed);
     // the heads count the dots: one leaves its group before it is over the line
@@ -437,20 +451,20 @@ test("the numbers move with the dots: one for each that passes the line, either 
   }
   // short of the line the accent is that of those waiting, which fill, and none is left filled there
   expect(there.start.lit).toBeGreaterThan(0);
-  expect(there.samples.some((at) => at.lit > there.start.lit && at.crossed < added)).toBe(true);
+  expect(there.samples.some((at) => at.lit > there.start.lit && at.crossed < all)).toBe(true);
   // a stream: many stages, never going back
   const stages = there.samples.map((f) => f.crossed);
   expect(new Set(stages).size).toBeGreaterThan(5);
   expect(stages).toEqual([...stages].sort((a, b) => a - b));
-  expect(there.end.total).toBe(before + added);
-  expect(there.end.heads).toBe(there.start.heads - added);
+  expect(there.end.total).toBe(before + all);
+  expect(there.end.heads).toBe(there.start.heads - all);
   expect((await painted(page, nearBox)).blobs).toBe(0);
 
   const back = await watch(page, ".skills-history > button");
   for (const at of back.samples) {
-    expect(at.total).toBe(before + added - at.crossed);
+    expect(at.total).toBe(before + all - at.crossed);
     // over the line a dot gives up the accent: on the way none short of it has any
-    if (at.crossed < added) expect(at.lit).toBe(0);
+    if (at.crossed < all) expect(at.lit).toBe(0);
   }
   expect(new Set(back.samples.map((f) => f.crossed)).size).toBeGreaterThan(5);
   expect(back.end.total).toBe(before);
@@ -472,9 +486,10 @@ test("newcomers fill the rings that promised them, and are named until the next 
   await expect.poll(() => painted(page)).toMatchObject({ blobs: before, rings: 0 });
   await rows(page).first().click();
   await landed(page);
-  await expect(done(page)).toHaveText(new RegExp(`^\\+${added} from `));
+  const all = await expectMoved(page, before, added);
+  await expect(done(page)).toHaveText(new RegExp(`^\\+${all} from `));
   // every match one filled dot
-  await expect.poll(async () => (await painted(page)).blobs).toBe(before + added);
+  await expect.poll(async () => (await painted(page)).blobs).toBe(before + all);
   // the next change takes the name away; a loss is words alone
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await landed(page);
@@ -486,7 +501,7 @@ test("newcomers fill the rings that promised them, and are named until the next 
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await landed(page);
   await expect(done(page)).toContainText("from");
-  await expect.poll(async () => (await painted(page)).blobs).toBe(before + added);
+  await expect.poll(async () => (await painted(page)).blobs).toBe(before + all);
 });
 
 test("a loss is said together with the total it leaves", async ({ page }) => {
@@ -710,7 +725,7 @@ function longPayload() {
   // 30 ads are over the line as it is (Linux), 70 more once Python is added
   const ads = Array.from({ length: 100 }, (_, i) => (i < 30 ? [1] : [1, 0]));
   return {
-    v: 1,
+    v: 2,
     generatedAt: "2026-01-01T00:00:00.000Z",
     skills: SKILLS.map(([slug, name]) => ({ slug, name, category: "languages" })),
     ids: ads.map((_, i) => `greenhouse:${i}`),
@@ -718,6 +733,14 @@ function longPayload() {
     companies: ads.map(() => "A Company With A Rather Long Registered Name AB"),
     sources: ads.map(() => 1),
     workplaces: ads.map(() => 0),
+    regions: ads.map(() => 1),
+    languageCodes: ["en"],
+    languages: ads.map(() => 0),
+    window: {
+      days: 45,
+      since: "2025-11-17T00:00:00.000Z",
+      until: "2026-01-01T00:00:00.000Z",
+    },
     offsets: ads.reduce((offsets, ad) => [...offsets, offsets.at(-1)! + ad.length], [0]),
     skillIndexes: ads.flat(),
     halfWeights: ads.flat().map(() => 4),
@@ -1027,7 +1050,7 @@ for (const [width, height] of [
     expect(list.width).toBeGreaterThanOrEqual(280);
     expect(list.x).toBeGreaterThanOrEqual(0);
     expect(list.x + list.width).toBeLessThanOrEqual(width);
-    for (const option of await page.getByRole("option").all())
+    for (const option of await page.getByRole("listbox").getByRole("option").all())
       expect((await option.boundingBox())!.height).toBeLessThan(48);
     await page.keyboard.press("Escape");
     // no hole between what names the pile and the first of it on a phone

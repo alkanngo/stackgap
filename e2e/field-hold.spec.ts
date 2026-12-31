@@ -13,6 +13,7 @@ import {
   adding,
   note,
   whose,
+  expectMoved,
 } from "./field-helpers";
 import { EXAMPLE_SKILLS } from "../src/simulator/slice";
 
@@ -44,8 +45,11 @@ test("what is written changes once, at once, whether the step is taken or undone
   await expect(delta(page)).toHaveCount(0);
   // another step cannot be taken meanwhile
   await pill(page, 1).dispatchEvent("click");
-  await expect(delta(page)).toHaveText(`+${promised}`);
-  expect(await count(page)).toBe(total + promised);
+  // those the offer counted, and those with too few skills to be counted by one
+  await expect(delta(page)).toBeVisible();
+  const came = await expectMoved(page, total, promised);
+  await expect(delta(page)).toHaveText(`+${came}`);
+  expect(await count(page)).toBe(total + came);
   // nothing more changes with the landing
   expect(offered(await written(page))).toEqual(anew);
   expect(await groups(page)).not.toEqual(heads);
