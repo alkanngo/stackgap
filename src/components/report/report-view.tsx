@@ -95,7 +95,10 @@ export function ReportView({ report }: { report: Report }) {
               {/* for whoever was sent here */}
               <p className="mt-2 max-w-3xl text-sm text-ink-2">
                 Stackgap reads live tech job ads and shows which ones a set of skills matches.{" "}
-                <Link href="/" className="font-semibold text-ink underline underline-offset-4">
+                <Link
+                  href={withRegion("/", region)}
+                  className="font-semibold text-ink underline underline-offset-4"
+                >
                   Try your own.
                 </Link>
               </p>

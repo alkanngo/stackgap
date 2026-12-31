@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { RegionLink } from "@/components/region-link";
 import { useRouter } from "next/navigation";
 import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
 import { EXAMPLE_SKILLS, selectSkills, simulatorActions } from "@/simulator";
@@ -74,9 +74,9 @@ export function Basis() {
             Start with mine
           </button>
         ) : (
-          <Link href="/" className={TEXT_LINK}>
+          <RegionLink href="/" className={TEXT_LINK}>
             Change skills
-          </Link>
+          </RegionLink>
         )}
       </span>
     </div>
