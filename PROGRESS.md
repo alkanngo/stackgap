@@ -12,11 +12,16 @@ Rounds used: 4, then 3 in the owner's final run.
 ## International run (owner's order of 2026-12-31, from 12:24 UTC; at most 8 rounds or 10 hours: 22:24 UTC)
 - Decisions: SPEC §11. W1 merge, W2 live ads worldwide + Lever, W3 window and The Field's speed, W4 region, W5 advice, W6 Hacker News trends, W7 texts and sources. Then all checks on one commit on main, and a fresh fault-only reviewer from a new clone.
 - 12-31 12:25 W1: main fast-forwarded to 19d4a8d and pushed.
+- 12-31 13:01 CI green on main at 19d4a8d (run 52964190600). W1 PASS.
+- 12-31 13:22 W2 to W7 merged for the first time. 416 boards, 6,794 live ads in 45 days, ingest 179 s, database 96 MB.
+- 12-31 14:05 Early fault-only reviewer (c6cf229), 8 serious: company text counted as requirements, roles that are not technical, a person's name in a quote, the region lost on ad pages and in Trends, "See which ads" without the pair's ads, "either/or" and MySQL/SQL, advice far from one's field. The first five mended; the last two are the match rule, which the owner has closed for changes, so the pages say it plainly.
+- 12-31 14:30 CI red on c6cf229 (run 52976574623): 980 passed, 52 failed, all / on the new snapshot (work already going on in wt/field) and one 0.7 px shift in Trends in WebKit (mended 72608ac).
+- 12-31 16:07 All merged (2fa146a): 6,710 live ads; North America 2,299, Europe 3,499 (outside Sweden 1,028), Sweden 2,471, Asia-Pacific 844, Remote 943. Unit 1311. Second round on The Field's speed.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
 - After the container restarts: start Postgres, `npm ci`, `npm run db:rebuild`.
-- Pushes: work branch `claude/epic-gauss-yx83xz`, fast-forwarded to `main` when green.
+- Pushes: work branch `claude/eloquent-davinci-9gbxhe` (before 12-31 `claude/epic-gauss-yx83xz`), fast-forwarded to `main` when green.
 
 ## Log (UTC, times from `date -u`)
 - 12-28 13:13 Sources checked: Platsbanken total 3121, history files 2016..2026-Q3 present, 50+ boards answer. SPEC.md written.
