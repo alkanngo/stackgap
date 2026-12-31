@@ -63,6 +63,8 @@ export const ALPHA3: Record<string, string> = {
   SWE: "SE",
   CHE: "CH",
   UAE: "AE",
+  CRI: "CR",
+  KSA: "SA",
 };
 
 /**
@@ -110,7 +112,9 @@ export const OTHER_STATES: Record<string, string> = {
   BR: "Sao Paulo State",
   MX: "Jalisco|Nuevo León|Nuevo Leon",
   CH: "Canton of Zurich|Vaud",
-  IL: "Center District",
+  PH: "Metro Manila",
+  US: "New England",
+  IL: "Center District|Central District|Tel Aviv District|Haifa District|Jerusalem District",
 };
 
 /**
@@ -126,7 +130,7 @@ export const CITIES: Record<string, string> = {
     "Nashville|Raleigh|Charlotte|Boulder|Palo Alto|Mountain View|Menlo Park|Sunnyvale|Santa Clara|" +
     "San Mateo|Redwood City|Cupertino|Foster City|South San Francisco|Oakland|Berkeley|Fremont|" +
     "Irvine|Santa Monica|Culver City|El Segundo|Costa Mesa|Long Beach|Sacramento|Bellevue|Redmond|" +
-    "Kirkland|Arlington|Reston|McLean|Herndon|Baltimore|Tampa|Orlando|Jacksonville|St. Louis=" +
+    "Kirkland|Alpharetta|Wenatchee|Tysons|Arlington|Reston|McLean|Herndon|Baltimore|Tampa|Orlando|Jacksonville|St. Louis=" +
     "Saint Louis|Kansas City|Columbus|Cincinnati|Cleveland|Indianapolis|Milwaukee|Madison|" +
     "Ann Arbor|Provo|Lehi|Draper|Las Vegas|Reno|Albuquerque|Tucson|San Antonio|Fort Worth|Plano|" +
     "Huntsville|Colorado Springs|Fort Collins|Chapel Hill|Research Triangle Park|Somerville|" +
@@ -147,10 +151,10 @@ export const CITIES: Record<string, string> = {
     "Berlin|Munich=München=Muenchen|Hamburg|Cologne=Köln=Koeln|Frankfurt=Frankfurt am Main|" +
     "Stuttgart|Düsseldorf=Dusseldorf=Duesseldorf|Leipzig|Dresden|Nuremberg=Nürnberg|Hanover=Hannover|" +
     "Karlsruhe|Bonn|Bremen|Essen|Dortmund|Aachen|Heidelberg|Darmstadt|Mannheim|Freiburg|Potsdam|" +
-    "Erlangen|Ulm|Jena|Walldorf|Unterföhring=Ottobrunn",
+    "Erlangen|Ulm|Jena|Walldorf|Unterföhring|Ottobrunn|Bochum",
   FR:
     "Paris|Lyon|Marseille|Toulouse|Nantes|Bordeaux|Lille|Nice|Grenoble|Rennes|Strasbourg|" +
-    "Montpellier|Sophia Antipolis=Sophia-Antipolis|Aix-en-Provence|Boulogne-Billancourt",
+    "Montpellier|Sophia Antipolis=Sophia-Antipolis|Aix-en-Provence|Boulogne-Billancourt|Rouen|Orléans=Orleans|Amiens",
   ES: "Madrid|Barcelona|Málaga=Malaga|Seville=Sevilla|Bilbao|Valencia|Zaragoza|Alicante|Las Palmas|Palma de Mallorca",
   PT: "Lisbon=Lisboa|Porto|Braga|Coimbra|Aveiro",
   IT: "Milan=Milano|Rome=Roma|Turin=Torino|Bologna|Florence=Firenze|Naples=Napoli|Pisa|Padua=Padova",
@@ -168,7 +172,7 @@ export const CITIES: Record<string, string> = {
   PL: "Warsaw=Warszawa|Krakow=Kraków=Cracow|Wroclaw=Wrocław|Gdansk=Gdańsk|Poznan=Poznań|Lodz=Łódź|Katowice|Gdynia|Lublin|Szczecin|Bialystok=Białystok",
   CZ: "Prague=Praha|Brno|Ostrava",
   SK: "Bratislava|Košice=Kosice",
-  HU: "Budapest|Debrecen|Szeged",
+  HU: "Budapest|Debrecen|Szeged|Biatorbagy=Biatorbágy",
   RO: "Bucharest=București=Bucuresti|Cluj=Cluj-Napoca|Iasi=Iași|Timisoara=Timișoara|Brasov=Brașov",
   BG: "Sofia|Plovdiv|Varna",
   GR: "Athens|Thessaloniki",
@@ -178,7 +182,7 @@ export const CITIES: Record<string, string> = {
   EE: "Tallinn|Tartu",
   LV: "Riga",
   LT: "Vilnius|Kaunas",
-  UA: "Kyiv=Kiev|Lviv",
+  UA: "Kyiv=Kiev|Lviv|Kharkiv=Karkiv",
   BY: "Minsk",
   CY: "Limassol|Nicosia",
   MT: "Valletta|Sliema",
@@ -186,7 +190,9 @@ export const CITIES: Record<string, string> = {
   TR: "Istanbul=İstanbul|Ankara|Izmir=İzmir",
   IL: "Tel Aviv=Tel Aviv-Yafo=Tel-Aviv|Jerusalem|Haifa|Herzliya|Ramat Gan|Petah Tikva|Netanya|Yokneam|Raanana=Ra'anana|Beer Sheva",
   AE: "Dubai|Abu Dhabi|Sharjah",
-  SA: "Riyadh|Jeddah",
+  SA: "Riyadh|Jeddah|King Abdullah Economic City|Dammam",
+  MD: "Chisinau=Chişinău",
+  MK: "Skopje",
   QA: "Doha",
   JO: "Amman",
   LB: "Beirut",
@@ -208,16 +214,16 @@ export const CITIES: Record<string, string> = {
   BD: "Dhaka",
   LK: "Colombo",
   NP: "Kathmandu",
-  CN: "Beijing=北京|Shanghai=上海|Shenzhen=深圳|Guangzhou=广州|Hangzhou=杭州|Chengdu=成都|Nanjing|Suzhou|Xi'an=Xian|Wuhan|Tianjin|Dalian",
+  CN: "Beijing=北京|Shanghai=上海|Shenzhen=深圳|Guangzhou=广州|Hangzhou=杭州|Chengdu=成都|Nanjing|Suzhou|Xi'an=Xian|Wuhan|Tianjin|Dalian|Dongguan",
   TW: "Taipei=台北=臺北|Hsinchu=新竹|Taichung|Kaohsiung",
   JP: "Tokyo=東京|Osaka=大阪|Kyoto=京都|Yokohama=横浜|Fukuoka=福岡|Nagoya=名古屋|Sapporo|Sendai|Kobe|Shibuya|Minato-ku|Roppongi",
   KR: "Seoul=서울|Pangyo=판교|Busan=부산|Seongnam",
   SG: "",
   MY: "Kuala Lumpur|Penang|Johor Bahru|Petaling Jaya|Cyberjaya",
   ID: "Jakarta|South Jakarta|Bandung|Surabaya|Yogyakarta|Tangerang|Bali",
-  TH: "Bangkok|Chiang Mai",
+  TH: "Bangkok|Chiang Mai|Chonburi",
   VN: "Ho Chi Minh City=Ho Chi Minh=HCMC=Saigon|Hanoi=Ha Noi|Da Nang=Danang",
-  PH: "Manila|Makati|Taguig|Cebu|Cebu City|Quezon City|Pasig|Metro Manila|BGC",
+  PH: "Manila|Makati|Taguig|Cebu|Cebu City|Quezon City|Pasig|BGC",
   KH: "Phnom Penh",
   AU: "Sydney|Melbourne|Brisbane|Perth|Adelaide|Canberra|Hobart|Gold Coast",
   NZ: "Auckland|Wellington|Christchurch",

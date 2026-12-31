@@ -263,6 +263,17 @@ describe("where a location string is", () => {
     ["Deutschland", "DE europe"],
     ["Amsterdam or Paris", "Amsterdam NL europe + Paris FR europe"],
     ["Join us", ""],
+    ["Wallops Island, VA", "Wallops Island US north-america"],
+    ["New York, NY; New York", "New York US north-america"],
+    ["San Francisco Office (Fremont St)", "San Francisco US north-america"],
+    ["Herzliya, Tel Aviv District, Israel", "Herzliya IL elsewhere"],
+    ["IN-Bangalore-MSO", "Bengaluru IN asia-pacific"],
+    ["CA-Ontario-Toronto", "Toronto CA north-america"],
+    ["DE-Berlin-Trion Building", "Berlin DE europe"],
+    ["NY office", "US north-america"],
+    ["Oakland, California, United States, AMER", "Oakland US north-america"],
+    ["New England, United States", "US north-america"],
+    ["Washington, District of Columbia, United States", "Washington D.C. US north-america"],
   ])("%s", (location, expected) => {
     expect(parsePlaces(location).map(label).join(" + ")).toBe(expected);
   });
