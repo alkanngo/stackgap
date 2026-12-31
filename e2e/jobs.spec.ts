@@ -1495,6 +1495,9 @@ for (const filters of [
     await expect(page.getByRole("heading", { name: "You match none yet" })).toBeVisible();
     const offer = page.locator("[data-empty] [data-metric='jobs.count']");
     await expect(offer).toBeVisible();
+    await expect(page.locator("[data-empty]")).toContainText(
+      "The step is chosen by ads naming four skills or more.",
+    );
     const promised = Number(await offer.getAttribute("data-value"));
     expect(promised).toBeGreaterThan(0);
     await page.getByRole("button", { name: /^Add (?!a skill)/ }).click();

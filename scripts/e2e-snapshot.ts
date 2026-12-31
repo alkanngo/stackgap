@@ -93,7 +93,7 @@ export async function loadSnapshot(url: string): Promise<number> {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql.begin(async (tx) => {
-      await tx`truncate ads, ad_skills, saved_ads, reports, ingest_runs restart identity cascade`;
+      await tx`truncate ads, ad_skills, saved_ads, reports, ingest_runs, rate_buckets restart identity cascade`;
       const rows = ads.map((a) => ({
         id: a[0],
         source: a[1],

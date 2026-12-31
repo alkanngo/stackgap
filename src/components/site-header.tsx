@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RegionLink } from "@/components/region-link";
 
@@ -27,17 +26,16 @@ export function SiteHeader() {
           {NAV.map(({ href, label }) => {
             // a report is a page of its own: nothing is current there
             const current = href === "/" ? path === "/" : path.startsWith(href);
-            // the Field and the jobs are of a region; the other pages are of everything
-            const To = href === "/" || href === "/jobs" ? RegionLink : Link;
             return (
               <li key={href}>
-                <To
+                {/* every page keeps the region, so that it is still there on the way back */}
+                <RegionLink
                   href={href}
                   aria-current={current ? "page" : undefined}
                   className="flex min-h-14 min-w-11 items-center justify-center px-1.5 text-sm font-medium max-sm:px-1 max-[359px]:min-h-11 max-[359px]:px-1 text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 sm:px-3"
                 >
                   {label}
-                </To>
+                </RegionLink>
               </li>
             );
           })}
