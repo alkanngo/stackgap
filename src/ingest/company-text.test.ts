@@ -174,3 +174,27 @@ describe("PDM", () => {
     },
   );
 });
+
+describe("a repeated sentence that asks for nothing", () => {
+  const kept = (value: string, item = false) =>
+    describesTheJob({ value, section: "self", item }, "Acme");
+
+  it.each([
+    "If you are a motivated individual with a passion for machine learning, we would love to hear from you.",
+    "If you're excited about Kubernetes, come join us.",
+    "We use customer context and machine learning to transform how businesses grow.",
+    "Unlike others, Acme offers a developer-first experience with observability built in.",
+    "Examples include Cisco, eBay and NBC News.",
+  ])("is the company's own: %s", (value) => {
+    expect(kept(value)).toBe(false);
+  });
+
+  it.each([
+    "If you have experience with Kubernetes, we would love to hear from you.",
+    "We are looking for people who use tools like Claude and ChatGPT.",
+    "We use Python, Go and Kubernetes.",
+    "- A passion for agentic AI, and an understanding of where LLMs deliver value.",
+  ])("still speaks of the job: %s", (value) => {
+    expect(kept(value, value.startsWith("-"))).toBe(true);
+  });
+});

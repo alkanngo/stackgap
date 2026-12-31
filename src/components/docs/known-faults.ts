@@ -120,10 +120,11 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     id: "company-text",
     area: "Reading ads",
-    title: "Skills in a company's own description are counted",
+    title: "Some of a company's own text is still counted",
     detail:
-      "A technology named only where an employer describes itself can be counted as asked for. " +
-      "This is a known kind of false positive.",
+      "A repeated sentence that is worded like a duty or a demand is counted, and so is a " +
+      "company's description that stands in only a few of its ads. Either can name a technology " +
+      "the job does not ask for.",
   },
   {
     id: "languages",

@@ -64,7 +64,15 @@ field, jobs, ad, trends and report pages also for Sweden.
 
 You need Node 22 (22.22 or newer) and PostgreSQL 16 with the `pg_trgm` extension.
 
-    cp .env.example .env      # point DATABASE_URL at your PostgreSQL
+Create the role and the database that `.env.example` names (as a PostgreSQL superuser; on Linux
+the `postgres` user):
+
+    sudo -u postgres psql -c "CREATE ROLE stackgap LOGIN CREATEDB PASSWORD 'stackgap'"
+    sudo -u postgres createdb -O stackgap stackgap
+
+Then:
+
+    cp .env.example .env      # or point DATABASE_URL at your own PostgreSQL
     npm ci && npm run db:rebuild
 
 The role in `DATABASE_URL` needs no superuser. It needs `CREATE` on its database, so that the first
@@ -222,7 +230,7 @@ What the figures and checks do not cover:
 - Some places are unknown. They are never guessed, and such ads count under Worldwide (and Remote).
 - Other languages are read less well: requirement words are read in English and Swedish only.
 - Some Platsbanken ads are not labelled Data/IT, about 5% of what its field filter returns. They
-  are kept.
+  are kept, except plain sales, marketing and assistant titles.
 - Which board jobs are kept is decided by rules on title and department.
 - Older history is classified differently: before 2020 by occupation code, not field label.
 - The historical archive has lost sentences from 2020-01 to 2022-07 and from 2023-01 on. Those
@@ -232,8 +240,8 @@ What the figures and checks do not cover:
 - Some bare product names are missed, such as "Oracle" or "Elastic" outside a list.
 - Must-haves and nice to haves are read from headings and phrases, and can be wrong.
 - Removing contact names is a rule of thumb.
-- Skills in a company's own description are counted: a skill named only there counts as asked
-  for.
+- Some of a company's own text is still counted: a repeated sentence worded like a duty or a
+  demand, or a description that stands in only a few of its ads.
 - Only listed technologies are seen.
 - The accuracy figures are judged by AI, not by people.
 - Each named skill is counted by itself: "Java or Kotlin" counts both, and knowing MySQL does not

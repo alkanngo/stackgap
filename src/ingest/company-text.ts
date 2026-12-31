@@ -89,10 +89,21 @@ const NOTICE =
   /(?<![\p{L}])(?:equal (?:employment )?opportunit\p{L}+|hiring process|recruit(?:ment|ing) process|your (?:application|candidacy)|applications? (?:are|will)|screen\p{L}* (?:applications|candidates)|candidates? (?:data|information|privacy)|export control\p{L}*|privacy (?:notice|policy))(?![\p{L}])/iu;
 /** The company praising itself: who buys from it, what it plugs into, how its people feel. */
 const BRAG =
-  /(?<![\p{L}])(?:customers include|notable customers|trusted by|integrating seamlessly|Fortune \d{2,}|used daily across|share a passion)(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:customers include|notable customers|trusted by|integrating seamlessly|Fortune \d{2,}|used daily across|share a passion|examples include|enhance your skills|prior experience at|무제한)(?![\p{L}])/iu;
 /** Wording that asks the applicant for something. */
 const ASKS =
-  /(?<![\p{L}])(?:(?:(?<!(?:user|customer|consumer|developer|employee|candidate) )experienced?|proficien\p{L}+|knowledge|familiar(?:ity)?|expertise|expert|skilled|fluen(?:t|cy)|background|hands[- ]on|understanding|comfortable) (?:\p{L}+ )?(?:with|in|of|using|on|building|writing)|(?!(?:user|customer|consumer|developer|employee|candidate|their) )\p{L}+ experience|experience\b.{0,40}\b(?:required|preferred)|years of|you (?:have|bring|know)|you['’]ve (?:built|used|worked|shipped)|ability to|you(?:['’]ll| will) (?:build|ship|design|develop|work with|use|own|lead|partner)|partner with (?:our|the)|(?:strong|solid|deep|proven) .{0,40}(?:skills|experience|knowledge)|track record|passion(?:ate)? (?:for|about)|certifications?|looking for (?:people|someone|engineers|candidates) who (?:use|have|know|can|are fluent)|a (?:strong )?plus|nice to have|erfarenhet|kunskap\p{L}*|du (?:har|kan|behärskar))(?![\p{L}])/iu;
+  /(?<![\p{L}])(?:(?:(?<!(?:user|customer|consumer|developer|employee|candidate) )experienced?|proficien\p{L}+|knowledge|familiar(?:ity)?|expertise|expert|skilled|fluen(?:t|cy)|background|hands[- ]on|understanding|comfortable) (?:\p{L}+ )?(?:with|in|of|using|on|building|writing)|(?!(?:user|customer|consumer|developer|employee|candidate|their) )\p{L}+ experience|experience\b.{0,40}\b(?:required|preferred)|years of|you (?:have|bring|know)|you['’]ve (?:built|used|worked|shipped)|ability to|you(?:['’]ll| will) (?:build|ship|design|develop|work with|use|own|lead|partner)|partner with (?:our|the)|(?:strong|solid|deep|proven) .{0,40}(?:skills|experience|knowledge)|track record|certifications?|looking for (?:people|someone|engineers|candidates) who (?:use|have|know|can|are fluent)|a (?:strong )?plus|nice to have|erfarenhet|kunskap\p{L}*|du (?:har|kan|behärskar))(?![\p{L}])/iu;
+/**
+ * A closing invitation: "if you are passionate about X, we'd love to hear from you". Enthusiasm
+ * asks for no skill. It stays evidence only when it also names experience.
+ */
+const INVITATION =
+  /(?<![\p{L}])(?:we(?:['’]d| would) (?:love|like|want) to (?:hear from|meet|talk to|speak with|chat with) you|come (?:and )?join us|encourage you to apply|if you(?:['’]re| are) (?:\p{L}+ ){0,3}(?:passionate|excited|motivated|eager|enthusiastic|interested|curious))(?![\p{L}])/iu;
+const NAMED_EXPERIENCE = /(?<![\p{L}])experience (?:with|in|of|using|building)(?![\p{L}])/iu;
+/** The company's voice, and the wording that still asks something of the reader in it. */
+const WE = /(?<![\p{L}])(?:we|our|us)(?![\p{L}])/iu;
+const PLAIN_DEMAND =
+  /(?<![\p{L}])(?:you (?:have|bring|know)|experience (?:with|in|of|using|building)|knowledge of|years of|looking for (?:people|someone|engineers|candidates) who)(?![\p{L}])/iu;
 /** A sentence about the tools the work is done with. */
 const STACK =
   /(?<![\p{L}])(?:(?:our|the) (?:(?:current|core|main) )?(?:(?:tech|technology|technical) )?stack|tech stack|stack:|technologies:|tools:|we (?:use|work with|deploy|build (?:with|in|on)|collaborate .{0,60}?(?:over|using|through|via))|(?:development|engineering) teams? (?:at \p{L}+ )?(?:believe in|practi[sc]e)|our (?:tools|technologies|codebase|ci(?:\/cd)?)|written in|built (?:in|with) \p{Lu}|vi använder|vi arbetar (?:med|i)|vi jobbar (?:med|i))(?![\p{L}])/iu;
@@ -117,7 +128,7 @@ const skillsIn = (sentence: string) => extract({ title: "", text: sentence });
 const namesSkill = (sentence: string) => skillsIn(sentence).length > 0;
 
 /** An imperative that asks for something: "Understand modern AI systems". */
-const IMPERATIVE = /^[\s\-*•·]*(?:understand|have|know|bring|master)(?![\p{L}])/iu;
+const IMPERATIVE = /^[\s\-*•·]*(?:understand|have|know|bring|master)(?![\p{L}:])/iu;
 /** A list item that speaks of the company and not of the job. */
 const COMPANY_VOICE =
   /^[\s\-*•·]*our(?![\p{L}])|(?<![\p{L}])(?:we|our (?:platform|product|customers|mission|company|values|people)|benefits?|swag)(?![\p{L}])/iu;
@@ -134,13 +145,21 @@ export function describesTheJob({ value, section, item }: Sentence, company: str
   if (NOTICE.test(value) || BRAG.test(value) || employerSubject(company).test(value)) {
     return false;
   }
+  if (pitches(company).test(value) && !/(?<![\p{L}])you(?:r)?(?![\p{L}])/iu.test(value)) {
+    return false;
+  }
+  if (INVITATION.test(value) && !NAMED_EXPERIENCE.test(value)) return false;
+  // Prose in the company's voice that names only fields and ways of working describes the company.
+  const skills = skillsIn(value);
+  const onlyConcepts = skills.length > 0 && skills.every((s) => CONCEPTS.has(s.slug));
+  if (!item && onlyConcepts && WE.test(value) && !PLAIN_DEMAND.test(value)) return false;
   if (STACK.test(value) || ASKS.test(value) || IMPERATIVE.test(value)) return true;
   // A list item of the job: a duty or a demand, unless the employer is talking about itself.
   if (item && section !== "self") {
     const name = normal(company.replace(LEGAL_FORM, ""));
     if (!COMPANY_VOICE.test(value) && !` ${normal(value)} `.includes(` ${name} `)) return true;
   }
-  const tools = skillsIn(value).filter((s) => !CONCEPTS.has(s.slug));
+  const tools = skills.filter((s) => !CONCEPTS.has(s.slug));
   return tools.length >= LIST && /[,/]/.test(value);
 }
 
@@ -154,6 +173,16 @@ function employerSubject(company: string): RegExp {
   const names = [...new Set([company.trim(), name])].map(escape).join("|");
   return new RegExp(
     `^[\\s\\-*•·]*(?:(?:and|so|today),? )?(?:(?:here )?at (?:${names}), |(?:every|each|the) (?:${names}) employee|(?:${names})(?:,? inc\\.?)? (?:is|are|was|has|values|helps|offers|provides|believes|enables|empowers|delivers|builds|develops|powers|gives|makes|strives|celebrates|supports|operates|continues|serves|brings|invests|unites|will|does|hires|considers|and its)(?![\\p{L}]))`,
+    "iu",
+  );
+}
+
+/** "Unlike others, Acme offers ...": a product pitch wherever the name stands. */
+function pitches(company: string): RegExp {
+  let name = company.trim();
+  while (LEGAL_FORM.test(name)) name = name.replace(LEGAL_FORM, "");
+  return new RegExp(
+    `, (?:${escape(name)}) (?:offers|provides|delivers|gives|lets|makes|enables)(?![\\p{L}])`,
     "iu",
   );
 }

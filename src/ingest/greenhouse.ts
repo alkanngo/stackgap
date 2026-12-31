@@ -33,26 +33,30 @@ export const greenhouseUrl = (board: string) =>
   `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs?content=true`;
 
 /**
- * The places of a job. `location` wins when it names one. Offices count only when it names none:
- * all of them when it says how one works ("Hybrid"), and for a bare "Remote" those that are
- * themselves remote or a whole country or area, which is where the job is said to be open to.
+ * The places of a job. `location` wins when it names one. Offices count only when it names none,
+ * and are read with the same place parser. For a bare "Remote" they are those that are themselves
+ * remote or a whole country or area, which is where the job is said to be open to. Otherwise the
+ * text says how one works ("Distributed; Hybrid") or cannot be read, and every office with a
+ * country counts: a group of offices ("All offices", "EMEA") names none.
  */
 function placesFor(job: GreenhouseJob): AdLocation[] {
   const main = job.location?.name?.trim() ?? "";
   const stated = placesOf([main]);
   if (stated.length) return stated;
-  const placeless = isPlaceless(main);
-  if (!placeless && !isRemoteText(main)) return [];
+  const bareRemote = !isPlaceless(main) && isRemoteText(main) && !HOW_ONE_WORKS.test(main);
   return tidy(
     (job.offices ?? []).flatMap((o) => {
       const name = o.name ?? "";
       let places = placesOf([name]);
       if (!places.length && o.location) places = placesOf([o.location]);
-      const open = placeless || isRemoteText(name) || places.every((p) => p.city === null);
+      if (!bareRemote) return places.filter((p) => p.country !== null);
+      const open = isRemoteText(name) || places.every((p) => p.city === null);
       return open ? places : [];
     }),
   );
 }
+
+const HOW_ONE_WORKS = /hybrid|in[- ]office|on[- ]?site/i;
 
 function toDraft(job: GreenhouseJob, board: Board): Draft | null {
   const department = (job.departments ?? []).map((d) => d.name ?? "").join(" ");

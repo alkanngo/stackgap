@@ -8,7 +8,7 @@ import { fetchGreenhouse } from "./greenhouse";
 import { htmlToText } from "./html";
 import { createFetchJson } from "./http";
 import { fetchPlatsbanken, stockholmToInstant } from "./platsbanken";
-import { isTechRole } from "./roles";
+import { isOfficeJob, isTechRole } from "./roles";
 
 // Hand-written payloads in the documented shapes; no real ads.
 const board = (source: Board["source"]): Board => ({ source, token: "test", company: "Test Co" });
@@ -608,5 +608,57 @@ describe("jobs that a technical word carries along", () => {
     ["LLM Researcher", "Machine Learning"],
   ])("takes %s (%s)", (title, department) => {
     expect(isTechRole(title, department)).toBe(true);
+  });
+});
+
+describe("Platsbanken titles of other jobs", () => {
+  test.each([
+    "Sales Representative",
+    "Digital Marketing Specialist – B2C, SEO & GEO",
+    "Project assistant in intelligent aeroelastics and acoustics",
+    "Projektassistent",
+  ])("leaves %s", (title) => {
+    expect(isOfficeJob(title)).toBe(true);
+  });
+
+  test.each([
+    "Sales Engineer",
+    "Marketing Data Analyst",
+    "Butiksansvarig / Säljare / Tekniker med Sälj, Data och IT-kompetens",
+    "IT-koordinator",
+    "Projektkoordinator inom AI",
+  ])("takes %s", (title) => {
+    expect(isOfficeJob(title)).toBe(false);
+  });
+});
+
+describe("a Greenhouse job whose location text names no place", () => {
+  const read = async (location: string, offices: string[]) => {
+    const jobs = [
+      {
+        id: 1,
+        title: "Software Engineer",
+        absolute_url: "https://example.test/1",
+        location: { name: location },
+        offices: offices.map((name) => ({ name })),
+        content: "Python",
+        first_published: "2026-12-01T00:00:00Z",
+      },
+    ];
+    const result = await fetchGreenhouse(async () => ({ jobs }), {
+      source: "greenhouse",
+      token: "acme",
+      company: "Acme",
+    });
+    return result.ads[0]!.locations.map((l) => l.city ?? l.country ?? l.area);
+  };
+
+  test("is placed by its offices", async () => {
+    expect(await read("Distributed; Hybrid", ["Austin", "Denver"])).toEqual(["Austin", "Denver"]);
+    expect(await read("Acme Towers", ["London"])).toEqual(["London"]);
+  });
+
+  test("is not placed by a group of offices", async () => {
+    expect(await read("Acme Towers", ["All offices", "EMEA", "Distributed"])).toEqual([]);
   });
 });

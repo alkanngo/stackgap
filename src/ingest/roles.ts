@@ -94,3 +94,17 @@ export function isTechRole(title: string, department: string): boolean {
   if (!TECH_DEPARTMENT.test(department) || !LEVEL.test(title)) return false;
   return (TECH_SUBJECT.test(title) || GRADE_AND_TEAM.test(title)) && !NOT_TECH_LEVEL.test(title);
 }
+
+/** Sales, marketing, office and research-help jobs, as Platsbanken's titles name them. */
+const OFFICE_JOB =
+  /sales representative|säljare|marketing|seo-specialist|marknadsför|business development|projektassistent|project assistant|research assistant|forskningsassistent|forskningskoordinator|administrativ \p{L}*koordinator|accountant|service coordinator/iu;
+/** A technical subject in the title keeps such a job: "Marketing Data Analyst". */
+const SUBJECT =
+  /(?<![\p{L}])(?:it|data\p{L}*|ai|web\p{L}*|cyber\p{L}*|cloud)(?![\p{L}])|software|mjukvar|program|utveckl|developer|engineer|ingenjör|analy(?:st|tics)|comput|bioinformat|machine learning/iu;
+
+/**
+ * True for a title of the Data/IT field that is plainly another job: employers file some sales,
+ * marketing and assistant ads there.
+ */
+export const isOfficeJob = (title: string): boolean =>
+  OFFICE_JOB.test(title) && !SUBJECT.test(title);
