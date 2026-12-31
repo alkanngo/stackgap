@@ -157,9 +157,22 @@ describe("ingest run", () => {
 
   test("city and country must agree", async () => {
     await run(all);
-    await sql`update ads set city = 'Berlin', country = 'ES' where external_id = '1'`;
-    await sql`update ads set city = 'Madrid', country = 'ES' where external_id = '2'`;
-    expect(await misplaced(sql)).toEqual([{ city: "Berlin", country: "ES", ads: 1 }]);
+    const place = (id: string, city: string, country: string, area = "europe") => sql`
+      update ads set city = ${city}, country = ${country},
+        locations = ${JSON.stringify([{ city, region: null, country, area }])}::text::jsonb
+      where external_id = ${id}`;
+    await place("1", "Berlin", "ES");
+    await place("2", "Madrid", "ES");
+    // A namesake of a known city, stated as such, is not a mistake.
+    await place("3", "London", "CA", "north-america");
+    await place("4", "Madrid", "ES", "asia-pacific");
+    expect(await misplaced(sql)).toEqual(
+      expect.arrayContaining([
+        { city: "Berlin", country: "ES", area: "europe", ads: 1 },
+        { city: "Madrid", country: "ES", area: "asia-pacific", ads: 1 },
+      ]),
+    );
+    expect(await misplaced(sql)).toHaveLength(2);
   });
 
   test("identical descriptions get one fingerprint", async () => {

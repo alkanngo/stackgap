@@ -1,17 +1,21 @@
 /** Checks on what is actually stored. Reports where a problem is, never the matched value. */
 import type postgres from "postgres";
-import { countryOfCity } from "./geo";
+import { areaOfCountry } from "../lib/regions";
+import { cityFits } from "./geo";
 import { findContacts } from "./scrub";
 
 /**
  * Deliberately blunter than the scrubber and written apart from it, so that a gap in one shows up
- * in the other: any address, any spelled-out "(at)", any Swedish or +prefixed number, and a
+ * in the other: any address, any spelled-out "(at)", any + or 0 prefixed number and the common national forms, and a
  * two-word name after "contact:" (also on the next line) or after a contact role and a colon.
  */
 const BLUNT: readonly RegExp[] = [
   /[\p{L}\p{N}._%+-]@[\p{L}\p{N}-]+\.\p{L}{2,}/u,
   /[\p{L}\p{N}]\s?[([{]\s?(?:at|snabel-?a)\s?[)\]}]\s?[\p{L}\p{N}]/iu,
   /(?<![\p{L}\p{N}_/=.-])(?:\+\s?\d{1,3}|0(?:7\d|8|[1-9]\d{1,2}))(?:[ .()–-]{0,3}\d){6,11}(?![\p{L}\p{N}_-])/u,
+  // North American, Indian mobile and free-phone numbers written without a +.
+  /(?<![\p{L}\p{N}_/=.-])(?:\(\d{3}\) ?|\d{3}[.-])\d{3}[.-]\d{4}(?![\p{L}\p{N}_-])/u,
+  /(?<![\p{L}\p{N}_/=.,$€£₹-])(?:[6-9]\d{4} (?<![05]000 )\d{5}|1[38]00 \d{3} \d{3})(?![\p{L}\p{N}_]|[.,]\d)/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Kk]ontaktperson(?:er)?|[Cc]ontact(?: [Pp]erson)?|[Rr]ecruiter|[Rr]ekryterare|[Rr]ekryteringsansvarig|[Rr]ekryterande chef|[Kk]onsultchef|[Bb]usiness [Mm]anager|[Hh]iring [Mm]anager)\s*:\s*(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+[ -]\p{Lu}\p{Ll}+/u,
   /(?<![\p{L}])(?:[Kk]ontakta|[Rr]each out to|[Gg]et in touch with|[Pp]rata med)\s+(?!(?:Data|Cloud|Microsoft|Azure|Google|Amazon|Apache|Our|The) )\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+/u,
 ];
@@ -80,15 +84,19 @@ export async function liveBySource(sql: postgres.Sql) {
     from ads group by 1 order by 1`;
 }
 
-/** Stored cities that are known to lie in another country than the one stored beside them. */
+/** Stored places whose city or area cannot go with their country. */
 export async function misplaced(sql: postgres.Sql) {
-  const rows = await sql<{ city: string; country: string; ads: number }[]>`
-    select city, country, count(*)::int as ads from ads
-    where city is not null and country is not null group by 1, 2`;
-  return rows.filter((row) => {
-    const home = countryOfCity(row.city);
-    return home !== null && home !== row.country;
-  });
+  const rows = await sql<
+    { city: string | null; country: string; area: string | null; ads: number }[]
+  >`
+    select p->>'city' as city, p->>'country' as country, p->>'area' as area, count(*)::int as ads
+    from ads, jsonb_array_elements(locations) as p
+    where source <> 'platsbanken' and p->>'country' is not null group by 1, 2, 3`;
+  return rows.filter(
+    (row) =>
+      row.area !== areaOfCountry(row.country) ||
+      (row.city !== null && !cityFits(row.city, row.country)),
+  );
 }
 
 /** Boards whose most recent run failed. */

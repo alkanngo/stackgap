@@ -1,9 +1,11 @@
 /** JobTech Jobsearch: every ad in the Data/IT occupation field, split into date windows. */
 import { z } from "zod";
 import { PLATSBANKEN_BOARD } from "../contract";
+import { areaOfCountry } from "../lib/regions";
+import { countryByName } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
-import { toResult, type Draft } from "./normalize";
+import { at, toResult, type Draft } from "./normalize";
 
 export const PLATSBANKEN_URL = "https://jobsearch.api.jobtechdev.se/search";
 export const OCCUPATION_FIELD = "apaJ_2ja_LuF";
@@ -123,32 +125,6 @@ export function stockholmToInstant(value: string): string | null {
   return new Date(naive - offsetAt(naive - offsetAt(naive))).toISOString();
 }
 
-const COUNTRIES: Record<string, string> = {
-  sverige: "SE",
-  norge: "NO",
-  danmark: "DK",
-  finland: "FI",
-  island: "IS",
-  tyskland: "DE",
-  schweiz: "CH",
-  österrike: "AT",
-  nederländerna: "NL",
-  belgien: "BE",
-  frankrike: "FR",
-  spanien: "ES",
-  italien: "IT",
-  portugal: "PT",
-  polen: "PL",
-  estland: "EE",
-  lettland: "LV",
-  litauen: "LT",
-  irland: "IE",
-  storbritannien: "GB",
-  "förenade arabemiraten": "AE",
-  "amerikas förenta stater": "US",
-  usa: "US",
-};
-
 function workplaceOf(value: string | null | undefined): Draft["workplace"] {
   if (/distans/i.test(value ?? "")) return "remote";
   if (/hybrid/i.test(value ?? "")) return "hybrid";
@@ -158,15 +134,20 @@ function workplaceOf(value: string | null | undefined): Draft["workplace"] {
 function toDraft(hit: PlatsbankenHit): Draft {
   const address = hit.workplace_address;
   const formatted = hit.description?.text_formatted;
+  const city = address?.municipality || null;
+  const region = address?.region || null;
+  // A Swedish municipality says Sweden; other countries are named in Swedish.
+  const country =
+    countryByName(address?.country) ?? (address?.country || !(city || region) ? null : "SE");
+  const places =
+    city || region || country ? [{ city, region, country, area: areaOfCountry(country) }] : [];
   return {
     source: "platsbanken",
     externalId: hit.id,
     board: PLATSBANKEN_BOARD,
     title: hit.headline ?? "",
     company: hit.employer?.name || hit.employer?.workplace || "Employer not stated",
-    city: address?.municipality || null,
-    region: address?.region || null,
-    country: COUNTRIES[address?.country?.toLowerCase() ?? ""] ?? null,
+    ...at(places),
     workplace: workplaceOf(hit.workplace_model?.label),
     url: hit.webpage_url || `https://arbetsformedlingen.se/platsbanken/annonser/${hit.id}`,
     publishedAt: hit.publication_date ? stockholmToInstant(hit.publication_date) : null,

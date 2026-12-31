@@ -17,6 +17,7 @@ import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
 import { fetchGreenhouse } from "./greenhouse";
+import { fetchLever } from "./lever";
 import { mapLimit, type FetchJson } from "./http";
 import { fetchPlatsbanken } from "./platsbanken";
 import { redactContacts } from "./scrub";
@@ -27,13 +28,15 @@ export interface Job {
   fetch: () => Promise<SourceFetchResult & { invalid?: number }>;
 }
 
+const FETCHERS = { greenhouse: fetchGreenhouse, ashby: fetchAshby, lever: fetchLever };
+
 export function jobsFor(http: FetchJson, boards: readonly Board[]): Job[] {
   return [
     { source: "platsbanken", board: PLATSBANKEN_BOARD, fetch: () => fetchPlatsbanken(http) },
     ...boards.map((board): Job => ({
       source: board.source,
       board: board.token,
-      fetch: () => (board.source === "ashby" ? fetchAshby : fetchGreenhouse)(http, board),
+      fetch: () => FETCHERS[board.source](http, board),
     })),
   ];
 }

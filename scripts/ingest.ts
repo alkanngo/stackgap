@@ -1,5 +1,5 @@
 /**
- * npm run ingest [-- --source=platsbanken|greenhouse|ashby] [--board=name]
+ * npm run ingest [-- --source=platsbanken|greenhouse|ashby|lever] [--board=name]
  * Exits 1 when any source board failed.
  */
 import { parseArgs } from "node:util";

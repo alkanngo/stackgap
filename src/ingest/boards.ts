@@ -1,5 +1,5 @@
 export interface Board {
-  source: "greenhouse" | "ashby";
+  source: "greenhouse" | "ashby" | "lever";
   /** Board name in the source's URL. */
   token: string;
   company: string;
