@@ -6,6 +6,7 @@ import { countryByName } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
 import { at, toResult, type Draft } from "./normalize";
+import { isOfficeJob } from "./roles";
 import { isPersonName, SOLE_TRADER } from "./sole-trader";
 
 export const PLATSBANKEN_URL = "https://jobsearch.api.jobtechdev.se/search";
@@ -174,6 +175,6 @@ export async function fetchPlatsbanken(
       fetched: hits.size,
       complete,
     },
-    live.map(toDraft),
+    live.filter((hit) => !isOfficeJob(hit.headline ?? "")).map(toDraft),
   );
 }

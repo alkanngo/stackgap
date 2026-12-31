@@ -10,8 +10,9 @@ scrubbing, the run loop and the live set.
 - `company-text.ts`: what is taken out before the extractor reads an ad. A sentence that stands
   (case, digits and punctuation aside) in 5 or more different titles of one company, or in 3 or more
   and 80 % of them, is the company's own text; it is kept when it asks for or names the tools of the
-  job. So are sentences that name a person with a role, and the employer's name as the subject of
-  its own sentence is no mention of its product.
+  job; closing invitations and prose that only names fields in the company's voice are not. So
+  are sentences that name a person with a role, and the employer's name as the subject of its own
+  sentence is no mention of its product.
   "PDM" counts as PDM systems only among product-data words. One fetch of a board is enough; no text is stored.
 - `sole-trader.ts`: an employer written "Surname, Firstname" is a person. It is stored as
   "Sole trader (name not kept)", and the live set never merges two ads of that label.
