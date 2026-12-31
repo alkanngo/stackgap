@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { REPORT_VERSION_2 } from "@/contract";
 import { AdLink } from "@/components/field-view/ad-list";
-import { SOURCE_NOTE } from "@/components/source-note";
+import { sourceNote } from "@/components/source-note";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_NEXT } from "@/components/list-words";
 import { LanguageTag, languageName } from "@/components/language-tag";
 import { Metric } from "@/components/metric";
@@ -98,7 +98,7 @@ export function ReportView({ report }: { report: Report }) {
               {/* for whoever was sent here */}
               <p className="mt-2 max-w-3xl text-sm text-ink-2">
                 Stackgap reads live tech job ads and shows which ones a set of skills matches.{" "}
-                {SOURCE_NOTE}{" "}
+                {sourceNote(payload.totals.bySource.platsbanken > 0)}{" "}
                 <Link
                   href={withRegion("/", region)}
                   className="font-semibold text-ink underline underline-offset-4"

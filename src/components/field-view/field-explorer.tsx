@@ -34,7 +34,7 @@ import {
   type SkillName,
   type SummaryRow,
 } from "@/field/summary";
-import { SOURCE_NOTE } from "@/components/source-note";
+import { sourceNote } from "@/components/source-note";
 import { FULL_SKILLS, skillAdCounts } from "@/lib/match";
 import {
   selectCanRedo,
@@ -1278,7 +1278,7 @@ export function FieldExplorer({
             )}
             .{" "}
           </span>
-          {SOURCE_NOTE}
+          {sourceNote(shown.sources.platsbanken > 0)}
         </p>
         {!none && stuck && next && next.steps.pairs.length === 0 && next.steps.ads.length > 0 && (
           <div data-testid="next-steps" className="max-w-2xl pt-4">

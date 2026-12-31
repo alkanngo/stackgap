@@ -11,7 +11,7 @@ import { Button, buttonClass } from "@/components/button";
 import { PAGE_TITLE } from "@/components/page-header";
 import { ErrorState, LoadingState } from "@/components/states";
 import { RegionSelect, type RegionInfo } from "@/components/region-select";
-import { SOURCE_NOTE, SOURCE_NOTE_SHORT } from "@/components/source-note";
+import { sourceNote, SOURCE_NOTE_SHORT } from "@/components/source-note";
 import type { SkillOption } from "@/components/skill-combobox";
 import type { Region } from "@/contract";
 import { gqlFetch } from "@/graphql/client";
@@ -130,7 +130,9 @@ export function JobsView({ initial, saved, skills, countries, regions }: JobsVie
             after={
               <>
                 <span className="sm:hidden">{SOURCE_NOTE_SHORT}</span>
-                <span className="max-sm:hidden">{SOURCE_NOTE}</span>
+                <span className="max-sm:hidden">
+                  {sourceNote(regions.publicSite?.includes(address.region) ?? false)}
+                </span>
               </>
             }
           />

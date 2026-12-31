@@ -7,9 +7,9 @@ import { MatchFigure } from "./match-line";
 import {
   formatDate,
   jobPath,
+  openingLabels,
   placeOf,
   REQUIREMENT_MARK,
-  shortPlace,
   skillLabel,
   SOURCE_NAMES,
   type JobRow,
@@ -104,12 +104,6 @@ export function SkillLine({ job, mine }: { job: JobRow; mine: ReadonlySet<string
   );
 }
 
-/** Where and when one of several openings is. */
-function openingWords(job: JobRow): string {
-  const where = job.locations[0] ? shortPlace(job.locations[0]) : SOURCE_NAMES[job.source];
-  return job.publishedAt ? `${where}, ${formatDate(job.publishedAt)}` : where;
-}
-
 export function JobRowItem({
   job,
   openings = [job],
@@ -190,7 +184,7 @@ export function JobRowItem({
             {several && (
               <p className="text-sm max-md:pr-12" data-number-source="ad">
                 <strong className="font-semibold">{openings.length} openings:</strong>{" "}
-                {openings.map((ad, i) => (
+                {openingLabels(openings).map(({ ad, words }, i) => (
                   // Above the row's own link, with a touch target that adds no height.
                   <Link
                     key={ad.id}
@@ -200,7 +194,7 @@ export function JobRowItem({
                     className="relative z-10 -my-3 mr-3 inline-block py-3 underline underline-offset-4"
                   >
                     <span className="sr-only">Opening {i + 1}: </span>
-                    {openingWords(ad)}
+                    {words}
                   </Link>
                 ))}
               </p>
