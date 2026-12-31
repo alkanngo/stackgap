@@ -50,7 +50,8 @@ export function LearnNext({
   /** True while dots are on their way. */
   busy: boolean;
   onTake: (step: Step) => void;
-  onSee: (skill: string) => void;
+  /** The key of a step: its skill, or both of a pair. */
+  onSee: (step: string) => void;
   onPoint: (step: Step | null) => void;
   /** The key of the step whose ads are drawn as rings: the one pointed at, else the best. */
   ringed: string | undefined;
@@ -83,11 +84,6 @@ export function LearnNext({
       ?.focus({ preventScroll: true });
   }, [order]);
 
-  /** The first skill on offer that has ads of its own to show. */
-  const first = steps.flatMap((step) =>
-    step.metric.id === "stack.moved" && step.count > 0 ? [step.metric.params.skill] : [],
-  )[0];
-
   // pairs have a list and the rest of the row's width, unless there is nothing but pairs
   const pairAt = steps.findIndex((step) => step.metric.id === "stack.pair");
   const apart = pairAt > 0 ? pairAt : steps.length;
@@ -98,6 +94,8 @@ export function LearnNext({
   const most = Math.max(1, ...steps.map(gain));
   // the best on offer, wherever it stands
   const bestAt = steps.findIndex((step) => gain(step) === most);
+  /** Whose ads "See which ads" opens: the best on offer, one skill or two together. */
+  const seen = bestAt >= 0 && gain(steps[bestAt]!) > 0 ? steps[bestAt]!.key : undefined;
 
   const row = (step: Step, at: number) => (
     <li
@@ -205,12 +203,12 @@ export function LearnNext({
             {title}
           </h2>
         )}
-        {first && (
+        {seen && (
           <button
             type="button"
             className="field-see"
             aria-disabled={busy || settling ? true : undefined}
-            onClick={(e) => !busy && !(settling && e.detail > 0) && onSee(first)}
+            onClick={(e) => !busy && !(settling && e.detail > 0) && onSee(seen)}
           >
             <span>See which ads</span>
           </button>
