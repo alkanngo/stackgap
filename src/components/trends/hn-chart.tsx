@@ -230,8 +230,15 @@ export function HnChart({
           {years.map((index, k) => {
             const left = `${(index / n) * 100}%`;
             // Every year where there is room, else every second or fourth one.
+            // A year that starts just left of the latest quarter's name needs a wide chart.
             const room =
-              k % 4 === 0 ? "" : k % 2 ? "hidden @min-[24rem]:block" : "hidden @min-[14rem]:block";
+              n - index <= 4
+                ? "hidden @min-[30rem]:block"
+                : k % 4 === 0
+                  ? ""
+                  : k % 2
+                    ? "hidden @min-[24rem]:block"
+                    : "hidden @min-[14rem]:block";
             return (
               <Fragment key={index}>
                 <span className="absolute top-0 h-1 w-px bg-edge" style={{ left }} />
