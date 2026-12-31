@@ -26,6 +26,8 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-31 19:50 On 9b0ce3f: Lighthouse mobile, median of 3: performance 96 to 100, accessibility 100 on all seven pages. verify:layout found one fault with the live ads (a report's long pair of names at 320 px), mended.
 - 12-31 19:58 Third fresh reviewer from a clone of 9b0ce3f: 1 serious (a company's closing line about "a passion for machine learning" counted as a skill), 4 minor (places from offices, a shared report replaced saved skills unannounced, some sales and marketing roles, README did not create the role). All mended.
 - 12-31 20:19 Database from nothing: 6,580 live ads (North America 2,244, Europe outside Sweden 1,009, Sweden 2,451, Asia-Pacific 826, Remote 927, unknown place 37), 94 MB, ingest 180 s. All 48 README pictures taken again and looked at.
+- 12-31 20:47 Fourth fresh reviewer from a clone of fc8c1dc: 0 serious, 3 minor (the source sentence named Sweden's job site in regions without its ads, two alike openings in one row, "Poland, Poland"). All mended.
+- 12-31 20:58 Database from nothing: 6,575 live ads (North America 2,239, Europe outside Sweden 1,009, Sweden 2,451, Asia-Pacific 826, Remote 927, unknown place 37), 94 MB, ingest 182 s.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
