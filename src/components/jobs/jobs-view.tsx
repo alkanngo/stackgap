@@ -152,22 +152,25 @@ function useCounts(params: JobsParams, initial: JobsViewProps["initial"], mine: 
   return useQuery({
     queryKey: ["job-counts", toSearch({ ...params, view: "all", sort: "match" }), mine],
     queryFn: async ({ signal }) => {
-      const thin = countThinMatches(toSearch({ ...params, view: "all" }), mine);
-      const data = await gqlFetch(
-        JobCountsQuery,
-        {
-          filter,
-          overFilter: { ...filter, over: true },
-          shortFilter: { ...filter, over: false },
-          mySkills: mine,
-        },
-        { signal },
-      );
+      // awaited together: one that fails alone, as at a page change, would go unhandled
+      const [thin, data] = await Promise.all([
+        countThinMatches(toSearch({ ...params, view: "all" }), mine),
+        gqlFetch(
+          JobCountsQuery,
+          {
+            filter,
+            overFilter: { ...filter, over: true },
+            shortFilter: { ...filter, over: false },
+            mySkills: mine,
+          },
+          { signal },
+        ),
+      ]);
       return {
         all: data.all.totalCount,
         over: data.over.totalCount,
         short: data.short.totalCount,
-        thin: await thin,
+        thin,
         mine,
         params,
       };

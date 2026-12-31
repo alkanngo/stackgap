@@ -38,12 +38,15 @@ export function SkillCombobox({
   owned,
   onAdd,
   also,
+  onTakeOver,
 }: {
   label: string;
   options: readonly SkillOption[];
   owned: ReadonlySet<string>;
   onAdd: (slug: string) => void;
   also?: readonly string[];
+  /** What was typed before the page came alive is being taken over. */
+  onTakeOver?: () => void;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -65,6 +68,18 @@ export function SkillCombobox({
     ul.style.left = `${Math.min(0, spare)}px`;
   }, [open, found]);
   const listId = `${id}-list`;
+
+  // A visitor on a slow phone types before the page comes alive: React then keeps the words in the
+  // box but heard none of them.
+  useLayoutEffect(() => {
+    const box = input.current!;
+    if (!box.value) return;
+    onTakeOver?.();
+    setQuery(box.value);
+    setOpen(document.activeElement === box);
+    // once, when the box comes alive
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = (slug: string) => {
     onAdd(slug);
