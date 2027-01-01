@@ -191,6 +191,24 @@ test("an unknown ad is a 404 with a way back", async ({ page }) => {
   await expect(page.getByRole("link", { name: "See live ads" })).toBeVisible();
 });
 
+// A search engine should find the employer's own page, not our copy of it. The tag has to be in the
+// HTML as it is served: a crawler need not run the page's scripts.
+for (const source of ["greenhouse", "ashby", "lever", "platsbanken"] as const) {
+  const kept = source === "platsbanken";
+  test(`a live ${source} ad page ${kept ? "may" : "may not"} be indexed`, async ({ request }) => {
+    const ad = (await liveAds(request)).find((a) => a.id.startsWith(`${source}:`));
+    const response = await request.get(`/jobs/${encodeURIComponent(ad!.id)}`);
+    const html = await response.text();
+    expect(response.headers()["x-robots-tag"]).toBeUndefined();
+    const robots = html.match(/<meta name="robots"[^>]*>/g) ?? [];
+    expect(robots).toEqual(kept ? [] : [expect.stringContaining('content="noindex')]);
+    // The link preview stays, and the tag can only be read if the page may be fetched.
+    expect(html).toContain('property="og:title"');
+    const rules = await (await request.get("/robots.txt")).text();
+    expect(rules).not.toMatch(/Disallow: \/jobs/);
+  });
+}
+
 test("on a phone rows take the full width and nothing runs past the screen", async ({
   page: opened,
 }) => {

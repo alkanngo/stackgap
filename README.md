@@ -137,37 +137,41 @@ keeps metadata, the skills found and one short quote for each, with contact deta
 
 ## Data sources
 
-| Source | What is read |
-| --- | --- |
-| [Platsbanken](https://jobsearch.api.jobtechdev.se) (Arbetsförmedlingen) | Live ads in the Data/IT occupation field |
-| [Greenhouse](https://docs.greenhouse.io/job-board.html) job boards | Technical roles worldwide |
-| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job boards | The same |
-| [Lever](https://github.com/lever/postings-api) job boards | The same |
-| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen) | Swedish Data/IT ads from 2016 to September 2026, stored as monthly totals |
-| [Hacker News](https://hn.algolia.com/api) "Who is hiring?" | The monthly threads since 2016; only counts per skill and quarter are kept |
+| Source | What is read | Licence |
+| --- | --- | --- |
+| [Platsbanken](https://gitlab.com/arbetsformedlingen/job-ads/jobsearch-apis/-/blob/main/docs/GettingStartedJobStreamEN.md) (Arbetsförmedlingen), JobStream API | A snapshot of all open ads for the first load, then the new, changed and removed ones, filtered to the Data/IT field. The JobSearch API is asked once a day for the number of ads only, as a check | "Ads are licensed under CC0" |
+| [Historical ads](https://data.arbetsformedlingen.se/annonser/historiska/) (Arbetsförmedlingen), files | Swedish Data/IT ads from 2016 to September 2026, stored as monthly totals | None stated on that page |
+| [Greenhouse](https://docs.greenhouse.io/job-board.html) Job Board API | Technical roles worldwide, without a key | None stated for the ads |
+| [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job posting API | The same; ads marked as not listed are left out | None stated for the ads |
+| [Lever](https://github.com/lever/postings-api) Postings API | The same | None stated for the ads |
+| [Hacker News](https://github.com/HackerNews/API) official API | The monthly "Who is hiring?" threads since 2016; only counts per skill and quarter are kept | None stated for the posts |
 
-What their terms say, as read on 31 December 2026:
+What their documentation and terms say, as read on 1 January 2027:
 
-- **Arbetsförmedlingen:** "Ads are licensed under CC0". Its documentation says of collecting all
-  ads: "We don't want you to use the search API for this." It points to the stream API. We collect
-  the ads of one occupation field through the search API all the same.
-- **Greenhouse:** "Requests may be rate limited for security and traffic reasons." We found no
-  explicit licence for others to republish the ads.
-- **Ashby:** "This API allows you to get data for all currently published Job Postings for your
-  organization." We found no explicit licence for others to republish the ads.
-- **Lever:** "This API is designed to help you create a job site." and "These jobs may be scraped
-  by third parties." That warns its customers about visibility; we found no explicit licence to
-  republish.
-- **Hacker News:** Y Combinator's terms say "you will not engage in or use any data mining, robots,
-  scraping or similar data gathering or extraction methods." They do not name the API, and nothing
-  we read says this use is allowed. There is no licence for the posts. The owner has chosen to read
-  these threads through the API; we keep counts only, no text, author or link. The API allows
-  10,000 requests an hour.
+- **JobStream:** "The most obvious use case for JobStream is to keep an up to date copy of all the
+  currently published ads".
+- **Greenhouse:** "Requests may be rate limited for security and traffic reasons."
+- **Ashby:** returns "all currently published Job Postings for your organization", and is meant to
+  fill an organisation's own careers page.
+- **Lever:** "This API is designed to help you create a job site." It warns its customers: "These
+  jobs may be scraped by third parties."
+- **Hacker News:** the API's documentation says "There is currently no rate limit."
+  [Y Combinator's announcement](https://www.ycombinator.com/blog/hacker-news-api/) of 7 October
+  2014: "Because there are a lot of apps and projects out there that rely on scraping the site to
+  access the data inside it, we decided it would be best to release a proper API".
+  [Y Combinator's terms](https://www.ycombinator.com/legal/) say: "you will not engage in or use
+  any data mining, robots, scraping or similar data gathering or extraction methods." Comments are
+  read a few at a time, and a finished quarter is not read again.
+
+Of a job ad the site and its API show the title, company, place, skills, short quotes, dates and a
+link to the original, never the full text. Pages of company-board ads are `noindex`. An ad taken
+down at the source disappears at the next daily ingest. An employer can have its ads removed
+(see `/data#removal`; the list is `data/exclusions.json`).
 
 Himalayas, Remotive and Arbeitnow are not used, because their terms limit passing ads on or showing
-them. The ads belong to the employers. Company boards are chosen by us, so a region's figures are
-not a sample of its job market, and Hacker News leans towards US and startup jobs. `/data` says
-more. Check the terms before reusing anything.
+them. Company boards are chosen by us, so a region's figures are not a sample of its job market,
+and Hacker News leans towards US and startup jobs. `/data` says more. Check the terms before
+reusing anything.
 
 ## History
 
@@ -229,7 +233,7 @@ What the figures and checks do not cover:
 - Regions are not samples of their job markets: the boards are chosen by us.
 - Some places are unknown. They are never guessed, and such ads count under Worldwide (and Remote).
 - Other languages are read less well: requirement words are read in English and Swedish only.
-- Some Platsbanken ads are not labelled Data/IT, about 5% of what its field filter returns. They
+- Some Platsbanken ads are not labelled Data/IT, about 4% of the ads in the field. They
   are kept, except plain sales, marketing and assistant titles.
 - Which board jobs are kept is decided by rules on title and department.
 - Older history is classified differently: before 2020 by occupation code, not field label.

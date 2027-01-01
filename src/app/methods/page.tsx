@@ -307,10 +307,11 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             or in the job title.
           </li>
           <li>
-            A sentence that a company repeats in ads with different titles is its own text. A skill
-            named only there is counted when the sentence reads as a duty or a demand of the job, or
-            says which tools are used. Praise of the company and closing invitations to apply do not
-            count. Sentences that name a person with their role are not read.
+            On a company board, a sentence that the company repeats in ads with different titles is
+            its own text. A skill named only there is counted when the sentence reads as a duty or a
+            demand of the job, or says which tools are used. Praise of the company and closing
+            invitations to apply do not count. Sentences that name a person with their role are not
+            read.
           </li>
           <li>
             For each skill one short quote is kept as evidence, at most{" "}

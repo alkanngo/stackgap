@@ -111,9 +111,9 @@ ads from Platsbanken, Greenhouse, Ashby and Lever, the live set, then `verify:da
 database: the project's `postgres` database answers, so that step prints `already there`. It can
 be run again.
 
-**Time:** about 3 minutes on the test machine, with the database beside it; most of it fetching
-ads. On Actions the database is far from the runner and dependencies are installed first, so expect
-longer (not measured). The job is stopped at 30 minutes.
+**Time:** the first load downloads Platsbanken's whole JobStream snapshot, about 480 MB, at times
+below 1 MB/s, so it can take many minutes (not measured on Actions). The job is stopped at 60
+minutes.
 
 **Green looks like:** every step green, and in the log of `db:rebuild`:
 
@@ -127,8 +127,8 @@ longer (not measured). The job is stopped at 30 minutes.
     ...
     db:rebuild: complete in 171 s
 
-The figures above and under "Size" are from the runs before the ads became worldwide (Lever and
-the live set were added after); expect other counts and a longer run.
+The figures above and under "Size" are from earlier runs, before the ads became worldwide and
+before JobStream; expect other counts and a longer run.
 
 The counts change from day to day. If a source did not answer (`failed` above 0), run it again.
 If the secret is missing, this run fails and says so.
@@ -136,6 +136,8 @@ If the secret is missing, this run fails and says so.
 ## 6. Daily ingest
 
 The same workflow runs at 03:17 UTC: migrations, the history file, the live ads, `verify:data`.
+For Platsbanken it reads only what changed since the last successful run; the whole snapshot is
+read again every 30 days, and when `src/ingest/README.md` says a first load is due.
 Run it once by hand with the box **unticked** and see it green.
 
 Scheduled runs use the default branch only, can be late, and in a public repository are turned off
@@ -191,10 +193,14 @@ saved jobs accumulate and are not pruned; the growth per month was not measured.
 
 ## The sources' terms
 
-Read on 31 December 2026; `/data` and the README quote them. Only the Swedish ads carry a named
-licence (CC0). The company boards give no explicit licence for republishing. Y Combinator's terms
-forbid data mining and scraping of its site, and there is no licence for Hacker News posts; the
-owner has chosen to use the public API and these threads, keeping counts only.
+Read on 1 January 2027; `/data` and the README give the quotes and links. Platsbanken's JobStream
+names a licence (CC0). None is stated for the historical files' page, the company boards' ads or
+Hacker News posts. Y Combinator's terms restrict data mining and scraping; the Hacker News threads
+are read through its official API, and only counts are kept.
+
+An employer asks for removal through an issue in the repository. The steps for the owner are in
+`src/ingest/README.md`. The repository's address, also sent as the ingest's User-Agent, is in
+`src/lib/repository.ts`.
 
 ## Costs to watch
 

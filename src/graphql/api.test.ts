@@ -355,6 +355,49 @@ describe("saved jobs", () => {
     expect((await gql(`{ savedJobs { id } }`)).data.savedJobs).toEqual([]);
   });
 
+  test("a company board's closed ad is served without its content, also when saved", async () => {
+    const closedAt = "2026-12-03T00:00:00Z";
+    const skills = { react: "required", typescript: "preferred" } as const;
+    const gone = await insertAd({
+      id: "gone",
+      source: "ashby",
+      country: "SE",
+      publishedAt: "2026-12-01T00:00:00Z",
+      closedAt,
+      skills,
+    });
+    const kept = await insertAd({ id: "gone-too", country: "SE", closedAt, skills });
+    const fields = `id title company country locations { url } url publishedAt closedAt
+      skills { slug snippet } match(mySkills: ["react"]) { have total over ratio }`;
+    const cookie = { cookie: "sg_visitor=3d0c9b52-6f10-4d4e-8e52-2b9a1c7f4a33" };
+    const saved = await gql(`mutation { saveJob(id: "${gone}") { ${fields} } }`, {}, cookie);
+    const res = await gql(
+      `{ gone: job(id: "${gone}") { ${fields} } kept: job(id: "${kept}") { ${fields} }
+        savedJobs { ${fields} } }`,
+      {},
+      cookie,
+    );
+    expect(res.errors).toBeUndefined();
+    const bare = {
+      id: gone,
+      title: "Title gone",
+      company: "Test company",
+      country: null,
+      locations: [],
+      url: "",
+      publishedAt: null,
+      closedAt: "2026-12-03T00:00:00.000Z",
+      skills: [],
+      match: { have: 0, total: 0, over: false, ratio: null },
+    };
+    expect(saved.data.saveJob).toEqual(bare);
+    expect(res.data.gone).toEqual(bare);
+    expect(res.data.savedJobs).toEqual([bare]);
+    const other = res.data.kept as { skills: unknown[]; url: string; country: string };
+    expect(other.skills).toHaveLength(2);
+    expect(other).toMatchObject({ url: "https://example.test/gone-too", country: "SE" });
+  });
+
   test("mutations are refused cross-site and without a JSON content type", async () => {
     const cross = await gql(SAVE, {}, { origin: "https://evil.example" });
     expect(cross.errors?.[0]?.extensions?.code).toBe("FORBIDDEN");

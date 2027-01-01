@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimulatorProvider, STORAGE_KEY } from "@/simulator";
 import { EXAMPLE_SKILLS } from "@/simulator/slice";
 import { JobDetail, type JobDetailData } from "./job-detail";
+import { JobRowItem } from "./job-row";
 import { MatchFigure } from "./match-line";
 import { copiesIn, fullPlace, matchOf, placeOf, quotedFrom } from "./model";
 import { activeFilters, dependsOnSkills, NO_FILTERS, parseParams, toSearch } from "./params";
@@ -173,11 +174,40 @@ describe("repeated ads", () => {
 });
 
 describe("job page", () => {
-  it("says that a removed ad is gone", () => {
-    page(<JobDetail job={{ ...job, closedAt: "2026-12-21T00:00:00Z" }} saved={[]} skills={[]} />);
+  it("says that a removed Platsbanken ad is gone, and keeps it", () => {
+    const closed = { ...job, source: "platsbanken" as const, closedAt: "2026-12-21T00:00:00Z" };
+    page(<JobDetail job={closed} saved={[]} skills={[]} />);
     expect(screen.getByRole("note").textContent).toBe(
-      "This ad has been removed from Greenhouse. It was last seen there on 20 Dec 2026.",
+      "This ad has been removed from Platsbanken. It was last seen there on 20 Dec 2026.",
     );
+    expect(screen.getByText("We use Go.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Read the original ?ad/ })).toBeTruthy();
+  });
+
+  it("shows nothing of a company board's removed ad but its title and company", () => {
+    // Even if more than that were handed to it.
+    const closed = { ...job, closedAt: "2026-12-21T00:00:00Z" };
+    const { container } = page(<JobDetail job={closed} saved={[]} skills={[]} />);
+    expect(screen.getByRole("note").textContent).toBe(
+      "The employer has removed this ad from Greenhouse. It was last seen there on 20 Dec 2026. What it said is no longer shown here.",
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Developer");
+    expect(screen.getByText("Example")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /original/i })).toBeNull();
+    for (const gone of [/We use/, /Python/, /Madrid/, /No score/, /%/, /What it asks for/]) {
+      expect(container.textContent).not.toMatch(gone);
+    }
+  });
+
+  it("keeps a removed board ad's saved row marked, with no score", () => {
+    const row = { ...job, closedAt: "2026-12-21T00:00:00Z", skills: [], locations: [], url: "" };
+    const { container } = page(
+      <ol>
+        <JobRowItem job={row} mine={new Set(["python"])} saved={[row]} />
+      </ol>,
+    );
+    expect(container.textContent).toContain("Removed ad");
+    expect(container.textContent).not.toMatch(/No score|fewer than|Asks for|Place not stated|%/);
   });
 
   it("takes an ad over the line when a missing skill is added, and back", async () => {
@@ -254,7 +284,7 @@ describe("job page", () => {
   it("links the original ad without handing it a window", () => {
     page(<JobDetail job={job} saved={[]} skills={[]} />);
     const link = screen.getByRole("link", {
-      name: /^Original ?ad ?on Greenhouse, opens in a new tab$/,
+      name: /^Read the original ?ad ?on Greenhouse, opens in a new tab$/,
     });
     expect(link.getAttribute("href")).toBe(job.url);
     expect(link.getAttribute("rel")).toContain("noopener");

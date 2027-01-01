@@ -25,6 +25,7 @@ import { formatPercent } from "@/lib/format";
 import {
   formatDate,
   fullPlace,
+  isWithdrawn,
   matchOf,
   NOT_STATED,
   placeOf,
@@ -84,6 +85,8 @@ export function JobDetail({
     acted.current = slug;
     dispatch(simulatorActions[action](slug));
   };
+  if (isWithdrawn(job)) return <Withdrawn job={job} saved={saved} />;
+
   // One place for every ad: the column beside the title, on a phone under the company.
   const score = (
     <div data-score className="flex basis-full flex-col items-start">
@@ -179,7 +182,7 @@ export function JobDetail({
                 rel="noopener noreferrer"
                 className="flex min-h-11 items-center gap-1 text-sm font-semibold"
               >
-                <span className="underline underline-offset-4">Original ad</span>
+                <span className="underline underline-offset-4">Read the original ad</span>
                 <span className="sr-only"> on {source}, opens in a new tab</span>
                 <span aria-hidden="true">↗</span>
               </a>
@@ -343,6 +346,44 @@ export function JobDetail({
             </div>
           </section>
         </div>
+      </article>
+    </main>
+  );
+}
+
+/** A company board's closed ad: that it is gone, and which it was. */
+function Withdrawn({ job, saved }: { job: JobDetailData; saved: JobRow[] }) {
+  return (
+    <main data-own-line>
+      <div className="split max-sm:bg-surface">
+        <div className="short-side pt-2">
+          <BackLink />
+        </div>
+      </div>
+      <div className="split border-y border-ink max-sm:bg-surface" role="note">
+        <p className="short-side py-3 text-sm font-semibold">
+          The employer has removed this ad from {SOURCE_NAMES[job.source]}. It was last seen there
+          on <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>. What it said is no
+          longer shown here.
+        </p>
+      </div>
+      <article aria-labelledby="job-title" className="split max-sm:bg-surface">
+        <header className="short-side pt-1 pb-5">
+          <h1
+            id="job-title"
+            lang={job.language ?? undefined}
+            data-number-source="ad title"
+            className={`${PAGE_TITLE} hyphens-auto`}
+          >
+            {job.title}
+          </h1>
+          <p className="mt-2 break-words text-ink-2" data-number-source="ad">
+            <span className="font-semibold text-ink">{job.company}</span>
+          </p>
+          <div className="pt-3">
+            <SaveButton job={job} initial={saved} />
+          </div>
+        </header>
       </article>
     </main>
   );

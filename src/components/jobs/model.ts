@@ -32,6 +32,11 @@ export type JobRow = {
   skills: JobRowSkill[];
 };
 
+/** A company board's closed ad: the server sends its title and company, and nothing else of it. */
+export function isWithdrawn(job: Pick<JobRow, "source" | "closedAt">): boolean {
+  return job.closedAt !== null && job.source !== "platsbanken";
+}
+
 export type JobsPage = {
   jobs: JobRow[];
   total: number;

@@ -5,6 +5,7 @@ import type { Region } from "@/contract";
 import { isExampleStack } from "./basis";
 import { MatchFigure } from "./match-line";
 import {
+  isWithdrawn,
   formatDate,
   jobPath,
   openingLabels,
@@ -166,7 +167,9 @@ export function JobRowItem({
               data-number-source="ad"
             >
               <span className="font-medium text-ink-2">{job.company}</span>
-              {!several && <span className="text-ink-2"> · {placeOf(job, region)}</span>}
+              {!several && !isWithdrawn(job) && (
+                <span className="text-ink-2"> · {placeOf(job, region)}</span>
+              )}
               {" · "}
               {SOURCE_NAMES[job.source]}
               {!several && job.publishedAt && (
@@ -206,15 +209,20 @@ export function JobRowItem({
             )}
           </div>
           <div className="min-w-0 pt-0.5 md:pt-2">
-            {mine.size > 0 && (
-              <MatchFigure
-                id={job.id}
-                mine={mine}
-                skills={job.skills}
-                bar={<RowBar skills={job.skills} mine={mine} />}
-              />
+            {/* A withdrawn ad has no skills to show, and "no score" would say something of it. */}
+            {!isWithdrawn(job) && (
+              <>
+                {mine.size > 0 && (
+                  <MatchFigure
+                    id={job.id}
+                    mine={mine}
+                    skills={job.skills}
+                    bar={<RowBar skills={job.skills} mine={mine} />}
+                  />
+                )}
+                <SkillLine job={job} mine={mine} />
+              </>
             )}
-            <SkillLine job={job} mine={mine} />
           </div>
           <div className="max-md:absolute max-md:top-2 max-md:right-0 max-md:z-10 md:justify-self-end md:pt-0.5">
             <SaveButton key={toSave.id} job={toSave} initial={saved} iconOnPhone />

@@ -19,6 +19,7 @@ import { Metric, formatCount } from "@/components/metric";
 import { replyTo } from "@/graphql/handler";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
+import { REPOSITORY_URL } from "@/lib/repository";
 import { requestSiteUrl } from "@/lib/site-url";
 import { MAX_PAGE_SIZE } from "@/server/jobs";
 import { LIMITS } from "@/server/rate-limit";
@@ -38,6 +39,7 @@ const CONTENTS: Contents = [
   { id: "schema", title: "Schema" },
   { id: "limits", title: "Limits" },
   { id: "sources", title: "Sources and licences" },
+  { id: "removal", title: "Removal" },
 ];
 
 const LIMIT_ROWS: readonly [term: string, value: string, detail?: string][] = [
@@ -71,18 +73,16 @@ const PATHS = [
   ["/api/health", "Whether the database answers."],
 ] as const;
 
-/** What the source states, and beside it what it leaves open. */
+/** What is read, and beside it what is said about a licence. */
 function Source({
   name,
-  href,
-  link,
-  note,
+  links,
+  licence,
   children,
 }: {
   name: string;
-  href: string;
-  link: string;
-  note: string;
+  links: readonly (readonly [words: string, href: string])[];
+  licence: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -91,14 +91,16 @@ function Source({
       <div className="md:grid md:grid-cols-2 md:gap-x-10">
         <div className="mt-2 max-w-prose space-y-2">
           {children}
-          <p>
-            <a href={href} rel="noopener" className={`${LINK} inline-block py-2`}>
-              {link}
-            </a>
+          <p className="flex flex-wrap gap-x-5">
+            {links.map(([words, href]) => (
+              <a key={href} href={href} rel="noopener" className={`${LINK} inline-block py-2`}>
+                {words}
+              </a>
+            ))}
           </p>
         </div>
         <p className="mt-2 max-w-prose text-sm text-ink-2">
-          <strong className="text-ink">Note:</strong> {note}
+          <strong className="text-ink">Licence:</strong> {licence}
         </p>
       </div>
     </div>
@@ -265,82 +267,115 @@ export default async function DataPage() {
           <div className="border-t border-ink">
             <Source
               name="Platsbanken and the historical ads (Arbetsförmedlingen)"
-              link="Arbetsförmedlingen: open data portal"
-              href="https://data.arbetsformedlingen.se/"
-              note="Its documentation says of collecting all ads: “We don't want you to use the search API for this.” It points to the stream API. This site collects the ads of one occupation field through the search API all the same."
+              links={[
+                [
+                  "JobStream documentation",
+                  "https://gitlab.com/arbetsformedlingen/job-ads/jobsearch-apis/-/blob/main/docs/GettingStartedJobStreamEN.md",
+                ],
+                ["Historical ad files", "https://data.arbetsformedlingen.se/annonser/historiska/"],
+              ]}
+              licence="The JobStream API’s description says “Ads are licensed under CC0”. The page of the historical files states no licence."
             >
               <p>
-                The search API&apos;s description says &ldquo;Ads are licensed under CC0&rdquo;, and
-                the data portal names Creative Commons CC0. Ad texts are written by employers.
+                Live ads come from the JobStream API: a snapshot of all open ads for the first load,
+                then the new, changed and removed ones, filtered to the Data/IT field. The JobSearch
+                API is asked once a day for the number of ads only, as a check. The history comes
+                from the downloadable files.
               </p>
             </Source>
             <Source
               name="Greenhouse job boards"
-              link="Greenhouse Job Board API documentation"
-              href="https://docs.greenhouse.io/job-board.html"
-              note="We found no explicit licence for others to republish the ads, and no attribution rule. The ads belong to the employers who publish them."
+              links={[["Job Board API documentation", "https://docs.greenhouse.io/job-board.html"]]}
+              licence="None is stated for the ads."
             >
               <p>
-                The API reads a company&apos;s published jobs without a key. Its documentation says:
-                &ldquo;Requests may be rate limited for security and traffic reasons.&rdquo;
+                The Job Board API, read without a key. Its documentation says: &ldquo;Requests may
+                be rate limited for security and traffic reasons.&rdquo;
               </p>
             </Source>
             <Source
               name="Ashby job boards"
-              link="Ashby job posting API documentation"
-              href="https://developers.ashbyhq.com/docs/public-job-posting-api"
-              note="We found no explicit licence for others to republish the ads, and no attribution rule. The ads belong to the employers who publish them."
+              links={[
+                [
+                  "Job posting API documentation",
+                  "https://developers.ashbyhq.com/docs/public-job-posting-api",
+                ],
+              ]}
+              licence="None is stated for the ads."
             >
               <p>
-                Its documentation says: &ldquo;This API allows you to get data for all currently
-                published Job Postings for your organization.&rdquo; It is described as a way to
-                fill the organisation&apos;s own careers page.
+                The job posting API, which returns &ldquo;all currently published Job Postings for
+                your organization&rdquo; and is meant to fill an organisation&apos;s own careers
+                page. Ads marked as not listed are left out.
               </p>
             </Source>
             <Source
               name="Lever job boards"
-              link="Lever Postings API documentation"
-              href="https://github.com/lever/postings-api"
-              note="We found no explicit licence for others to republish the ads. Lever's sentence warns its customers about what is visible; it grants nothing. The ads belong to the employers who publish them."
+              links={[["Postings API documentation", "https://github.com/lever/postings-api"]]}
+              licence="None is stated for the ads."
             >
               <p>
-                Its documentation says: &ldquo;This API is designed to help you create a job
-                site.&rdquo; And of published postings: &ldquo;These jobs may be scraped by third
-                parties.&rdquo;
+                The Postings API. Its documentation says: &ldquo;This API is designed to help you
+                create a job site.&rdquo; It warns its customers: &ldquo;These jobs may be scraped
+                by third parties.&rdquo;
               </p>
             </Source>
             <Source
               name="Hacker News (the trends only)"
-              link="Y Combinator's terms of use"
-              href="https://www.ycombinator.com/legal/"
-              note="There is no licence for the posts. The terms do not name the API, and nothing we read says this use is allowed. We have chosen to read these threads through it, and keep counts per skill and quarter only: no text, author or link."
+              links={[
+                ["API documentation", "https://github.com/HackerNews/API"],
+                [
+                  "Y Combinator’s announcement",
+                  "https://www.ycombinator.com/blog/hacker-news-api/",
+                ],
+                ["Terms of use", "https://www.ycombinator.com/legal/"],
+              ]}
+              licence="None is stated for the posts. Y Combinator’s terms say: “you will not engage in or use any data mining, robots, scraping or similar data gathering or extraction methods.”"
             >
               <p>
-                Y Combinator&apos;s terms say: &ldquo;you will not engage in or use any data mining,
-                robots, scraping or similar data gathering or extraction methods.&rdquo; The monthly
-                &ldquo;Who is hiring?&rdquo; threads are read through the{" "}
-                <a href="https://hn.algolia.com/api" rel="noopener" className={LINK}>
-                  HN Search API
-                </a>
-                , which allows <Fixed source="hn.algolia.com/api">10,000</Fixed> requests an hour
-                per address.
+                The monthly &ldquo;Who is hiring?&rdquo; threads, through the official API, a few
+                comments at a time; a finished quarter is not read again. Only counts per skill and
+                quarter are kept: no text, author or link.
+              </p>
+              <p>
+                The API&apos;s documentation says: &ldquo;There is currently no rate limit.&rdquo; Y
+                Combinator announced it on <time dateTime="2014-10-07">7 October 2014</time>:
+                &ldquo;Because there are a lot of apps and projects out there that rely on scraping
+                the site to access the data inside it, we decided it would be best to release a
+                proper API&rdquo;.
               </p>
             </Source>
           </div>
         }
         after={
           <p>
-            For that reason this API carries no full ad text: titles, company names, places, links
-            to the original, the skills and one short quote for each. If you reuse it, link to the
-            original ad, and check the terms above yourself.
+            Of a job ad, this site and its API show the title, company, place, skills, short quotes,
+            dates and a link to the original, never the full text. Pages of company-board ads ask
+            search engines not to index them. An ad taken down at the source disappears at the next
+            daily ingest, and an employer can{" "}
+            <a href="#removal" className={LINK}>
+              have its ads removed
+            </a>
+            . If you reuse the data, link to the original ad.
           </p>
         }
       >
         <p>
-          We read each source&apos;s public pages on{" "}
-          <time dateTime="2026-12-31">31 December 2026</time>. This is what they say and do not say.
-          It is not legal advice.
+          What is read from each source and what it says about reuse, as read on{" "}
+          <time dateTime="2027-01-01">1 January 2027</time>. It is not legal advice.
         </p>
+      </DocSection>
+
+      <DocSection id="removal" title="Removing an employer&rsquo;s ads">
+        <p>
+          An employer can have its ads removed:{" "}
+          <a href={`${REPOSITORY_URL}/issues/new`} rel="noopener" className={LINK}>
+            open an issue in the GitHub repository
+          </a>
+          . Write your company&rsquo;s name and a link to the ad or to your job board. The ads are
+          then taken off this site and not read again.
+        </p>
+        <p>An issue is public, so leave out names of people and anything else that is private.</p>
       </DocSection>
     </main>
   );
