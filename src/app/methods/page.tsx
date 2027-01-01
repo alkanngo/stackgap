@@ -389,9 +389,9 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         after={
           <>
             <p>
-              The figure for each source is its number of live ads. An ad is closed when a complete
-              read of its source no longer contains it. A read that fails or returns less than half
-              as much as the one before closes nothing.
+              The figure for each source is its number of live ads. An ad is closed when Platsbanken
+              says it is removed, or when a complete read of its company board no longer holds it. A
+              read that fails closes nothing.
             </p>
             <p>
               <Link href="/trends" className="underline">

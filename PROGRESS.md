@@ -38,6 +38,8 @@ Rounds used: 4, then 3 in the owner's final run.
 - 01-01 02:10 Found while checking: the quotes of an ad never make up its text (4,240 board ads: median 8 %, at most 43 %). JobStream has no workplace field: Remote falls from 924 to 876 live ads; known fault on /methods.
 - 01-01 02:24 Database from nothing on 7a81c72: 416 boards, 0 failed, 977 s (963 s of it the snapshot), 17,567 open, 6,454 live (North America 2,207, Europe outside Sweden 1,006, Sweden 2,366, Asia-Pacific 823, Remote 876, unknown 36), 92 MB. Rerun: 0 inserted, updated or closed, 138 s. Platsbanken 2,857 of 2,874 (17 office jobs left out).
 - 01-01 02:32 On 591f640: unit, verify:data, verify:numbers (204), verify:axe, verify:layout pass. All 48 README pictures taken again.
+- 01-01 02:35 Fresh fault-only reviewer: 2 serious (one invalid ad stopped all removals of its board and of Platsbanken; a shared report still named a removed company-board ad), 4 minor (a false "the employer has removed", an exclusion by the site's own ad address matched nothing, finished quarters read again by a new extractor version, one malformed event stopped Platsbanken). All mended, each with a test that was red first. Nothing had been pushed to main.
+- 01-01 02:45 Exclusion tried on real data: one company's 298 ads deleted, 0 rows left behind; without the entry the next ingest read them again. Unit 1426.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
