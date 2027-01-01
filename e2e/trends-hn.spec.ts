@@ -31,13 +31,14 @@ test("opens on Hacker News: the lean, the finding, three lines and every quarter
   await expect(page.locator("[data-end-label]")).toHaveCount(3);
   // 2016-Q1 to 2026-Q4: a bar of posts for each.
   await expect(page.locator("[data-bar]")).toHaveCount(44);
-  await expect(page.getByTestId("unfinished")).toHaveText("Dashed: Q4 2026 is not over yet.");
+  // Read on 2027-01-01: every quarter is over. The mark of one that is not: hn-unfinished.test.
+  await expect(page.getByTestId("unfinished")).toHaveCount(0);
   await expect(page.getByTestId("quarter-posts")).toContainText(
-    /^\d+ posts in 3 monthly threads\. The quarter is not over yet\.$/,
+    /^\d+ posts in 3 monthly threads\.$/,
   );
-  await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Q4 2026, not over yet, \d+ posts/);
+  await expect(slider(page)).toHaveAttribute("aria-valuetext", /^Q4 2026, \d+ posts/);
   await expect(page.getByTestId("movers-rule")).toContainText(
-    "2016, the first full year, against the last four full quarters, Q4 2025 to Q3 2026.",
+    "2016, the first full year, against the last four full quarters, 2026.",
   );
   await expect(page.getByTestId("movers-rule")).toContainText("at least 50 posts");
   await expect(page.getByTestId("hn-accuracy")).toContainText("AI-made labels");
@@ -106,7 +107,8 @@ test("reads every quarter with the keyboard, and as a table", async ({ page }) =
   await page.getByText("Every quarter as a table").click();
   const rows = page.getByRole("region", { name: "Quarterly shares" }).locator("tbody tr");
   await expect(rows).toHaveCount(44);
-  await expect(rows.first()).toContainText("Q4 2026 (not over)");
+  await expect(rows.first()).toContainText("Q4 2026");
+  await expect(rows.first()).not.toContainText("not over");
   await expect(rows.first().locator('[data-metric="trend.hn.quarter.total"]')).toHaveText(/\d+/);
 });
 
