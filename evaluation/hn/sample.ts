@@ -12,7 +12,8 @@ import { scrubForLabelling } from "../scrub-text";
 import { MANIFEST, PREDICTIONS, TEXTS } from "./files";
 import { drawSample, SEED, textHashOf } from "./sampling";
 
-const threads = await downloadThreads();
+// Every thread, from the official API. HN_CACHE=<dir> saves asking twice.
+const threads = await downloadThreads({ log: (line) => console.log(line) });
 const posts = threads.flatMap(({ month, posts }) =>
   posts.map((post) => ({
     id: `hn:${post.id}`,
