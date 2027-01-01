@@ -44,7 +44,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    robots: job.closedAt ? { index: false } : undefined,
+    // A company board's own page should be the one a search finds; Platsbanken's ads stay findable.
+    robots: job.closedAt || job.source !== "platsbanken" ? { index: false } : undefined,
     openGraph: { title, description, url, siteName: "Stackgap", type: "article" },
   };
 }

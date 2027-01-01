@@ -19,6 +19,7 @@ import { Metric, formatCount } from "@/components/metric";
 import { replyTo } from "@/graphql/handler";
 import { MAX_ALIASES, MAX_BODY_BYTES, MAX_COST, MAX_DEPTH, MAX_TOKENS } from "@/graphql/limits";
 import { runMetric } from "@/lib/metrics/run";
+import { REPOSITORY_URL } from "@/lib/repository";
 import { requestSiteUrl } from "@/lib/site-url";
 import { MAX_PAGE_SIZE } from "@/server/jobs";
 import { LIMITS } from "@/server/rate-limit";
@@ -38,6 +39,7 @@ const CONTENTS: Contents = [
   { id: "schema", title: "Schema" },
   { id: "limits", title: "Limits" },
   { id: "sources", title: "Sources and licences" },
+  { id: "removal", title: "Removal" },
 ];
 
 const LIMIT_ROWS: readonly [term: string, value: string, detail?: string][] = [
@@ -341,6 +343,18 @@ export default async function DataPage() {
           <time dateTime="2026-12-31">31 December 2026</time>. This is what they say and do not say.
           It is not legal advice.
         </p>
+      </DocSection>
+
+      <DocSection id="removal" title="Removing an employer&rsquo;s ads">
+        <p>
+          An employer can have its ads removed:{" "}
+          <a href={`${REPOSITORY_URL}/issues/new`} rel="noopener" className={LINK}>
+            open an issue in the GitHub repository
+          </a>
+          . Write your company&rsquo;s name and a link to the ad or to your job board. The ads are
+          then taken off this site and not read again.
+        </p>
+        <p>An issue is public, so leave out names of people and anything else that is private.</p>
       </DocSection>
     </main>
   );

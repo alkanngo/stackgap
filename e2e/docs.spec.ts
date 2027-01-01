@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { REPOSITORY_URL } from "../src/lib/repository";
 import { freshPage } from "./pages";
 
 const fitsWidth = (page: Page) =>
@@ -49,6 +50,22 @@ test("the data page states limits, sources and the CSV file", async ({ page }) =
     page.getByRole("link", { name: "Download the Swedish history as CSV" }),
   ).toHaveAttribute("href", "/trends.csv?data=sweden");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/data$/);
+});
+
+test("the footer leads an employer to how its ads are removed", async ({ page }) => {
+  await page.goto("/methods");
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Employers can have their ads removed" })
+    .click();
+  await expect(page).toHaveURL(/\/data#removal$/);
+  const passage = page.locator("#removal");
+  await expect(passage.getByRole("heading")).toBeInViewport();
+  await expect(passage).toContainText("An issue is public");
+  await expect(passage.getByRole("link", { name: /open an issue/ })).toHaveAttribute(
+    "href",
+    `${REPOSITORY_URL}/issues/new`,
+  );
 });
 
 test("shows addresses on the host the visitor reached", async ({ page, baseURL, request }) => {
