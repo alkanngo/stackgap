@@ -34,6 +34,15 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "else, about 4% of the ads. They are kept, as the source counts them in the field.",
   },
   {
+    id: "platsbanken-workplace",
+    area: "Sources and history",
+    title: "Platsbanken's ads do not say whether a job is remote",
+    detail:
+      "JobStream leaves the field for remote, hybrid or on site empty. A Swedish ad counts as remote " +
+      "only when its title says so, and its workplace is otherwise unknown. So Remote holds fewer " +
+      "Swedish ads than it should.",
+  },
+  {
     id: "board-rules",
     area: "Sources and history",
     title: "Which board jobs are kept is decided by rules",

@@ -164,9 +164,10 @@ What their documentation and terms say, as read on 1 January 2027:
   read a few at a time, and a finished quarter is not read again.
 
 Of a job ad the site and its API show the title, company, place, skills, short quotes, dates and a
-link to the original, never the full text. Pages of company-board ads are `noindex`. An ad taken
-down at the source disappears at the next daily ingest. An employer can have its ads removed
-(see `/data#removal`; the list is `data/exclusions.json`).
+link to the original, never the full text. An ad taken down at the source leaves the lists and
+counts at the next daily ingest; of a company-board ad only the title and company then stay, on its
+own page. Pages of company-board ads are `noindex`. An employer can have its ads removed (see
+`/data#removal`; the list is `data/exclusions.json`).
 
 Himalayas, Remotive and Arbeitnow are not used, because their terms limit passing ads on or showing
 them. Company boards are chosen by us, so a region's figures are not a sample of its job market,
@@ -235,6 +236,8 @@ What the figures and checks do not cover:
 - Other languages are read less well: requirement words are read in English and Swedish only.
 - Some Platsbanken ads are not labelled Data/IT, about 4% of the ads in the field. They
   are kept, except plain sales, marketing and assistant titles.
+- Platsbanken's ads do not say whether a job is remote: JobStream leaves that field empty. A Swedish
+  ad counts as remote only when its title says so.
 - Which board jobs are kept is decided by rules on title and department.
 - Older history is classified differently: before 2020 by occupation code, not field label.
 - The historical archive has lost sentences from 2020-01 to 2022-07 and from 2023-01 on. Those

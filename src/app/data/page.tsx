@@ -351,8 +351,9 @@ export default async function DataPage() {
           <p>
             Of a job ad, this site and its API show the title, company, place, skills, short quotes,
             dates and a link to the original, never the full text. Pages of company-board ads ask
-            search engines not to index them. An ad taken down at the source disappears at the next
-            daily ingest, and an employer can{" "}
+            search engines not to index them. An ad taken down at the source leaves the lists and
+            counts at the next daily ingest; of a company-board ad only the title and company then
+            stay, on its own page. An employer can{" "}
             <a href="#removal" className={LINK}>
               have its ads removed
             </a>
