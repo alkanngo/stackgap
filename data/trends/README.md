@@ -74,7 +74,11 @@ from the official API. Tried on 1 January 2027: it gives no text for any of the 
 them do not settle it: one, by an applicant under item 49928727 (October 2026), lists JavaScript,
 PostgreSQL and Python among the applicant's own skills, which is a hint and no more. Among the
 latest 150 items of each account behind the 118 dead ones, no post has the same set of skills; a
-deleted comment has no account. **So the cause of these two is narrowed down, not
+deleted comment has no account. The 2026-Q4 one is in the December
+thread: a log of 31 December 2026, 12:30 UTC, has 224 posts there in the old copy, and the official
+API gives 223. So it is one of that thread's 95 removed comments (39 dead, 56 deleted), or has left
+the thread. 45 of the 95 could be tied to an account through the accounts' own lists of items; no
+other post of those accounts in the quarter has the same skills. **So the cause of these two is narrowed down, not
 proven.**
 
 In size this is 4 of 75,935 posts (0.005 %). The new source changes no figure that /trends leads

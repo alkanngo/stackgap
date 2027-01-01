@@ -42,6 +42,8 @@ Rounds used: 4, then 3 in the owner's final run.
 - 01-01 02:45 Exclusion tried on real data: one company's 298 ads deleted, 0 rows left behind; without the entry the next ingest read them again. Unit 1426.
 - 01-01 03:55 CI on main 616c349 (run 53079057656): 1,204 browser tests passed, 0 failed, skipped or retried; the step that uploads a report on failure was skipped by design. It now always runs. Database from nothing on 616c349: 17,567 open, 6,452 live, 1,060 s.
 - 01-01 03:59 Hacker News: the two posts missing in 2019-Q1 are explained (flagged since, same account, same skill in its later post). One in 2024-Q1 and one in 2026-Q4 are narrowed to removed comments but not proven: the official API has no text for them.
+- 01-01 04:45 CI on main c7bfeb0 (run 53085538152): all 22 steps green, 1,204 browser tests, unit 1426. Local on the same commit: db:rebuild 961 s, rerun 0/0/0, numbers 204, axe and layout 0 faults.
+- 01-01 04:50 The missing Hacker News post of 2026-Q4 is narrowed to the December thread, one of 95 removed comments; not proven which. 2024-Q1: one of 97. The official API can say no more. Logged on the work branch only, so that main stays on the tested commit.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
