@@ -77,10 +77,11 @@ export async function HackerNews() {
         and startup jobs, and is not a sample of the job market.
       </p>
       <p>
-        Only replies to the thread itself are read, not the answers under them, and one post counts
-        as one ad. Deleted and empty posts are left out. The first line of a post is read as its
-        title, and the same extractor as for job ads reads the rest. Months are pooled into
-        quarters. Only the counts are stored: no text, author or link.
+        The threads are read through the official Hacker News API. Only replies to the thread itself
+        are read, not the answers under them, and one post counts as one ad. Deleted, dead, flagged
+        and empty posts are left out. The first line of a post is read as its title, and the same
+        extractor as for job ads reads the rest. Months are pooled into quarters. Only the counts
+        are stored: no text, author or link.
       </p>
       <p>Where the counts are known to be wrong:</p>
       <ul className="list-disc space-y-2 pl-5">

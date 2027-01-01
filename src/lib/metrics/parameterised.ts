@@ -424,7 +424,7 @@ left join ad_skills k on k.ad_id = a.id and k.skill_slug = $1::text`,
   metric(
     "trend.hn.quarter.total",
     "Hacker News posts in a quarter",
-    'Top-level posts of the quarter\'s "Who is hiring?" threads; deleted and empty ones are left out.',
+    'Top-level posts of the quarter\'s "Who is hiring?" threads; deleted, dead, flagged and empty ones are left out.',
     z.object({ quarter: quarterSchema }),
     "select ads as value from hn_totals where quarter = $1::text",
   ),

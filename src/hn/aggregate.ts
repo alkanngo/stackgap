@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { hnFileSchema, type HnFile } from "../contract";
 import { EXTRACTOR_VERSION, extract } from "../lib/extract";
-import { quarterOfMonth } from "./quarters";
+import { isUnfinished, quarterOfMonth } from "./quarters";
 import type { ThreadPosts } from "./download";
 import type { Post } from "./posts";
 
@@ -64,16 +64,31 @@ export function monthsWithoutThread(months: readonly string[]): string[] {
   }
 }
 
-/** `generated`, the day the posts were read, only moves when something else in the file does. */
+/** The committed file with the day it was read, or null when there is none. */
+export function readPrevious(path = HN_PATH): (HnFile & { generated: string }) | null {
+  if (!existsSync(path)) return null;
+  const raw = JSON.parse(readFileSync(path, "utf8")) as { generated: string };
+  return { ...hnFileSchema.parse(raw), generated: raw.generated };
+}
+
+/**
+ * `generated`, the day the posts were read, moves when something else in the file does, or when
+ * a quarter that was not over then has now been read after its end.
+ */
 export function writeHn(file: HnFile, today: string, path = HN_PATH): void {
   const previous = existsSync(path)
     ? (JSON.parse(readFileSync(path, "utf8")) as { generated?: string })
     : {};
   const { generated, ...rest } = previous;
-  const same = JSON.stringify(rest) === JSON.stringify(file);
+  const keep =
+    generated !== undefined &&
+    JSON.stringify(rest) === JSON.stringify(file) &&
+    !file.quarters.some(
+      ({ quarter }) => isUnfinished(quarter, generated) && !isUnfinished(quarter, today),
+    );
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(
     path,
-    `${JSON.stringify({ generated: same && generated ? generated : today, ...file }, null, 2)}\n`,
+    `${JSON.stringify({ generated: keep ? generated : today, ...file }, null, 2)}\n`,
   );
 }
