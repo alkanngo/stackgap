@@ -52,7 +52,7 @@ Steps:
 5. `e2e/snapshot/ads.json.gz` is a copy of live ads kept in the repository for the tests, and may
    hold the company's ads. With a database that has been ingested after step 2, run
    `npx tsx --env-file-if-exists=.env scripts/e2e-record.ts` (it applies the list too), then
-   `npm run test:e2e`, and commit the new file. To see whether the old one holds the company:
+   `npm run e2e`, and commit the new file. To see whether the old one holds the company:
    `gunzip -c e2e/snapshot/ads.json.gz | grep -ci "company name"`.
 6. Older commits still hold the old snapshot. Rewriting the repository's history is a separate
    decision of the owner.

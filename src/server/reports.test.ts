@@ -106,7 +106,9 @@ test("a report whose ad was excluded still opens, without that name", async () =
     skills: { erlang: "required", elixir: "required" },
   });
   const { id, payload } = await createReport(["erlang", "elixir"]);
-  expect((await findReport(id))!.named!.matches.map((ad) => ad.id)).toEqual(["platsbanken:leaving"]);
+  expect((await findReport(id))!.named!.matches.map((ad) => ad.id)).toEqual([
+    "platsbanken:leaving",
+  ]);
   await purgeExcluded(getDb(), [{ ad: "platsbanken:leaving", date: "2026-12-31", issue: 7 }]);
   expect(await findReport(id)).toMatchObject({
     payload,
