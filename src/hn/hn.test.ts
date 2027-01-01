@@ -308,7 +308,27 @@ describe("refresh", () => {
     expect(written.quarters).toEqual(quarters);
   });
 
-  test("another extractor version, or asking for all, reads everything and says so", async () => {
+  test("a new extractor version reads nothing by itself, and leaves the file alone", async () => {
+    const calls = api(items, [300, 200, 100, 50]);
+    const dir = mkdtempSync(join(tmpdir(), "hn-"));
+    const path = join(dir, "hn.json");
+    const before = JSON.stringify({
+      generated: "2016-05-01",
+      version: 1,
+      extractorVersion: EXTRACTOR_VERSION - 1,
+      quarters: [closed],
+    });
+    writeFileSync(path, before);
+    await expect(
+      refreshHn({ path, cache: undefined, today: "2016-05-20", fetchJson: calls.fetchJson }),
+    ).rejects.toThrow(/--all/);
+    const after = readFileSync(path, "utf8");
+    rmSync(dir, { recursive: true });
+    expect(after).toBe(before);
+    expect(calls.asked).toEqual([]);
+  });
+
+  test("everything is read anew only when asked for, and the run says so", async () => {
     const threads = {
       101: reply(101, 100),
       102: reply(102, 50),
@@ -319,7 +339,7 @@ describe("refresh", () => {
     };
     for (const [extra, version] of [
       [{ all: true }, EXTRACTOR_VERSION],
-      [{}, EXTRACTOR_VERSION - 1],
+      [{ all: true }, EXTRACTOR_VERSION - 1],
     ] as const) {
       const calls = api({ ...items, ...threads }, [300, 200, 100, 50, 40]);
       const dir = mkdtempSync(join(tmpdir(), "hn-"));

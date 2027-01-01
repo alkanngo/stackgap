@@ -15,8 +15,8 @@ four requests at a time. A post is a top-level comment that is not deleted, dead
   when the file was written, by the same extractor version, is taken from the file, and its threads
   and comments are not asked for. Just after a quarter ends, one older item may be read to see
   where the new quarter starts.
-- `npm run hn -- --all` reads every thread anew. A new extractor version does the same, and the
-  run says so.
+- `npm run hn -- --all` reads every thread anew. Nothing else does: with a new extractor version,
+  whose counts cannot stand beside the old ones, a plain run stops and says that `--all` is needed.
 - `HN_CACHE=evidence/hn-cache` keeps the items on disk (gitignored), without authors, so that a
   run does not ask for them again. Delete the folder to ask again.
 
