@@ -70,9 +70,11 @@ quarter has an empty, flagged or `null` one. So the missing post is either one o
 dead or deleted, and that the old copy still returned with text, or it has left the thread. The
 second cannot be checked: the API shows `kids` and `descendants` only as they are now, and the old
 read kept no ids or `descendants` to compare with. Which comment it is cannot be known
-from the official API. Tried on 1 January 2027: it gives no text for any of the 333, no reply under
-them names the missing skills, and no other post by the accounts behind the 118 dead ones has that
-set of skills; a deleted comment has no account. **So the cause of these two is narrowed down, not
+from the official API. Tried on 1 January 2027: it gives no text for any of the 333. Replies under
+them do not settle it: one, by an applicant under item 49928727 (October 2026), lists JavaScript,
+PostgreSQL and Python among the applicant's own skills, which is a hint and no more. Among the
+latest 150 items of each account behind the 118 dead ones, no post has the same set of skills; a
+deleted comment has no account. **So the cause of these two is narrowed down, not
 proven.**
 
 In size this is 4 of 75,935 posts (0.005 %). The new source changes no figure that /trends leads
