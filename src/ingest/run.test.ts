@@ -375,3 +375,107 @@ describe("platsbanken runs", () => {
     expect(await streamSince(db)).toBeUndefined();
   });
 });
+
+describe("invalid ads", () => {
+  const board = { source: "ashby" as const, token: "test", company: "Test Co" };
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: "Software Engineer",
+    jobUrl: `https://example.test/${id}`,
+    descriptionPlain: "Requirements\n- Java",
+    ...over,
+  });
+  const listed = (jobs: object[]) =>
+    runIngest(db, [
+      { source: "ashby", board: "test", fetch: () => fetchAshby(async () => ({ jobs }), board) },
+    ]).then((r) => r[0]!);
+
+  test("keeps the ad it cannot read and closes the others as usual", async () => {
+    await listed([item("1"), item("2"), item("3")]);
+    // "2" cannot be parsed, "9" has no usable link; "3" is gone.
+    const result = await listed([
+      item("1"),
+      item("2", { title: null }),
+      item("9", { jobUrl: "nowhere" }),
+    ]);
+    expect(result).toMatchObject({ status: "partial", inserted: 0, closed: 1 });
+    expect(result.error).toContain("2 invalid");
+    expect(await liveIds()).toEqual(["1", "2"]);
+  });
+
+  test("closes nothing when an ad has no readable id", async () => {
+    await listed([item("1"), item("2")]);
+    expect(await listed([item("1"), { title: "Software Engineer" }])).toMatchObject({
+      status: "partial",
+      closed: 0,
+    });
+    expect(await liveIds()).toEqual(["1", "2"]);
+  });
+
+  test("fails the run when more than 5 and more than 5 % are invalid", async () => {
+    await listed([item("old")]);
+    const broken = (n: number) => Array.from({ length: n }, (_, i) => item(`b${i}`, { title: 1 }));
+    const good = (n: number) => Array.from({ length: n }, (_, i) => item(`g${i}`));
+    expect(await listed([...good(4), ...broken(6)])).toMatchObject({
+      status: "failed",
+      inserted: 0,
+      closed: 0,
+    });
+    expect(await liveIds()).toEqual(["old"]);
+    // 5 are never too many, and 6 of 126 are under 5 %.
+    expect(await listed([item("old"), ...broken(5)])).toMatchObject({ status: "partial" });
+    expect(await listed([...good(120), ...broken(6)])).toMatchObject({ status: "partial" });
+  });
+});
+
+describe("invalid platsbanken events", () => {
+  const load = async (api: ReturnType<typeof source>, full = false) =>
+    (
+      await runIngest(db, [
+        {
+          source: "platsbanken",
+          board: "platsbanken",
+          fetch: async () =>
+            fetchPlatsbanken(api.open, { since: full ? undefined : await streamSince(db) }),
+        },
+      ])
+    )[0]!;
+  const first = () => source({ snapshot: [hit("1"), hit("2"), hit("3")], stream: [] });
+
+  test("are skipped, and the run still moves the starting point", async () => {
+    await load(first());
+    const since = await streamSince(db);
+    const api = source({ stream: [hit("1", { headline: null }), removal("2"), hit("4")] });
+    const result = await load(api);
+    expect(result).toMatchObject({ status: "partial", inserted: 1, closed: 1 });
+    expect(result.error).toContain("1 invalid");
+    expect(await liveIds()).toEqual(["1", "3", "4"]);
+    expect(await streamSince(db)).toBeGreaterThan(since!);
+  });
+
+  test("in a first load keep their stored ad and let the others close", async () => {
+    await load(first());
+    const api = source({ snapshot: [hit("1", { headline: null }), hit("2")], stream: [] });
+    expect(await load(api, true)).toMatchObject({ status: "partial", closed: 1 });
+    expect(api.asked).toHaveLength(2);
+    expect(await liveIds()).toEqual(["1", "2"]);
+  });
+
+  test("without an id fail the run, and so do too many", async () => {
+    await load(first());
+    const since = await streamSince(db);
+    const noId = { ...hit("9"), id: null };
+    expect(await load(source({ stream: [removal("1"), noId] }))).toMatchObject({
+      status: "failed",
+    });
+    expect(await load(source({ snapshot: [noId], stream: [hit("1")] }), true)).toMatchObject({
+      status: "failed",
+    });
+    const many = Array.from({ length: 6 }, (_, i) => hit(`b${i}`, { headline: null }));
+    expect(await load(source({ stream: [removal("1"), ...many] }))).toMatchObject({
+      status: "failed",
+    });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+    expect(await streamSince(db)).toBe(since);
+  });
+});

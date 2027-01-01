@@ -5,7 +5,7 @@ import type { AdLocation } from "../contract";
 import { isPlaceless, isRemoteText, placesOf, tidy } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
-import { at, toResult, type Draft } from "./normalize";
+import { at, draftsOf, toResult, type Draft } from "./normalize";
 import { isTechRole } from "./roles";
 import type { Board } from "./boards";
 
@@ -25,7 +25,7 @@ const jobSchema = z.object({
 export type GreenhouseJob = z.infer<typeof jobSchema>;
 
 const responseSchema = z.object({
-  jobs: z.array(jobSchema),
+  jobs: z.array(z.unknown()),
   meta: z.object({ total: z.number().int().nonnegative() }).nullish(),
 });
 
@@ -83,6 +83,7 @@ function toDraft(job: GreenhouseJob, board: Board): Draft | null {
 export async function fetchGreenhouse(http: FetchJson, board: Board) {
   const { jobs, meta } = responseSchema.parse(await http(greenhouseUrl(board.token)));
   const total = meta?.total ?? null;
+  const { drafts, faults } = draftsOf(jobs, jobSchema, (job) => toDraft(job, board));
   return toResult(
     {
       source: "greenhouse",
@@ -91,6 +92,7 @@ export async function fetchGreenhouse(http: FetchJson, board: Board) {
       fetched: jobs.length,
       complete: total === null || jobs.length >= total,
     },
-    jobs.map((job) => toDraft(job, board)).filter((draft) => draft !== null),
+    drafts,
+    faults,
   );
 }

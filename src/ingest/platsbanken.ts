@@ -10,7 +10,7 @@ import { countryByName } from "./geo";
 import { htmlToText } from "./html";
 import type { OpenStream } from "./http";
 import { arrayItems } from "./json-array";
-import { at, toResult, type Draft } from "./normalize";
+import { at, readableId, toResult, type Draft } from "./normalize";
 import { isOfficeJob } from "./roles";
 import { isPersonName, SOLE_TRADER } from "./sole-trader";
 
@@ -129,15 +129,37 @@ function toDraft(hit: PlatsbankenHit): Draft {
 /** The open ads of the field and the ids that are gone, as read so far. */
 interface Read {
   open: Map<string, PlatsbankenHit>;
+  /** Ids of events that could not be read. */
+  bad: Set<string>;
   gone: Set<string>;
   fetched: number;
 }
 
-const empty = (): Read => ({ open: new Map(), gone: new Set(), fetched: 0 });
+const empty = (): Read => ({ open: new Map(), bad: new Set(), gone: new Set(), fetched: 0 });
+
+/** An event without an id: nothing can be said about which ad it is, so the run fails. */
+class UnreadableAd extends Error {
+  constructor() {
+    super("an ad without a readable id: nothing stored");
+  }
+}
+
+/** A malformed event with an id is counted and skipped: its ad is neither stored nor closed. */
+function take(into: Read, raw: unknown) {
+  const parsed = eventSchema.safeParse(raw);
+  if (parsed.success) return apply(into, parsed.data);
+  const id = readableId(raw);
+  if (!id) throw new UnreadableAd();
+  into.fetched++;
+  into.bad.add(id);
+  into.open.delete(id);
+  into.gone.delete(id);
+}
 
 /** A later state of an ad replaces an earlier one, also an ad published again after removal. */
 function apply(read: Read, event: Event) {
   read.fetched++;
+  read.bad.delete(event.id);
   if (!event.removed && inField(event) && !isOfficeJob(event.headline)) {
     read.open.set(event.id, event);
     read.gone.delete(event.id);
@@ -150,7 +172,7 @@ function apply(read: Read, event: Event) {
 /** Throws unless the body arrives whole. */
 async function readStream(open: OpenStream, since: number, into: Read) {
   for await (const item of arrayItems(await open(streamUrl(since)))) {
-    apply(into, eventSchema.parse(JSON.parse(item)));
+    take(into, JSON.parse(item));
   }
 }
 
@@ -159,8 +181,11 @@ async function readSnapshot(open: OpenStream, into: Read) {
   const marks = [OCCUPATION_FIELD, ...FIELD_OCCUPATIONS];
   for await (const item of arrayItems(await open(SNAPSHOT_URL))) {
     if (!marks.some((mark) => item.includes(mark))) continue;
-    const event = eventSchema.parse(JSON.parse(item));
-    if (!event.removed && inField(event)) apply(into, event);
+    const raw: unknown = JSON.parse(item);
+    const parsed = eventSchema.safeParse(raw);
+    // The stream says what is gone; the snapshot is only asked for the open ads of the field.
+    if (parsed.success && (parsed.data.removed || !inField(parsed.data))) continue;
+    take(into, raw);
   }
 }
 
@@ -182,6 +207,7 @@ export async function fetchPlatsbanken(
     try {
       await readSnapshot(open, read);
     } catch (error) {
+      if (error instanceof UnreadableAd) throw error;
       // Cut or refused: the stream from before the oldest open ad holds the whole set.
       const why = error instanceof Error ? error.message.slice(0, 80) : "unknown";
       note = `snapshot not read (${why}); the whole set came from the stream`;
@@ -199,6 +225,7 @@ export async function fetchPlatsbanken(
       complete: true,
     },
     [...read.open.values()].map(toDraft),
+    { ids: [...read.bad], unreadable: 0 },
   );
   const mode: "full" | "stream" = since === undefined ? "full" : "stream";
   return { ...result, mode, removed: [...read.gone], note };

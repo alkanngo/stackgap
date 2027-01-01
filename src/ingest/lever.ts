@@ -3,7 +3,7 @@ import { z } from "zod";
 import { countryByName, isRemoteText, placesOf, type Location } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
-import { at, toResult, type Draft } from "./normalize";
+import { at, draftsOf, toResult, type Draft } from "./normalize";
 import { isTechRole } from "./roles";
 import type { Board } from "./boards";
 
@@ -33,7 +33,7 @@ const postingSchema = z.object({
 });
 export type LeverPosting = z.infer<typeof postingSchema>;
 
-const responseSchema = z.array(postingSchema);
+const responseSchema = z.array(z.unknown());
 
 export const leverUrl = (board: string) =>
   `https://api.lever.co/v0/postings/${encodeURIComponent(board)}?mode=json`;
@@ -91,6 +91,7 @@ function toDraft(job: LeverPosting, board: Board): Draft | null {
 
 export async function fetchLever(http: FetchJson, board: Board) {
   const jobs = responseSchema.parse(await http(leverUrl(board.token)));
+  const { drafts, faults } = draftsOf(jobs, postingSchema, (job) => toDraft(job, board));
   return toResult(
     {
       source: "lever",
@@ -99,6 +100,7 @@ export async function fetchLever(http: FetchJson, board: Board) {
       fetched: jobs.length,
       complete: true,
     },
-    jobs.map((job) => toDraft(job, board)).filter((draft) => draft !== null),
+    drafts,
+    faults,
   );
 }

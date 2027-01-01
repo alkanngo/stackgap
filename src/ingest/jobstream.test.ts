@@ -123,9 +123,14 @@ describe("platsbanken from JobStream", () => {
     await expect(
       fetchPlatsbanken(source({ stream: [{ message: "x" }] }).open, { since, now }),
     ).rejects.toThrow();
-    await expect(
-      fetchPlatsbanken(source({ stream: [hit("1", { headline: 5 })] }).open, { since, now }),
-    ).rejects.toThrow();
+    // With an id it is counted and skipped (run.test.ts holds the limit).
+    const odd = source({ stream: [hit("1", { headline: 5 })] });
+    expect(await fetchPlatsbanken(odd.open, { since, now })).toMatchObject({
+      ads: [],
+      removed: [],
+      invalid: 1,
+      invalidIds: ["1"],
+    });
   });
 
   test("takes sole traders' names out and leaves office jobs", async () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isRemoteText, placesOf } from "./geo";
 import { htmlToText } from "./html";
 import type { FetchJson } from "./http";
-import { at, toResult, type Draft } from "./normalize";
+import { at, draftsOf, toResult, type Draft } from "./normalize";
 import { isTechRole } from "./roles";
 import type { Board } from "./boards";
 
@@ -37,7 +37,7 @@ const jobSchema = z.object({
 });
 export type AshbyJob = z.infer<typeof jobSchema>;
 
-const responseSchema = z.object({ jobs: z.array(jobSchema) });
+const responseSchema = z.object({ jobs: z.array(z.unknown()) });
 
 export const ashbyUrl = (board: string) =>
   `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(board)}`;
@@ -91,6 +91,7 @@ function toDraft(job: AshbyJob, board: Board): Draft | null {
 
 export async function fetchAshby(http: FetchJson, board: Board) {
   const { jobs } = responseSchema.parse(await http(ashbyUrl(board.token)));
+  const { drafts, faults } = draftsOf(jobs, jobSchema, (job) => toDraft(job, board));
   return toResult(
     {
       source: "ashby",
@@ -99,6 +100,7 @@ export async function fetchAshby(http: FetchJson, board: Board) {
       fetched: jobs.length,
       complete: true,
     },
-    jobs.map((job) => toDraft(job, board)).filter((draft) => draft !== null),
+    drafts,
+    faults,
   );
 }
