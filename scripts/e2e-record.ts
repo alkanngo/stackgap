@@ -7,6 +7,7 @@ import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
 import postgres from "postgres";
 import { REQUIREMENTS, type AdLocation } from "../src/contract";
+import { EXCLUSIONS, isExcluded } from "../src/ingest/exclusions";
 import { parsePlaces } from "../src/ingest/geo";
 import { WINDOW_DAYS } from "../src/ingest/live-set";
 import { TAXONOMY } from "../src/lib/skills/taxonomy";
@@ -29,9 +30,21 @@ const [run] = await sql`
 // merged included. The window's first hour is left to the made-up ads, which so are the oldest.
 const since = new Date(run!.at.getTime() - WINDOW_DAYS[0] * 24 * 3600_000);
 const from = new Date(since.getTime() + 3600_000);
-const rows = await sql`
-  select * from ads
-  where closed_at is null and published_at >= ${from} and published_at <= ${run!.at}`;
+// An employer who asked to be left out is not recorded, also before the next ingest deletes it.
+const rows = (
+  await sql`
+    select * from ads
+    where closed_at is null and published_at >= ${from} and published_at <= ${run!.at}`
+).filter(
+  (a) =>
+    !isExcluded(EXCLUSIONS, {
+      id: a.id,
+      source: a.source,
+      board: a.board,
+      company: a.company,
+      url: a.url,
+    }),
+);
 const skills = await sql`
   select s.* from ad_skills s join ads a on a.id = s.ad_id
   where a.closed_at is null and a.published_at >= ${from} and a.published_at <= ${run!.at}`;

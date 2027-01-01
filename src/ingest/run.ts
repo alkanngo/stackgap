@@ -17,6 +17,7 @@ import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
 import { companyTexts, skillsOf } from "./company-text";
+import { EXCLUSIONS, isExcluded, purgeExcluded, type Exclusion } from "./exclusions";
 import { fetchGreenhouse } from "./greenhouse";
 import { fetchLever } from "./lever";
 import { createOpenStream, HttpError, mapLimit, type FetchJson, type OpenStream } from "./http";
@@ -26,6 +27,8 @@ import { redactContacts } from "./scrub";
 export interface Job {
   source: Source;
   board: string;
+  /** The employer of a company board. */
+  company?: string;
   fetch: (db?: Database) => Promise<SourceFetchResult & { invalid?: number }>;
 }
 
@@ -83,6 +86,7 @@ export function jobsFor(
     ...boards.map((board): Job => ({
       source: board.source,
       board: board.token,
+      company: board.company,
       fetch: () => FETCHERS[board.source](http, board),
     })),
   ];
@@ -333,6 +337,8 @@ export async function closeUnlisted(
 }
 
 export interface RunOptions {
+  /** What is left out: data/exclusions.json unless a test says otherwise. */
+  exclusions?: readonly Exclusion[];
   concurrency?: number;
   log?: (result: IngestRunResult) => void;
 }
@@ -357,9 +363,12 @@ async function closeBoard(db: Database, { source, board }: Pick<Job, "source" | 
 export async function runIngest(
   db: Database,
   jobs: readonly Job[],
-  { concurrency = 4, log }: RunOptions = {},
+  { concurrency = 4, log, exclusions = EXCLUSIONS }: RunOptions = {},
 ): Promise<IngestRunResult[]> {
-  return mapLimit(jobs, concurrency, async (job) => {
+  await purgeExcluded(db, exclusions);
+  // An excluded board is not read at all.
+  const read = jobs.filter((job) => !isExcluded(exclusions, job));
+  return mapLimit(read, concurrency, async (job) => {
     const startedAt = new Date();
     let fetched = 0;
     let apiTotal: number | null = null;
@@ -367,7 +376,10 @@ export async function runIngest(
     try {
       const result = await job.fetch(db);
       ({ fetched, apiTotal } = result);
-      stored = await store(db, result);
+      const kept = result.ads.filter(
+        (ad) => !isExcluded(exclusions, { ...ad, id: adId(ad.source, ad.externalId) }),
+      );
+      stored = await store(db, { ...result, ads: kept });
     } catch (error) {
       const gone =
         job.source !== "platsbanken" && error instanceof HttpError && error.status === 404;

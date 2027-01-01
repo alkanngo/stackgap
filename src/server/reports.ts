@@ -91,6 +91,8 @@ const namedSchema = z.object({
       }),
     )
     .optional(),
+  /** Ads were taken out afterwards, at their employer's request. */
+  withdrawn: z.boolean().optional(),
 });
 export type ReportNamed = z.infer<typeof namedSchema>;
 

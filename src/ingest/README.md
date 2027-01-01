@@ -22,3 +22,41 @@ scrubbing, the run loop and the live set.
   A title or location that says "remote" in plain words makes the ad remote; body text never does.
 - `live-set.ts`: open ads of the latest window, one row per job (SPEC 11.3).
 - `live-check.ts`: what `npm run verify:data` checks about the live set.
+
+## An employer asks to be left out
+
+The list is `data/exclusions.json`. An entry is one of:
+
+```json
+[
+  { "source": "greenhouse", "board": "token", "date": "2027-01-15", "issue": 12 },
+  { "company": "Example AB", "date": "2027-01-15", "issue": 13 },
+  { "ad": "platsbanken:12345678", "date": "2027-01-15", "issue": 14 }
+]
+```
+
+`ad` is an ad id (`source:externalId`, as in the ad page's address) or the ad's link at the
+source. Company names are compared without case, spacing and legal form ("Example AB" is
+"example, Inc."; "Meta" is not "Metabase"). Never write a person's name in this file, in the
+commit or in the issue's title. A sole trader is left out by ad id or link.
+
+Steps:
+
+1. Open an issue for the request, without copying the sender's name or address into it.
+2. Add the entry with today's date and the issue number. A file of another shape stops the ingest.
+3. Commit and push. The next ingest does the rest; to act at once, run the Ingest workflow (or
+   `npm run ingest`). In one transaction it deletes the matching ads, open and closed, with their
+   skills, live set rows and saved jobs, and takes their names out of stored reports. An excluded
+   board is not read again.
+4. Check: search the site for the company, and run `npm run verify:data`.
+5. `e2e/snapshot/ads.json.gz` is a copy of live ads kept in the repository for the tests, and may
+   hold the company's ads. With a database that has been ingested after step 2, run
+   `npx tsx --env-file-if-exists=.env scripts/e2e-record.ts` (it applies the list too), then
+   `npm run test:e2e`, and commit the new file. To see whether the old one holds the company:
+   `gunzip -c e2e/snapshot/ads.json.gz | grep -ci "company name"`.
+6. Older commits still hold the old snapshot. Rewriting the repository's history is a separate
+   decision of the owner.
+7. Answer the sender and close the issue.
+
+To take an entry back, remove it: the next ingest reads the board again. Platsbanken ads come
+back at the next first load (`npm run ingest -- --full`).

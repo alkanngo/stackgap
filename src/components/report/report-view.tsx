@@ -273,11 +273,13 @@ function Matches({ report }: { report: Report }) {
       </h2>
       {ads.length === 0 ? (
         <Note>
-          {none
-            ? named?.closest
-              ? "No ad short of the line names any of these skills."
-              : "This report kept no closest ads."
-            : "This report was made before reports kept the names of ads, so it lists none."}
+          {named?.withdrawn
+            ? "The ads this report named have since been removed."
+            : none
+              ? named?.closest
+                ? "No ad short of the line names any of these skills."
+                : "This report kept no closest ads."
+              : "This report was made before reports kept the names of ads, so it lists none."}
         </Note>
       ) : (
         <>
