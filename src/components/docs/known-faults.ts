@@ -31,7 +31,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     title: "Some Platsbanken ads are not labelled Data/IT",
     detail:
       "Platsbanken's Data/IT field filter also returns ads whose own field label is something " +
-      "else, about 5% of the reply. They are kept, so the count here matches the source.",
+      "else, about 4% of the ads. They are kept, as the source counts them in the field.",
   },
   {
     id: "board-rules",
@@ -80,9 +80,9 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     area: "Sources and history",
     title: "Reuse terms are not fully stated by the sources",
     detail:
-      "Only the Swedish job ads carry a named licence (CC0). The company boards give no explicit " +
-      "licence for republishing, and the terms of Hacker News restrict data mining. See the sources " +
-      "section of the data page before reusing anything.",
+      "Only Platsbanken's live ads carry a named licence (CC0). None is stated for the company " +
+      "boards' ads or for Hacker News posts, and Y Combinator's terms restrict automated " +
+      "collection. See the sources section of the data page before reusing anything.",
   },
   {
     id: "product-names",
