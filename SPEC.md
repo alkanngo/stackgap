@@ -105,7 +105,7 @@ Executors work in separate git worktrees under `/home/user/wt/`, each with its o
 - **Employers who ask to be left out** (`data/exclusions.json`: a board, a company name or one ad; date and issue number; never a person's name). Every ingest skips them, deletes what is stored of them, open and closed, and takes their names out of stored reports (the counts stay).
 
 - **What is shown of an ad** (owner, 2027-01-01): title, company, place, skills, short quotes, dates and a clear link to the original, never the full text. Measured on 4,240 board ads the quotes cover 8 % of an ad's text in the median and 43 % at most. Pages of company-board ads are `noindex`, so that they do not compete with the employer; Platsbanken's are indexed while open.
-- **A board ad removed at the source** disappears at the next ingest: from lists, counts and the live set, and its page and the API keep only title, company and the removal note. Platsbanken's removed ads keep their page, marked as removed.
+- **A board ad removed at the source** disappears at the next ingest: from lists, counts and the live set, and its page and the API keep only title, company and the removal note. A stored report no longer names it (read time only; the payload and counts stay, and it is named again if the ad opens again). Platsbanken's removed ads keep their page, marked as removed, and stay named in reports.
 - **Source texts** (/data, README, DEPLOY) state facts: what is read, which API, its licence or that none is stated, what is shown, with a link to the terms. They claim no permission that no source gives.
 
 ### 11.2 The live set: one for every page

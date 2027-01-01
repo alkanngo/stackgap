@@ -115,3 +115,43 @@ test("a report whose ad was excluded still opens, without that name", async () =
     named: { matches: [], withdrawn: true },
   });
 });
+
+test("a company board's ad that has closed or gone is not named; Platsbanken's still is", async () => {
+  const skills = { ruby: "required", php: "required" } as const;
+  const board = await insertAd({ id: "shut", source: "ashby", country: "SE", skills });
+  const lost = await insertAd({ id: "lost", source: "lever", company: "Lost", skills });
+  const kept = await insertAd({ id: "stays", company: "Kept", skills });
+  const near = await insertAd({
+    id: "shut-near",
+    source: "greenhouse",
+    skills: { haskell: "required", clojure: "required" },
+  });
+  const made = await createReport(["ruby", "php"]);
+  const short = await createReport(["haskell"]);
+  const names = async (id: string, region?: "sweden") =>
+    (await findReport(id, region))!.named!.matches.map((ad) => ad.id).sort();
+  const all = [board, lost, kept].sort();
+  expect(await names(made.id)).toEqual(all);
+  const v1 = { ...made.payload, version: 1, named: made.named };
+  await getSql()`
+    insert into reports (id, payload) values ('version-one-board', ${JSON.stringify(v1)}::text::jsonb)`;
+  const stored = () => getSql()`select payload from reports where id = ${made.id}`;
+  const before = await stored();
+
+  await getSql()`update ads set closed_at = now() where id in (${board}, ${kept}, ${near})`;
+  await getSql()`delete from ads where id = ${lost}`;
+  for (const id of [made.id, "version-one-board"]) {
+    expect(await names(id)).toEqual([kept]);
+  }
+  expect((await findReport(made.id, "sweden"))!.named).toMatchObject({
+    matches: [],
+    withdrawn: true,
+  });
+  expect((await findReport(short.id))!.named).toMatchObject({ closest: [], withdrawn: true });
+  expect((await findReport(made.id))!.payload).toEqual(made.payload);
+  expect(await stored()).toEqual(before);
+
+  // Open again at the source: named again.
+  await getSql()`update ads set closed_at = null where id = ${board}`;
+  expect(await names(made.id)).toEqual([board, kept].sort());
+});

@@ -161,12 +161,13 @@ What their documentation and terms say, as read on 1 January 2027:
   access the data inside it, we decided it would be best to release a proper API".
   [Y Combinator's terms](https://www.ycombinator.com/legal/) restrict automated collection: "you
   will not engage in or use any data mining, robots, scraping or similar data gathering or
-  extraction methods." Comments are read a few at a time, and a finished quarter is not read again.
+  extraction methods." Comments are read a few at a time, and a finished quarter is not read again unless the way of counting
+  changes.
 
 Of a job ad the site and its API show the title, company, place, skills, short quotes, dates and a
 link to the original, never the full text. An ad taken down at the source leaves the lists and
 counts at the next daily ingest; of a company-board ad only the title and company then stay, on its
-own page. Pages of company-board ads are `noindex`. An employer can have its ads removed (see
+own page and in the saved list of a visitor who saved it. Pages of company-board ads are `noindex`. An employer can have its ads removed (see
 `/data#removal`; the list is `data/exclusions.json`).
 
 Himalayas, Remotive and Arbeitnow are not used, because their terms limit passing ads on or showing

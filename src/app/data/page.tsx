@@ -334,8 +334,8 @@ export default async function DataPage() {
             >
               <p>
                 The monthly &ldquo;Who is hiring?&rdquo; threads, through the official API, a few
-                comments at a time; a finished quarter is not read again. Only counts per skill and
-                quarter are kept: no text, author or link.
+                comments at a time; a finished quarter is not read again unless the way of counting
+                changes. Only counts per skill and quarter are kept: no text, author or link.
               </p>
               <p>
                 The API&apos;s documentation says: &ldquo;There is currently no rate limit.&rdquo; Y
@@ -353,7 +353,7 @@ export default async function DataPage() {
             dates and a link to the original, never the full text. Pages of company-board ads ask
             search engines not to index them. An ad taken down at the source leaves the lists and
             counts at the next daily ingest; of a company-board ad only the title and company then
-            stay, on its own page. An employer can{" "}
+            stay, on its own page and in the saved list of a visitor who saved it. An employer can{" "}
             <a href="#removal" className={LINK}>
               have its ads removed
             </a>
