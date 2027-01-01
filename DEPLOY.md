@@ -196,7 +196,7 @@ saved jobs accumulate and are not pruned; the growth per month was not measured.
 
 Read on 1 January 2027; `/data` and the README give the quotes and links. Platsbanken's JobStream
 names a licence (CC0). None is stated for the historical files' page, the company boards' ads or
-Hacker News posts. Y Combinator's terms restrict data mining and scraping; the Hacker News threads
+Hacker News posts. Y Combinator's terms restrict automated collection; the Hacker News threads
 are read through its official API, and only counts are kept.
 
 An employer asks for removal through an issue in the repository. The steps for the owner are in

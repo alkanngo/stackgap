@@ -159,9 +159,9 @@ What their documentation and terms say, as read on 1 January 2027:
   [Y Combinator's announcement](https://www.ycombinator.com/blog/hacker-news-api/) of 7 October
   2014: "Because there are a lot of apps and projects out there that rely on scraping the site to
   access the data inside it, we decided it would be best to release a proper API".
-  [Y Combinator's terms](https://www.ycombinator.com/legal/) say: "you will not engage in or use
-  any data mining, robots, scraping or similar data gathering or extraction methods." Comments are
-  read a few at a time, and a finished quarter is not read again.
+  [Y Combinator's terms](https://www.ycombinator.com/legal/) restrict automated collection: "you
+  will not engage in or use any data mining, robots, scraping or similar data gathering or
+  extraction methods." Comments are read a few at a time, and a finished quarter is not read again.
 
 Of a job ad the site and its API show the title, company, place, skills, short quotes, dates and a
 link to the original, never the full text. An ad taken down at the source leaves the lists and

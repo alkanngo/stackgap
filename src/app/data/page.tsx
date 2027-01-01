@@ -330,7 +330,7 @@ export default async function DataPage() {
                 ],
                 ["Terms of use", "https://www.ycombinator.com/legal/"],
               ]}
-              licence="None is stated for the posts. Y Combinator’s terms say: “you will not engage in or use any data mining, robots, scraping or similar data gathering or extraction methods.”"
+              licence="None is stated for the posts. Y Combinator’s terms restrict automated collection: “you will not engage in or use any data mining, robots, scraping or similar data gathering or extraction methods.”"
             >
               <p>
                 The monthly &ldquo;Who is hiring?&rdquo; threads, through the official API, a few
