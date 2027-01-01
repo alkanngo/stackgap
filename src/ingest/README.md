@@ -3,6 +3,23 @@
 Owner: ingest executor. Source adapters (Platsbanken, Greenhouse, Ashby, Lever), places,
 scrubbing, the run loop and the live set.
 
+- `platsbanken.ts`: JobTech JobStream. A first load reads the snapshot and then the stream; later
+  runs read the stream since the last successful one (`ingest_runs.mode`). `--full` forces a first
+  load; one is also due after 30 days, after 80 days without a successful run and when the
+  extractor version changes (SPEC 11.1). `json-array.ts` reads a body item by item: only the
+  closing bracket proves it whole, since a download can end early without an error. The stream
+  allows one request a minute.
+  Two things differ from the search API that was used before:
+  - `workplace_model` is empty in JobStream, so workplace is "unknown" unless the title or
+    location says remote. Not read from the text. Before the change (1 January 2027) the open ads
+    held 626 on site, 276 hybrid and 56 remote.
+  - The repeated-sentence rule of `company-text.ts` is not applied, because a stream does not hold
+    an employer's other ads. Measured on the 2,857 ads of the field, it changed 30 (4 employers).
+- `exclusions.ts`: employers who asked to be left out (below).
+- Company boards: a complete answer is trusted whatever its size, and a 404 closes the board's
+  ads. Other errors close nothing.
+- Every request sends `stackgap-ingest (+<repository URL>)` (`http.ts`, also used for Hacker News).
+
 - `boards.ts`: the company boards read on every run.
 - `roles.ts`: which board roles are technical. Strict on purpose: a level word in a technical
   department is not enough, the title must also name a technical subject. People, partner, market,
