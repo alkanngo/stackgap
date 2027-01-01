@@ -29,7 +29,7 @@ export interface Job {
   board: string;
   /** The employer of a company board. */
   company?: string;
-  fetch: (db?: Database) => Promise<SourceFetchResult & { invalid?: number }>;
+  fetch: (db?: Database) => Promise<SourceFetchResult>;
 }
 
 const FETCHERS = { greenhouse: fetchGreenhouse, ashby: fetchAshby, lever: fetchLever };
@@ -97,6 +97,9 @@ export function jobsFor(
  * close any. A board's complete answer is trusted whatever its size.
  */
 export const SUSPICIOUS_SHARE = 0.5;
+/** More invalid ads than both of these mean a changed format: the run must not look good. */
+const INVALID_LIMIT = 5;
+const INVALID_SHARE = 0.05;
 const CHUNK = 500;
 
 const chunks = <T>(items: readonly T[]) =>
@@ -188,6 +191,12 @@ export async function store(
   now = new Date(),
 ): Promise<Stored> {
   const { source, board } = result;
+  const invalid = result.invalid ?? 0;
+  if (invalid > INVALID_LIMIT && invalid > result.fetched * INVALID_SHARE) {
+    throw new Error(`${invalid} of ${result.fetched} ads invalid: nothing stored`);
+  }
+  /** Neither stored anew nor closed: an older stored version stays as it is. */
+  const unread = new Set((result.invalidIds ?? []).map((id) => adId(result.source, id)));
   return db.transaction(async (tx) => {
     // Two overlapping runs would otherwise both insert the same new ad.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ingest:${source}:${board}`}))`);
@@ -196,7 +205,8 @@ export async function store(
     if (result.mode === "full") {
       open = (await tx.select({ id: ads.id }).from(ads).where(stillOpen)).length;
     }
-    const small = result.mode === "full" && result.ads.length < open * SUSPICIOUS_SHARE;
+    const small =
+      result.mode === "full" && result.ads.length + unread.size < open * SUSPICIOUS_SHARE;
 
     // A stream holds only some of an employer's ads, so the repeated-sentence rule is not applied
     // to Platsbanken at all: an ad reads the same however it came. Measured on the 2,857 ads of
@@ -251,7 +261,7 @@ export async function store(
     } else if (result.complete && !small) {
       const seen = new Set(rows.map((r) => r.ad.id));
       const live = await tx.select({ id: ads.id }).from(ads).where(stillOpen);
-      gone = live.map((r) => r.id).filter((id) => !seen.has(id));
+      gone = live.map((r) => r.id).filter((id) => !seen.has(id) && !unread.has(id));
     }
     let closed = 0;
     for (const part of chunks(gone)) {
@@ -339,6 +349,8 @@ export async function closeUnlisted(
 export interface RunOptions {
   /** What is left out: data/exclusions.json unless a test says otherwise. */
   exclusions?: readonly Exclusion[];
+  /** Where a line about the run as a whole goes. */
+  note?: (line: string) => void;
   concurrency?: number;
   log?: (result: IngestRunResult) => void;
 }
@@ -363,12 +375,13 @@ async function closeBoard(db: Database, { source, board }: Pick<Job, "source" | 
 export async function runIngest(
   db: Database,
   jobs: readonly Job[],
-  { concurrency = 4, log, exclusions = EXCLUSIONS }: RunOptions = {},
+  { concurrency = 4, log, exclusions = EXCLUSIONS, note = console.warn }: RunOptions = {},
 ): Promise<IngestRunResult[]> {
-  await purgeExcluded(db, exclusions);
+  const used = new Set<Exclusion>();
+  await purgeExcluded(db, exclusions, used);
   // An excluded board is not read at all.
-  const read = jobs.filter((job) => !isExcluded(exclusions, job));
-  return mapLimit(read, concurrency, async (job) => {
+  const read = jobs.filter((job) => !isExcluded(exclusions, job, used));
+  const reports = await mapLimit(read, concurrency, async (job) => {
     const startedAt = new Date();
     let fetched = 0;
     let apiTotal: number | null = null;
@@ -377,7 +390,7 @@ export async function runIngest(
       const result = await job.fetch(db);
       ({ fetched, apiTotal } = result);
       const kept = result.ads.filter(
-        (ad) => !isExcluded(exclusions, { ...ad, id: adId(ad.source, ad.externalId) }),
+        (ad) => !isExcluded(exclusions, { ...ad, id: adId(ad.source, ad.externalId) }, used),
       );
       stored = await store(db, { ...result, ads: kept });
     } catch (error) {
@@ -399,4 +412,9 @@ export async function runIngest(
     log?.(report);
     return report;
   });
+  // A mistyped request must not pass unnoticed.
+  for (const entry of exclusions.filter((e) => !used.has(e))) {
+    note(`exclusion matches no stored or fetched ad: ${JSON.stringify(entry)}`);
+  }
+  return reports;
 }

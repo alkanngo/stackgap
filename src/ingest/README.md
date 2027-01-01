@@ -16,6 +16,9 @@ scrubbing, the run loop and the live set.
   - The repeated-sentence rule of `company-text.ts` is not applied, because a stream does not hold
     an employer's other ads. Measured on the 2,857 ads of the field, it changed 30 (4 employers).
 - `exclusions.ts`: employers who asked to be left out (below).
+- An ad that cannot be read but has an id is neither stored nor closed; the others close as
+  usual and the run is `partial`. An ad without an id makes a board's fetch incomplete, and fails a
+  Platsbanken run. More than 5 invalid ads that are also more than 5 % of the fetch fail the run.
 - Company boards: a complete answer is trusted whatever its size, and a 404 closes the board's
   ads. Other errors close nothing.
 - Every request sends `stackgap-ingest (+<repository URL>)` (`http.ts`, also used for Hacker News).
@@ -52,8 +55,9 @@ The list is `data/exclusions.json`. An entry is one of:
 ]
 ```
 
-`ad` is an ad id (`source:externalId`, as in the ad page's address) or the ad's link at the
-source. Company names are compared without case, spacing and legal form ("Example AB" is
+`ad` is an ad id (`source:externalId`, also written `source%3AexternalId`), the ad's address on
+this site (`https://<host>/jobs/greenhouse%3A123`) or its link at the source. Tracking added to a
+link does not matter. Company names are compared without case, spacing and legal form ("Example AB" is
 "example, Inc."; "Meta" is not "Metabase"). Never write a person's name in this file, in the
 commit or in the issue's title. A sole trader is left out by ad id or link.
 
@@ -65,7 +69,11 @@ Steps:
    `npm run ingest`). In one transaction it deletes the matching ads, open and closed, with their
    skills, live set rows and saved jobs, and takes their names out of stored reports. An excluded
    board is not read again.
-4. Check: search the site for the company, and run `npm run verify:data`.
+4. Check the ingest log: an entry that matches no stored or fetched ad is named in one line
+   (`exclusion matches no stored or fetched ad`). Right after a new entry it means a mistyped
+   request. Later it is expected for an ad that is gone at the source, or a deleted Platsbanken
+   ad that has not changed since. Then search the site for the company, and run
+   `npm run verify:data`.
 5. `e2e/snapshot/ads.json.gz` is a copy of live ads kept in the repository for the tests, and may
    hold the company's ads. With a database that has been ingested after step 2, run
    `npx tsx --env-file-if-exists=.env scripts/e2e-record.ts` (it applies the list too), then

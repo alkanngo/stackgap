@@ -6,7 +6,7 @@ import type { NormalizedAd, Source } from "../contract";
 import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
-import { companyKey, EXCLUSIONS, exclusionsSchema, type Exclusion } from "./exclusions";
+import { companyKey, EXCLUSIONS, exclusionsSchema, isExcluded, type Exclusion } from "./exclusions";
 import { runIngest, type Job } from "./run";
 
 // A real, throwaway PostgreSQL database. All ads and reports are made up for these tests.
@@ -211,5 +211,40 @@ describe("the exclusion list", () => {
     await expect(ingest([{ company: "Meta", ...when }])).rejects.toThrow();
     expect(await stored()).toHaveLength(5);
     expect(read).toEqual([]);
+  });
+});
+
+describe("how a request may name an ad", () => {
+  test("by encoded id, by the site's address, or by a link with a tracking query", async () => {
+    await ingest([]);
+    await ingest([
+      { ad: "ashby%3A1", ...when },
+      { ad: "https://stackgap.test/jobs/ashby%3A2?ref=mail#top", ...when },
+      { ad: "https://example.test/3?utm_source=x&gh_src=y", ...when },
+    ]);
+    expect(await stored()).toEqual(["4", "5"]);
+  });
+
+  test("a link keeps the query that names the ad", () => {
+    const entry = (ad: string) => [{ ad, ...when }];
+    const url = "https://example.test/careers?gh_jid=2";
+    expect(isExcluded(entry(`${url}&utm_medium=x`), { url })).toBe(true);
+    expect(isExcluded(entry("https://example.test/careers?gh_jid=3"), { url })).toBe(false);
+    expect(isExcluded(entry("https://example.test/careers"), { url })).toBe(false);
+  });
+
+  test("an entry that matches nothing is named in the log", async () => {
+    const lines: string[] = [];
+    const note = (line: string) => void lines.push(line);
+    const exclusions: Exclusion[] = [
+      { company: "Meta", ...when },
+      { ad: "platsbanken:5", ...when },
+      { source: "ashby", board: "mtea", date: "2026-12-31", issue: 8 },
+      { ad: "https://example.test/nothing", date: "2026-12-31", issue: 9 },
+    ];
+    await runIngest(db, jobs(ADS), { exclusions, note });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('"issue":8');
+    expect(lines[1]).toContain("https://example.test/nothing");
   });
 });

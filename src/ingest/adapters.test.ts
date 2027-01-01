@@ -600,3 +600,22 @@ describe("a city field that names a country or a state", () => {
     expect(read("Berlin", "Germany")[0]![0]).toBe("Berlin");
   });
 });
+
+describe("one bad item", () => {
+  const bad = [{ id: "7", title: null }, null];
+
+  test("does not lose a Greenhouse or a Lever board", async () => {
+    const green = { source: "greenhouse" as const, token: "x", company: "Test Co" };
+    const job = { id: 1, title: "Software Engineer", absolute_url: "https://example.test/1" };
+    const dated = { ...job, id: 2, first_published: "not a date" };
+    const one = await fetchGreenhouse(async () => ({ jobs: [job, dated, ...bad] }), green);
+    expect(one).toMatchObject({ complete: false, invalid: 3, invalidIds: ["2", "7"] });
+    expect(one.ads.map((ad) => ad.externalId)).toEqual(["1"]);
+
+    const lever = { source: "lever" as const, token: "x", company: "Test Co" };
+    const posting = { id: "1", text: "Software Engineer", hostedUrl: "https://example.test/1" };
+    const two = await fetchLever(async () => [posting, { id: "7" }], lever);
+    expect(two).toMatchObject({ complete: true, invalid: 1, invalidIds: ["7"] });
+    expect(two.ads).toHaveLength(1);
+  });
+});

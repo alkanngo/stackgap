@@ -45,7 +45,39 @@ export function companyKey(name: string): string {
   return words.join("");
 }
 
-const link = (url: string) => url.replace(/[#/]+$/, "");
+const decoded = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+const AD_ID = new RegExp(`^(${SOURCES.join("|")}):`);
+
+/** The ad id an entry gives, plain, encoded or as the site's own address of the ad. */
+function idIn(entry: string): string | undefined {
+  const path = URL.canParse(entry)
+    ? /^\/jobs\/([^/]+)\/?$/.exec(new URL(entry).pathname)?.[1]
+    : null;
+  const id = decoded(path ?? entry);
+  return AD_ID.test(id) ? id : undefined;
+}
+
+/**
+ * Whether a link given in a request is the ad's link. A query or fragment added to it (tracking)
+ * does not matter; what the ad's own link carries there must be the same.
+ */
+function sameLink(given: string, url: string): boolean {
+  if (!URL.canParse(given) || !URL.canParse(url)) return given === url;
+  const [a, b] = [new URL(given), new URL(url)];
+  const path = (u: URL) => u.pathname.replace(/\/+$/, "");
+  return (
+    a.host === b.host &&
+    path(a) === path(b) &&
+    [...b.searchParams].every(([key, value]) => a.searchParams.getAll(key).includes(value)) &&
+    (b.hash.length <= 1 || a.hash === b.hash)
+  );
+}
 
 export interface Subject {
   source?: Source;
@@ -55,22 +87,29 @@ export interface Subject {
   url?: string;
 }
 
-/** Whether any entry names this board or ad. */
-export function isExcluded(exclusions: readonly Exclusion[], subject: Subject): boolean {
-  return exclusions.some((entry) => {
-    if ("company" in entry) {
-      return (
-        subject.company !== undefined && companyKey(subject.company) === companyKey(entry.company)
-      );
-    }
-    if ("ad" in entry) {
-      return (
-        subject.id === entry.ad ||
-        (subject.url !== undefined && link(subject.url) === link(entry.ad))
-      );
-    }
-    return subject.source === entry.source && subject.board === entry.board;
-  });
+function names(entry: Exclusion, subject: Subject): boolean {
+  if ("company" in entry) {
+    return (
+      subject.company !== undefined && companyKey(subject.company) === companyKey(entry.company)
+    );
+  }
+  if ("ad" in entry) {
+    const id = idIn(entry.ad);
+    if (id !== undefined) return subject.id === id;
+    return subject.url !== undefined && sameLink(entry.ad, subject.url);
+  }
+  return subject.source === entry.source && subject.board === entry.board;
+}
+
+/** Whether any entry names this board or ad; `used` collects the entries that do. */
+export function isExcluded(
+  exclusions: readonly Exclusion[],
+  subject: Subject,
+  used?: Set<Exclusion>,
+): boolean {
+  const matching = exclusions.filter((entry) => names(entry, subject));
+  for (const entry of matching) used?.add(entry);
+  return matching.length > 0;
 }
 
 type Named = { id: string; company: string };
@@ -106,7 +145,11 @@ export function withoutAds(payload: unknown, gone: (ad: Named) => boolean): unkn
  * Deletes the stored ads that match, open and closed, with their skills, live set rows and saved
  * jobs, and takes them out of stored reports. All or nothing.
  */
-export async function purgeExcluded(db: Database, exclusions: readonly Exclusion[]) {
+export async function purgeExcluded(
+  db: Database,
+  exclusions: readonly Exclusion[],
+  used?: Set<Exclusion>,
+) {
   if (exclusions.length === 0) return { ads: 0, reports: 0 };
   return db.transaction(async (tx) => {
     const stored = await tx
@@ -118,7 +161,7 @@ export async function purgeExcluded(db: Database, exclusions: readonly Exclusion
         url: ads.url,
       })
       .from(ads);
-    const ids = stored.filter((ad) => isExcluded(exclusions, ad)).map((ad) => ad.id);
+    const ids = stored.filter((ad) => isExcluded(exclusions, ad, used)).map((ad) => ad.id);
     // Skills, the live set and saved jobs go with the ad (foreign keys cascade).
     for (let i = 0; i < ids.length; i += 1000) {
       await tx.delete(ads).where(inArray(ads.id, ids.slice(i, i + 1000)));
@@ -130,7 +173,7 @@ export async function purgeExcluded(db: Database, exclusions: readonly Exclusion
     for (const report of await tx.select().from(reports)) {
       const payload = withoutAds(
         report.payload,
-        (ad) => dropped.has(ad.id) || isExcluded(exclusions, ad),
+        (ad) => dropped.has(ad.id) || isExcluded(exclusions, ad, used),
       );
       if (!payload) continue;
       await tx

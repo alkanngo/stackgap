@@ -60,6 +60,9 @@ export const sourceFetchResultSchema = z.object({
    * among them stays open. "full": the whole set. Boards have neither.
    */
   mode: z.enum(["full", "stream"]).optional(),
+  /** Ads that could not be read. Those with an id are neither stored nor closed. */
+  invalid: z.number().int().nonnegative().optional(),
+  invalidIds: z.array(z.string()).optional(),
   /** External ids the source says are gone. */
   removed: z.array(z.string()).optional(),
   /** What the run log should say about how the set was read. */
