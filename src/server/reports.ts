@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { getDb, getSql } from "@/db/client";
 import { reports } from "@/db/schema";
+import { withoutAds } from "@/ingest/exclusions";
 import {
   regionSchema,
   REGIONS,
@@ -91,7 +92,7 @@ const namedSchema = z.object({
       }),
     )
     .optional(),
-  /** Ads were taken out afterwards, at their employer's request. */
+  /** Ads were taken out afterwards: no longer listed, or at their employer's request. */
   withdrawn: z.boolean().optional(),
 });
 export type ReportNamed = z.infer<typeof namedSchema>;
@@ -309,6 +310,24 @@ async function compute(slugs: string[], region: Region): Promise<ReportPayloadV2
   });
 }
 
+/**
+ * The stored payload as it may be shown now: a company board's ad that has closed, or is not stored
+ * any more, is not named. Platsbanken's stay. The counts stay, as they name nobody, and the
+ * database keeps what was written, so an ad that opens again is named again.
+ */
+async function stillNamed(raw: unknown): Promise<unknown> {
+  const ofBoard: string[] = [];
+  withoutAds(raw, ({ id }) => {
+    if (!id.startsWith("platsbanken:")) ofBoard.push(id);
+    return false;
+  });
+  if (ofBoard.length === 0) return raw;
+  const rows = await getSql()<{ id: string }[]>`
+    select id from ads where id = any(${ofBoard}::text[]) and closed_at is null`;
+  const open = new Set(rows.map((row) => row.id));
+  return withoutAds(raw, ({ id }) => !id.startsWith("platsbanken:") && !open.has(id)) ?? raw;
+}
+
 /** The stored payload read for one region; without one, the region it was made for. */
 function view(id: string, createdAt: Date, raw: unknown, wanted?: Region | null): Report {
   const stored = storedReportSchema.parse(raw);
@@ -354,12 +373,12 @@ export async function createReport(
     .values({ id, payload: stored as StoredReport })
     .returning();
   if (!row) throw new Error("report insert returned no row");
-  return view(id, row.createdAt, stored);
+  return view(id, row.createdAt, await stillNamed(stored));
 }
 
-/** The stored payload as it was written; it is never recomputed. */
+/** The stored payload: never recomputed, and read through `stillNamed`. */
 export async function findReport(id: string, region?: Region | null): Promise<Report | null> {
   if (!/^[\w-]{1,40}$/.test(id)) return null;
   const [row] = await getDb().select().from(reports).where(eq(reports.id, id));
-  return row ? view(row.id, row.createdAt, row.payload, region) : null;
+  return row ? view(row.id, row.createdAt, await stillNamed(row.payload), region) : null;
 }

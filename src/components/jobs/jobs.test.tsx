@@ -189,7 +189,7 @@ describe("job page", () => {
     const closed = { ...job, closedAt: "2026-12-21T00:00:00Z" };
     const { container } = page(<JobDetail job={closed} saved={[]} skills={[]} />);
     expect(screen.getByRole("note").textContent).toBe(
-      "The employer has removed this ad from Greenhouse. It was last seen there on 20 Dec 2026. What it said is no longer shown here.",
+      "This ad is no longer listed on Stackgap. It was last seen on Greenhouse on 20 Dec 2026. What it said is no longer shown here.",
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Developer");
     expect(screen.getByText("Example")).toBeTruthy();

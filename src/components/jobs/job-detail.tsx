@@ -362,8 +362,8 @@ function Withdrawn({ job, saved }: { job: JobDetailData; saved: JobRow[] }) {
       </div>
       <div className="split border-y border-ink max-sm:bg-surface" role="note">
         <p className="short-side py-3 text-sm font-semibold">
-          The employer has removed this ad from {SOURCE_NAMES[job.source]}. It was last seen there
-          on <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>. What it said is no
+          This ad is no longer listed on Stackgap. It was last seen on {SOURCE_NAMES[job.source]} on{" "}
+          <time dateTime={job.lastSeenAt}>{formatDate(job.lastSeenAt)}</time>. What it said is no
           longer shown here.
         </p>
       </div>

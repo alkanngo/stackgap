@@ -90,7 +90,7 @@ export type JobPage = {
 };
 
 /**
- * A company board's closed ad, under the alias `a`: the employer took it down, so nothing of it is
+ * A company board's closed ad, under the alias `a`: it is no longer listed, so nothing of it is
  * served any more, only the title and company that a saved or linked row needs. Platsbanken's
  * closed ads are kept as they were.
  */
