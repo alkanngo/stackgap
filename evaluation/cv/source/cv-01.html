@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <title>CV Testina Exempelsson</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 0;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, sans-serif;
+        font-size: 9.6pt;
+        line-height: 1.45;
+        color: #22262b;
+      }
+      .page {
+        display: grid;
+        grid-template-columns: 62mm 1fr;
+        height: 297mm;
+        position: relative;
+        page-break-after: always;
+      }
+      aside {
+        background: #12363f;
+        color: #e9f1f2;
+        padding: 14mm 7mm;
+      }
+      aside h2 {
+        font-size: 9pt;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #8fd0c4;
+        margin: 8mm 0 2mm;
+      }
+      aside ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      aside li {
+        margin-bottom: 1.2mm;
+      }
+      main {
+        padding: 14mm 12mm;
+      }
+      h1 {
+        font-size: 23pt;
+        margin: 0;
+        line-height: 1.1;
+      }
+      .role {
+        color: #1d7a6b;
+        font-weight: 600;
+        font-size: 12pt;
+        margin: 1mm 0 5mm;
+      }
+      main h2 {
+        font-size: 11pt;
+        border-bottom: 1.5pt solid #1d7a6b;
+        padding-bottom: 1mm;
+        margin: 6mm 0 3mm;
+      }
+      h3 {
+        margin: 4mm 0 0;
+        font-size: 10pt;
+      }
+      .when {
+        color: #6a737c;
+        font-size: 8.6pt;
+      }
+      ul {
+        padding-left: 4mm;
+        margin: 1.5mm 0;
+      }
+      .foot {
+        position: absolute;
+        bottom: 5mm;
+        right: 12mm;
+        font-size: 7pt;
+        color: #8a8f95;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <aside>
+        <h2>Kontakt</h2>
+        <ul>
+          <li>testina.exempelsson@example.se</li>
+          <li>070-174 06 11</li>
+          <li>Påhittargränd 4, 000 00 Exempelstad</li>
+          <li>github.com/testina-exempel</li>
+        </ul>
+        <h2>Tekniker</h2>
+        <ul>
+          <li>TypeScript / JavaScript (ES2022)</li>
+          <li>React 18, Next.js</li>
+          <li>Redux Toolkit</li>
+          <li>HTML5 &amp; CSS3</li>
+          <li>Sass, Tailwind</li>
+          <li>GraphQL, REST</li>
+          <li>Jest, Testing Library, Cypress</li>
+          <li>Vite, webpack</li>
+        </ul>
+        <h2>Verktyg</h2>
+        <ul>
+          <li>Git, GitHub Actions</li>
+          <li>Figma</li>
+          <li>Jira &amp; Confluence</li>
+          <li>Storybook</li>
+        </ul>
+        <h2>Språk</h2>
+        <ul>
+          <li>Svenska (modersmål)</li>
+          <li>Engelska (flytande)</li>
+          <li>Spanska (grundläggande)</li>
+        </ul>
+        <h2>Intressen</h2>
+        <ul>
+          <li>Klättring, surdegsbak, körsång</li>
+        </ul>
+      </aside>
+      <main>
+        <h1>Testina<br />Exempelsson</h1>
+        <div class="role">Senior frontendutvecklare</div>
+        <p>
+          Jag har byggt webbgränssnitt i åtta år, de senaste fem nästan enbart i React och
+          TypeScript. Jag trivs bäst nära designers och användare, och jag bryr mig om
+          tillgänglighet (WCAG 2.1) och om att sidorna går snabbt att ladda även på en gammal
+          telefon.
+        </p>
+        <h2>Erfarenhet</h2>
+        <h3>Frontendutvecklare, Påhittade Bolaget AB</h3>
+        <div class="when">mars 2022 – pågående · Göteborg / hybrid</div>
+        <ul>
+          <li>
+            Leder frontendarbetet i ett team på sex personer som bygger bokningsplattformen i
+            Next.js.
+          </li>
+          <li>Flyttade kodbasen från JavaScript till TypeScript utan att stoppa leveranserna.</li>
+          <li>
+            Byggde upp ett komponentbibliotek i Storybook tillsammans med våra designers (Figma).
+          </li>
+          <li>
+            Satte upp enhetstester med Jest och end-to-end-tester i Playwright som körs vid varje
+            pull request.
+          </li>
+          <li>Mentor för två juniora utvecklare.</li>
+        </ul>
+        <h3>Webbutvecklare, Lingonbyrån Digital</h3>
+        <div class="when">aug 2018 – feb 2022</div>
+        <ul>
+          <li>
+            Kundprojekt åt handel och förening: React, Vue och en del äldre jQuery som vi fasade ut.
+          </li>
+          <li>Anpassade WordPress-teman (PHP) och ansvarade för SEO-grunderna.</li>
+          <li>Arbetade enligt Scrum i tvåveckorssprintar.</li>
+        </ul>
+        <h2>Utbildning</h2>
+        <h3>Frontendutvecklare, YH-utbildning 400 p</h3>
+        <div class="when">Exempelstads yrkeshögskola, 2016 – 2018</div>
+        <p>
+          Kurser bland annat i JavaScript, UX, webbdesign och Node.js. Examensarbetet handlade om
+          offlinestöd med service workers.
+        </p>
+        <h2>Referenser</h2>
+        <p>Lämnas på begäran.</p>
+      </main>
+      <div class="foot">Påhittat CV, gjort för test</div>
+    </div>
+  </body>
+</html>
