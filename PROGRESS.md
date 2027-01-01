@@ -40,6 +40,8 @@ Rounds used: 4, then 3 in the owner's final run.
 - 01-01 02:32 On 591f640: unit, verify:data, verify:numbers (204), verify:axe, verify:layout pass. All 48 README pictures taken again.
 - 01-01 02:35 Fresh fault-only reviewer: 2 serious (one invalid ad stopped all removals of its board and of Platsbanken; a shared report still named a removed company-board ad), 4 minor (a false "the employer has removed", an exclusion by the site's own ad address matched nothing, finished quarters read again by a new extractor version, one malformed event stopped Platsbanken). All mended, each with a test that was red first. Nothing had been pushed to main.
 - 01-01 02:45 Exclusion tried on real data: one company's 298 ads deleted, 0 rows left behind; without the entry the next ingest read them again. Unit 1426.
+- 01-01 03:55 CI on main 616c349 (run 53079057656): 1,204 browser tests passed, 0 failed, skipped or retried; the step that uploads a report on failure was skipped by design. It now always runs. Database from nothing on 616c349: 17,567 open, 6,452 live, 1,060 s.
+- 01-01 03:59 Hacker News: the two posts missing in 2019-Q1 are explained (flagged since, same account, same skill in its later post). One in 2024-Q1 and one in 2026-Q4 are narrowed to removed comments but not proven: the official API has no text for them.
 
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.

@@ -55,9 +55,11 @@ Posts by quarter, old / new:
 
 The old read kept no post ids, so a difference can only be traced through the official items.
 
-- **2019-Q1, 2 posts fewer** (GDPR 1 fewer, nothing else). Items 19282922 and 19283489 in the March
-  2019 thread now read only "[flagged]". They are the only two of that kind in the quarter, so the
-  old copy most likely still had their text. Not proven: their old text cannot be read.
+- **2019-Q1, 2 posts fewer** (GDPR 1 fewer, nothing else). Cause: Hacker News has since replaced
+  the text of two posts of 1 March 2019, items 19282922 and 19283489, with "[flagged]", and the
+  old copy still had the text. They are the only two of that kind in the quarter, both are by one
+  account, and the post that account made later in the year (item 20567600) gives exactly GDPR and
+  no other skill.
 - **2024-Q1, 1 post fewer** (AWS, Azure, Google Cloud, JavaScript and TypeScript 1 fewer each).
 - **2026-Q4, 1 post fewer** (JavaScript, PostgreSQL, Python and SQL 1 fewer each).
 
@@ -67,7 +69,11 @@ quarter has an empty, flagged or `null` one. So the missing post is either one o
 33 dead, 64 deleted) or 236 (2026-Q4: 85 dead, 151 deleted) comments that the official API marks
 dead or deleted, and that the old copy still returned with text, or it has left the thread. The
 second cannot be checked: the API shows `kids` and `descendants` only as they are now, and the old
-read kept no ids or `descendants` to compare with. Which comment it is cannot be known.
+read kept no ids or `descendants` to compare with. Which comment it is cannot be known
+from the official API. Tried on 1 January 2027: it gives no text for any of the 333, no reply under
+them names the missing skills, and no other post by the accounts behind the 118 dead ones has that
+set of skills; a deleted comment has no account. **So the cause of these two is narrowed down, not
+proven.**
 
 In size this is 4 of 75,935 posts (0.005 %). The new source changes no figure that /trends leads
 with: old and new counts, read on the same day, give the same headline, sentence under it and
