@@ -31,6 +31,14 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-31 21:12 CI on fc8c1dc: the branch run (53033271372) 1194 passed; the main run (53033271300) 1193 passed, 1 failed: WebKit report.spec:239, a click on a plain link did not leave the page within 5 s. KNOWN FAULT, cause not shown: 150 of 150 green afterwards, 90 of them on a loaded machine. No test changed.
 - 12-31 22:11 CI on main c3c6315 (run 53039257304, first attempt): 1377 unit tests and 1194 browser tests passed, 0 failed, skipped or retried; the branch run (53039257215) the same. On the same commit locally: verify:data --rerun, numbers (212), axe, layout, Lighthouse mobile (performance 94 to 100, accessibility 100) ok; the field at 4x slower: median 17 ms, 95th percentile 17 ms.
 
+## Sources run (owner's order of 2027-01-01, from 01:20 UTC; at most 4 rounds or 4 hours: 05:20 UTC)
+- Decisions: SPEC §5, §11.1, §11.5. R1 Platsbanken through JobStream, R2 Hacker News through its official API, R3 company-board ads (noindex, no full text, gone at the next ingest), R4 removal on request, R5 source texts, R6 the last log lines into main.
+- 01-01 01:33 JobStream measured: the first snapshot was cut at 250 of 496 MB without an error; the second came whole (946 s). Filtered to the field it holds 2,874 ads, the same ids as the filtered stream since 1 June and the same number as JobSearch counts.
+- 01-01 02:00 Hacker News read anew through the official API: 82,489 requests, four at a time, 10 minutes. 75,931 posts, 75,935 before: 41 of 44 quarters are identical; the 4 posts are accounted for in `data/trends/README.md` (for two of them only the cause's bounds, not the comment, can be shown).
+- 01-01 02:10 Found while checking: the quotes of an ad never make up its text (4,240 board ads: median 8 %, at most 43 %). JobStream has no workplace field: Remote falls from 924 to 876 live ads; known fault on /methods.
+- 01-01 02:24 Database from nothing on 7a81c72: 416 boards, 0 failed, 977 s (963 s of it the snapshot), 17,567 open, 6,454 live (North America 2,207, Europe outside Sweden 1,006, Sweden 2,366, Asia-Pacific 823, Remote 876, unknown 36), 92 MB. Rerun: 0 inserted, updated or closed, 138 s. Platsbanken 2,857 of 2,874 (17 office jobs left out).
+- 01-01 02:32 On 591f640: unit, verify:data, verify:numbers (204), verify:axe, verify:layout pass. All 48 README pictures taken again.
+
 ## Facts about the environment
 - Postgres 16 local: `service postgresql start`. WebKit was installed with `playwright@1.63.0 install --with-deps webkit`.
 - After the container restarts: start Postgres, `npm ci`, `npm run db:rebuild`.
