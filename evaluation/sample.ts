@@ -38,7 +38,9 @@ const known = await sql<Row[]>`select ${columns} from ads where id = any(${used}
 await closeDb();
 
 const wanted = new Set([...live, ...known].map((ad) => `${ad.source}/${ad.board}`));
-const jobs = jobsFor(createFetchJson(), BOARDS).filter((j) => wanted.has(`${j.source}/${j.board}`));
+const jobs = jobsFor(createFetchJson(), BOARDS, { full: true }).filter((j) =>
+  wanted.has(`${j.source}/${j.board}`),
+);
 console.log(`fetching ${jobs.length} source boards again`);
 const fetched = new Map<string, NormalizedAd>(
   (await mapLimit(jobs, 6, (job) => job.fetch()))

@@ -6,7 +6,12 @@ import type { NormalizedAd, SourceFetchResult } from "../contract";
 import type { Database } from "../db/client";
 import { migrateDatabase } from "../db/migrate";
 import * as schema from "../db/schema";
-import { closeUnlisted, describeError, runIngest, type Job } from "./run";
+import { EXTRACTOR_VERSION } from "../lib/extract";
+import { fetchAshby } from "./ashby";
+import { HttpError } from "./http";
+import { fetchPlatsbanken } from "./platsbanken";
+import { closeUnlisted, describeError, runIngest, streamSince, type Job } from "./run";
+import { hit, removal, source } from "./platsbanken.fixtures";
 import { hasContact, misplaced, scanForContacts } from "./verify";
 
 // A real, throwaway PostgreSQL database. All ads are made up for these tests.
@@ -115,25 +120,66 @@ describe("ingest run", () => {
     expect(await liveIds()).toEqual(["1", "2", "3", "4"]);
   });
 
-  test("closes nothing after an incomplete, small or failed fetch", async () => {
+  test("closes nothing after an incomplete or failed fetch", async () => {
     await run(all);
     expect(await run(all.slice(0, 3), { complete: false })).toMatchObject({
       closed: 0,
       status: "partial",
     });
     await run(all);
-    expect(await run([all[0]!])).toMatchObject({ closed: 0, status: "partial" });
-    const [failed] = await runIngest(db, [
-      { source: "ashby", board: "test", fetch: async () => Promise.reject(new Error("boom")) },
-    ]);
-    expect(failed).toMatchObject({ status: "failed", closed: 0, error: "Error: boom" });
+    for (const error of [new Error("boom"), new HttpError(500, "https://x.test/a")]) {
+      const [failed] = await runIngest(db, [
+        { source: "ashby", board: "test", fetch: async () => Promise.reject(error) },
+      ]);
+      expect(failed).toMatchObject({ status: "failed", closed: 0 });
+    }
     expect(await liveIds()).toHaveLength(4);
   });
 
-  test("a shrink that persists is believed the second time", async () => {
+  test("trusts a complete board answer of any size, also an empty one", async () => {
     await run(all);
-    await run([all[0]!]);
     expect(await run([all[0]!])).toMatchObject({ closed: 3, status: "ok" });
+    expect(await liveIds()).toEqual(["1"]);
+    expect(await run([])).toMatchObject({ closed: 1, status: "ok" });
+    expect(await liveIds()).toEqual([]);
+  });
+
+  test("closes the ads of a board that answers 404", async () => {
+    await run(all);
+    const [gone] = await runIngest(db, [
+      {
+        source: "ashby",
+        board: "test",
+        fetch: async () => Promise.reject(new HttpError(404, "https://x.test/a")),
+      },
+    ]);
+    expect(gone).toMatchObject({ status: "partial", closed: 4 });
+    expect(gone!.error).toContain("404");
+    expect(await liveIds()).toEqual([]);
+  });
+
+  test("closes an ad that its board no longer lists", async () => {
+    const board = { source: "ashby" as const, token: "test", company: "Test Co" };
+    const listed = (isListed: boolean) => ({
+      jobs: [
+        {
+          id: "a",
+          title: "Software Engineer",
+          jobUrl: "https://example.test/a",
+          isListed,
+          descriptionPlain: "Requirements\n- Java",
+        },
+      ],
+    });
+    const read = (isListed: boolean): Job => ({
+      source: "ashby",
+      board: "test",
+      fetch: () => fetchAshby(async () => listed(isListed), board),
+    });
+    await runIngest(db, [read(true)]);
+    expect(await liveIds()).toEqual(["a"]);
+    expect((await runIngest(db, [read(false)]))[0]).toMatchObject({ closed: 1 });
+    expect(await liveIds()).toEqual([]);
   });
 
   test("one failing source does not stop the others", async () => {
@@ -233,5 +279,99 @@ describe("ingest run", () => {
       "ad_skills.snippet": 2,
     });
     expect(hasContact("https://example.test/a0b46de3-0617-4100-8623-012345678901")).toBe(false);
+  });
+});
+
+describe("platsbanken runs", () => {
+  /** A run as the ingest makes it: the stream since the last run, or a first load. */
+  const load = async (api: ReturnType<typeof source>, full = false) =>
+    (
+      await runIngest(db, [
+        {
+          source: "platsbanken",
+          board: "platsbanken",
+          fetch: async () =>
+            fetchPlatsbanken(api.open, {
+              since: full ? undefined : await streamSince(db),
+            }),
+        },
+      ])
+    )[0]!;
+  const first = () => source({ snapshot: [hit("1"), hit("2"), hit("3")], stream: [] as object[] });
+  const seenAt = async () =>
+    (await sql`select external_id, last_seen_at from ads order by 1`).map((r) => r.last_seen_at);
+
+  test("a stream closes only what the source removed, and keeps the rest", async () => {
+    expect(await load(first())).toMatchObject({ status: "ok", inserted: 3 });
+    const before = await seenAt();
+    const api = source({ stream: [removal("2"), hit("4")] });
+    expect(await load(api)).toMatchObject({ status: "ok", inserted: 1, closed: 1, fetched: 2 });
+    expect(api.asked).toHaveLength(1);
+    expect(api.asked[0]).toContain("/v2/stream?updated-after=");
+    expect(await liveIds()).toEqual(["1", "3", "4"]);
+    const after = await seenAt();
+    // The untouched ads were seen too; the removed one was not.
+    expect(after[0]! > before[0]!).toBe(true);
+    expect(after[1]).toEqual(before[1]);
+  });
+
+  test("an ad published again opens again, and a changed one is updated", async () => {
+    await load(first());
+    await load(source({ stream: [removal("2")] }));
+    expect(await load(source({ stream: [hit("2")] }))).toMatchObject({ updated: 1, closed: 0 });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+    const changed = hit("1", { headline: "Senior Developer" });
+    expect(await load(source({ stream: [changed] }))).toMatchObject({ updated: 1, inserted: 0 });
+    const [row] = await sql`select title from ads where external_id = '1'`;
+    expect(row!.title).toBe("Senior Developer");
+    // The overlap reads the same events again: nothing changes.
+    expect(await load(source({ stream: [changed] }))).toMatchObject({ updated: 0, inserted: 0 });
+  });
+
+  test("a cut stream changes nothing and does not move the starting point", async () => {
+    await load(first());
+    const since = await streamSince(db);
+    const cut = source({ stream: [removal("1"), removal("2")], cutStream: true });
+    expect(await load(cut)).toMatchObject({ status: "failed", closed: 0 });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+    expect(await streamSince(db)).toBe(since);
+  });
+
+  test("a cut snapshot closes nothing by itself", async () => {
+    await load(first());
+    const api = source({
+      snapshot: [hit("1")],
+      cutSnapshot: true,
+      stream: [hit("1"), hit("2"), hit("3")],
+    });
+    expect(await load(api, true)).toMatchObject({ status: "partial", closed: 0 });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+    const both = source({ cutSnapshot: true, cutStream: true, snapshot: [], stream: [] });
+    expect(await load(both, true)).toMatchObject({ status: "failed", closed: 0 });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+  });
+
+  test("a first load much smaller than the open set closes nothing", async () => {
+    await load(first());
+    const since = await streamSince(db);
+    expect(await load(source({ snapshot: [hit("1")], stream: [] }), true)).toMatchObject({
+      status: "partial",
+      closed: 0,
+    });
+    expect(await liveIds()).toEqual(["1", "2", "3"]);
+    expect(await streamSince(db)).toBe(since);
+  });
+
+  test("a first load is due without a recent run, a recent first load or current skills", async () => {
+    expect(await streamSince(db)).toBeUndefined();
+    await load(first());
+    const [row] = await sql`select started_at from ingest_runs`;
+    const started = new Date(row!.started_at as string).getTime();
+    expect(await streamSince(db)).toBe(started);
+    const day = 24 * 3600_000;
+    expect(await streamSince(db, started + 29 * day)).toBe(started);
+    expect(await streamSince(db, started + 31 * day)).toBeUndefined();
+    await sql`update ads set extractor_version = ${EXTRACTOR_VERSION - 1} where external_id = '1'`;
+    expect(await streamSince(db)).toBeUndefined();
   });
 });
