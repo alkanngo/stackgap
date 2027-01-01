@@ -55,6 +55,15 @@ export const sourceFetchResultSchema = z.object({
   /** Ads received upstream, before any role or location filtering. */
   fetched: countSchema,
   complete: z.boolean(),
+  /**
+   * How a source with a change feed was read. "stream": only the changes, so an ad that is not
+   * among them stays open. "full": the whole set. Boards have neither.
+   */
+  mode: z.enum(["full", "stream"]).optional(),
+  /** External ids the source says are gone. */
+  removed: z.array(z.string()).optional(),
+  /** What the run log should say about how the set was read. */
+  note: z.string().optional(),
 });
 export type SourceFetchResult = z.infer<typeof sourceFetchResultSchema>;
 

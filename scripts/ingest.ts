@@ -1,5 +1,6 @@
 /**
- * npm run ingest [-- --source=platsbanken|greenhouse|ashby|lever] [--board=name]
+ * npm run ingest [-- --source=platsbanken|greenhouse|ashby|lever] [--board=name] [--full]
+ * --full reads Platsbanken as a first load, from the snapshot.
  * Exits 1 when any source board failed.
  */
 import { parseArgs } from "node:util";
@@ -11,11 +12,11 @@ import { refreshLiveSet } from "../src/ingest/live-set";
 import { closeUnlisted, jobsFor, runIngest } from "../src/ingest/run";
 
 const { values } = parseArgs({
-  options: { source: { type: "string" }, board: { type: "string" } },
+  options: { source: { type: "string" }, board: { type: "string" }, full: { type: "boolean" } },
 });
 
 const started = Date.now();
-const listed = jobsFor(createFetchJson(), BOARDS);
+const listed = jobsFor(createFetchJson(), BOARDS, { full: values.full });
 const jobs = listed.filter(
   (job) =>
     (!values.source || job.source === values.source) &&

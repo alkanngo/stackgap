@@ -43,6 +43,13 @@
       "when": 1798720234728,
       "tag": "0005_worldwide",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798767485356,
+      "tag": "0006_ingest_mode",
+      "breakpoints": true
     }
   ]
 }

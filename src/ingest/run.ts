@@ -1,6 +1,6 @@
 /** One ingest: fetch every source board, then store each in its own transaction. */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
   adId,
   PLATSBANKEN_BOARD,
@@ -17,32 +17,85 @@ import { cleanSnippet } from "../lib/snippet";
 import { fetchAshby } from "./ashby";
 import type { Board } from "./boards";
 import { companyTexts, skillsOf } from "./company-text";
+import { EXCLUSIONS, isExcluded, purgeExcluded, type Exclusion } from "./exclusions";
 import { fetchGreenhouse } from "./greenhouse";
 import { fetchLever } from "./lever";
-import { mapLimit, type FetchJson } from "./http";
+import { createOpenStream, HttpError, mapLimit, type FetchJson, type OpenStream } from "./http";
 import { fetchPlatsbanken } from "./platsbanken";
 import { redactContacts } from "./scrub";
 
 export interface Job {
   source: Source;
   board: string;
-  fetch: () => Promise<SourceFetchResult & { invalid?: number }>;
+  /** The employer of a company board. */
+  company?: string;
+  fetch: (db?: Database) => Promise<SourceFetchResult & { invalid?: number }>;
 }
 
 const FETCHERS = { greenhouse: fetchGreenhouse, ashby: fetchAshby, lever: fetchLever };
 
-export function jobsFor(http: FetchJson, boards: readonly Board[]): Job[] {
+/** A first load is made again after this long, and before removal events are dropped (90 days). */
+const STREAM_REACH_MS = 80 * 24 * 3600_000;
+/**
+ * And at least this often: an ad whose occupation is changed to another field leaves the filtered
+ * stream without a removal event.
+ */
+const FULL_EVERY_MS = 30 * 24 * 3600_000;
+
+/** The instant the stream can be read from, or undefined when a first load is due. */
+export async function streamSince(db: Database, now = Date.now()): Promise<number | undefined> {
+  const last = async (mode: SQL) => {
+    const [run] = await db
+      .select({ at: ingestRuns.startedAt })
+      .from(ingestRuns)
+      .where(and(eq(ingestRuns.source, "platsbanken"), mode))
+      .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
+      .limit(1);
+    return run?.at.getTime();
+  };
+  const latest = await last(isNotNull(ingestRuns.mode));
+  const full = await last(eq(ingestRuns.mode, "full"));
+  if (latest === undefined || full === undefined) return undefined;
+  if (now - latest > STREAM_REACH_MS || now - full > FULL_EVERY_MS) return undefined;
+  const [outdated] = await db
+    .select({ id: ads.id })
+    .from(ads)
+    .where(
+      and(
+        eq(ads.source, "platsbanken"),
+        isNull(ads.closedAt),
+        ne(ads.extractorVersion, EXTRACTOR_VERSION),
+      ),
+    )
+    .limit(1);
+  return outdated ? undefined : latest;
+}
+
+export function jobsFor(
+  http: FetchJson,
+  boards: readonly Board[],
+  { full = false, open = createOpenStream() }: { full?: boolean; open?: OpenStream } = {},
+): Job[] {
   return [
-    { source: "platsbanken", board: PLATSBANKEN_BOARD, fetch: () => fetchPlatsbanken(http) },
+    {
+      source: "platsbanken",
+      board: PLATSBANKEN_BOARD,
+      fetch: async (db) =>
+        fetchPlatsbanken(open, { since: full || !db ? undefined : await streamSince(db) }),
+    },
     ...boards.map((board): Job => ({
       source: board.source,
       board: board.token,
+      company: board.company,
       fetch: () => FETCHERS[board.source](http, board),
     })),
   ];
 }
 
-/** A fetch smaller than this share of the previous one is not trusted to close ads. */
+/**
+ * A first load of Platsbanken with less than this share of the ads now open is not trusted to
+ * close any. A board's complete answer is trusted whatever its size.
+ */
 export const SUSPICIOUS_SHARE = 0.5;
 const CHUNK = 500;
 
@@ -126,6 +179,7 @@ export interface Stored {
   closed: number;
   status: IngestStatus;
   error: string | null;
+  mode?: "full" | "stream" | null;
 }
 
 export async function store(
@@ -137,21 +191,17 @@ export async function store(
   return db.transaction(async (tx) => {
     // Two overlapping runs would otherwise both insert the same new ad.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ingest:${source}:${board}`}))`);
-    const [previous] = await tx
-      .select({ fetched: ingestRuns.fetched })
-      .from(ingestRuns)
-      .where(
-        and(
-          eq(ingestRuns.source, source),
-          eq(ingestRuns.board, board),
-          ne(ingestRuns.status, "failed"),
-        ),
-      )
-      .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
-      .limit(1);
-    const small = !!previous && result.fetched < previous.fetched * SUSPICIOUS_SHARE;
+    const stillOpen = and(eq(ads.source, source), eq(ads.board, board), isNull(ads.closedAt));
+    let open = 0;
+    if (result.mode === "full") {
+      open = (await tx.select({ id: ads.id }).from(ads).where(stillOpen)).length;
+    }
+    const small = result.mode === "full" && result.ads.length < open * SUSPICIOUS_SHARE;
 
-    const repeated = companyTexts(result.ads);
+    // A stream holds only some of an employer's ads, so the repeated-sentence rule is not applied
+    // to Platsbanken at all: an ad reads the same however it came. Measured on the 2,857 ads of
+    // the field on 1 January 2027, the rule changed the skills of 30 (4 employers).
+    const repeated = source === "platsbanken" ? new Set<string>() : companyTexts(result.ads);
     const rows = result.ads.map((ad) => toRows(ad, now, repeated));
     const known = new Map<string, { hash: string; version: number; closedAt: Date | null }>();
     for (const part of chunks(rows.map((r) => r.ad.id))) {
@@ -194,24 +244,31 @@ export async function store(
       await tx.update(ads).set({ lastSeenAt: now }).where(inArray(ads.id, part));
     }
 
-    let closed = 0;
-    if (result.complete && !small) {
+    let gone: string[] = [];
+    if (result.mode === "stream") {
+      // Only what the source says is gone; everything else is still there.
+      gone = (result.removed ?? []).map((id) => adId(source, id));
+    } else if (result.complete && !small) {
       const seen = new Set(rows.map((r) => r.ad.id));
-      const live = await tx
-        .select({ id: ads.id })
-        .from(ads)
-        .where(and(eq(ads.source, source), eq(ads.board, board), isNull(ads.closedAt)));
-      const gone = live.map((r) => r.id).filter((id) => !seen.has(id));
-      for (const part of chunks(gone)) {
-        await tx.update(ads).set({ closedAt: now }).where(inArray(ads.id, part));
-      }
-      closed = gone.length;
+      const live = await tx.select({ id: ads.id }).from(ads).where(stillOpen);
+      gone = live.map((r) => r.id).filter((id) => !seen.has(id));
     }
+    let closed = 0;
+    for (const part of chunks(gone)) {
+      const done = await tx
+        .update(ads)
+        .set({ closedAt: now })
+        .where(and(inArray(ads.id, part), isNull(ads.closedAt)))
+        .returning({ id: ads.id });
+      closed += done.length;
+    }
+    if (result.mode === "stream") await tx.update(ads).set({ lastSeenAt: now }).where(stillOpen);
 
     const problems = [
       !result.complete && "incomplete fetch",
       result.invalid && `${result.invalid} invalid ads`,
-      small && `fetched ${result.fetched}, previous ${previous.fetched}: nothing closed`,
+      small && `first load holds ${result.ads.length}, open ${open}: nothing closed`,
+      result.note,
     ].filter(Boolean);
     return {
       inserted: fresh.length,
@@ -219,6 +276,8 @@ export async function store(
       closed,
       status: problems.length ? "partial" : "ok",
       error: problems.length ? problems.join("; ") : null,
+      // The next run reads the stream from this one only when nothing of it is missing.
+      mode: result.complete && !small ? (result.mode ?? null) : null,
     };
   });
 }
@@ -278,37 +337,60 @@ export async function closeUnlisted(
 }
 
 export interface RunOptions {
+  /** What is left out: data/exclusions.json unless a test says otherwise. */
+  exclusions?: readonly Exclusion[];
   concurrency?: number;
   log?: (result: IngestRunResult) => void;
+}
+
+/** A board that answers 404 no longer exists, and its ads with it. */
+async function closeBoard(db: Database, { source, board }: Pick<Job, "source" | "board">) {
+  const gone = await db
+    .update(ads)
+    .set({ closedAt: new Date() })
+    .where(and(eq(ads.source, source), eq(ads.board, board), isNull(ads.closedAt)))
+    .returning({ id: ads.id });
+  return {
+    inserted: 0,
+    updated: 0,
+    closed: gone.length,
+    status: "partial" as const,
+    error: "board not found (404): its ads are closed",
+  };
 }
 
 /** Never throws for a source that fails: its run is recorded as failed and closes nothing. */
 export async function runIngest(
   db: Database,
   jobs: readonly Job[],
-  { concurrency = 4, log }: RunOptions = {},
+  { concurrency = 4, log, exclusions = EXCLUSIONS }: RunOptions = {},
 ): Promise<IngestRunResult[]> {
-  return mapLimit(jobs, concurrency, async (job) => {
+  await purgeExcluded(db, exclusions);
+  // An excluded board is not read at all.
+  const read = jobs.filter((job) => !isExcluded(exclusions, job));
+  return mapLimit(read, concurrency, async (job) => {
     const startedAt = new Date();
     let fetched = 0;
     let apiTotal: number | null = null;
     let stored: Stored;
     try {
-      const result = await job.fetch();
+      const result = await job.fetch(db);
       ({ fetched, apiTotal } = result);
-      stored = await store(db, result);
+      const kept = result.ads.filter(
+        (ad) => !isExcluded(exclusions, { ...ad, id: adId(ad.source, ad.externalId) }),
+      );
+      stored = await store(db, { ...result, ads: kept });
     } catch (error) {
-      stored = {
-        inserted: 0,
-        updated: 0,
-        closed: 0,
-        status: "failed",
-        error: describeError(error),
-      };
+      const gone =
+        job.source !== "platsbanken" && error instanceof HttpError && error.status === 404;
+      stored = gone
+        ? await closeBoard(db, job)
+        : { inserted: 0, updated: 0, closed: 0, status: "failed", error: describeError(error) };
     }
     const finishedAt = new Date();
-    const run = { source: job.source, board: job.board, fetched, apiTotal, ...stored };
-    await db.insert(ingestRuns).values({ ...run, startedAt, finishedAt });
+    const { mode, ...counts } = stored;
+    const run = { source: job.source, board: job.board, fetched, apiTotal, ...counts };
+    await db.insert(ingestRuns).values({ ...run, mode, startedAt, finishedAt });
     const report = {
       ...run,
       startedAt: startedAt.toISOString(),

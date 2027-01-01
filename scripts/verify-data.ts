@@ -9,7 +9,7 @@ import { BOARDS } from "../src/ingest/boards";
 import { createFetchJson } from "../src/ingest/http";
 import { checkLiveSet, countRegions, storedLiveSet } from "../src/ingest/live-check";
 import { refreshLiveSet } from "../src/ingest/live-set";
-import { searchUrl } from "../src/ingest/platsbanken";
+import { OCCUPATION_FIELD } from "../src/ingest/platsbanken";
 import { closeUnlisted, jobsFor, runIngest } from "../src/ingest/run";
 import {
   duplicates,
@@ -82,21 +82,20 @@ console.log(
 );
 
 const stored = sources.find((s) => s.source === "platsbanken")?.open ?? 0;
-let apiTotal: number;
 if (values.offline) {
-  const [run] = await sql<{ total: number | null }[]>`
-    select api_total as total from ingest_runs
-    where source = 'platsbanken' and status <> 'failed' order by started_at desc, id desc limit 1`;
-  apiTotal = run?.total ?? 0;
+  console.log(`platsbanken: stored open ${stored} (offline: no count to compare with)`);
 } else {
-  const body = (await http(searchUrl({}, 0, 0))) as { total: { value: number } };
-  apiTotal = body.total.value;
+  // The one request to the search API, and it reads no ad: the count of the field.
+  const url = `https://jobsearch.api.jobtechdev.se/search?occupation-field=${OCCUPATION_FIELD}&limit=0`;
+  const body = (await http(url)) as { total: { value: number } };
+  const apiTotal = body.total.value;
+  const share = apiTotal ? stored / apiTotal : 0;
+  console.log(
+    `platsbanken: api total ${apiTotal} (now), stored open ${stored} = ${(share * 100).toFixed(2)} %`,
+  );
+  if (Math.abs(1 - share) > TOLERANCE)
+    violations.push("platsbanken count outside 2 % of API total");
 }
-const share = apiTotal ? stored / apiTotal : 0;
-console.log(
-  `platsbanken: api total ${apiTotal} (${values.offline ? "last run" : "now"}), stored open ${stored} = ${(share * 100).toFixed(2)} %`,
-);
-if (Math.abs(1 - share) > TOLERANCE) violations.push("platsbanken count outside 2 % of API total");
 
 const [size] = await sql<{ mb: number; seconds: number | null }[]>`
   select round(pg_database_size(current_database()) / 1e6)::int as mb,

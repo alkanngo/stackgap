@@ -21,7 +21,8 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # A first load of Platsbanken downloads the whole snapshot, about 480 MB at times below 1 MB/s.
+    timeout-minutes: 60
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:

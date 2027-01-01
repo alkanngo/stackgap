@@ -1,31 +1,51 @@
-/** JobTech Jobsearch: every ad in the Data/IT occupation field, split into date windows. */
+/**
+ * JobTech JobStream: the ads of the Data/IT occupation field. A first load reads the snapshot of
+ * every open ad and then the stream since just before it began. Every later run reads the stream
+ * since the last successful run. Nothing here uses the search API.
+ */
 import { z } from "zod";
 import { PLATSBANKEN_BOARD } from "../contract";
 import { areaOfCountry } from "../lib/regions";
 import { countryByName } from "./geo";
 import { htmlToText } from "./html";
-import type { FetchJson } from "./http";
+import type { OpenStream } from "./http";
+import { arrayItems } from "./json-array";
 import { at, toResult, type Draft } from "./normalize";
 import { isOfficeJob } from "./roles";
 import { isPersonName, SOLE_TRADER } from "./sole-trader";
 
-export const PLATSBANKEN_URL = "https://jobsearch.api.jobtechdev.se/search";
+const API = "https://jobstream.api.jobtechdev.se/v2";
+export const SNAPSHOT_URL = `${API}/snapshot`;
 export const OCCUPATION_FIELD = "apaJ_2ja_LuF";
-const PAGE = 100;
-/** Pages overlap, so that a removal during paging cannot make an ad slip between two of them. */
-const STEP = PAGE - 10;
-/** A window this large could not be read in full: the API stops at offset 2000. */
-export const WINDOW_LIMIT = 2000;
-const EARLIEST = Date.UTC(2000, 0, 1);
-const WINDOW_ATTEMPTS = 3;
+/**
+ * Occupations whose own field is another one, but which the taxonomy places in Data/IT as well.
+ * The stream's field filter follows the taxonomy; the snapshot must be filtered by the same rule.
+ */
+export const FIELD_OCCUPATIONS: readonly string[] = [
+  "2iBk_N8d_Gm4", // Forskarassistent
+  "GYXR_NwX_T3U", // Säkerhetsingenjör
+  "X9jv_K2b_m48", // Manager
+  "F1De_SS2_Qgt", // Servicetekniker, data
+  "J7aL_Ugk_bkU", // Affärsarkitekt
+];
 
-const label = z.object({ label: z.string().nullish() }).nullish();
+/** Read again a little before the last run: late writes and clocks that differ. */
+export const OVERLAP_MS = 10 * 60_000;
+/** An ad is open for six months at most, so this reaches past the oldest open one. */
+export const WHOLE_SET_MS = 210 * 24 * 3600_000;
+
+const concept = z.object({ concept_id: z.string().nullish() });
+const concepts = z.union([concept, z.array(concept)]).nullish();
+const idSchema = z.union([z.string().min(1), z.number().int()]).transform(String);
+const removalSchema = z.object({ id: idSchema, removed: z.literal(true) });
 const hitSchema = z.object({
-  id: z.string(),
-  headline: z.string().nullish(),
+  id: idSchema,
+  headline: z.string(),
   webpage_url: z.string().nullish(),
   publication_date: z.string().nullish(),
-  removed: z.boolean().nullish(),
+  removed: z.literal(false).nullish(),
+  occupation: concepts,
+  occupation_field: concepts,
   description: z
     .object({ text: z.string().nullish(), text_formatted: z.string().nullish() })
     .nullish(),
@@ -37,93 +57,41 @@ const hitSchema = z.object({
       country: z.string().nullish(),
     })
     .nullish(),
-  workplace_model: label,
+  /** JobStream leaves it empty on every ad, so the workplace is mostly unknown. */
+  workplace_model: z.object({ label: z.string().nullish() }).nullish(),
 });
 export type PlatsbankenHit = z.infer<typeof hitSchema>;
+const eventSchema = z.union([removalSchema, hitSchema]);
+type Event = z.infer<typeof eventSchema>;
 
-const pageSchema = z.object({
-  total: z.object({ value: z.number().int().nonnegative() }),
-  hits: z.array(hitSchema),
-});
+const ids = (value: z.infer<typeof concepts>) => [value ?? []].flat().map((c) => c.concept_id);
 
-/** Bounds are inclusive, whole seconds; undefined leaves that side open. */
-export interface Window {
-  from?: number;
-  to?: number;
+export const inField = (hit: Pick<PlatsbankenHit, "occupation" | "occupation_field">) =>
+  ids(hit.occupation_field).includes(OCCUPATION_FIELD) ||
+  ids(hit.occupation).some((id) => FIELD_OCCUPATIONS.includes(id ?? ""));
+
+/** The API reads and writes Swedish local time without a zone. */
+export function localTime(instant: number): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    dateStyle: "short",
+    timeStyle: "medium",
+  })
+    .format(instant)
+    .replace(" ", "T");
 }
 
-/** The API reads and writes Swedish local time without a zone; UTC arithmetic keeps its digits. */
-const local = (ms: number) => new Date(ms).toISOString().slice(0, 19);
-
-export function searchUrl({ from, to }: Window, offset: number, limit = PAGE): string {
-  const query = new URLSearchParams({
-    "occupation-field": OCCUPATION_FIELD,
-    limit: String(limit),
-    offset: String(offset),
-    // Oldest first: ads published during the fetch are appended and shift nothing.
-    sort: "pubdate-asc",
-  });
-  if (from !== undefined) query.set("published-after", local(from));
-  if (to !== undefined) query.set("published-before", local(to));
-  return `${PLATSBANKEN_URL}?${query}`;
-}
-
-async function page(http: FetchJson, window: Window, offset: number, limit?: number) {
-  return pageSchema.parse(await http(searchUrl(window, offset, limit)));
-}
-
-/**
- * Reads one window, halving it while it holds `limit` ads or more. Returns false when some ads
- * could not be read, so that the caller closes nothing.
- */
-async function readWindow(
-  http: FetchJson,
-  window: Window,
-  into: Map<string, PlatsbankenHit>,
-  now: number,
-  limit: number,
-): Promise<boolean> {
-  const first = await page(http, window, 0);
-  if (first.total.value >= limit) {
-    const low = window.from ?? EARLIEST;
-    // Publication dates are local time, up to two hours ahead of UTC.
-    const high = window.to ?? Math.floor(now / 1000) * 1000 + 48 * 3600_000;
-    if (high - low < 1000) return false;
-    const middle = Math.floor((low + high) / 2000) * 1000;
-    const older = await readWindow(http, { from: window.from, to: middle }, into, now, limit);
-    const newer = await readWindow(http, { from: middle + 1000, to: window.to }, into, now, limit);
-    return older && newer;
-  }
-  // Read again while the window holds more ads than have been seen.
-  const seen = new Set<string>();
-  let current = first;
-  for (let attempt = 1; attempt <= WINDOW_ATTEMPTS; attempt++) {
-    for (let offset = 0; ; offset += STEP) {
-      if (offset > 0) current = await page(http, window, offset);
-      for (const hit of current.hits) {
-        seen.add(hit.id);
-        into.set(hit.id, hit);
-      }
-      if (current.hits.length === 0 || offset + PAGE >= current.total.value) break;
-    }
-    if (seen.size >= current.total.value) return true;
-    current = await page(http, window, 0);
-  }
-  return false;
-}
+export const streamUrl = (since: number) =>
+  `${API}/stream?${new URLSearchParams({
+    "updated-after": localTime(since),
+    "occupation-concept-id": OCCUPATION_FIELD,
+  })}`;
 
 /** `2026-12-28T14:17:35` in Europe/Stockholm as a UTC instant. */
 export function stockholmToInstant(value: string): string | null {
   const naive = Date.parse(`${value}Z`);
   if (Number.isNaN(naive)) return null;
-  const offsetAt = (instant: number) => {
-    const wall = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Europe/Stockholm",
-      dateStyle: "short",
-      timeStyle: "medium",
-    }).format(instant);
-    return Date.parse(`${wall.replace(" ", "T")}Z`) - instant;
-  };
+  const offsetAt = (instant: number) => Date.parse(`${localTime(instant)}Z`) - instant;
   return new Date(naive - offsetAt(naive - offsetAt(naive))).toISOString();
 }
 
@@ -148,7 +116,7 @@ function toDraft(hit: PlatsbankenHit): Draft {
     source: "platsbanken",
     externalId: hit.id,
     board: PLATSBANKEN_BOARD,
-    title: hit.headline ?? "",
+    title: hit.headline,
     company: isPersonName(employer) ? SOLE_TRADER : employer,
     ...at(places),
     workplace: workplaceOf(hit.workplace_model?.label),
@@ -158,23 +126,80 @@ function toDraft(hit: PlatsbankenHit): Draft {
   };
 }
 
+/** The open ads of the field and the ids that are gone, as read so far. */
+interface Read {
+  open: Map<string, PlatsbankenHit>;
+  gone: Set<string>;
+  fetched: number;
+}
+
+const empty = (): Read => ({ open: new Map(), gone: new Set(), fetched: 0 });
+
+/** A later state of an ad replaces an earlier one, also an ad published again after removal. */
+function apply(read: Read, event: Event) {
+  read.fetched++;
+  if (!event.removed && inField(event) && !isOfficeJob(event.headline)) {
+    read.open.set(event.id, event);
+    read.gone.delete(event.id);
+  } else {
+    read.open.delete(event.id);
+    read.gone.add(event.id);
+  }
+}
+
+/** Throws unless the body arrives whole. */
+async function readStream(open: OpenStream, since: number, into: Read) {
+  for await (const item of arrayItems(await open(streamUrl(since)))) {
+    apply(into, eventSchema.parse(JSON.parse(item)));
+  }
+}
+
+/** The snapshot holds every field's ads; only the text of likely ones is parsed. */
+async function readSnapshot(open: OpenStream, into: Read) {
+  const marks = [OCCUPATION_FIELD, ...FIELD_OCCUPATIONS];
+  for await (const item of arrayItems(await open(SNAPSHOT_URL))) {
+    if (!marks.some((mark) => item.includes(mark))) continue;
+    const event = eventSchema.parse(JSON.parse(item));
+    if (!event.removed && inField(event)) apply(into, event);
+  }
+}
+
+export interface PlatsbankenOptions {
+  /** The start of the last successful run. Without it, a first load is made. */
+  since?: number;
+  now?: number;
+}
+
 export async function fetchPlatsbanken(
-  http: FetchJson,
-  { now = Date.now(), windowLimit = WINDOW_LIMIT } = {},
+  open: OpenStream,
+  { since, now = Date.now() }: PlatsbankenOptions = {},
 ) {
-  const hits = new Map<string, PlatsbankenHit>();
-  const complete = await readWindow(http, {}, hits, now, windowLimit);
-  // Asked last, so that it is comparable with what has just been read.
-  const { total } = await page(http, {}, 0, 0);
-  const live = [...hits.values()].filter((hit) => !hit.removed);
-  return toResult(
+  let read = empty();
+  let note: string | undefined;
+  if (since !== undefined) {
+    await readStream(open, since - OVERLAP_MS, read);
+  } else {
+    try {
+      await readSnapshot(open, read);
+    } catch (error) {
+      // Cut or refused: the stream from before the oldest open ad holds the whole set.
+      const why = error instanceof Error ? error.message.slice(0, 80) : "unknown";
+      note = `snapshot not read (${why}); the whole set came from the stream`;
+      read = empty();
+    }
+    // One stream request, as the rate limit asks: since the snapshot began, or all of it.
+    await readStream(open, now - (note ? WHOLE_SET_MS : OVERLAP_MS), read);
+  }
+  const result = toResult(
     {
       source: "platsbanken",
       board: PLATSBANKEN_BOARD,
-      apiTotal: total.value,
-      fetched: hits.size,
-      complete,
+      apiTotal: null,
+      fetched: read.fetched,
+      complete: true,
     },
-    live.filter((hit) => !isOfficeJob(hit.headline ?? "")).map(toDraft),
+    [...read.open.values()].map(toDraft),
   );
+  const mode: "full" | "stream" = since === undefined ? "full" : "stream";
+  return { ...result, mode, removed: [...read.gone], note };
 }

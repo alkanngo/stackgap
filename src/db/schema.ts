@@ -156,6 +156,8 @@ export const ingestRuns = pgTable(
     updated: integer("updated").notNull().default(0),
     closed: integer("closed").notNull().default(0),
     error: text("error"),
+    /** "full" or "stream" for a Platsbanken run that succeeded; the next run starts from it. */
+    mode: text("mode"),
   },
   (t) => [index("ingest_runs_board_idx").on(t.source, t.board, t.startedAt.desc())],
 );

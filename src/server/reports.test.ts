@@ -1,6 +1,7 @@
 /** A report is frozen: what was stored is what is read, whatever happens to the ads after. */
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { getSql } from "@/db/client";
+import { getDb, getSql } from "@/db/client";
+import { purgeExcluded } from "@/ingest/exclusions";
 import { createReport, findReport } from "./reports";
 import { createTestDatabase, insertAd } from "./testing";
 
@@ -95,5 +96,22 @@ test("a version 1 report opens as before: one set of numbers, no selector", asyn
     payload: { version: 1, counts: made.payload.counts },
     // as JSON keeps it: a key with no value is not stored
     named: JSON.parse(JSON.stringify(made.named)),
+  });
+});
+
+test("a report whose ad was excluded still opens, without that name", async () => {
+  await insertAd({
+    id: "leaving",
+    title: "Test leaving",
+    skills: { erlang: "required", elixir: "required" },
+  });
+  const { id, payload } = await createReport(["erlang", "elixir"]);
+  expect((await findReport(id))!.named!.matches.map((ad) => ad.id)).toEqual([
+    "platsbanken:leaving",
+  ]);
+  await purgeExcluded(getDb(), [{ ad: "platsbanken:leaving", date: "2026-12-31", issue: 7 }]);
+  expect(await findReport(id)).toMatchObject({
+    payload,
+    named: { matches: [], withdrawn: true },
   });
 });
