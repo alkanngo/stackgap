@@ -90,19 +90,33 @@ export type JobPage = {
 };
 
 /**
+ * A company board's closed ad, under the alias `a`: the employer took it down, so nothing of it is
+ * served any more, only the title and company that a saved or linked row needs. Platsbanken's
+ * closed ads are kept as they were.
+ */
+function withdrawnSql(sql: postgres.ISql) {
+  return sql`(a.closed_at is not null and a.source <> 'platsbanken')`;
+}
+
+/**
  * The columns of a `Job`, selected from `ads` under the alias `a` with `live_ads` left joined under
  * `l`: a live ad has the places of all its postings, another its own.
  */
 export function jobColumns(sql: postgres.ISql) {
+  const gone = withdrawnSql(sql);
   return sql`
-    a.id, a.source, a.title, a.company, a.city, a.region, a.country,
-    coalesce(l.workplace, a.workplace) as workplace,
-    coalesce(l.locations, (
+    a.id, a.source, a.title, a.company,
+    case when not ${gone} then a.city end as city,
+    case when not ${gone} then a.region end as region,
+    case when not ${gone} then a.country end as country,
+    case when ${gone} then 'unknown' else coalesce(l.workplace, a.workplace) end as workplace,
+    case when ${gone} then '[]'::jsonb else coalesce(l.locations, (
       select coalesce(jsonb_agg(p.place || jsonb_build_object('url', a.url) order by p.n), '[]')
       from jsonb_array_elements(a.locations) with ordinality as p(place, n)
-    )) as locations,
-    a.language, a.url,
-    ${isoColumn(sql, "a.published_at")} as "publishedAt",
+    )) end as locations,
+    a.language,
+    case when ${gone} then '' else a.url end as url,
+    case when not ${gone} then ${isoColumn(sql, "a.published_at")} end as "publishedAt",
     ${isoColumn(sql, "a.first_seen_at")} as "firstSeenAt",
     ${isoColumn(sql, "a.last_seen_at")} as "lastSeenAt",
     ${isoColumn(sql, "a.closed_at")} as "closedAt"`;
@@ -341,6 +355,7 @@ export async function findJobSkills(adIds: readonly string[]): Promise<Map<strin
     select ad_id as "adId", skill_slug as slug, requirement, snippet
     from ad_skills
     where ad_id = any(${[...adIds]}::text[])
+      and not exists (select 1 from ads a where a.id = ad_id and ${withdrawnSql(sql)})
     order by ad_id,
       case requirement when 'required' then 0 when 'unknown' then 1 else 2 end,
       skill_slug`;
