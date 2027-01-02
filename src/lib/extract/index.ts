@@ -86,7 +86,7 @@ interface Token {
 
 const endOf = (token: Token) => token.start + token.text.length;
 
-interface Hit {
+export interface Hit {
   start: number;
   end: number;
   slugs: readonly string[];
@@ -133,7 +133,7 @@ function compoundStem(lower: string): string | null {
   return null;
 }
 
-function findHits(text: string): Hit[] {
+export function findHits(text: string): Hit[] {
   const tokens: Token[] = [];
   for (const m of text.matchAll(TOKEN)) {
     tokens.push({
@@ -177,7 +177,15 @@ function findHits(text: string): Hit[] {
 const LIST_GAP =
   /^[\s,/|&+·•*()-]{0,8}(?:(?:and\/or|och\/eller|and|or|och|eller|samt)\b)?[\s,/|&+·•*(-]{0,6}$/iu;
 
-function judge(text: string, hits: Hit[]): void {
+/** How judge() reads what stands between and after mentions. A CV writes levels there. */
+export interface Reading {
+  listed: (gap: string) => boolean;
+  after: (after: string) => string;
+}
+
+const AD_READING: Reading = { listed: (gap) => LIST_GAP.test(gap), after: (after) => after };
+
+export function judge(text: string, hits: Hit[], reading = AD_READING): void {
   const inAd = new Set(hits.filter((h) => h.accepted).flatMap((h) => h.slugs));
   // Accepting one mention can vouch for its neighbour, so repeat until nothing changes.
   for (let changed = true; changed;) {
@@ -193,7 +201,7 @@ function judge(text: string, hits: Hit[]): void {
           for (let j = i + step; j >= 0 && j < hits.length; j += step) {
             const other = hits[j]!;
             const [a, b] = step < 0 ? [other, previous] : [previous, other];
-            if (!LIST_GAP.test(text.slice(a.end, b.start))) return false;
+            if (!reading.listed(text.slice(a.end, b.start))) return false;
             if (
               other.accepted &&
               other.slugs.some((s) => (!wanted || wanted.has(s)) && !hit.slugs.includes(s))
@@ -207,7 +215,7 @@ function judge(text: string, hits: Hit[]): void {
       const mention: Mention = {
         raw: text.slice(hit.start, hit.end),
         before: text.slice(Math.max(lineStart, hit.start - 60), hit.start),
-        after: text.slice(hit.end, Math.min(lineEnd, hit.end + 60)),
+        after: reading.after(text.slice(hit.end, Math.min(lineEnd, hit.end + 60))),
         inList,
         inAd: (wanted) => [...wanted].some((s) => inAd.has(s)),
       };
