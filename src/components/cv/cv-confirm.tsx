@@ -18,7 +18,7 @@ export function CvConfirm({
   pages,
   nameOf,
   options,
-  replaces,
+  present,
   onUse,
   onCancel,
 }: {
@@ -28,8 +28,8 @@ export function CvConfirm({
   pages?: number;
   nameOf: (slug: string) => string;
   options: readonly SkillOption[];
-  /** How many skills of the visitor's own these would replace. */
-  replaces: number;
+  /** The visitor's own skills, which these would replace. */
+  present: readonly string[];
   onUse: (skills: string[]) => void;
   onCancel: () => void;
 }) {
@@ -37,6 +37,12 @@ export function CvConfirm({
   const [added, setAdded] = useState<string[]>([]);
   const listed = new Set([...added, ...found.map((skill) => skill.slug)]);
   const kept = [...found.map((skill) => skill.slug), ...added].filter((s) => !removed.has(s));
+
+  // the very skills one has replace nothing
+  const replaces =
+    kept.length === present.length && kept.every((slug) => present.includes(slug))
+      ? 0
+      : present.length;
 
   const toggle = (slug: string) =>
     setRemoved((was) => {

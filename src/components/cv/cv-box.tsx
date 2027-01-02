@@ -17,7 +17,7 @@ const PROBLEMS: Record<CvProblem, string> = {
   unavailable: "The CV reader could not be loaded. Check your connection and try again.",
 };
 
-type Way = "choose" | "paste" | "type";
+type Way = "retry" | "choose" | "paste" | "type";
 
 const WAYS: Record<CvProblem, Way[]> = {
   "not-pdf": ["choose", "paste"],
@@ -26,7 +26,7 @@ const WAYS: Record<CvProblem, Way[]> = {
   broken: ["choose", "paste"],
   "no-text": ["paste", "choose", "type"],
   "no-skills": ["type", "choose", "paste"],
-  unavailable: ["choose", "type"],
+  unavailable: ["retry", "type"],
 };
 
 /**
@@ -100,12 +100,8 @@ export function CvBox({
     // the words are already being typed in: no way to where one is
     if (name === "paste" && pasting) return null;
     const [label, act] = {
-      choose: [
-        stage.at === "problem" && stage.problem === "unavailable"
-          ? "Try again"
-          : "Choose another file",
-        onChoose,
-      ],
+      retry: ["Try again", cv.retry],
+      choose: ["Choose another file", onChoose],
       paste: ["Paste text instead", cv.paste],
       type: ["Type my skills", onType],
     }[name] as [string, () => void];

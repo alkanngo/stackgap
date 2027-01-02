@@ -29,6 +29,9 @@ export function useCvImport() {
   const [text, setText] = useState("");
   const running = useRef<AbortController | null>(null);
 
+  /** What could not be read for want of the reader: kept to be tried again, and only until then. */
+  const unread = useRef<(signal: AbortSignal) => Promise<CvResult>>(undefined);
+
   const abort = () => {
     running.current?.abort();
     running.current = null;
@@ -37,6 +40,7 @@ export function useCvImport() {
 
   const run = useCallback(async (read: (signal: AbortSignal) => Promise<CvResult>) => {
     abort();
+    unread.current = undefined;
     const own = new AbortController();
     running.current = own;
     setStage({ at: "reading" });
@@ -50,6 +54,7 @@ export function useCvImport() {
     }
     if (own.signal.aborted) return;
     running.current = null;
+    if (!result.ok && result.problem === "unavailable") unread.current = read;
     setStage(
       result.ok
         ? { at: "confirm", found: result.skills, pagesRead: result.pagesRead, pages: result.pages }
@@ -70,6 +75,7 @@ export function useCvImport() {
   /** Back to the start: a read under way is dropped, and so is whatever was read or pasted. */
   const clear = useCallback(() => {
     abort();
+    unread.current = undefined;
     setStage({ at: "idle" });
     setPasting(false);
     setText("");
@@ -77,16 +83,24 @@ export function useCvImport() {
   /** Cancel while reading: the pasted words stay, to be changed or sent again. */
   const cancel = useCallback(() => {
     abort();
+    unread.current = undefined;
     setStage({ at: "idle" });
   }, []);
 
   const paste = useCallback(() => {
+    unread.current = undefined;
     setStage({ at: "idle" });
     setPasting(true);
   }, []);
   const edit = useCallback((value: string) => setText(value), []);
 
-  return { stage, pasting, text, readFile, readText, clear, cancel, paste, edit };
+  /** The same file, or the words as they stand now, once more. */
+  const retry = useCallback(() => {
+    if (pasting) readText();
+    else if (unread.current) void run(unread.current);
+  }, [pasting, readText, run]);
+
+  return { stage, pasting, text, readFile, readText, retry, clear, cancel, paste, edit };
 }
 
 export type CvImport = ReturnType<typeof useCvImport>;

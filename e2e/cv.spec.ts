@@ -165,6 +165,8 @@ for (const width of [390, 1440]) {
     ]);
     for (const mark of await found(page).locator("mark").all()) await expect(mark).toBeVisible();
     await page.keyboard.press("Escape");
+    // the pasted words are still there: closing their box brings the file button back
+    await page.getByRole("button", { name: "Close" }).click();
     await choose(page, cvFile("cv"));
     await expect(found(page)).toHaveCount(WORDS.length);
     const marked = await found(page).locator("mark").allTextContents();
@@ -365,6 +367,8 @@ for (const [width, height] of [
         : [page.getByRole("list", { name: "Best matches" }).locator("li").first()]),
     ];
     for (const part of whole) await expect(part).toBeInViewport({ ratio: 1 });
+    // the markup kept for a browser without JavaScript is not on show
+    await expect(page.locator(".field-top > noscript")).toBeHidden();
     await expect(page.locator(phone ? ".phone-key" : ".field-lede")).toContainText(
       /Each dot is one of [\d,]+ live/,
     );
@@ -586,4 +590,83 @@ test("no form for the CV is in the page before its scripts", async ({ page }) =>
   await page.getByRole("button", { name: "Paste text instead" }).click();
   // without a name, nothing of it could be sent by a form
   expect(await pasteBox(page).getAttribute("name")).toBeNull();
+});
+
+for (const name of ["Replace with a CV", "Import a CV"] as const) {
+  test(`${name} by keyboard leads into the box, and Escape back`, async ({ page }) => {
+    await open(page);
+    if (name === "Replace with a CV") await importCv(page);
+    else await page.getByRole("button", { name: "Type my skills" }).click();
+    const button = page.getByRole("button", { name });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(chooseButton(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(chooseButton(page)).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+}
+
+for (const leave of ["Cancel", "Close", "Escape"] as const) {
+  test(`pasted words are still there after ${leave} in the list of skills`, async ({ page }) => {
+    const words = "Five years of Python with PostgreSQL.";
+    await open(page);
+    await page.getByRole("button", { name: "Paste text instead" }).click();
+    await pasteBox(page).fill(words);
+    await page.getByRole("button", { name: "Find my skills" }).click();
+    await expect(confirmBox(page)).toBeVisible();
+    if (leave === "Escape") await page.keyboard.press("Escape");
+    else await confirmBox(page).getByRole("button", { name: leave, exact: true }).click();
+    await expect(confirmBox(page)).toHaveCount(0);
+    await expect(pasteBox(page)).toHaveValue(words);
+    await expect(pasteBox(page)).toBeFocused();
+    // taken, they are dropped
+    await page.getByRole("button", { name: "Find my skills" }).click();
+    await seeMatches(page).click();
+    await page.getByRole("button", { name: "Replace with a CV" }).click();
+    await page.getByRole("button", { name: "Paste text instead" }).click();
+    await expect(pasteBox(page)).toHaveValue("");
+  });
+}
+
+test("the very skills one has replace nothing, and leave Undo as it was", async ({ page }) => {
+  await open(page);
+  await importCv(page);
+  // one change of one's own, which Undo is to take back afterwards
+  await page.getByRole("button", { name: "Remove React" }).click();
+  const without = await storedSkills(page);
+  await page.getByRole("button", { name: "Replace with a CV" }).click();
+  await choose(page, cvFile("cv"));
+  await expect(confirmBox(page)).toContainText("These replace your");
+  await confirmBox(page).getByRole("button", { name: "Remove React" }).click();
+  await expect(confirmBox(page)).not.toContainText("These replace your");
+  await seeMatches(page).click();
+  expect(await storedSkills(page)).toEqual(without);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await storedSkills(page)).toContain("react");
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("one line says a CV needs it, and leads to the ads", async ({ page }) => {
+    // Playwright stops scripts from running, yet its parser still skips <noscript>: the tags
+    // are taken off, which leaves the page as a browser with JavaScript off reads it
+    await page.route(
+      (url) => url.pathname === "/",
+      async (route) => {
+        const response = await route.fetch();
+        const html = await response.text();
+        expect(html).toContain('<noscript><p class="cv-noscript">');
+        const body = html.replace(/<noscript>(<p class="cv-noscript">.*?<\/p>)<\/noscript>/s, "$1");
+        await route.fulfill({ response, body });
+      },
+    );
+    await page.goto("/");
+    await expect(page.getByText("Reading a CV needs JavaScript.")).toBeInViewport();
+    await expect(chooseButton(page)).toBeHidden();
+    await page.getByRole("link", { name: "browse the job ads" }).click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(page.getByTestId("job-list").getByRole("listitem").first()).toBeVisible();
+  });
 });
