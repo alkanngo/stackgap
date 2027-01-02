@@ -152,9 +152,9 @@ export function ReportView({ report }: { report: Report }) {
                     <span data-number-source="definition">{formatPercent(70)}</span> match line
                   </span>{" "}
                   <span className="report-rule">
-                    An ad matches when the skills cover{" "}
-                    <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
-                    <span className="line-weigh">Must-haves weigh most.</span>
+                    An ad matches when the skills are{" "}
+                    <span data-number-source="definition">{formatPercent(70)}</span> of those it
+                    asks for. <span className="line-weigh">Must-haves weigh most.</span>
                   </span>
                 </p>
                 {over === 0 ? (
@@ -235,8 +235,8 @@ export function ReportView({ report }: { report: Report }) {
           <p className="max-w-prose">
             These numbers do not change. The ads were read on{" "}
             <time dateTime={payload.dataDate}>{longDate(payload.dataDate)}</time>. An ad matches
-            when the skills cover <span data-number-source="definition">{formatPercent(70)}</span>{" "}
-            of it. Must-haves weigh most.
+            when the skills are <span data-number-source="definition">{formatPercent(70)}</span> of
+            those it asks for. Must-haves weigh most.
             {!named?.groups && " This report did not keep how many skills each ad was short."}
           </p>
           <p className="max-w-prose">

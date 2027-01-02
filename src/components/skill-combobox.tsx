@@ -123,8 +123,11 @@ export function SkillCombobox({
             e.preventDefault();
             choose(found[current].slug);
           } else if (e.key === "Escape") {
-            if (open) setOpen(false);
-            else setQuery("");
+            if (open) {
+              // the list closes, not the dialog the box may stand in
+              if (found.length > 0) e.preventDefault();
+              setOpen(false);
+            } else setQuery("");
           }
         }}
         className="min-h-12 w-full rounded-control border border-edge bg-raised px-3.5 text-base placeholder:text-ink-3"

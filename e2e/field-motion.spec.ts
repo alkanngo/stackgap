@@ -843,7 +843,7 @@ test.describe("the first five seconds", () => {
       page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
     ).toBeVisible();
     await expect(whose(page)).toHaveText("These are example skills.");
-    await page.getByRole("button", { name: "Enter my skills" }).click();
+    await page.getByRole("button", { name: "Type my skills" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
     await expect(starterTitle(page)).toBeVisible();

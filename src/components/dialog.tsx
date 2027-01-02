@@ -12,6 +12,7 @@ export function Dialog({
   onClose,
   title,
   children,
+  footer,
   className,
   style,
 }: {
@@ -19,6 +20,8 @@ export function Dialog({
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** What decides the dialog: under what scrolls, so that it is always in sight. */
+  footer?: React.ReactNode;
   /** More classes and properties, for a dialog that stands somewhere of its own. */
   className?: string;
   style?: React.CSSProperties;
@@ -49,6 +52,11 @@ export function Dialog({
         </Button>
       </div>
       <div className="overflow-y-auto p-5">{children}</div>
+      {footer && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-hairline px-5 py-3">
+          {footer}
+        </div>
+      )}
     </dialog>
   );
 }

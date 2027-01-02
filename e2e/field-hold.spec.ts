@@ -81,7 +81,7 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await expect(page.getByRole("button", { name: "Keep this example" })).toBeVisible();
   await pill(page, 0).click();
   await expect(title).toHaveText("Example, edited");
-  await expect(page.getByRole("button", { name: "Enter my skills" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Type my skills" })).toBeVisible();
   const held = await chips(page).allTextContents();
   await page.reload();
   await expect(title).toHaveText("Example, edited");
@@ -89,7 +89,7 @@ test("an example with a skill added is still the example, until kept", async ({ 
   await page.getByRole("button", { name: "Keep this example" }).click();
   await expect(title).toHaveText("My skills");
   await expect(note(page)).toHaveText("Saved in this browser.", { useInnerText: true });
-  await expect(page.getByRole("button", { name: "Enter my skills" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Type my skills" })).toHaveCount(0);
   await page.reload();
   await expect(note(page)).toHaveText("Saved in this browser.", { useInnerText: true });
   await expect(chips(page)).toHaveCount(EXAMPLE_SKILLS.length + 1);
