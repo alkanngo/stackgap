@@ -73,28 +73,25 @@ export function CvConfirm({
       className="cv-dialog"
       footer={
         <>
-          {kept.length === 0 && (
-            <p id="cv-none" className="cv-none">
-              Keep at least one skill to see your matches.
-            </p>
-          )}
           <Button
             variant="solid"
             aria-disabled={kept.length === 0}
-            aria-describedby={kept.length === 0 ? "cv-none" : undefined}
+            aria-describedby="cv-kept"
             onClick={() => kept.length > 0 && onUse(kept)}
             className="aria-disabled:opacity-40"
           >
-            {/* one piece of text: the button spaces its pieces apart */}
-            <span>
-              See my matches (
-              <span data-number-source="cv">
-                {kept.length} {plural(kept.length, "skill", "skills")}
-              </span>
-              )
-            </span>
+            See my matches
           </Button>
           <Button onClick={onCancel}>Cancel</Button>
+          <p id="cv-kept" role="status" className="cv-kept">
+            {kept.length === 0 ? (
+              "Keep at least one skill to see your matches."
+            ) : (
+              <span data-number-source="cv">
+                {kept.length} {plural(kept.length, "skill", "skills")} kept
+              </span>
+            )}
+          </p>
         </>
       }
     >

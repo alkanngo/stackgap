@@ -406,8 +406,8 @@ export function FieldExplorer({
     afterConfirm.current = () => {
       const heading = main.current?.querySelector<HTMLElement>("#skills-heading");
       heading?.focus({ preventScroll: true });
-      // the result's head at the top: the skills, and under them the count
-      heading?.scrollIntoView({ block: "start" });
+      // from the top, where the chips and the count both stand and nothing is cut in half
+      window.scrollTo({ top: 0, behavior: "instant" });
     };
     closeConfirm();
   };

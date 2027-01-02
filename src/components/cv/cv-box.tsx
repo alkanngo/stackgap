@@ -190,8 +190,8 @@ export function CvBox({
                 <Button variant="solid" className="cv-choose" data-choose onClick={onChoose}>
                   Choose your CV (PDF)
                 </Button>
-                <p className="cv-privacy">Your CV never leaves your browser.</p>
                 <p className="cv-drop">or drop it here</p>
+                <p className="cv-privacy">Your CV never leaves your browser.</p>
                 <div className="cv-others">
                   <button type="button" className="cv-link" data-paste onClick={cv.paste}>
                     Paste text instead

@@ -1,5 +1,5 @@
 /** How much of a line is shown on each side of the word found in it. */
-const AROUND = 60;
+const AROUND = 40;
 
 /**
  * The part of a CV line around the word at `[start, end)`, cut at spaces, as before, the word and
