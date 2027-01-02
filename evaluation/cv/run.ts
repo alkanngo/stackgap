@@ -35,7 +35,7 @@ export async function score(date: string) {
     [labels("a"), labels("b")],
     new Map([...read].map(([id, cv]) => [id, cv.text])),
   ) as [LabelFile, LabelFile];
-  return report({
+  const result = report({
     cvs,
     a,
     b,
@@ -44,4 +44,6 @@ export async function score(date: string) {
     extractorVersion: read.get(ids[0]!)!.extractorVersion,
     date,
   });
+  // Kept as it was: the import has been changed since, and /methods gives both.
+  return { ...result, first: json(`${HERE}/first-score.json`) };
 }

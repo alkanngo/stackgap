@@ -61,3 +61,14 @@ it("states the figures, whose labels they are and what went wrong", () => {
   expect(text).toContain("Java (1 CV).");
   expect(text).not.toContain("older version");
 });
+
+it("gives the first score beside the new one, only where the figures moved", () => {
+  const { precision, recall } = quality;
+  const same = render(<CvAccuracy quality={{ ...quality, first: { precision, recall } }} />);
+  expect(same.container.textContent).not.toContain("first score");
+  cleanup();
+  const moved = render(<CvAccuracy quality={{ ...quality, first: { precision: 1, recall } }} />);
+  expect(moved.container.textContent).toContain(
+    "changed after its first score, which was 100.0% precision and 50.0% recall; it is now 50.0% and 50.0%.",
+  );
+});

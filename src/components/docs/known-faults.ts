@@ -120,10 +120,10 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     id: "cv-wishes",
     area: "Reading CVs",
-    title: "A skill you only wish for can be read from a CV",
+    title: "A denied or wished-for skill can still count",
     detail:
-      "Words such as “would like to learn” or “have not used” are not understood. The skill is " +
-      "counted, unless it stands under a heading read as interests.",
+      "Only common Swedish and English wordings are understood. “Java is not my thing” still " +
+      "counts Java, and so does “curious about Rust, but have not used it”.",
   },
   {
     id: "cv-words",
@@ -133,7 +133,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "Only listed spellings are found. On the test CVs these were missed: “mönsterkortslayout” " +
       "(PCB design), “enkel inloggning” (single sign-on), “dataskyddsförordningen” (GDPR), " +
       "“warehouse” alone (data warehousing) and “SQL Server Reporting Services” (SSRS, read only " +
-      "as SQL Server).",
+      "as SQL Server). In running text, lower-case “go”, “rust” and “c” are missed.",
   },
   {
     id: "cv-columns",
@@ -153,8 +153,10 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     id: "cv-characters",
     area: "Reading CVs",
-    title: "Some PDFs lose characters when read",
-    detail: "A PDF with an unusual character map can give wrong text or none.",
+    title: "Some PDFs lose text when read",
+    detail:
+      "An unusual character map can give wrong text or none. Of a PDF form, only the text fields " +
+      "are read.",
   },
   {
     id: "cv-limits",
@@ -165,10 +167,12 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "is not read.",
   },
   {
-    id: "cv-postman",
+    id: "cv-names",
     area: "Reading CVs",
-    title: "A job as a postman can be read as Postman",
-    detail: "“Postman” as a job title can be counted as the API tool of that name.",
+    title: "A name can be read as a skill",
+    detail:
+      "An employer named without “at” or “hos” (“Flask Bar”), a place (“I grew up in Rust”) or " +
+      "a job (“Summer job: Postman”) can be counted as the technology of that name.",
   },
   {
     id: "contacts",

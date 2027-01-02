@@ -32,6 +32,8 @@ export const cvQualitySchema = z.object({
   date: z.string(),
   falsePositives: z.array(slugIn),
   misses: z.array(slugIn),
+  /** The score of the import as it first was, before it was changed. */
+  first: z.object({ precision: share, recall: share }).optional(),
 });
 export type CvQuality = z.infer<typeof cvQualitySchema>;
 
@@ -56,6 +58,13 @@ function Commonest({ list }: { list: CvQuality["misses"] }) {
     </span>
   );
 }
+
+/** Whether the figures differ from the first ones, as printed. */
+const moved = (first: CvQuality["first"], now: CvQuality) =>
+  !!first &&
+  (["precision", "recall"] as const).some(
+    (key) => first[key] != null && now[key] != null && percent(first[key]) !== percent(now[key]),
+  );
 
 export function CvAccuracy({ quality }: { quality: CvQuality | null }) {
   const fixed = (children: React.ReactNode) => <Fixed source={CV_QUALITY_FILE}>{children}</Fixed>;
@@ -85,6 +94,13 @@ export function CvAccuracy({ quality }: { quality: CvQuality | null }) {
               so a real CV will likely score lower.
             </strong>
           </p>
+          {moved(quality.first, quality) && (
+            <p>
+              The import was changed after its first score, which was{" "}
+              {measured(quality.first?.precision)} precision and {measured(quality.first?.recall)}{" "}
+              recall; it is now {measured(quality.precision)} and {measured(quality.recall)}.
+            </p>
+          )}
           <p>
             The figures are <strong>AI-labelled</strong>: two labellers marked each CV without
             seeing what the import found or each other&apos;s labels. They disagreed on{" "}

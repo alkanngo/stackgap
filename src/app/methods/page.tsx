@@ -327,10 +327,10 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         <p>
           A CV you give the front page is read in your browser with the same list and rules, changed
           for a person&apos;s text about themselves. In a skills section a word such as C or Go can
-          count on its own. Nothing under references, or under a heading read as interests or
-          driving licence, counts. Links and addresses are skipped, and so is a company such as
-          Oracle where it stands as an employer. Each skill found is shown with its line, and you
-          can remove it.
+          count on its own. In a CV, nothing under a heading for interests or hobbies, or under
+          references, counts. A skill that the sentence says you do not have, or only want to learn,
+          is left out. Links and addresses are skipped, and so is a company such as Oracle where it
+          stands as an employer. Each skill found is shown with its line, and you can remove it.
         </p>
       </DocSection>
 
