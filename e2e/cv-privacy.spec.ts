@@ -192,8 +192,9 @@ test("nothing of a CV leaves the browser or is kept, by file or by paste", async
   expect(strangers.map((r) => r.url)).toEqual([]);
   expect(seen.requests.filter((r) => r.method !== "GET").map((r) => r.url)).toEqual([]);
 
-  // pdf.js and its worker came from our origin, and only once a file was chosen. The build names
-  // their files by a hash, so they are known by what they hold.
+  // pdf.js, its worker and the CV's extractor came from our origin, and only once a file was
+  // chosen: none is in the first load. The build names files by a hash, so they are known by what
+  // they hold.
   expect(workers.length).toBeGreaterThan(0);
   for (const url of workers) expect(new URL(url).origin).toBe(ours);
   const holds = async (urls: string[]) => {
@@ -202,12 +203,13 @@ test("nothing of a CV leaves the browser or is kept, by file or by paste", async
       const script = await (await page.request.get(url)).text();
       if (/GlobalWorkerOptions/.test(script)) found.add("reader");
       if (/WorkerMessageHandler/.test(script)) found.add("worker");
+      if (/referees\|referenser/.test(script)) found.add("extractor");
     }
     return [...found].sort();
   };
   const urls = seen.requests.map((r) => r.url);
   expect(await holds(urls.slice(0, atLoad))).toEqual([]);
-  expect(await holds(urls.slice(atLoad, afterFile))).toEqual(["reader", "worker"]);
+  expect(await holds(urls.slice(atLoad, afterFile))).toEqual(["extractor", "reader", "worker"]);
 });
 
 test("after a reload only the skills are there", async ({ page }) => {
