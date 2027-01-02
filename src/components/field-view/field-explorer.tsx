@@ -385,11 +385,16 @@ export function FieldExplorer({
   const [cvOpen, setCvOpen] = useState(false);
   const foldButton = useRef<HTMLButtonElement>(null);
   const dragging = useFileDrop(cv.readFile);
-  /** How many skills the last import brought: said once, to those who cannot see the page move. */
-  const [imported, setImported] = useState(0);
+  /**
+   * The stack the last import brought, until anything changes it: said once, to those who cannot
+   * see the page move.
+   */
+  const [imported, setImported] = useState<{ count: number; stack: string }>();
   /** What follows the dialog's closing, once it has handed the focus back. */
   const afterConfirm = useRef<() => void>(undefined);
-  const focusChoose = () => main.current?.querySelector<HTMLElement>("[data-choose]")?.focus();
+  /** The way in that is there: its button, or the one that unfolds it. */
+  const focusChoose = () =>
+    (main.current?.querySelector<HTMLElement>("[data-choose]") ?? foldButton.current)?.focus();
   const closeConfirm = useSheetHistory(cv.stage.at === "confirm", () => {
     cv.clear();
     const then = afterConfirm.current ?? focusChoose;
@@ -401,7 +406,7 @@ export function FieldExplorer({
   const confirmImport = (found: string[]) => {
     const same = found.join() === skills.join();
     dispatch(same ? simulatorActions.keep() : simulatorActions.setAll(found));
-    setImported(found.length);
+    setImported({ count: found.length, stack: `${region} ${found.join()}` });
     setCvOpen(false);
     afterConfirm.current = () => {
       const heading = main.current?.querySelector<HTMLElement>("#skills-heading");
@@ -442,6 +447,9 @@ export function FieldExplorer({
     },
     [tallies],
   );
+
+  // the next change of any kind, an Undo too, has its own words
+  if (imported && imported.stack !== `${region} ${skills.join()}`) setImported(undefined);
 
   // by how much the total moves, and which ads are new over the line
   const change = useMemo(() => {
@@ -897,6 +905,7 @@ export function FieldExplorer({
             onChoose={chooseFile}
             onType={typeMine}
             onClose={big ? undefined : closeCv}
+            standing={big || cvOpen}
             dragging={dragging}
           />
         )}
@@ -1423,8 +1432,8 @@ export function FieldExplorer({
         </div>
       )}
       <p role="status" className="sr-only">
-        {imported > 0 && model && !busy
-          ? `${imported} ${plural(imported, "skill", "skills")} from your CV. You match ${formatCount(model.over.length)} ${plural(model.over.length, "ad", "ads")}.`
+        {imported && model && !busy
+          ? `${imported.count} ${plural(imported.count, "skill", "skills")} from your CV. You match ${formatCount(model.over.length)} ${plural(model.over.length, "ad", "ads")}.`
           : ""}
       </p>
       {cv.stage.at === "confirm" && (

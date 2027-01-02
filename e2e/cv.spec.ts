@@ -12,6 +12,7 @@ import {
   IN_CV,
   importCv,
   pasteBox,
+  problem,
   seeMatches,
   stored,
   storedSkills,
@@ -358,7 +359,8 @@ for (const [width, height] of [
         ? [
             page.locator('[data-dots="over"]'),
             page.locator('[data-dots="one"]'),
-            page.getByRole("list", { name: "Best matches" }).locator("li").nth(2),
+            // a first visit's phone has room for two of the nearest
+            page.getByRole("list", { name: "Best matches" }).locator("li").nth(1),
           ]
         : [page.getByRole("list", { name: "Best matches" }).locator("li").first()]),
     ];
@@ -488,4 +490,100 @@ test("the same file chosen from another button", async ({ page }) => {
   await expect(again).toBeFocused();
   await chooseThrough(page, again, cvFile("cv"));
   await expect(confirmBox(page)).toBeVisible();
+});
+
+const said = (page: Page) => page.getByRole("status").filter({ hasText: "from your CV" });
+
+test("what an import brought is said once, and not again after a later change", async ({
+  page,
+}) => {
+  await open(page);
+  await importCv(page);
+  await expect(said(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(said(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await landed(page);
+  await expect(said(page)).toHaveCount(0);
+});
+
+test("no shortcut acts behind the list of found skills", async ({ page }) => {
+  await open(page);
+  await importCv(page);
+  const before = await storedSkills(page);
+  await page.getByRole("button", { name: "Replace with a CV" }).click();
+  await choose(page, cvFile("cv"));
+  await confirmBox(page).getByRole("button", { name: "Remove React" }).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(confirmBox(page)).toBeVisible();
+  expect(await storedSkills(page)).toEqual(before);
+});
+
+test("Escape in Add a skill clears the words before it closes anything", async ({ page }) => {
+  await open(page);
+  await choose(page, cvFile("cv"));
+  const box = confirmBox(page).getByRole("combobox", { name: "Add a skill" });
+  await confirmBox(page).getByRole("button", { name: "Remove React" }).click();
+  // words that match no skill
+  await box.fill("zzzz");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(confirmBox(page)).toBeVisible();
+  // words that match, whose list is closed first
+  await box.fill("Pyth");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("Pyth");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(confirmBox(page).getByRole("button", { name: "Put back React" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmBox(page)).toHaveCount(0);
+});
+
+for (const [name, leave] of [
+  ["Cancel", (page: Page) => confirmBox(page).getByRole("button", { name: "Cancel" }).click()],
+  ["Escape", (page: Page) => page.keyboard.press("Escape")],
+] as const) {
+  test(`a CV dropped on a folded way in: ${name} gives the focus to the button`, async ({
+    page,
+  }) => {
+    await open(page);
+    await importCv(page);
+    await drop(page, [pdf("cv")]);
+    await expect(confirmBox(page)).toBeVisible();
+    await leave(page);
+    await expect(confirmBox(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Replace with a CV" })).toBeFocused();
+  });
+}
+
+test("a problem from a dropped file is seen from far down, and closing keeps the focus", async ({
+  page,
+}) => {
+  await open(page);
+  await importCv(page);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await drop(page, [pdf("scan")]);
+  await expect(problem(page)).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(problem(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Replace with a CV" })).toBeFocused();
+});
+
+test("the docked list of ads takes nothing from a drop", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.getByRole("button", { name: "See which ads" }).click();
+  await expect(page.locator("dialog.ad-docked")).toBeVisible();
+  await drop(page, [pdf("cv")]);
+  await expect(confirmBox(page)).toBeVisible();
+});
+
+test("no form for the CV is in the page before its scripts", async ({ page }) => {
+  const html = await (await page.request.get("/")).text();
+  expect(html).not.toContain("<textarea");
+  await open(page);
+  await page.getByRole("button", { name: "Paste text instead" }).click();
+  // without a name, nothing of it could be sent by a form
+  expect(await pasteBox(page).getAttribute("name")).toBeNull();
 });
