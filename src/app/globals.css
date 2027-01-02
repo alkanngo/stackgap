@@ -235,6 +235,9 @@
     margin-inline: -0.25rem;
     padding: 0.25rem;
     gap: 0.5rem;
+    /* chips come, go and are measured in place: none of them is what the page's scroll is anchored
+       to, or the browser would scroll after one that moved */
+    overflow-anchor: none;
   }
   /* an open box for typing has the row to itself */
   .chip-add:has([data-open]) {
