@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
+import { CvBox, useFileDrop } from "@/components/cv/cv-box";
+import { CvConfirm } from "@/components/cv/cv-confirm";
+import { pickFile, useCvImport } from "@/components/cv/use-cv-import";
 import { BEST_MATCHES, CLOSEST_ADS, LEARN_ONE, LEARN_TWO } from "@/components/list-words";
 import { Metric } from "@/components/metric";
 import { formatCount, formatPercent } from "@/lib/format";
@@ -36,6 +39,7 @@ import {
 } from "@/field/summary";
 import { sourceNote } from "@/components/source-note";
 import { FULL_SKILLS, skillAdCounts } from "@/lib/match";
+import { SKILLS_BY_SLUG } from "@/lib/skills/taxonomy";
 import {
   selectCanRedo,
   selectCanUndo,
@@ -252,6 +256,8 @@ export function FieldExplorer({
     (slug: string) =>
       options.find((o) => o.slug === slug)?.name ??
       names.find((n) => n.slug === slug)?.name ??
+      // a skill from a CV may stand in no live ad
+      SKILLS_BY_SLUG.get(slug)?.name ??
       slug,
     [options, names],
   );
@@ -372,6 +378,52 @@ export function FieldExplorer({
     dispatch(simulatorActions.setAll([]));
     focusAdd();
   };
+  const cv = useCvImport();
+  const file = useRef<HTMLInputElement>(null);
+  const chooseFile = () => file.current?.click();
+  /** The folded way in has been pressed open. */
+  const [cvOpen, setCvOpen] = useState(false);
+  const foldButton = useRef<HTMLButtonElement>(null);
+  const dragging = useFileDrop(cv.readFile);
+  /** How many skills the last import brought: said once, to those who cannot see the page move. */
+  const [imported, setImported] = useState(0);
+  /** What follows the dialog's closing, once it has handed the focus back. */
+  const afterConfirm = useRef<() => void>(undefined);
+  const focusChoose = () => main.current?.querySelector<HTMLElement>("[data-choose]")?.focus();
+  const closeConfirm = useSheetHistory(cv.stage.at === "confirm", () => {
+    cv.clear();
+    const then = afterConfirm.current ?? focusChoose;
+    afterConfirm.current = undefined;
+    // after the dialog has gone and the frame that gives the focus back
+    requestAnimationFrame(() => requestAnimationFrame(then));
+  });
+  /** One step, so that one Undo takes it back. Only the skills' names are kept. */
+  const confirmImport = (found: string[]) => {
+    const same = found.join() === skills.join();
+    dispatch(same ? simulatorActions.keep() : simulatorActions.setAll(found));
+    setImported(found.length);
+    setCvOpen(false);
+    afterConfirm.current = () => {
+      const heading = main.current?.querySelector<HTMLElement>("#skills-heading");
+      heading?.focus({ preventScroll: true });
+      // from the top, where the chips and the count both stand and nothing is cut in half
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    closeConfirm();
+  };
+  const typeMine = () => {
+    cv.clear();
+    setCvOpen(false);
+    // a stack of one's own is not thrown away by a way out of a problem
+    if (isExample) startWithMine();
+    else focusAdd();
+  };
+  const closeCv = () => {
+    cv.clear();
+    setCvOpen(false);
+    requestAnimationFrame(() => foldButton.current?.focus());
+  };
+
   const removeSkill = (slug: string, at: number) => {
     dispatch(simulatorActions.remove(slug));
     requestAnimationFrame(() => {
@@ -505,6 +557,20 @@ export function FieldExplorer({
   if (model && !pairing && !shownOnce) setShownOnce(true);
 
   const empty = view.owned.length === 0;
+  /** A first visit: the way in stands large. With skills of one's own it folds to one button. */
+  const big = isExample && !empty;
+  const busyCv = cv.pasting || cv.stage.at === "reading" || cv.stage.at === "problem" || cvOpen;
+  const foldCv = !big && (
+    <button
+      ref={foldButton}
+      type="button"
+      className="cv-fold needs-js"
+      aria-expanded={busyCv}
+      onClick={() => (busyCv ? closeCv() : setCvOpen(true))}
+    >
+      {empty ? "Import a CV" : "Replace with a CV"}
+    </button>
+  );
   /** No one skill and no two together reach a match: said where the offer would be named. */
   const noAdvice =
     !empty && view.live > 0 && view.rows.length === 0 && next?.steps.pairs.length === 0;
@@ -799,13 +865,6 @@ export function FieldExplorer({
       would cross<span className="ring-with"> with {named.name}</span>
     </span>
   );
-  /** What the dots over the line are: the matches, and nothing else. */
-  const key = view.over > 0 && (
-    <>
-      <span className="key-dot" /> match
-    </>
-  );
-
   const starter = (
     <Starter
       options={options}
@@ -824,26 +883,36 @@ export function FieldExplorer({
       ref={main}
       data-own-line
       data-empty={empty || undefined}
+      data-example={isExample || undefined}
       // a stack of one's own, and only the example's figures to show until the dots are in
       data-waiting={unready || (pairing && !shownOnce) || undefined}
     >
       <div className="field-top">
-        <h1 className="wide field-title">How far do your skills reach?</h1>
-        <p className="field-lede">
-          <span className="max-sm:hidden">Each dot is one of </span>
-          <Metric id="ads.live" params={at} value={shown.live} /> live tech{" "}
-          <span className="max-sm:hidden">job </span>ads
-          <span className="max-sm:hidden">
-            {" "}
-            {WHERE[region]},{" "}
-            <time className="inline-block whitespace-nowrap" dateTime={shown.generatedAt}>
-              {dateFormat.format(new Date(shown.generatedAt))}
-            </time>
-          </span>
-          .<span className="cue-point"> Point at a dot to read its ad.</span>
-          <span className="cue-tap"> Tap a dot to read its ad.</span>
-        </p>
-        <div className="field-region">{selector}</div>
+        <h1 className="wide field-title">
+          See which tech jobs your CV matches, and what to learn next.
+        </h1>
+        {(big || busyCv) && (
+          <CvBox
+            cv={cv}
+            onChoose={chooseFile}
+            onType={typeMine}
+            onClose={big ? undefined : closeCv}
+            dragging={dragging}
+          />
+        )}
+        <input
+          ref={file}
+          type="file"
+          accept="application/pdf,.pdf"
+          multiple
+          hidden
+          onChange={(e) => {
+            const chosen = pickFile(e.target.files!);
+            // so that the same file can be chosen again
+            e.target.value = "";
+            if (chosen) cv.readFile(chosen);
+          }}
+        />
         <section
           ref={stack}
           aria-labelledby="skills-heading"
@@ -851,30 +920,42 @@ export function FieldExplorer({
           className="skills"
           hidden={empty}
         >
-          <h2 id="skills-heading" className="text-xs font-bold sm:text-sm">
-            {!isExample ? "My skills" : changed ? "Example, edited" : "These are example skills."}
+          <h2 id="skills-heading" tabIndex={-1} className="text-xs font-bold sm:text-sm">
+            {!isExample
+              ? "My skills"
+              : changed
+                ? "Example, edited"
+                : "Example: a frontend developer"}
           </h2>
           <SkillChips
             skills={skills}
             nameOf={nameOf}
             onRemove={removeSkill}
+            short={isExample}
             last={!empty && <AddSkill options={options} owned={owned} onAdd={addSkill} />}
           />
-          {isExample && (
-            <>
-              <Button variant="solid" className="skills-start" onClick={startWithMine}>
-                Enter my skills
-              </Button>
-              <button
-                type="button"
-                className="skills-keep"
-                onClick={() => dispatch(simulatorActions.keep())}
-              >
-                Keep this example
-              </button>
-            </>
+          {isExample && changed && (
+            <button
+              type="button"
+              className="skills-keep"
+              onClick={() => dispatch(simulatorActions.keep())}
+            >
+              Keep this example
+            </button>
           )}
+          {!empty && foldCv}
         </section>
+        {empty && <div className="cv-quiet">{foldCv}</div>}
+        <p className="field-lede">
+          Each dot is one of <Metric id="ads.live" params={at} value={shown.live} /> live tech job
+          ads {WHERE[region]},{" "}
+          <time className="inline-block whitespace-nowrap" dateTime={shown.generatedAt}>
+            {dateFormat.format(new Date(shown.generatedAt))}
+          </time>
+          .<span className="cue-point"> Point at a dot to read its ad.</span>
+          <span className="cue-tap"> Tap a dot to read its ad.</span>
+        </p>
+        <div className="field-region">{selector}</div>
         {empty && !roomy && starter}
       </div>
 
@@ -1031,9 +1112,9 @@ export function FieldExplorer({
                   <span data-number-source="definition">{formatPercent(70)}</span> match line
                 </span>{" "}
                 <span className="line-rule">
-                  You match an ad when you cover{" "}
-                  <span data-number-source="definition">{formatPercent(70)}</span> of it.{" "}
-                  <span className="line-weigh">Must-haves weigh most.</span>
+                  You match an ad when you have{" "}
+                  <span data-number-source="definition">{formatPercent(70)}</span> of the skills it
+                  asks for. <span className="line-weigh">Must-haves weigh most.</span>
                 </span>
               </p>
               <div className="answer">
@@ -1108,7 +1189,7 @@ export function FieldExplorer({
                 </div>
                 <p className={none ? "sr-only" : "goal-name"}>
                   {isExample
-                    ? plural(view.over, "ad matches", "ads match")
+                    ? plural(view.over, "ad matches this example", "ads match this example")
                     : plural(view.over, "ad you match", "ads you match")}
                 </p>
                 {!empty && (
@@ -1142,8 +1223,12 @@ export function FieldExplorer({
                   </p>
                 )}
               </div>
-              <p aria-hidden="true" className="match-key phone-key">
-                {key}
+              {/* a phone's words for a dot, at the dots; a wide screen has them over the field */}
+              <p className="match-key phone-key">
+                {view.over > 0 && <span aria-hidden="true" className="key-dot" />}
+                Each dot is one of <Metric id="ads.live" params={at} value={shown.live} /> live job
+                ads.<span className="cue-point"> Point at one to read it.</span>
+                <span className="cue-tap"> Tap one to read it.</span>
               </p>
               <div className="over-slot" data-line-across>
                 <Dots group="over" />
@@ -1316,6 +1401,29 @@ export function FieldExplorer({
             }.`
           : ""}
       </p>
+
+      {dragging && (
+        <div aria-hidden="true" className="cv-over">
+          <p>Drop your CV (PDF) to read it here</p>
+        </div>
+      )}
+      <p role="status" className="sr-only">
+        {imported > 0 && model && !busy
+          ? `${imported} ${plural(imported, "skill", "skills")} from your CV. You match ${formatCount(model.over.length)} ${plural(model.over.length, "ad", "ads")}.`
+          : ""}
+      </p>
+      {cv.stage.at === "confirm" && (
+        <CvConfirm
+          found={cv.stage.found}
+          pagesRead={cv.stage.pagesRead}
+          pages={cv.stage.pages}
+          nameOf={nameOf}
+          options={options}
+          replaces={isExample ? 0 : skills.length}
+          onUse={confirmImport}
+          onCancel={closeConfirm}
+        />
+      )}
 
       {list && model && !docked && (
         <AdList

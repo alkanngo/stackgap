@@ -84,7 +84,9 @@ export function useSheetHistory(open: boolean, close: () => void, follow?: (href
     // Escape is stopped at the key: browsers let a page refuse the `cancel` that follows only once
     // per user action, so a second press would close the dialog early.
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isSheet() && document.querySelector("dialog[open]"))
+      // an open list of skills takes its own Escape
+      const list = (event.target as Element).matches?.('[role="combobox"][aria-expanded="true"]');
+      if (event.key === "Escape" && !list && isSheet() && document.querySelector("dialog[open]"))
         hold(event);
     };
     // Closing asked for without a key, such as a phone's back gesture where it is not a Back.
