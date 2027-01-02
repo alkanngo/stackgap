@@ -2,7 +2,7 @@
 
 export interface KnownFault {
   id: string;
-  area: "Counting" | "Reading ads" | "Sources and history" | "Measurement";
+  area: "Counting" | "Reading ads" | "Reading CVs" | "Sources and history" | "Measurement";
   title: string;
   detail: string;
 }
@@ -117,6 +117,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "An ad with an unusual layout or wording can have a skill in the wrong class, which changes " +
       "its weight and therefore its match.",
   },
+  // Faults of the CV import (area "Reading CVs") belong here, once it has been scored.
   {
     id: "contacts",
     area: "Reading ads",

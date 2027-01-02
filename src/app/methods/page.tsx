@@ -1,6 +1,7 @@
 import { MatchRule } from "@/components/jobs/line-words";
 import { connection } from "next/server";
 import { RegionLink as Link } from "@/components/region-link";
+import { CvAccuracy, readCvQuality } from "@/components/docs/cv-accuracy";
 import { Evaluation } from "@/components/docs/evaluation";
 import { HackerNews } from "@/components/docs/hacker-news";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
@@ -68,7 +69,11 @@ const categoryName = (category: string) =>
 
 export default async function MethodsPage() {
   await connection();
-  const [data, quality] = await Promise.all([loadMethodsData(), readQuality()]);
+  const [data, quality, cvQuality] = await Promise.all([
+    loadMethodsData(),
+    readQuality(),
+    readCvQuality(),
+  ]);
   const { totals, example, next, over, names, stack } = data;
   const name = (slug: string) => names.get(slug) ?? slug;
   const stackNames = stack.map(name).join(", ");
@@ -448,7 +453,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         }
       />
 
-      <Evaluation quality={quality} />
+      <Evaluation quality={quality} cv={<CvAccuracy quality={cvQuality} />} />
 
       <HackerNews />
 
@@ -486,10 +491,18 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         title="Privacy"
         wide={
           <Ledger>
+            <Entry term="Your CV" words value="Read in your browser">
+              A PDF or pasted text is read by code that runs in your browser. The file, its name,
+              its text and your contact details are not sent, logged, stored or put in the address.
+              The PDF reader, Mozilla&apos;s pdf.js, is served from this site and loaded only when
+              you choose a file. Only the skills you confirm are kept, as skills you picked (next
+              entry). An automatic test records all network traffic to check this (
+              <code>e2e/cv-privacy.spec.ts</code>).
+            </Entry>
             <Entry term="In your browser" words value="Your skills">
-              The skills you pick are kept in local storage under <code>stackgap:simulator:v1</code>
-              . They are sent to the server only as part of the questions the page asks, such as
-              which jobs match.
+              The skills you pick, or confirm from your CV, are kept in local storage under{" "}
+              <code>stackgap:simulator:v1</code>. They are sent to the server only as part of the
+              questions the page asks, such as which jobs match.
             </Entry>
             <Entry term="The cookie" words value="A random id">
               <code>sg_visitor</code> holds a random id so that saved jobs can be found again. It is
