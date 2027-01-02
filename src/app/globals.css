@@ -2513,6 +2513,23 @@ li.group-label.report-head {
 .field-top > .cv-box {
   grid-row: 2;
 }
+/* with scripts off the line stands where the box would: the <noscript> itself makes no box. Only
+   then: with scripts on it holds its markup as words, which must stay hidden */
+@media (scripting: none) {
+  .field-top > noscript {
+    display: contents;
+  }
+}
+.cv-noscript {
+  grid-row: 2;
+  margin-top: 0.75rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.cv-noscript a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .field-top > :is(.skills, .cv-quiet) {
   grid-row: 3;
 }

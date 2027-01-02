@@ -52,6 +52,7 @@ import {
   useAppSelector,
   useUndoRedoShortcuts,
 } from "@/simulator";
+import { RegionLink as Link } from "@/components/region-link";
 import { AdList, AdLink } from "./ad-list";
 import { AdSheet, dockOf, type Dock } from "./ad-sheet";
 import { AdTitle } from "./ad-title";
@@ -394,9 +395,14 @@ export function FieldExplorer({
   const afterConfirm = useRef<() => void>(undefined);
   /** The way in that is there: its button, or the one that unfolds it. */
   const focusChoose = () =>
-    (main.current?.querySelector<HTMLElement>("[data-choose]") ?? foldButton.current)?.focus();
+    (
+      main.current?.querySelector<HTMLElement>(".cv-box :is([data-choose], textarea)") ??
+      foldButton.current
+    )?.focus();
   const closeConfirm = useSheetHistory(cv.stage.at === "confirm", () => {
-    cv.clear();
+    // taken: what was read is dropped. Turned down: pasted words stay, to be changed
+    if (afterConfirm.current) cv.clear();
+    else cv.cancel();
     const then = afterConfirm.current ?? focusChoose;
     afterConfirm.current = undefined;
     // after the dialog has gone and the frame that gives the focus back
@@ -404,9 +410,10 @@ export function FieldExplorer({
   });
   /** One step, so that one Undo takes it back. Only the skills' names are kept. */
   const confirmImport = (found: string[]) => {
-    const same = found.join() === skills.join();
+    // the same skills in another order are no change, and no step for Undo to take back
+    const same = sameSkills(found, skills);
     dispatch(same ? simulatorActions.keep() : simulatorActions.setAll(found));
-    setImported({ count: found.length, stack: `${region} ${found.join()}` });
+    setImported({ count: found.length, stack: `${region} ${(same ? skills : found).join()}` });
     setCvOpen(false);
     afterConfirm.current = () => {
       const heading = main.current?.querySelector<HTMLElement>("#skills-heading");
@@ -422,6 +429,11 @@ export function FieldExplorer({
     // a stack of one's own is not thrown away by a way out of a problem
     if (isExample) startWithMine();
     else focusAdd();
+  };
+  /** The box opens over its button: the focus goes up to it, where Tab would never lead. */
+  const openCv = () => {
+    setCvOpen(true);
+    requestAnimationFrame(focusChoose);
   };
   const closeCv = () => {
     cv.clear();
@@ -574,7 +586,7 @@ export function FieldExplorer({
       type="button"
       className="cv-fold needs-js"
       aria-expanded={busyCv}
-      onClick={() => (busyCv ? closeCv() : setCvOpen(true))}
+      onClick={() => (busyCv ? closeCv() : openCv())}
     >
       {empty ? "Import a CV" : "Replace with a CV"}
     </button>
@@ -908,6 +920,14 @@ export function FieldExplorer({
             standing={big || cvOpen}
             dragging={dragging}
           />
+        )}
+        {big && (
+          <noscript>
+            <p className="cv-noscript">
+              Reading a CV needs JavaScript. You can <Link href="/jobs">browse the job ads</Link>{" "}
+              without it.
+            </p>
+          </noscript>
         )}
         <input
           ref={file}
@@ -1443,7 +1463,7 @@ export function FieldExplorer({
           pages={cv.stage.pages}
           nameOf={nameOf}
           options={options}
-          replaces={isExample ? 0 : skills.length}
+          present={isExample ? [] : skills}
           onUse={confirmImport}
           onCancel={closeConfirm}
         />

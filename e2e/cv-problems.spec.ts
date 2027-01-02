@@ -87,21 +87,28 @@ test("Type my skills after a problem does not empty a stack of one's own", async
   await expect(page.getByRole("button", { name: "Remove Rust" })).toBeVisible();
 });
 
-test("a reader that cannot be loaded says so, and can be tried again", async ({ page }) => {
-  await open(page);
-  let offline = true;
-  await page.route("**/_next/static/**", (route) => (offline ? route.abort() : route.continue()));
-  await choose(page, cvFile("cv"));
-  await expect(page.getByRole("alert").filter({ hasText: "could not be loaded" })).toBeVisible();
-  await expect(problem(page).getByRole("button", { name: "Type my skills" })).toBeVisible();
-  offline = false;
-  const again = problem(page).getByRole("button", { name: "Try again" });
-  await expect(again).toBeVisible();
-  // a browser may keep a failed module for the life of the page: a reload always recovers
-  await page.reload();
-  await choose(page, cvFile("cv"));
-  await expect(confirmBox(page)).toBeVisible();
-});
+for (const way of ["file", "paste"] as const) {
+  test(`a reader that cannot be loaded reads the same ${way} when tried again`, async ({
+    page,
+    context,
+  }) => {
+    await open(page);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    if (way === "file") await choose(page, cvFile("cv"));
+    else {
+      await page.getByRole("button", { name: "Paste text instead" }).click();
+      await pasteBox(page).fill("Five years of Python with PostgreSQL.");
+      await page.getByRole("button", { name: "Find my skills" }).click();
+    }
+    await expect(page.getByRole("alert").filter({ hasText: "could not be loaded" })).toBeVisible();
+    await expect(problem(page).getByRole("button", { name: "Type my skills" })).toBeVisible();
+    await context.setOffline(false);
+    // no file chooser and no reload: what was handed over is still here
+    await problem(page).getByRole("button", { name: "Try again" }).click();
+    await expect(confirmBox(page)).toBeVisible();
+  });
+}
 
 test("a read under way can be cancelled, and comes to nothing", async ({ page }) => {
   await open(page);
