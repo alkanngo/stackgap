@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { MAX_CV_BYTES, readCvFile, readCvText, type CvResult } from "./index";
 
-// The PDFs are written by fixtures/make.py; everything in them is invented.
+// The PDFs are written by fixtures/make.py and inter.mjs; everything in them is invented.
 const fixture = (name: string, as = `${name}.pdf`) =>
   new File([readFileSync(new URL(`./fixtures/${name}.pdf`, import.meta.url))], as);
 const found = (result: CvResult) => (result.ok ? result.skills.map((s) => s.slug) : result.problem);
@@ -22,6 +22,12 @@ describe("a CV as a PDF", () => {
         " ",
       ),
     );
+  });
+
+  test("reads the signs that Inter writes as private-use glyphs", async () => {
+    const result = await readCvFile(fixture("inter"));
+    expect(found(result)).toEqual("cpp c-sharp sql ci-cd aws objective-c".split(" "));
+    expect(result.ok && result.skills[0]?.line).toBe("C++, C#, T-SQL, CI/CD, (AWS)");
   });
 
   test("never joins a sidebar to the main column", async () => {

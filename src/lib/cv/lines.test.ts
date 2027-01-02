@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { INTER_GLYPHS } from "./glyphs";
 import { cleanText, COLUMN_BREAK, linesOfPage, type Item } from "./lines";
 
 /** Ten-point text, each character five wide. */
@@ -103,5 +104,25 @@ describe("cleaning", () => {
     ["Zero\u200bDivision™ x²", "ZeroDivision™ x²"],
   ])("%j becomes %j", (from, to) => {
     expect(cleanText(from)).toBe(to);
+  });
+
+  test.each([
+    ["C\ue09d\ue09d and T\ue088SQL", "C++ and T-SQL"],
+    ["\ue081AWS\ue082 2016\ue089\ue072\ue071", "(AWS) 2016–10"],
+    ["5 \ue09f 7, a\ue087b\ue092 \ue083c\ue084", "5 × 7, a@b: [c]"],
+    // An icon that no table knows parts the words beside it; a symbol font's bullet stays one.
+    ["Python\uf095Docker", "Python Docker"],
+    ["\uf0b7 Git", "• Git"],
+  ])("reads the private-use code points of %j as %j", (from, to) => {
+    expect(cleanText(from)).toBe(to);
+  });
+
+  test("every entry of the glyph table is one printable character", () => {
+    expect(INTER_GLYPHS.size).toBeGreaterThan(200);
+    for (const [from, to] of INTER_GLYPHS) {
+      expect(from).toMatch(/^\p{Co}$/u);
+      expect(to).toMatch(/^[\p{L}\p{N}\p{P}\p{S}]$/u);
+      expect(to).not.toMatch(/\p{Co}/u);
+    }
   });
 });
