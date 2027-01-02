@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import type { CvProblem } from "@/lib/cv";
+import { modalOpen } from "@/simulator/modal-open";
 import { pickFile, type CvImport } from "./use-cv-import";
 
 /** What went wrong, in plain words, and what to do about it. */
@@ -38,6 +39,7 @@ export function CvBox({
   onChoose,
   onType,
   onClose,
+  standing,
   dragging,
 }: {
   cv: CvImport;
@@ -47,6 +49,8 @@ export function CvBox({
   onType: () => void;
   /** Folds the box away again, where it was opened from its one button. */
   onClose?: () => void;
+  /** The box is there of itself, not only for a dropped file or a paste under way. */
+  standing: boolean;
   dragging: boolean;
 }) {
   const id = useId();
@@ -55,8 +59,9 @@ export function CvBox({
   /** "Find my skills" pressed on an empty box: said, not sent. */
   const [empty, setEmpty] = useState(false);
 
-  // what the visitor pressed has gone with the state before: the focus goes on to what is next
-  const seen = useRef({ at: stage.at, pasting });
+  // what the visitor pressed has gone with the state before: the focus goes on to what is next.
+  // A box that a dropped file brought is new in the middle of the flow, so it starts from idle.
+  const seen = useRef<{ at: typeof stage.at; pasting: boolean }>({ at: "idle", pasting: false });
   useEffect(() => {
     const was = seen.current;
     seen.current = { at: stage.at, pasting };
@@ -71,11 +76,19 @@ export function CvBox({
             ? "[data-paste]"
             : "[data-choose]";
     box.current?.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
+    // a file may be dropped far down the page: what comes of it is said where it can be seen
+    box.current?.scrollIntoView({ block: "nearest" });
   }, [stage.at, pasting]);
 
+  // a box that only a drop or a paste held open goes with it, and hands the focus on as it folds
   const close = () => {
     setEmpty(false);
-    cv.clear();
+    if (standing) cv.clear();
+    else onClose?.();
+  };
+  const cancel = () => {
+    if (standing || pasting) cv.cancel();
+    else onClose?.();
   };
   const submit = () => {
     if (cv.text.trim()) return cv.readText();
@@ -110,7 +123,7 @@ export function CvBox({
       data-drag={dragging || undefined}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || stage.at === "confirm") return;
-        if (stage.at === "reading") cv.cancel();
+        if (stage.at === "reading") cancel();
         else if (pasting || stage.at === "problem") close();
         else onClose?.();
       }}
@@ -120,7 +133,7 @@ export function CvBox({
           <p role="status" className="cv-reading">
             Reading your CV…
           </p>
-          <Button data-next onClick={cv.cancel}>
+          <Button data-next onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -238,12 +251,13 @@ export function useFileDrop(take: (file: File) => void) {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth++;
-      setDragging(true);
+      // no invitation where the drop will be refused
+      setDragging(!modalOpen());
     };
     const over = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
-      e.dataTransfer!.dropEffect = "copy";
+      e.dataTransfer!.dropEffect = modalOpen() ? "none" : "copy";
     };
     const leave = (e: DragEvent) => {
       if (hasFiles(e) && --depth <= 0) end();
@@ -252,8 +266,7 @@ export function useFileDrop(take: (file: File) => void) {
       if (!hasFiles(e)) return;
       e.preventDefault();
       end();
-      // under an open dialog the page takes nothing
-      if (document.querySelector("dialog[open]")) return;
+      if (modalOpen()) return;
       const file = pickFile(e.dataTransfer!.files);
       if (file) latest.current(file);
     };

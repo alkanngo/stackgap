@@ -2835,8 +2835,9 @@ dialog.cv-dialog {
 
 /* a wide screen: the region beside the sentence, and the box low, so that the field starts high */
 @media (min-width: 1024px) {
+  /* clear of the header's rule; the same is given back below */
   .field-top {
-    padding-top: 0;
+    padding-top: 0.375rem;
   }
   .field-top > .field-title {
     grid-column: 1;
@@ -2854,14 +2855,14 @@ dialog.cv-dialog {
     margin-top: 0;
   }
   .field-top > .cv-box {
-    margin-top: 0.5rem;
+    margin-top: 0.375rem;
     padding-block: 0.375rem;
   }
   .field-top > :is(.skills, .cv-quiet) {
     margin-top: 0.5rem;
   }
   .field-top > .field-lede {
-    margin-top: 0.375rem;
+    margin-top: 0.25rem;
   }
   /* the air above is taken from the offers */
   main[data-example] .on-field .next .next-list .field-pill {
@@ -2874,7 +2875,7 @@ dialog.cv-dialog {
     padding-block: 0.25rem;
   }
   main[data-example] .on-field .far-all {
-    padding-top: 0.25rem;
+    padding-top: 0.125rem;
   }
   .best .field-window {
     padding-top: 0;
