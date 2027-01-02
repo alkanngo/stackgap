@@ -167,6 +167,7 @@ for (const width of [390, 1440]) {
     for (const mark of await found(page).locator("mark").all()) await expect(mark).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(confirmBox(page)).toHaveCount(0);
+    await expect(pasteBox(page)).toBeFocused();
     // the pasted words are still there: closing their box brings the file button back
     await page.getByRole("button", { name: "Close" }).click();
     await choose(page, cvFile("cv"));
@@ -477,7 +478,7 @@ test("the keyboard alone: choose, remove, see, and Escape gives the focus back",
   await tabTo(page.getByRole("button", { name: "Replace with a CV" }));
   await page.keyboard.press("Enter");
   const paste = page.getByRole("button", { name: "Paste text instead" });
-  await page.getByRole("button", { name: "Choose your CV (PDF)" }).focus();
+  await expect(chooseButton(page)).toBeFocused();
   await tabTo(paste);
   await page.keyboard.press("Enter");
   await expect(pasteBox(page)).toBeFocused();
@@ -530,6 +531,7 @@ test("Escape in Add a skill clears the words before it closes anything", async (
   await choose(page, cvFile("cv"));
   const box = confirmBox(page).getByRole("combobox", { name: "Add a skill" });
   await confirmBox(page).getByRole("button", { name: "Remove React" }).click();
+  await expect(confirmBox(page).getByRole("button", { name: "Put back React" })).toBeFocused();
   // words that match no skill
   await box.fill("zzzz");
   await page.keyboard.press("Escape");
@@ -571,6 +573,7 @@ test("a problem from a dropped file is seen from far down, and closing keeps the
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await drop(page, [pdf("scan")]);
   await expect(problem(page)).toBeInViewport({ ratio: 1 });
+  await expect(problem(page).getByRole("button", { name: "Paste text instead" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(problem(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Replace with a CV" })).toBeFocused();
@@ -598,7 +601,10 @@ for (const name of ["Replace with a CV", "Import a CV"] as const) {
   test(`${name} by keyboard leads into the box, and Escape back`, async ({ page }) => {
     await open(page);
     if (name === "Replace with a CV") await importCv(page);
-    else await page.getByRole("button", { name: "Type my skills" }).click();
+    else {
+      await page.getByRole("button", { name: "Type my skills" }).click();
+      await expect(search(page)).toBeFocused();
+    }
     const button = page.getByRole("button", { name });
     await button.focus();
     await page.keyboard.press("Enter");
