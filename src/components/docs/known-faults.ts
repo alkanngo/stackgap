@@ -154,9 +154,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     id: "cv-characters",
     area: "Reading CVs",
     title: "Some PDFs lose characters when read",
-    detail:
-      "A PDF with an unusual character map can give wrong text or none. In one test CV the reader " +
-      "lost brackets and hyphens.",
+    detail: "A PDF with an unusual character map can give wrong text or none.",
   },
   {
     id: "cv-limits",

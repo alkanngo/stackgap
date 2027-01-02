@@ -27,6 +27,7 @@ export const cvQualitySchema = z.object({
   n: count,
   languages: z.object({ sv: language, en: language }),
   agreement: share,
+  disagreements: count,
   extractorVersion: z.number().int(),
   date: z.string(),
   falsePositives: z.array(slugIn),
@@ -86,9 +87,10 @@ export function CvAccuracy({ quality }: { quality: CvQuality | null }) {
           </p>
           <p>
             The figures are <strong>AI-labelled</strong>: two labellers marked each CV without
-            seeing what the import found or each other&apos;s labels, and a third pass settled their
-            disagreements. Both labellers are the same kind of AI model and may share errors. No
-            person has checked the labels, and {fixed(quality.n)} CVs are few.
+            seeing what the import found or each other&apos;s labels. They disagreed on{" "}
+            {fixed(quality.disagreements)} {quality.disagreements === 1 ? "skill" : "skills"}, which
+            a third pass settled. Both labellers are the same kind of AI model and may share errors.
+            No person has checked the labels, and {fixed(quality.n)} CVs are few.
           </p>
         </>
       )}

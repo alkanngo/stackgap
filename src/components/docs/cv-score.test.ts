@@ -94,6 +94,7 @@ it("scores what was read against the reference, in all and for each language", (
   expect(result.misses).toEqual([{ cv: "cv-01", slug: "sql", evidence: "sql" }]);
   // Two of the slugs the two labellers marked are shared, one is each one's own.
   expect(result.agreement).toBeCloseTo(4 / 6);
+  expect(result.disagreements).toBe(2);
 });
 
 it("publishes what the code reads from the 12 PDFs today", { timeout: 60_000 }, async () => {

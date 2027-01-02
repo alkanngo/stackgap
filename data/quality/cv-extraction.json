@@ -157,6 +157,7 @@
     }
   ],
   "agreement": 0.9983792544570502,
+  "disagreements": 1,
   "extractorVersion": 6,
   "date": "2027-01-02",
   "labelledBy": "AI",

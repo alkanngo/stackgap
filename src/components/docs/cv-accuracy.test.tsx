@@ -55,6 +55,7 @@ it("states the figures, whose labels they are and what went wrong", () => {
   );
   expect(text).toContain("the same kind of AI model and may share errors");
   expect(text).toContain("2 CVs are few");
+  expect(text).toContain("They disagreed on 0 skills");
   expect(text).toContain("50.0%");
   expect(text).toContain("React (1 CV).");
   expect(text).toContain("Java (1 CV).");
