@@ -41,7 +41,7 @@ test("adds a skill to the example by search, then undoes and redoes it", async (
 
 test("adds a skill by search when there are none", async ({ page }) => {
   await open(page);
-  await button(page, "Type my skills").tap();
+  await button(page, "Enter my skills").tap();
   await expect(chips(page)).toHaveCount(0);
   await expect(asked(page).first()).toBeVisible();
   const box = search(page);

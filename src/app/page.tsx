@@ -13,15 +13,15 @@ import { FieldData } from "./field-data";
 export const dynamic = "force-dynamic";
 
 const description =
-  "See which live tech job ads your CV matches, and what to learn next. " +
-  "Your CV never leaves your browser.";
+  "Live tech job ads from around the world as dots. Choose a region, see which ones your skills " +
+  "cover, and what learning one more changes.";
 
 export const metadata: Metadata = {
-  title: { absolute: "Stackgap: see which tech jobs your CV matches" },
+  title: { absolute: "Stackgap: how far your skills reach, in tech jobs worldwide" },
   description,
   alternates: { canonical: "/" },
   openGraph: {
-    title: "See which tech jobs your CV matches, and what to learn next",
+    title: "How far your skills reach, in tech jobs worldwide",
     description,
     url: "/",
     type: "website",

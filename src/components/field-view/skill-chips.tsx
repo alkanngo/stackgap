@@ -5,12 +5,8 @@ import { Chip } from "@/components/chip";
 
 /** Two rows of chips are shown; what would take a third waits behind "+n more". */
 const ROWS = 2;
-/** The example's are not the visitor's to read: on a phone they keep to one row. */
-const PHONE = "(max-width: 639.98px)";
 
-function fold(list: HTMLUListElement, open: boolean, short: boolean) {
-  const limit = short && window.matchMedia(PHONE).matches ? 1 : ROWS;
-  list.removeAttribute("data-unfolded");
+function fold(list: HTMLUListElement, open: boolean) {
   const chips = [...list.querySelectorAll<HTMLLIElement>("li[data-chip]")];
   const more = list.querySelector<HTMLLIElement>("li[data-more]")!;
   for (const chip of chips) chip.hidden = false;
@@ -27,7 +23,7 @@ function fold(list: HTMLUListElement, open: boolean, short: boolean) {
     ).size;
   // the newest stays in sight: those before it give way
   let folded = 0;
-  while (rows() > limit && folded < chips.length - 1) {
+  while (rows() > ROWS && folded < chips.length - 1) {
     more.hidden = false;
     chips[chips.length - 2 - folded++]!.hidden = true;
     more.querySelector("button")!.textContent = `+${folded} more`;
@@ -40,46 +36,36 @@ export function SkillChips({
   nameOf,
   onRemove,
   last,
-  short = false,
 }: {
   skills: readonly string[];
   nameOf: (slug: string) => string;
   onRemove: (slug: string, at: number) => void;
   last: React.ReactNode;
-  /** One row where the screen is a phone's. */
-  short?: boolean;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
-  useLayoutEffect(() => fold(list.current!, open, short));
+  useLayoutEffect(() => fold(list.current!, open));
   useLayoutEffect(() => {
     let width = list.current!.clientWidth;
     const observer = new ResizeObserver(() => {
       if (list.current!.clientWidth === width) return;
       width = list.current!.clientWidth;
-      fold(list.current!, open, short);
+      fold(list.current!, open);
     });
     observer.observe(list.current!);
     // what adds one opens and closes on its own: the rows are others then
-    const opened = new MutationObserver(() => fold(list.current!, open, short));
+    const opened = new MutationObserver(() => fold(list.current!, open));
     opened.observe(list.current!, { subtree: true, attributeFilter: ["data-open"] });
-    const fonts = () => fold(list.current!, open, short);
+    const fonts = () => fold(list.current!, open);
     document.fonts.addEventListener("loadingdone", fonts);
     return () => {
       observer.disconnect();
       opened.disconnect();
       document.fonts.removeEventListener("loadingdone", fonts);
     };
-  }, [open, short]);
+  }, [open]);
   return (
-    <ul
-      ref={list}
-      aria-label="Skills counted as yours"
-      className="chips"
-      // until they are folded here, CSS keeps a phone's short list to its one row
-      data-unfolded={short || undefined}
-      suppressHydrationWarning
-    >
+    <ul ref={list} aria-label="Skills counted as yours" className="chips">
       {skills.map((slug, at) => (
         <li key={slug} data-chip>
           <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>

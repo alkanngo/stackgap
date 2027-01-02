@@ -17,8 +17,8 @@ export function LineName({ lead = "below the" }: { lead?: string }) {
 export function MatchRule() {
   return (
     <>
-      You match an ad when you have <span data-number-source="match rule">{formatPercent(70)}</span>{" "}
-      of the skills it asks for. Must-haves weigh most.
+      You match an ad when you cover{" "}
+      <span data-number-source="match rule">{formatPercent(70)}</span> of it. Must-haves weigh most.
     </>
   );
 }

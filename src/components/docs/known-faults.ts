@@ -2,7 +2,7 @@
 
 export interface KnownFault {
   id: string;
-  area: "Counting" | "Reading ads" | "Reading CVs" | "Sources and history" | "Measurement";
+  area: "Counting" | "Reading ads" | "Sources and history" | "Measurement";
   title: string;
   detail: string;
 }
@@ -116,63 +116,6 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     detail:
       "An ad with an unusual layout or wording can have a skill in the wrong class, which changes " +
       "its weight and therefore its match.",
-  },
-  {
-    id: "cv-wishes",
-    area: "Reading CVs",
-    title: "A denied or wished-for skill can still count",
-    detail:
-      "Only common Swedish and English wordings are understood. “Java is not my thing” still " +
-      "counts Java, and so does “curious about Rust, but have not used it”.",
-  },
-  {
-    id: "cv-words",
-    area: "Reading CVs",
-    title: "A CV's skill in other words is missed",
-    detail:
-      "Only listed spellings are found. On the test CVs these were missed: “mönsterkortslayout” " +
-      "(PCB design), “enkel inloggning” (single sign-on), “dataskyddsförordningen” (GDPR), " +
-      "“warehouse” alone (data warehousing) and “SQL Server Reporting Services” (SSRS, read only " +
-      "as SQL Server). In running text, lower-case “go”, “rust” and “c” are missed.",
-  },
-  {
-    id: "cv-columns",
-    area: "Reading CVs",
-    title: "A CV in two columns can be read wrongly",
-    detail:
-      "A PDF holds letters at places, not lines or columns. Lines of two columns can run together, " +
-      "and a heading can be read as heading the wrong text.",
-  },
-  {
-    id: "cv-scanned",
-    area: "Reading CVs",
-    title: "A scanned CV cannot be read",
-    detail:
-      "Pictures of pages hold no text, and no text recognition is done. Paste the text instead.",
-  },
-  {
-    id: "cv-characters",
-    area: "Reading CVs",
-    title: "Some PDFs lose text when read",
-    detail:
-      "An unusual character map can give wrong text or none. Of a PDF form, only the text fields " +
-      "are read.",
-  },
-  {
-    id: "cv-limits",
-    area: "Reading CVs",
-    title: "A very long CV is not read to the end",
-    detail:
-      "Only the first 30 pages and the first 200,000 characters are read, and a file over 10 MB " +
-      "is not read.",
-  },
-  {
-    id: "cv-names",
-    area: "Reading CVs",
-    title: "A name can be read as a skill",
-    detail:
-      "An employer named without “at” or “hos” (“Flask Bar”), a place (“I grew up in Rust”) or " +
-      "a job (“Summer job: Postman”) can be counted as the technology of that name.",
   },
   {
     id: "contacts",

@@ -10,7 +10,7 @@ export default function ReportNotFound() {
         title="There is no report at this address"
         action={
           <Link href="/" className={buttonClass("outline")}>
-            See which tech jobs your CV matches
+            See how far your skills reach
           </Link>
         }
       >

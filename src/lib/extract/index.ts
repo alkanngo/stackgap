@@ -86,7 +86,7 @@ interface Token {
 
 const endOf = (token: Token) => token.start + token.text.length;
 
-export interface Hit {
+interface Hit {
   start: number;
   end: number;
   slugs: readonly string[];
@@ -133,7 +133,7 @@ function compoundStem(lower: string): string | null {
   return null;
 }
 
-export function findHits(text: string): Hit[] {
+function findHits(text: string): Hit[] {
   const tokens: Token[] = [];
   for (const m of text.matchAll(TOKEN)) {
     tokens.push({
@@ -177,41 +177,23 @@ export function findHits(text: string): Hit[] {
 const LIST_GAP =
   /^[\s,/|&+·•*()-]{0,8}(?:(?:and\/or|och\/eller|and|or|och|eller|samt)\b)?[\s,/|&+·•*(-]{0,6}$/iu;
 
-/** How judge() reads what stands between and after mentions. A CV writes levels there. */
-export interface Reading {
-  listed: (gap: string) => boolean;
-  after: (after: string) => string;
-  /** How many neighbours a list is followed through, and how often the hits are gone over. */
-  reach: number;
-  rounds: number;
-}
-
-const AD_READING: Reading = {
-  listed: (gap) => LIST_GAP.test(gap),
-  after: (after) => after,
-  reach: Infinity,
-  rounds: Infinity,
-};
-
-export function judge(text: string, hits: Hit[], reading = AD_READING): void {
+function judge(text: string, hits: Hit[]): void {
   const inAd = new Set(hits.filter((h) => h.accepted).flatMap((h) => h.slugs));
   // Accepting one mention can vouch for its neighbour, so repeat until nothing changes.
-  for (let changed = true, round = 0; changed && round < reading.rounds; round++) {
+  for (let changed = true; changed;) {
     changed = false;
     hits.forEach((hit, i) => {
       if (hit.accepted || !hit.rule) return;
-      // The line is looked for no further than the rules see, so that a long one costs no more.
-      const lead = text.slice(Math.max(0, hit.start - 60), hit.start);
-      const tail = text.slice(hit.end, hit.end + 60);
-      const newline = tail.indexOf("\n");
+      const lineStart = text.lastIndexOf("\n", hit.start) + 1;
+      const newline = text.indexOf("\n", hit.end);
+      const lineEnd = newline < 0 ? text.length : newline;
       const inList = (wanted?: ReadonlySet<string>) =>
         [-1, 1].some((step) => {
           let previous = hit;
           for (let j = i + step; j >= 0 && j < hits.length; j += step) {
-            if (Math.abs(j - i) > reading.reach) return false;
             const other = hits[j]!;
             const [a, b] = step < 0 ? [other, previous] : [previous, other];
-            if (!reading.listed(text.slice(a.end, b.start))) return false;
+            if (!LIST_GAP.test(text.slice(a.end, b.start))) return false;
             if (
               other.accepted &&
               other.slugs.some((s) => (!wanted || wanted.has(s)) && !hit.slugs.includes(s))
@@ -224,8 +206,8 @@ export function judge(text: string, hits: Hit[], reading = AD_READING): void {
         });
       const mention: Mention = {
         raw: text.slice(hit.start, hit.end),
-        before: lead.slice(lead.lastIndexOf("\n") + 1),
-        after: reading.after(newline < 0 ? tail : tail.slice(0, newline)),
+        before: text.slice(Math.max(lineStart, hit.start - 60), hit.start),
+        after: text.slice(hit.end, Math.min(lineEnd, hit.end + 60)),
         inList,
         inAd: (wanted) => [...wanted].some((s) => inAd.has(s)),
       };

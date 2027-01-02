@@ -1,7 +1,6 @@
 import { MatchRule } from "@/components/jobs/line-words";
 import { connection } from "next/server";
 import { RegionLink as Link } from "@/components/region-link";
-import { CvAccuracy, readCvQuality } from "@/components/docs/cv-accuracy";
 import { Evaluation } from "@/components/docs/evaluation";
 import { HackerNews } from "@/components/docs/hacker-news";
 import { KNOWN_FAULTS } from "@/components/docs/known-faults";
@@ -69,11 +68,7 @@ const categoryName = (category: string) =>
 
 export default async function MethodsPage() {
   await connection();
-  const [data, quality, cvQuality] = await Promise.all([
-    loadMethodsData(),
-    readQuality(),
-    readCvQuality(),
-  ]);
+  const [data, quality] = await Promise.all([loadMethodsData(), readQuality()]);
   const { totals, example, next, over, names, stack } = data;
   const name = (slug: string) => names.get(slug) ?? slug;
   const stackNames = stack.map(name).join(", ");
@@ -259,8 +254,8 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           {!next && " No single skill and no two together move another ad over the line."}
         </p>
         <p>
-          It is a count over today&apos;s ads. It does not know your line of work, how hard a skill
-          is to learn or whether an employer would take you.
+          It is a count over today&apos;s ads. It does not say how hard a skill is to learn or
+          whether an employer would take you.
         </p>
       </DocSection>
 
@@ -324,14 +319,6 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             details removed. The rest of the ad text is discarded.
           </li>
         </ul>
-        <p>
-          A CV you give the front page is read in your browser with the same list and rules, changed
-          for a person&apos;s text about themselves. In a skills section a word such as C or Go can
-          count on its own. In a CV, nothing under a heading for interests or hobbies, or under
-          references, counts. A skill that the sentence says you do not have, or only want to learn,
-          is left out. Links and addresses are skipped, and so is a company such as Oracle where it
-          stands as an employer. Each skill found is shown with its line, and you can remove it.
-        </p>
       </DocSection>
 
       <DocSection
@@ -461,7 +448,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         }
       />
 
-      <Evaluation quality={quality} cv={<CvAccuracy quality={cvQuality} />} />
+      <Evaluation quality={quality} />
 
       <HackerNews />
 
@@ -499,22 +486,10 @@ match  = scored && 10 * have >= 7 * total`}</Code>
         title="Privacy"
         wide={
           <Ledger>
-            <Entry term="Your CV" words value="Read in your browser">
-              A PDF or pasted text is read by code that runs in your browser. The file, its name,
-              its text and your contact details are not sent, logged, stored or put in the address.
-              The PDF reader, Mozilla&apos;s pdf.js, is served from this site and loaded only when
-              you choose or drop a file. Only the skills you confirm are kept, as skills you picked
-              (next entry). An automatic test records all network traffic during an import to check
-              this (<code>e2e/cv-privacy.spec.ts</code>).
-            </Entry>
             <Entry term="In your browser" words value="Your skills">
-              The skills you pick, or confirm from your CV, are kept in local storage under{" "}
-              <code>stackgap:simulator:v1</code>. The front page counts your matches in the browser,
-              so importing a CV there sends no skill to the server. Other pages do send them: Jobs
-              sends all of them when it asks which ads match, and Trends asks for the history of up
-              to three. A chart you change on Trends, and its CSV download, carry the chart&apos;s
-              skills in the address (<code>?skills=</code>). Share as report sends all of them and
-              the report stores them (see Reports).
+              The skills you pick are kept in local storage under <code>stackgap:simulator:v1</code>
+              . They are sent to the server only as part of the questions the page asks, such as
+              which jobs match.
             </Entry>
             <Entry term="The cookie" words value="A random id">
               <code>sg_visitor</code> holds a random id so that saved jobs can be found again. It is
@@ -524,8 +499,7 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             <Entry term="Reports" words value="Skills and counts">
               A shared report stores the chosen skills, the numbers at that moment and the titles
               and companies of its best matching ads, with no id of yours. Anyone who has its link
-              can read it, and the report&apos;s links back to the front page carry those skills in
-              the address.
+              can read it.
             </Entry>
             <Entry term="Request limits" words value="A hashed address">
               To limit request rates, a keyed hash of your IP address is counted in the database and

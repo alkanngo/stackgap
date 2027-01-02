@@ -1,24 +1,30 @@
 import { EXTRACTOR_VERSION } from "@/lib/extract";
+import { formatPercent } from "@/lib/format";
 import { Disclosure, DocSection, Entry, Ledger } from "./layout";
 import type { Quality } from "./quality";
 import { Metric } from "@/components/metric";
-import { Fixed, formatDay, percent, Range } from "./values";
+import { Fixed, formatDay } from "./values";
 
 const DEVELOPMENT_URL = "https://github.com/alkanngo/stackgap/tree/main/evaluation/development";
 const LABELS_URL = "https://github.com/alkanngo/stackgap/blob/main/evaluation/labels/README.md";
 
-export const NOT_MEASURED = (
+const percent = (share: number) => formatPercent((100 * share).toFixed(1));
+
+function Range({ range }: { range: { low: number; high: number } | null }) {
+  if (!range) return null;
+  return (
+    <span className="text-ink-3">
+      {" "}
+      (95% interval {percent(range.low)} to {percent(range.high)})
+    </span>
+  );
+}
+
+const NOT_MEASURED = (
   <span className="narrow text-sm font-medium text-ink-2">Not measured yet</span>
 );
 
-export function Evaluation({
-  quality,
-  cv,
-}: {
-  quality: Quality;
-  /** The part on CVs, which is measured on its own. */
-  cv?: React.ReactNode;
-}) {
+export function Evaluation({ quality }: { quality: Quality }) {
   const { summary, results } = quality;
   const stale = summary && summary.extractorVersion !== EXTRACTOR_VERSION;
   const fromSummary = "data/quality/extraction.json";
@@ -123,7 +129,6 @@ export function Evaluation({
             The guidelines given to the agents are in <code>evaluation/LABELLING.md</code>, the
             labels and predictions in <code>evaluation/results.json</code>.
           </p>
-          {cv}
         </>
       }
     >

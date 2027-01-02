@@ -199,20 +199,35 @@
     grid-column: 2;
     justify-self: end;
   }
-  /* when the ads were published and what lies outside the regions: said once, under the field,
-     so that the field starts high */
   .field-window {
     padding-top: 0.375rem;
     font-size: var(--text-xs);
     color: var(--ink-2);
   }
   @media (min-width: 640px) {
+    .field-window {
+      display: none;
+    }
+    /* beside the headline and the sentence, so that the skills stay where they were */
+    .field-top > .field-title,
+    .field-top > .field-lede {
+      grid-column: 1;
+    }
     .field-top > .field-region {
+      grid-row: 1 / span 2;
       align-self: center;
     }
+    .field-region [data-region-note] {
+      max-width: 19rem;
+      text-align: right;
+    }
   }
-  .field-region [data-region-note] {
-    display: none;
+  @media (max-width: 639px) {
+    /* the choice says itself; the word for it is kept for a screen reader, and the line under it
+       stands below the dots. A finger's height, of which the page gives up part */
+    .field-region [data-region-note] {
+      display: none;
+    }
   }
   /* a way on that asks for nothing: a line of text, with a finger's height to it */
   .skills-keep {
@@ -853,7 +868,7 @@
   }
   @media (min-width: 1024px) {
     .field-title {
-      font-size: 2rem;
+      font-size: 2.5rem;
     }
     .field-lede {
       font-size: var(--text-base);
@@ -1062,7 +1077,7 @@
       order: 3;
       margin: 0;
       padding: 0.25rem 0;
-      font-size: var(--text-xs);
+      font-size: 0.6875rem;
       font-weight: 400;
       line-height: 1.35;
       color: var(--ink);
@@ -1698,19 +1713,30 @@
 .skills > h2 {
   order: 1;
 }
-.skills[data-example]::after,
-.skills::after {
-  content: none;
+.skills[data-example] > .skills-start {
+  order: 2;
 }
-.skills > h2 {
-  flex-basis: auto;
+.skills[data-example] > .skills-keep {
+  order: 3;
+}
+.skills[data-example]::after {
+  content: "";
+  order: 4;
+  flex-basis: 100%;
+  margin-top: -0.375rem;
 }
 .skills > .chips {
-  order: 2;
+  order: 5;
   flex: 0 1 auto;
 }
-.skills > :is(.skills-keep, .cv-fold) {
-  order: 3;
+/* a phone's button keeps air under the region selector, taken from the air over the chips */
+@media (max-width: 639.98px) {
+  .skills[data-example] {
+    margin-top: 0.875rem;
+  }
+  .skills[data-example]::after {
+    margin-top: -0.75rem;
+  }
 }
 .add-open {
   display: none;
@@ -1731,19 +1757,25 @@
   .skills > .chips {
     flex-basis: calc(100% + 0.5rem);
   }
-  /* the server's HTML holds every chip: before they are folded the list is as high as it will be,
-     so nothing under it jumps. With scripts off there is no fold, and all of them stay in sight */
-  @media (scripting: enabled) {
-    .skills > .chips[data-unfolded] {
-      max-height: 2.5rem;
-      overflow: hidden;
-    }
-  }
   .skills .chips-more {
     min-height: 2rem;
   }
   .add-open .add-rest {
     display: none;
+  }
+  /* one row in any font: the words give way, to a second line of their own, before anything
+     drops below them, which the font's arrival would then take back */
+  .skills[data-example] > h2 {
+    flex: 1 1 0;
+    min-width: 5rem;
+    max-width: max-content;
+  }
+  /* beside the words and the button, on their one row */
+  .skills[data-example] > .skills-keep {
+    min-height: 2.25rem;
+    margin-left: auto;
+    padding-inline: 0;
+    font-size: var(--text-xs);
   }
   .skills .chip-add:has([data-open]) {
     max-width: none;
@@ -1779,16 +1811,32 @@
   .add-skill[data-open] .skills-input {
     display: block;
   }
+  /* drawn lower than a finger's height, and as high to one */
+  .skills[data-example] > .skills-start {
+    position: relative;
+    min-height: 2.25rem;
+    padding-inline: 0.5rem;
+    font-size: var(--text-xs);
+  }
+  .skills[data-example] > .skills-start::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
 }
 /* with the width for it: one row, and a second only where the chips wrap */
 @media (min-width: 1280px) {
-  .skills {
+  .skills,
+  .skills[data-example] {
     display: grid;
-    grid-template-columns: auto minmax(0, max-content) auto;
-    grid-template-areas: "head chips end";
+    grid-template-columns: auto minmax(0, max-content) auto auto;
+    grid-template-areas: "head chips start keep";
     justify-content: start;
     column-gap: 0.5rem;
     margin-top: 1rem;
+  }
+  .skills[data-example]::after {
+    content: none;
   }
   .skills > h2 {
     grid-area: head;
@@ -1797,8 +1845,11 @@
     grid-area: chips;
     column-gap: 0.125rem;
   }
-  .skills > :is(.skills-keep, .cv-fold) {
-    grid-area: end;
+  .skills > .skills-start {
+    grid-area: start;
+  }
+  .skills > .skills-keep {
+    grid-area: keep;
     padding-inline: 0;
   }
   .chips button {
@@ -1975,10 +2026,10 @@ li.group-label.report-head {
 
 /* with the width for it the line stands further left: the words past it take 300px or more */
 @media (min-width: 1180px) {
-  /* the matches' room before the dots are measured: what it comes to for the example, so that
+  /* the matches' room before the dots are measured: what it comes to on a full page, so that
      the words beside them do not move when they are */
   .on-field {
-    --match-room: 7.75rem;
+    --match-room: 12.75rem;
   }
   .on-field,
   .report {
@@ -2403,7 +2454,7 @@ li.group-label.report-head {
 }
 
 /* Stacked, the words beside the rings have what the group's head leaves of its line. Where a
-   name is too long for that, the words stop at "more" (for two skills "if you learn both"): the
+   name is too long for that, the words stop at "would cross" (for two skills "with both"): the
    card that is ringed, above, names it, and the whole words are still there to be heard. Nothing
    is cut short. The widths are those from which a name of that length fits. */
 @media (max-width: 389.98px) {
@@ -2416,8 +2467,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="m"][data-pair]::after {
-    content: " if you learn both";
-    content: " if you learn both" / "";
+    content: " with both";
+    content: " with both" / "";
     white-space: pre;
   }
 }
@@ -2431,8 +2482,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="l"][data-pair]::after {
-    content: " if you learn both";
-    content: " if you learn both" / "";
+    content: " with both";
+    content: " with both" / "";
     white-space: pre;
   }
 }
@@ -2446,8 +2497,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="xl"][data-pair]::after {
-    content: " if you learn both";
-    content: " if you learn both" / "";
+    content: " with both";
+    content: " with both" / "";
     white-space: pre;
   }
 }
@@ -2461,8 +2512,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="xxl"][data-pair]::after {
-    content: " if you learn both";
-    content: " if you learn both" / "";
+    content: " with both";
+    content: " with both" / "";
     white-space: pre;
   }
 }
@@ -2481,13 +2532,11 @@ li.group-label.report-head {
     align-items: flex-end;
   }
 }
-@media (min-width: 1024px) {
-  .field-top > .field-lede {
-    align-self: center;
-    margin-top: 0;
-  }
+
+/* a phone's head gives up the air under the selector: the dots keep the first screen */
+@media (max-width: 639.98px) {
   .field-top > .field-region {
-    margin-top: 0.5rem;
+    margin-bottom: -0.375rem;
   }
 }
 
@@ -2499,7 +2548,7 @@ li.group-label.report-head {
     padding-block: 0.25rem;
   }
   .skills {
-    row-gap: 0.25rem;
+    row-gap: 0.625rem;
   }
 }
 
@@ -2511,473 +2560,5 @@ li.group-label.report-head {
   }
   .next-scroll .next-name {
     font-size: 0.8125rem;
-  }
-}
-
-/* The way in with a CV: one plain sentence, the box under it, then the result. */
-.field-top > .field-title {
-  grid-row: 1;
-}
-.field-top > .cv-box {
-  grid-row: 2;
-}
-/* with scripts off the line stands where the box would: the <noscript> itself makes no box. Only
-   then: with scripts on it holds its markup as words, which must stay hidden */
-@media (scripting: none) {
-  .field-top > noscript {
-    display: contents;
-  }
-}
-.cv-noscript {
-  grid-row: 2;
-  margin-top: 0.75rem;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.cv-noscript a {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.field-top > :is(.skills, .cv-quiet) {
-  grid-row: 3;
-}
-.field-top > :is(.field-lede, .field-region) {
-  grid-row: 4;
-}
-.field-top > .starter {
-  grid-row: 5;
-}
-.cv-box {
-  margin-top: 0.75rem;
-  padding: 0.75rem;
-  border: 1.5px dashed var(--edge);
-  border-radius: var(--radius-control);
-}
-.cv-box[data-drag] {
-  border-style: solid;
-  border-color: var(--ink);
-  background: var(--raised);
-}
-.cv-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
-}
-.cv-privacy {
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.cv-drop {
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-/* nothing is dragged on a touch screen, nor onto one as narrow as a phone */
-@media (pointer: coarse), (max-width: 639.98px) {
-  .cv-drop {
-    display: none;
-  }
-}
-.cv-others {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 1.25rem;
-  margin-left: auto;
-}
-.cv-link,
-.cv-fold {
-  min-height: 2.75rem;
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  white-space: nowrap;
-}
-.cv-quiet > .cv-fold {
-  margin-top: 0.25rem;
-}
-.cv-reading {
-  font-weight: 700;
-}
-.cv-problem {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.cv-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.cv-problem + * {
-  margin-top: 0.75rem;
-}
-.cv-paste {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  font-size: var(--text-sm);
-}
-.cv-paste label {
-  font-weight: 700;
-}
-.cv-paste textarea {
-  width: 100%;
-  min-height: 7rem;
-  resize: vertical;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-control);
-  background: var(--raised);
-  /* under 16px a phone's browser zooms in on the box */
-  font-size: var(--text-base);
-}
-.cv-empty {
-  font-weight: 700;
-}
-.cv-end {
-  margin-left: auto;
-}
-@media (max-width: 639.98px) {
-  .cv-box {
-    margin-top: 0.5rem;
-    padding: 0.5rem 0.625rem 0;
-  }
-  .cv-box:has(.cv-problem, .cv-paste, .cv-reading) {
-    padding-bottom: 0.625rem;
-  }
-  .cv-row > .cv-choose {
-    flex: 1 0 100%;
-  }
-  .cv-row > .cv-privacy {
-    flex: 1 0 100%;
-    text-align: center;
-  }
-  .cv-paste .cv-row > .cv-privacy {
-    order: 3;
-    text-align: left;
-  }
-  .cv-others {
-    flex: 1;
-    justify-content: space-between;
-    margin-left: 0;
-  }
-}
-/* a phone's region stands on the line that names whose skills these are, and the sentence about
-   the dots is said at the dots themselves */
-@media (max-width: 639.98px) {
-  .field-top > .skills > h2 {
-    display: flex;
-    flex-basis: 100%;
-    align-items: center;
-    min-height: 2.75rem;
-    padding-right: 12.5rem;
-    line-height: 1.25;
-  }
-  .field-top > .field-region {
-    grid-row: 3;
-    align-self: start;
-    margin-top: 0.375rem;
-  }
-  .field-top > .cv-quiet {
-    min-height: 2.75rem;
-  }
-}
-@media (max-width: 1023.98px) {
-  .field-top > .field-lede {
-    display: none;
-  }
-  .stage .phone-key {
-    overflow: visible;
-    padding-bottom: 0.25rem;
-    font-size: var(--text-xs);
-    line-height: 1.35;
-    white-space: normal;
-  }
-}
-/* over the whole window while a file is dragged there; it takes no pointer, so the drop goes
-   where it would */
-.cv-over {
-  position: fixed;
-  inset: 0.5rem;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  border: 3px dashed var(--ink);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  pointer-events: none;
-}
-.cv-over p {
-  padding: 0.75rem 1.25rem;
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 700;
-}
-/* the skills a CV named: wide enough for their lines, and on a phone nearly the whole screen */
-dialog.cv-dialog {
-  max-height: 92dvh;
-}
-@media (min-width: 640px) {
-  dialog.cv-dialog {
-    width: calc(100% - 2rem);
-    max-width: 40rem;
-    max-height: 85dvh;
-  }
-}
-.cv-list > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 0.75rem;
-  padding-block: 0.5rem;
-  border-top: 1px solid var(--hairline);
-}
-.cv-name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-/* beside both lines, so that a row is no higher than they are */
-.cv-found > button {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.cv-quote {
-  grid-column: 1;
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-/* marked by weight and a rule under it, not by colour alone */
-.cv-quote mark {
-  background: none;
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-.cv-found[data-removed] :is(.cv-name, .cv-quote, .cv-quote mark) {
-  color: var(--ink-3);
-}
-.cv-kept {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-/* with the width for it: name, line and button on one row, so that many skills need less
-   scrolling */
-@media (min-width: 640px) {
-  .cv-list > li {
-    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
-    padding-block: 0.25rem;
-  }
-  .cv-name {
-    grid-area: 1 / 1;
-  }
-  .cv-found > .cv-quote {
-    grid-area: 1 / 2;
-    line-height: 1.35;
-  }
-  .cv-found > button {
-    grid-area: 1 / 3;
-  }
-}
-
-/* a screen with the width for it says what weighs most too, on a second line under the match rule:
-   without it a share such as "85%" beside "3 of 4 skills" reads as a wrong sum */
-@media (min-width: 1440px) {
-  .on-field {
-    padding-top: 2.75rem;
-  }
-  .goal .line-weigh {
-    display: block;
-  }
-}
-
-/* a first visit on a phone has the CV's box above the tool, and the tool still keeps to the first
-   screen: what is taken back is air, never a finger's height */
-@media (max-width: 639.98px) {
-  /* the offers' heading has the width of two columns, and one line */
-  .on-field .next .next-title {
-    grid-template-areas: "head head tools" "rule see tools";
-    column-gap: 0.25rem;
-  }
-  .on-field .next .tools {
-    gap: 0;
-  }
-  /* for any stack: what stands over it must not move when a stack of one's own is read */
-  .field-top {
-    padding-top: 0.375rem;
-  }
-  .field-title {
-    font-size: 1.125rem;
-    line-height: 1.125;
-  }
-  /* even air round the box and between what is in it; the third of the nearest ads makes room */
-  main[data-example] .cv-box {
-    margin-top: 0.5rem;
-    padding: 0.5rem;
-  }
-  main[data-example] .cv-row {
-    row-gap: 0.375rem;
-  }
-  main[data-example] .cv-privacy {
-    line-height: 1.125rem;
-  }
-  /* the links bring their own air with a finger's height */
-  main[data-example] .cv-others {
-    margin-block: -0.375rem -0.5rem;
-  }
-  main[data-example] .field-top > :is(.skills, .cv-quiet) {
-    margin-top: 0.5rem;
-  }
-  main[data-example] .on-field .result .best-list > li:nth-child(n + 3) {
-    display: none;
-  }
-  main[data-example] .on-field .next {
-    padding-block: 0.25rem 0;
-    gap: 0.125rem;
-  }
-  main[data-example] .on-field .next .next-list .field-pill {
-    height: 2.75rem;
-    min-height: 2.75rem;
-    padding-block: 0 0.25rem;
-  }
-  main[data-example] .on-field .result .best-list a {
-    min-height: 2.75rem;
-    padding-block: 0;
-  }
-  main[data-example] .on-field .line-label,
-  main[data-example] .on-field .phone-key {
-    line-height: 1rem;
-  }
-}
-
-/* a wide screen: the region beside the sentence, and the box low, so that the field starts high */
-@media (min-width: 1024px) {
-  /* clear of the header's rule; the same is given back below */
-  .field-top {
-    padding-top: 0.375rem;
-  }
-  .field-top > .field-title {
-    grid-column: 1;
-    align-self: center;
-    font-size: 1.625rem;
-  }
-  .field-top > .field-region {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: center;
-    margin-top: 0;
-  }
-  .field-top > .field-lede {
-    grid-column: 1 / -1;
-    margin-top: 0;
-  }
-  .field-top > .cv-box {
-    margin-top: 0.375rem;
-    padding-block: 0.375rem;
-  }
-  .field-top > :is(.skills, .cv-quiet) {
-    margin-top: 0.5rem;
-  }
-  .field-top > .field-lede {
-    margin-top: 0.25rem;
-  }
-  /* the air above is taken from the offers */
-  main[data-example] .on-field .next .next-list .field-pill {
-    min-height: 4rem;
-  }
-  main[data-example] .on-field .far-all p {
-    padding-bottom: 0;
-  }
-  main[data-example] .on-field .next {
-    padding-block: 0.25rem;
-  }
-  main[data-example] .on-field .far-all {
-    padding-top: 0;
-  }
-  .best .field-window {
-    padding-top: 0;
-  }
-  .best .field-source {
-    padding-top: 0.125rem;
-  }
-}
-
-/* a screen with the width for it says what weighs most too, on a second line under the match rule:
-   without it a share such as "85%" beside "3 of 4 skills" reads as a wrong sum. It grows upward,
-   beside the sentence about the dots, which ends before the line */
-@media (min-width: 1440px) {
-  .goal .line-weigh {
-    display: block;
-  }
-  .goal .line-name {
-    bottom: 0;
-  }
-}
-
-/* its whole height, reaching up beside the heading, where there is nothing else to press */
-@media (min-width: 360px) and (max-width: 639.98px) {
-  main[data-example] .on-field .next .next-title > .field-see {
-    align-self: end;
-    margin-top: -1.125rem;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .field-top > .skills {
-    margin-top: 0.5rem;
-  }
-}
-
-/* a phone, with skills of one's own: the way to replace them stands on the line that names them,
-   left of the region, and takes no row of its own */
-@media (min-width: 360px) and (max-width: 639.98px) {
-  main:not([data-example], [data-empty]) .field-top > .skills > h2 {
-    flex-basis: auto;
-    padding-right: 0;
-  }
-  /* it has what the region's select, 10.5rem at the most, leaves of the line: its words take a
-     second line where they must, and with too little for one word it takes a row of its own. So
-     nothing of it can lie under the select, in any font */
-  main:not([data-example], [data-empty]) .field-top > .skills > .cv-fold {
-    order: 1;
-    flex: 1 1 0;
-    min-width: min-content;
-    margin: 0 10.75rem 0 0;
-    font-size: 0.8125rem;
-    line-height: 1.125;
-    text-align: left;
-  }
-  main:not([data-example], [data-empty]) .field-top > .skills > .chips {
-    flex-basis: 100%;
-  }
-  main:not([data-example], [data-empty]) .field-region select {
-    max-width: 10.5rem;
-  }
-}
-
-/* between 1024 and 1280px what stands past the line is narrower than the match rule on one line,
-   here and in a report: it wraps, and grows away from the line's name */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .on-field {
-    padding-top: 2.75rem;
-  }
-  .goal .line-rule {
-    white-space: normal;
-  }
-  .goal .line-name {
-    bottom: 0;
-  }
-  .report-rule {
-    white-space: normal;
-  }
-  .report-none {
-    padding-top: 2.75rem;
   }
 }

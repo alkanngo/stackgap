@@ -26,7 +26,7 @@ for (const width of SWEEP_WIDTHS) {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.goto(stack.length ? `/?skills=${stack.join(",")}` : "/");
         await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
-        if (!stack.length) await page.getByRole("button", { name: "Type my skills" }).click();
+        if (!stack.length) await page.getByRole("button", { name: "Enter my skills" }).click();
         // with no skills the way in is the panel of the most asked, else the row of next steps
         // an offer, or the words for a stack that no one or two skills take to a match
         await page

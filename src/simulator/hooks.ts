@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { modalOpen } from "./modal-open";
 import { simulatorActions } from "./slice";
 import type { AppDispatch, RootState } from "./store";
 
@@ -45,8 +44,7 @@ export function useUndoRedoShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const command = historyCommand(event);
-      // behind a modal dialog nothing may change unseen
-      if (!command || event.defaultPrevented || editsText(event.target) || modalOpen()) return;
+      if (!command || event.defaultPrevented || editsText(event.target)) return;
       event.preventDefault();
       dispatch(simulatorActions[command]());
     };
