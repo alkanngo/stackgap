@@ -112,6 +112,19 @@ def form(c):
     c.acroForm.textfield(name="skills", value="Terraform, Linux", x=60, y=700, width=300)
 
 
+def table(c):
+    # A centred title over a table: its start must not be taken for a column's.
+    c.setFont("Helvetica-Bold", 18)
+    c.drawCentredString(A4[0] / 2, 790, "Alma Exempel")
+    lines(c, 72, 750, ["Skills"])
+    rows = [("Languages", "C#, TypeScript"), ("Frameworks", ".NET, React"), ("Databases", "MongoDB, Redis")]
+    for i, (label, value) in enumerate(rows):
+        lines(c, 72, 730 - 18 * i, [label])
+        lines(c, 212, 730 - 18 * i, [value])
+    lines(c, 72, 660, ["Hobbies"])
+    lines(c, 72, 640, ["Brewing Java coffee, playing Go, Rust restoration, Swift birdwatching, Docker the dog"])
+
+
 def cid(c):
     # A named CJK encoding without a Unicode map: reading it needs pdf.js's cMap files.
     pdfmetrics.registerFont(UnicodeCIDFont("HeiseiMin-W3"))
@@ -124,6 +137,7 @@ page("columns.pdf", columns)
 page("spaced.pdf", spaced)
 page("image.pdf", image)
 page("long.pdf", many)
+page("table.pdf", table)
 page("turned.pdf", turned)
 page("form.pdf", form)
 page("locked.pdf", plain, encrypt=pdfencrypt.StandardEncryption("secret", canPrint=0))

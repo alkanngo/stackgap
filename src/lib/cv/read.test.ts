@@ -55,6 +55,11 @@ describe("a CV as a PDF", () => {
     expect(found(await readCvFile(fixture("form")))).toEqual(["terraform", "linux"]);
   });
 
+  test("reads a table of labels and lists across, so that the hobbies stay out", async () => {
+    const result = await readCvFile(fixture("table"));
+    expect(found(result)).toEqual("c-sharp typescript dotnet react mongodb redis".split(" "));
+  });
+
   test("says how much of a long file was read", async () => {
     expect(await readCvFile(fixture("long"))).toMatchObject({ pagesRead: 30, pages: 32 });
   });

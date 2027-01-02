@@ -162,6 +162,37 @@ describe("headings after the hobbies", () => {
   ]);
 });
 
+describe("a new column", () => {
+  finds([
+    ["Hobbies\n\f\nBrewing Java coffee, playing Go", ""],
+    ["Hobbies\n\f\nExperience\nBuilt services in Java.", "java"],
+    ["Skills\n\f\nI like to go far.", ""],
+  ]);
+});
+
+describe("personal details of the head: cut from the shown line", () => {
+  test.each([
+    ["Born 850314-1234, Python developer", "850314"],
+    ["Personnummer 19850314-1234 Python", "1234"],
+    ["Samordningsnummer 8503741234, Python", "8503741234"],
+    ["Född 14 mars 1985, Python", "1985"],
+    ["Date of birth: 1985-03-14 | Python", "03-14"],
+    ["Python, Skype: anna.lind85", "anna"],
+    ["Python | linkedin.com/in/annalindgren", "linkedin"],
+    ["Python on Telegram @annalind", "annalind"],
+    ["https://annalind.example.com Python", "annalind"],
+  ])("%j loses %j", (text, detail) => {
+    const [skill] = extractCv(text);
+    expect(skill?.line).not.toContain(detail);
+    expect(skill?.line.slice(...skill.at)).toBe("Python");
+  });
+
+  test("keeps names of tools that look like hosts, and years", () => {
+    const line = "Worked 2019-2021 with ASP.NET, Node.js and Socket.io";
+    expect(extractCv(line)[0]?.line).toBe(line);
+  });
+});
+
 describe("denied skills and wishes: dropped", () => {
   finds([
     ["I have no experience with Java.", ""],

@@ -151,35 +151,83 @@ function density(segments: Segment[]): number {
   return close / (ys.length - 1);
 }
 
+const heightOf = (segments: Segment[]) =>
+  Math.max(...segments.map((s) => s.y)) - Math.min(...segments.map((s) => s.y));
+
+const beside = (a: Segment, b: Segment) => Math.abs(a.y - b.y) <= 0.35 * Math.min(a.size, b.size);
+
+/** "C#, TypeScript": short things with commas between, not a sentence that has one. */
+const isList = (text: string) => {
+  const items = text.split(",");
+  return items.length > 1 && items.every((item) => item.trim().split(/\s+/).length <= 3);
+};
+
+/** Short labels one under the other, each with a list beside it: "Languages | C#, TypeScript". */
+function isTable(left: Segment[], right: Segment[]): boolean {
+  const labelled = left.filter(
+    (l) => l.text.split(/\s+/).length <= 3 && right.some((r) => beside(l, r) && isList(r.text)),
+  );
+  if (labelled.length < 2) return false;
+  // What stands above and below the table is not asked about.
+  const ys = labelled.map((s) => s.y);
+  const within = (s: Segment) => s.y >= Math.min(...ys) && s.y <= Math.max(...ys);
+  return (
+    labelled.length >= 0.9 * left.filter(within).length &&
+    labelled.length >= 0.6 * right.filter(within).length
+  );
+}
+
+/**
+ * Columns of the page are read down; anything else across. They run along much of the page, both
+ * sides are running lines, and it is no table. A short table or a few dates beside their rows
+ * fail one of these, and a side column too short to pass is read across, which glues nothing.
+ */
+function isColumns(left: Segment[], right: Segment[], pageHeight: number): boolean {
+  if (left.length < 3 || right.length < 3) return false;
+  const height = heightOf([...left, ...right]);
+  return (
+    height >= 0.5 * pageHeight &&
+    [left, right].every((side) => heightOf(side) >= 0.35 * height && density(side) >= 0.5) &&
+    !isTable(left, right)
+  );
+}
+
+const inRows = (segments: Segment[]) => [...segments].sort((a, b) => a.y - b.y || a.x0 - b.x0);
+
 /**
  * The page in reading order, column after column. A line across both columns ends the columns
- * above it. Labels or dates beside running text are no column: their rows stay together.
+ * above it.
  */
-function ordered(segments: Segment[], depth: number): Segment[][] {
+function ordered(segments: Segment[], depth: number, pageHeight: number): Segment[][] {
   if (depth < 3 && segments.length >= 6) {
     for (const x of columnStarts(segments)) {
       const cut = segments.flatMap((s) => cutAt(s, x));
       const left = cut.filter((s) => s.x1 <= x + 0.5);
       const right = cut.filter((s) => s.x0 >= x - 1.5);
       const across = cut.filter((s) => !left.includes(s) && !right.includes(s));
-      if (left.length < 3 || right.length < 3 || across.length > cut.length * 0.3) continue;
-      if (density(left) < 0.5 || density(right) < 0.5) continue;
       const out: Segment[][] = [];
+      let rows: Segment[] = [];
+      let split = false;
       const edges = [...across.sort((a, b) => a.y - b.y), null];
       let top = -Infinity;
       for (const edge of edges) {
         const bottom = edge?.y ?? Infinity;
-        for (const side of [left, right]) {
-          const band = side.filter((s) => s.y > top && s.y <= bottom);
-          if (band.length) out.push(...ordered(band, depth + 1));
-        }
-        if (edge) out.push([edge]);
+        const [l, r] = [left, right].map((side) => side.filter((s) => s.y > top && s.y <= bottom));
+        if (isColumns(l!, r!, pageHeight)) {
+          split = true;
+          if (rows.length) out.push(inRows(rows));
+          rows = [];
+          out.push(...ordered(l!, depth + 1, pageHeight), ...ordered(r!, depth + 1, pageHeight));
+        } else rows.push(...l!, ...r!);
+        if (edge) rows.push(edge);
         top = bottom;
       }
+      if (!split) continue;
+      if (rows.length) out.push(inRows(rows));
       return out;
     }
   }
-  return [[...segments].sort((a, b) => a.y - b.y || a.x0 - b.x0)];
+  return [inRows(segments)];
 }
 
 /** The lines of one page; an empty line where the text has a gap. */
@@ -187,7 +235,8 @@ export function linesOfPage(items: readonly Item[]): string[] {
   const visible = items.filter((item) => item.str.trim() && item.size > 0);
   if (!visible.length) return [];
   const lines: string[] = [];
-  for (const [i, column] of ordered(segmentsOf(visible), 0).entries()) {
+  const segments = segmentsOf(visible);
+  for (const [i, column] of ordered(segments, 0, heightOf(segments)).entries()) {
     if (i > 0) lines.push(COLUMN_BREAK);
     let previous: Segment | undefined;
     for (const s of column) {
@@ -213,7 +262,8 @@ export function cleanText(text: string): string {
     .replace(/[\ufb00-\ufb4f\uff01-\uff5e]+/g, (run) => run.normalize("NFKC"))
     .replace(/([CF])\u266f/g, "$1#")
     .replace(/\u00ad[ \t]*\n[ \t]*/g, "")
-    .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "")
+    // Also the marks and embeddings that set the direction of text.
+    .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
     .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
     .replace(/\u2010|\u2011/g, "-")
     // A private-use character means what its font says. One that is unknown here, such as the

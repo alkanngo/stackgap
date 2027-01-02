@@ -52,6 +52,53 @@ describe("lines of a page", () => {
     expect(linesOfPage(page).slice(0, 4)).toEqual(["Git", "Git", "Infrastructure tooling", "Git"]);
   });
 
+  const rows = (pairs: readonly (readonly [string, string])[], top: number) =>
+    pairs.flatMap(([label, value], i) => [
+      at(label, 50, top + 15 * i),
+      at(value, 200, top + 15 * i),
+    ]);
+  const skills = [
+    ["Languages", "C#, TypeScript"],
+    ["Frameworks", ".NET, React"],
+    ["Databases", "MongoDB, Redis"],
+    ["Cloud", "Azure, Docker"],
+  ] as const;
+  const wide = "a paragraph that runs across the whole width of the page, past the values";
+
+  test.each([
+    ["between paragraphs", [at(wide, 50, 70), ...rows(skills, 100), at(wide, 50, 180)]],
+    ["before short hobbies", [...rows(skills, 100), at("Hobbies", 50, 180), at("Chess", 50, 195)]],
+    ["alone on its page", rows(skills, 100)],
+  ])("reads the rows of a table across, %s", (_, page) => {
+    const lines = linesOfPage(page).filter(Boolean);
+    expect(lines).not.toContain(COLUMN_BREAK);
+    const first = lines.indexOf("Languages");
+    expect(lines.slice(first, first + 4)).toEqual([
+      "Languages",
+      "C#, TypeScript",
+      "Frameworks",
+      ".NET, React",
+    ]);
+  });
+
+  test("reads two columns down also when every baseline lines up", () => {
+    const main = [
+      "Experience",
+      "Developer, Fictive Works, 2019 to 2024",
+      "Built the payment services and ran them",
+      "for three years with a small team of",
+      "four people in two countries.",
+      "Education",
+      "Computer science",
+    ];
+    const side = ["Skills", "Python", "Docker", "Interests", "Chess"];
+    const page = main.flatMap((text, i) => [
+      at(text, 200, 100 + 15 * i),
+      ...(side[i] ? [at(side[i], 50, 100 + 15 * i)] : []),
+    ]);
+    expect(linesOfPage(page)).toEqual([...side, COLUMN_BREAK, ...main]);
+  });
+
   test("keeps a line across both columns above them", () => {
     const head = at("Kim Exempel, a heading that runs across the whole page", 50, 60);
     const page = [0, 1, 2].flatMap((i) => [
@@ -96,6 +143,7 @@ describe("cleaning", () => {
   test.each([
     ["Air\ufb02ow \uff23\uff0b\uff0b", "Airflow C++"],
     ["C\u266f, F\u266f, .NET", "C#, F#, .NET"],
+    ["\u202aPython\u202c \u2067Docker\u2069", "Python Docker"],
     ["Kuber\u00adnetes", "Kubernetes"],
     ["Kuber\u00ad\nnetes", "Kubernetes"],
     ["develop-\nment of APIs", "development\nof APIs"],

@@ -81,7 +81,13 @@ function linesOf(text: string, hits: Hit[]): Line[] {
   }
   let section: Section = "top";
   return all.map((line, i) => {
-    if (line === COLUMN_BREAK) section = "other";
+    // A new column ends a list of skills, not the hobbies: where a page was wrongly taken for
+    // columns, what follows is still theirs, and dropping a skill is the smaller fault.
+    if (line === COLUMN_BREAK) {
+      if (section !== "interests" && section !== "references" && section !== "licence") {
+        section = "other";
+      }
+    }
     // A heading of its own wording still ends the hobbies: a blank line, then skills under it.
     else if (
       (section === "interests" || section === "licence") &&
@@ -273,10 +279,35 @@ function isLink(line: string, start: number, end: number): boolean {
   while (from > Math.max(0, start - REACH) && !/[\s|,;<>()[\]]/.test(line[from - 1]!)) from--;
   let to = end;
   while (to < Math.min(line.length, end + REACH) && !/[\s|,;<>()[\]]/.test(line[to]!)) to++;
-  const chunk = line.slice(from, to).replace(/[.:!?]+$/, "");
+  return isAddress(line.slice(from, to).replace(/[.:!?]+$/, ""));
+}
+
+/** A link, an e-mail address, a handle or a host. */
+function isAddress(chunk: string): boolean {
   if (/:\/\/|^www\.|[^\s@]@[\p{L}\p{N}.-]+\.\p{L}{2,}|^@[\w.-]+$/iu.test(chunk)) return true;
   if (ALIAS_NAMES.has(chunk.split("/")[0]!.toLowerCase())) return false;
   return HOST.test(chunk) || HOST_WITH_PATH.test(chunk);
+}
+
+/** Swedish personal and co-ordination numbers, a birth date after its words, a Skype name. */
+const PERSONAL = [
+  /(?<![\p{N}])(?:19|20)?\d\d(?:0[1-9]|1[0-2])(?:[0-2678]\d|[39][01])[-+]?\d{4}(?![\p{N}])/gu,
+  /(?<=(?<![\p{L}])(?:born|född|date of birth|födelsedatum|birth date)[ \t]*:?[ \t]*)(?:\d{1,4}[-./ ]\d{1,2}[-./ ]\d{1,4}|\d{1,2}[ \t]+\p{L}+[ \t]+\d{4}|\d{4,8})/giu,
+  /(?<=(?<![\p{L}])skype[ \t]*:?[ \t]*)[\p{L}\p{N}_.:-]+/giu,
+];
+
+/** What of the head of a CV has no place in a quoted line, as [from, to). */
+function personalIn(line: string): (readonly [number, number])[] {
+  const spans = PERSONAL.flatMap((re) =>
+    [...line.matchAll(re)].map((m) => [m.index, m.index + m[0].length] as const),
+  );
+  for (const m of line.matchAll(/[^\s|,;<>()[\]]+/g)) {
+    const chunk = m[0].replace(/[.:!?]+$/, "");
+    // "Socket.io" and "Draw.io" are tools: a bare name of that kind is left to stand.
+    const tool = /^[^/@:]+\.(?:io|app|tech|page)$/i.test(chunk) && !/^www\./i.test(chunk);
+    if (!tool && isAddress(chunk)) spans.push([m.index, m.index + chunk.length]);
+  }
+  return spans;
 }
 
 /** "GitHub: github.com/kim" and "GitHub: kimex" head a link; they name no skill. */
@@ -288,12 +319,13 @@ const isLinkLabel = (slug: string, after: string, section: Section) =>
 /** A month and year range such as "01.2019 – 03.2021" has the shape of a phone number. */
 const DATES = /^(?:\(?(?:0?[1-9]|1[0-2]|(?:19|20)\d\d)\)?(?:[\s./–-]+|$))+$/;
 
-/** The line as shown, without contact details, and where the mention [from, to) stands in it. */
+/** The line as shown, without contact and personal details, and where the mention [from, to) stands in it. */
 function shown(line: string, from: number, to: number): Pick<FoundSkill, "line" | "at"> {
   const contacts = findContacts(line)
     .map((c) => [c.index, c.index + c.length] as const)
-    .filter(([a, b]) => b <= from || a >= to)
     .filter(([a, b]) => !(YEAR.test(line.slice(a, b)) && DATES.test(line.slice(a, b).trim())))
+    .concat(personalIn(line))
+    .filter(([a, b]) => b <= from || a >= to)
     .sort((a, b) => a[0] - b[0]);
   const without = (start: number, end: number) => {
     let out = "";
