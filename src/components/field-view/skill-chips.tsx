@@ -8,7 +8,23 @@ const ROWS = 2;
 /** The example's are not the visitor's to read: on a phone they keep to one row. */
 const PHONE = "(max-width: 639.98px)";
 
+/** How high each list stood when it was last folded. */
+const heights = new WeakMap<HTMLUListElement, number>();
+
+/**
+ * Measures with the list held at the height it had, so that no layout, not even one on the way, has
+ * a page of another height: WebKit's scroll anchoring scrolls the page for such a passing change.
+ */
 function fold(list: HTMLUListElement, open: boolean, short: boolean) {
+  list.style.height = `${heights.get(list) ?? list.getBoundingClientRect().height}px`;
+  // the rows stand as they would in a list of its own height, not spread over the held one
+  list.style.alignContent = "flex-start";
+  hide(list, open, short);
+  list.style.height = list.style.alignContent = "";
+  heights.set(list, list.getBoundingClientRect().height);
+}
+
+function hide(list: HTMLUListElement, open: boolean, short: boolean) {
   const limit = short && window.matchMedia(PHONE).matches ? 1 : ROWS;
   list.removeAttribute("data-unfolded");
   const chips = [...list.querySelectorAll<HTMLLIElement>("li[data-chip]")];
@@ -51,7 +67,10 @@ export function SkillChips({
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
-  useLayoutEffect(() => fold(list.current!, open, short));
+  // only when what is measured has changed: the chips, how many rows, and below, the width, the
+  // font and the box that adds one
+  const key = skills.join();
+  useLayoutEffect(() => fold(list.current!, open, short), [key, open, short]);
   useLayoutEffect(() => {
     let width = list.current!.clientWidth;
     const observer = new ResizeObserver(() => {

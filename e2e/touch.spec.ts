@@ -2,7 +2,7 @@
  * A phone, worked by finger alone: every press here is a tap. WebKit sends no click after a tap
  * whose pointerdown was prevented, so a mouse or keyboard test says nothing about these flows.
  */
-import { devices, type Page } from "@playwright/test";
+import { devices, type Locator, type Page } from "@playwright/test";
 import { asked, chips, open, search } from "./field-helpers";
 import { dotsTake, STACKS_TAPPED } from "./taps";
 import { expect, test } from "./fixtures";
@@ -214,3 +214,99 @@ test.describe("with a mouse", () => {
     }
   }
 });
+
+/** Where the page stands, once what follows a change has had two frames. */
+const settledScroll = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY))),
+      ),
+  );
+
+for (const [width, name] of [
+  [320, "a big stack"],
+  [390, "a stack with no match"],
+  [390, "a big stack"],
+] as const) {
+  test(`the page stays where it is while a dot's card opens and closes, ${name} at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, `/?skills=${STACKS_TAPPED[name]!.join(",")}`);
+    // the first, the middle and the last dot of the matches, and the first of each other group
+    const spots = await page.locator("[data-field] canvas").evaluate((canvas) => {
+      type Dot = { x: number; y: number; r: number; group: number };
+      const { dots } = (canvas as HTMLCanvasElement & { drawn: () => { dots: Dot[] } }).drawn();
+      const from = canvas.getBoundingClientRect();
+      return [-1, 0, 1, 2].flatMap((group) => {
+        const of = dots.filter((dot) => dot.group === group && dot.r > 0);
+        const taken = group < 0 ? [of[0], of[of.length >> 1], of.at(-1)] : [of[0]];
+        return taken.flatMap((dot) =>
+          dot ? [{ x: from.left + dot.x, y: from.top + dot.y + scrollY, group }] : [],
+        );
+      });
+    });
+    expect(spots.length).toBeGreaterThan(0);
+
+    const card = page.getByRole("region", { name: "Selected ad" });
+    const ways = [
+      () => page.keyboard.press("Escape"),
+      () => card.getByRole("button", { name: "Close" }).tap(),
+    ];
+    for (const spot of spots) {
+      for (const leave of ways) {
+        // mid-screen, well above where the card opens, so the page has no reason of its own to move
+        await page.evaluate(
+          (y) => scrollTo({ top: y - innerHeight / 2, behavior: "instant" }),
+          spot.y,
+        );
+        const before = await settledScroll(page);
+        await page.touchscreen.tap(spot.x, spot.y - before);
+        await expect(card).toBeFocused();
+        const opened = await settledScroll(page);
+        expect(Math.abs(opened - before), `group ${spot.group}, opened`).toBeLessThanOrEqual(1);
+        await leave();
+        await expect(card).toBeHidden();
+        const closed = await settledScroll(page);
+        expect(Math.abs(closed - before), `group ${spot.group}, closed`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`adding and removing a skill moves the page no more than it grows, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, `/?skills=${STACKS_TAPPED["a big stack"].join(",")}`);
+    // `what` stands this far down the screen when it is tapped, and what is under it says by how
+    // much the page above it really changed
+    const press = async (what: Locator, below: string) => {
+      await what.evaluate((e) =>
+        scrollBy({ top: e.getBoundingClientRect().top - 300, behavior: "instant" }),
+      );
+      const place = () =>
+        page.locator(below).evaluate((e) => e.getBoundingClientRect().top + scrollY);
+      const scrolled = await settledScroll(page);
+      const stood = await place();
+      // pressed where it stands: tap() would first scroll by its own judgement
+      const box = (await what.boundingBox())!;
+      await page.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+      await expect.poll(() => page.locator(".field-row[aria-busy=true]").count()).toBe(0);
+      const moved = Math.abs((await settledScroll(page)) - scrolled);
+      const grown = Math.abs((await place()) - stood);
+      expect(moved, `${below}: moved ${moved}, grown ${grown}`).toBeLessThanOrEqual(grown + 1);
+    };
+    const held = await chips(page).count();
+    await press(chips(page).first(), ".stage");
+    await expect(chips(page)).toHaveCount(held - 1);
+    // rows that have just changed places take no tap for 600ms, as the app has it (SETTLE_MS)
+    await page.waitForTimeout(700);
+    await press(page.locator(".field-row .field-pill").first(), ".stage");
+    await expect(chips(page)).toHaveCount(held);
+  });
+}
