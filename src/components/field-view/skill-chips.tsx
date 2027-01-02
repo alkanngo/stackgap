@@ -10,6 +10,7 @@ const PHONE = "(max-width: 639.98px)";
 
 function fold(list: HTMLUListElement, open: boolean, short: boolean) {
   const limit = short && window.matchMedia(PHONE).matches ? 1 : ROWS;
+  list.removeAttribute("data-unfolded");
   const chips = [...list.querySelectorAll<HTMLLIElement>("li[data-chip]")];
   const more = list.querySelector<HTMLLIElement>("li[data-more]")!;
   for (const chip of chips) chip.hidden = false;
@@ -71,7 +72,14 @@ export function SkillChips({
     };
   }, [open, short]);
   return (
-    <ul ref={list} aria-label="Skills counted as yours" className="chips">
+    <ul
+      ref={list}
+      aria-label="Skills counted as yours"
+      className="chips"
+      // until they are folded here, CSS keeps a phone's short list to its one row
+      data-unfolded={short || undefined}
+      suppressHydrationWarning
+    >
       {skills.map((slug, at) => (
         <li key={slug} data-chip>
           <Chip pressed onToggle={() => onRemove(slug, at)} label={`Remove ${nameOf(slug)}`}>

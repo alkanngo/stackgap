@@ -58,6 +58,8 @@ export async function importCv(page: Page) {
   await expect(confirmBox(page)).toBeVisible();
   await seeMatches(page).click();
   await expect(confirmBox(page)).toHaveCount(0);
+  // the dialog's last word comes two frames later: the focus on the skills, and the page's top
+  await expect(page.locator("#skills-heading")).toBeFocused();
 }
 
 /**

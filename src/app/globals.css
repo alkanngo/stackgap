@@ -1731,6 +1731,14 @@
   .skills > .chips {
     flex-basis: calc(100% + 0.5rem);
   }
+  /* the server's HTML holds every chip: before they are folded the list is as high as it will be,
+     so nothing under it jumps. With scripts off there is no fold, and all of them stay in sight */
+  @media (scripting: enabled) {
+    .skills > .chips[data-unfolded] {
+      max-height: 2.5rem;
+      overflow: hidden;
+    }
+  }
   .skills .chips-more {
     min-height: 2rem;
   }
@@ -1967,10 +1975,10 @@ li.group-label.report-head {
 
 /* with the width for it the line stands further left: the words past it take 300px or more */
 @media (min-width: 1180px) {
-  /* the matches' room before the dots are measured: what it comes to on a full page, so that
+  /* the matches' room before the dots are measured: what it comes to for the example, so that
      the words beside them do not move when they are */
   .on-field {
-    --match-room: 12.75rem;
+    --match-room: 7.75rem;
   }
   .on-field,
   .report {
@@ -2934,11 +2942,17 @@ dialog.cv-dialog {
     flex-basis: auto;
     padding-right: 0;
   }
+  /* it has what the region's select, 10.5rem at the most, leaves of the line: its words take a
+     second line where they must, and with too little for one word it takes a row of its own. So
+     nothing of it can lie under the select, in any font */
   main:not([data-example], [data-empty]) .field-top > .skills > .cv-fold {
     order: 1;
-    width: auto;
-    margin: 0;
+    flex: 1 1 0;
+    min-width: min-content;
+    margin: 0 10.75rem 0 0;
     font-size: 0.8125rem;
+    line-height: 1.125;
+    text-align: left;
   }
   main:not([data-example], [data-empty]) .field-top > .skills > .chips {
     flex-basis: 100%;

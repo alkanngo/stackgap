@@ -8,9 +8,14 @@ import { plural } from "@/lib/plural";
 
 /** One button of the row under the field: a skill, or two that only count together. */
 /** Which ads the counts of an offer are of (SPEC 11.4). What it cannot know is said on /methods. */
+/* The end keeps together, so that the line breaks at the same word in the fallback font as in the
+   page's own: a word that changes lines when the font arrives is a layout shift */
 const ADVICE_RULE = (
   <>
-    Counts only ads that name <span data-number-source="definition">4</span> or more skills.
+    Counts only ads that{" "}
+    <span className="min-[390px]:whitespace-nowrap">
+      name <span data-number-source="definition">4</span> or more skills.
+    </span>
   </>
 );
 

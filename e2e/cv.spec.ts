@@ -19,6 +19,7 @@ import {
 } from "./cv-helpers";
 import { chips, count, landed, open, over, search, whose } from "./field-helpers";
 import { expect, test } from "./fixtures";
+import { wideFallback } from "./pages";
 
 const pdf = (name: string) => ({
   name: `${name}.pdf`,
@@ -165,6 +166,7 @@ for (const width of [390, 1440]) {
     ]);
     for (const mark of await found(page).locator("mark").all()) await expect(mark).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(confirmBox(page)).toHaveCount(0);
     // the pasted words are still there: closing their box brings the file button back
     await page.getByRole("button", { name: "Close" }).click();
     await choose(page, cvFile("cv"));
@@ -669,4 +671,24 @@ test.describe("without JavaScript", () => {
     await expect(page).toHaveURL(/\/jobs$/);
     await expect(page.getByTestId("job-list").getByRole("listitem").first()).toBeVisible();
   });
+});
+
+test("with skills of one's own, the region never lies over the way to replace them", async ({
+  page,
+}) => {
+  // in the widest font the page has to stand, where the line ran under the select
+  await wideFallback(page);
+  await open(page);
+  await importCv(page);
+  for (const width of [320, 360, 375, 390, 412, 430, 639]) {
+    await page.setViewportSize({ width, height: 844 });
+    const button = (await page.getByRole("button", { name: "Replace with a CV" }).boundingBox())!;
+    const select = (await page.getByRole("combobox", { name: "Region" }).boundingBox())!;
+    const apart =
+      button.x + button.width <= select.x ||
+      button.y >= select.y + select.height ||
+      button.y + button.height <= select.y;
+    expect(apart, `at ${width}: ${JSON.stringify({ button, select })}`).toBe(true);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+  }
 });
