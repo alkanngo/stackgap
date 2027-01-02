@@ -130,6 +130,7 @@ function columnStarts(segments: Segment[]): number[] {
   return [...counts]
     .filter(([, n]) => n >= 3)
     .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
     .map(([x]) => x);
 }
 

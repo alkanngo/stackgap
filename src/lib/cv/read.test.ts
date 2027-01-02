@@ -42,6 +42,19 @@ describe("a CV as a PDF", () => {
     );
   });
 
+  test("gives text turned a quarter round its lines", async () => {
+    const result = await readCvFile(fixture("turned"));
+    expect(result.ok && result.skills.map((s) => s.line)).toEqual([
+      "Python",
+      "Docker",
+      "Wrote services in Kotlin.",
+    ]);
+  });
+
+  test("reads what was typed into a form", async () => {
+    expect(found(await readCvFile(fixture("form")))).toEqual(["terraform", "linux"]);
+  });
+
   test("says how much of a long file was read", async () => {
     expect(await readCvFile(fixture("long"))).toMatchObject({ pagesRead: 30, pages: 32 });
   });
@@ -69,6 +82,14 @@ describe("problems", () => {
 
   test("a PDF under another name is read", async () => {
     expect(found(await readCvFile(fixture("plain", "cv")))).toContain("python");
+  });
+
+  test("not-pdf: a file that cannot be read, such as a dropped folder", async () => {
+    const file = new File([], "folder");
+    file.slice = () => {
+      throw new DOMException("gone", "NotReadableError");
+    };
+    expect(await readCvFile(file)).toEqual({ ok: false, problem: "not-pdf" });
   });
 
   test("too-big: refused before it is read", async () => {
