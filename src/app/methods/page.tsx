@@ -503,14 +503,18 @@ match  = scored && 10 * have >= 7 * total`}</Code>
               A PDF or pasted text is read by code that runs in your browser. The file, its name,
               its text and your contact details are not sent, logged, stored or put in the address.
               The PDF reader, Mozilla&apos;s pdf.js, is served from this site and loaded only when
-              you choose a file. Only the skills you confirm are kept, as skills you picked (next
-              entry). An automatic test records all network traffic to check this (
-              <code>e2e/cv-privacy.spec.ts</code>).
+              you choose or drop a file. Only the skills you confirm are kept, as skills you picked
+              (next entry). An automatic test records all network traffic during an import to check
+              this (<code>e2e/cv-privacy.spec.ts</code>).
             </Entry>
             <Entry term="In your browser" words value="Your skills">
               The skills you pick, or confirm from your CV, are kept in local storage under{" "}
-              <code>stackgap:simulator:v1</code>. They are sent to the server only as part of the
-              questions the page asks, such as which jobs match.
+              <code>stackgap:simulator:v1</code>. The front page counts your matches in the browser,
+              so importing a CV there sends no skill to the server. Other pages do send them: Jobs
+              sends all of them when it asks which ads match, and Trends asks for the history of up
+              to three. A chart you change on Trends, and its CSV download, carry the chart&apos;s
+              skills in the address (<code>?skills=</code>). Share as report sends all of them and
+              the report stores them (see Reports).
             </Entry>
             <Entry term="The cookie" words value="A random id">
               <code>sg_visitor</code> holds a random id so that saved jobs can be found again. It is
@@ -520,7 +524,8 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             <Entry term="Reports" words value="Skills and counts">
               A shared report stores the chosen skills, the numbers at that moment and the titles
               and companies of its best matching ads, with no id of yours. Anyone who has its link
-              can read it.
+              can read it, and the report&apos;s links back to the front page carry those skills in
+              the address.
             </Entry>
             <Entry term="Request limits" words value="A hashed address">
               To limit request rates, a keyed hash of your IP address is counted in the database and

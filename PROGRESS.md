@@ -189,3 +189,12 @@ Rounds used: 4, then 3 in the owner's final run.
 - 12-30 17:57 Final reviewer, new clone of 7971b91: unit, data, numbers, axe, layout pass; earlier faults mended; one fault left: the ad page's README pictures showed an ad without a score. Mended on the work branch only (3d67b3b), so that main stays on the tested commit.
 - 12-30 18:06 report.spec:330 in WebKit: 100 of 100 green afterwards (4 workers, 1,800 navigations). Cause not shown, nothing changed: an unexplained red, 1 of 1,008 in one local run; both CI runs green.
 - 12-30 18:07 ROUND 3 of the final run (7971b91): F1-F6 PASS. Stop: 5 hour limit at 18:19, no room for one more CI run. Left: (1) the rerun on main, which the owner can start (Actions, run 52799015656, Re-run all jobs); (2) the unexplained WebKit error above; (3) the ad pictures, mended on the work branch only.
+
+## CV import run (from 01-01 23:54 UTC)
+- Decisions: SPEC §12. The CV is the main way in on /, typing the second. Read in the browser, confirmed before anything counts, only skill slugs kept. The ad reading and its version stay as they were. Labels blind and before any output, never a real person's CV.
+- 01-01 23:54 to 01-02 00:15 Reader (`src/lib/cv`), CV mode of the extractor, front page and confirm dialog, 12 invented CVs with their scorer; labels of two AI labellers and the adjudication committed at 00:07.
+- 01-02 00:19 First score (`data/quality/cv-extraction.json`): precision 99.7 %, recall 98.4 %, F1 99.0 % (304 right, 1 wrong, 5 missed), labeller agreement 99.8 %, one disagreement. The CVs were written by AI with skill names spelled as the skill list knows them: a real CV will likely score lower, and /methods says so beside the figures.
+- 01-02 00:23 Found by the evidence check: PDFs set in Inter give some brackets and hyphens as private-use characters. The reader maps them to the signs they stand for. Scored again: no figure changed.
+- Measured: the ad reading on 5,737 ad texts, 0 differences. First load of / before the change: 257,429 bytes of script in 13 files, as sent; after: TODO-AFTER.
+- Where skills go after an import, read from the requests of a local production build: / sends none; /jobs all of them; /trends asks for up to three, and its CSV link names them; "Share as report" sends all. /methods says so.
+- Open: how well real CVs are read is not known; the faults of CV reading are listed on /methods and in the README; the README's screenshots show the front page as it was.

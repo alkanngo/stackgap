@@ -2,10 +2,12 @@
 
 Which skills do developer job ads really ask for, and which one should you learn next?
 
+Give it your CV, or type your skills: Stackgap shows which ads you match and what to learn next.
+
 Stackgap reads live tech job ads from around the world, records which technologies each one asks
 for, and shows how your match changes if you learn one more. Choose a region: Worldwide, North
-America, Europe (with Sweden), Sweden, Asia-Pacific or Remote. You match an ad when your skills cover at least 70% of what
-it asks for: the "70% line". A must-have weighs 2, a nice to have 1, and a skill not marked
+America, Europe (with Sweden), Sweden, Asia-Pacific or Remote. You match an ad when you have 70%
+of the skills it asks for: the "70% line". A must-have weighs 2, a nice to have 1, and a skill not marked
 either way 1.5. An ad short of the line is "1 skill away" (or 2, or more): that many more skills,
 its heaviest missing ones first, would make it match. An ad with fewer than two tracked
 technologies gets no score.
@@ -24,11 +26,22 @@ tools and certifications.
 
 Every number in the interface comes from a named query, listed with its SQL on `/methods`.
 
+## Your CV
+
+Choose or drop a PDF (up to 10 MB, the first 30 pages) on the front page, or paste its text. The
+skills found are listed with the words that name them; you remove and add before anything counts,
+and one Undo takes an import back. **Your CV never leaves your browser:** it is read there, with
+pdf.js served from this site, and the file, its name, its text and your contact details are not
+sent, logged, stored or put in an address. Only the skills you confirm are kept, like skills you
+typed. The front page counts them in the browser; Jobs, Trends and "Share as report" do send skills
+to the server, as `/methods` sets out. `e2e/cv-privacy.spec.ts` searches all network traffic and
+browser storage for the words of an invented CV.
+
 ## Pages
 
 | Path | What it is |
 | --- | --- |
-| `/` | "How far do your skills reach?": one dot per ad, smaller the further off, a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, the ads the best next skill would move as hollow rings in their own group, short of the line until it is added: only matches lie past it. A tap on a phone opens the ad. Turned on narrow screens; on a phone the three best matches stand under the count, above the ads that are short of the line. Opens with example skills; "Enter my skills" takes yours |
+| `/` | "See which tech jobs your CV matches, and what to learn next." Import a CV or type your skills, then one dot per ad, smaller the further off: a 70% match line with a tinted match side, the other ads 1, 2, or 3 or more skills away, and the ads the best next skill would move as hollow rings, short of the line until it is added. A tap on a phone opens the ad. Turned on narrow screens; on a phone the three best matches stand under the count. Opens with an example, marked as one |
 | `/jobs` | Ads with filters and saved jobs, one bar per ad. Best first: every skill held under one head, then "70% or more" (ads naming only two or three skills follow as "Too few skills to judge"), then the "70% line". A first visit is scored against the example skills, marked as such; with no skills there are no scores and the newest ads come first |
 | `/trends` | Two views, never drawn together. First, the share of Hacker News "Who is hiring?" posts per skill, by quarter since 2016. Second (`?data=sweden`), the share of Swedish IT ads per skill since January 2016: the periods with complete texts side by side, or every month, the lost stretches marked "Archive incomplete, not plotted" |
 | `/r/[id]` | The front page's picture, frozen, to share: "n of m scored ads" matched, one more skill, best ads by name |
@@ -37,7 +50,7 @@ Every number in the interface comes from a named query, listed with its SQL on `
 
 ## The example skills
 
-The front page and `/methods` start from React, TypeScript, JavaScript, Next.js, HTML, CSS and
+Until you import a CV or add skills of your own, the front page and `/methods` start from React, TypeScript, JavaScript, Next.js, HTML, CSS and
 Git: a frontend profile picked beforehand, not for the numbers it gives. It is an example, not a
 typical developer, and your own skills give other figures. No figures are quoted here: they follow
 the live ads.
@@ -101,6 +114,7 @@ history, reads the live ads from their sources and checks the result. It is safe
 | `npm run verify:axe` | Accessibility check on each page (running app) |
 | `npm run verify:layout` | No overlapping, cut or overflowing text, 320 to 1920 pixels (running app) |
 | `npm run eval:sample`, `npm run eval:score` | Draw ads for labelling; score the extractor against the labels |
+| `node --import tsx evaluation/cv/score.ts` | Score the reading of CVs against the labels of 12 invented CVs; writes `data/quality/cv-extraction.json` |
 
 The browser tests do not read live ads. They run on a recorded snapshot of 31 December 2026
 (`e2e/snapshot/`), with ads from every region and a few made-up ones for edge cases, which exist
@@ -119,6 +133,7 @@ undo history. Filters live in the URL.
     src/contract/    types and schemas shared by everything
     src/db/          schema and migrations
     src/lib/         skills list, text-to-skills extractor, match rule, metrics registry
+    src/lib/cv/      the text of a CV, read in the browser
     src/ingest/      Platsbanken, Greenhouse, Ashby and Lever readers, the live set, contact scrubber
     src/history/     historical ads to monthly totals (committed in data/trends/)
     src/hn/          Hacker News threads to quarterly counts (committed in data/trends/)
@@ -126,10 +141,11 @@ undo history. Filters live in the URL.
     src/graphql/     schema, loaders, limits and typed client
     src/simulator/   your skills, undo and redo
     src/field/       canvas renderer of the field
-    src/components/  design system and page components
+    src/components/  design system and page components (cv/: import and confirm)
     src/app/         pages and routes
     scripts/         command line entry points
     evaluation/      sampling, labelling guidelines and scoring of the extractor
+    evaluation/cv/   12 invented CVs as PDFs, their blind labels and the scorer
 
 The match rule has one implementation (`src/lib/match/`); the SQL used for sorting and for the
 listed queries is tested against it. Ad text is processed in memory and discarded: the database
@@ -209,6 +225,11 @@ The sample contains none of the ads of the two earlier rounds that the extractor
 The sample was drawn on 28 December 2026, before the ads became worldwide: it holds Swedish and
 European ads. The figures may not hold for other languages; requirement words are read in English
 and Swedish only.
+
+CVs are scored apart, on 12 invented CVs in Swedish and English, labelled by AI before any output
+was seen. The figures are on `/methods`. The CVs were written by AI with skill names spelled out as
+the skill list knows them, so a real CV will likely score lower
+([evaluation/cv/](evaluation/cv/LABELLING.md)). No real person's CV is used.
 
 ## Limits
 
