@@ -77,10 +77,11 @@ test("with reduced motion the new steps are there at once", async ({ page }) => 
 test("an example with a skill added is still the example, until kept", async ({ page }) => {
   await open(page);
   const title = whose(page);
-  await expect(title).toHaveText("These are example skills.");
-  await expect(page.getByRole("button", { name: "Keep this example" })).toBeVisible();
+  await expect(title).toHaveText("Example: a frontend developer");
+  await expect(page.getByRole("button", { name: "Keep this example" })).toHaveCount(0);
   await pill(page, 0).click();
   await expect(title).toHaveText("Example, edited");
+  await expect(page.getByRole("button", { name: "Keep this example" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Type my skills" })).toBeVisible();
   const held = await chips(page).allTextContents();
   await page.reload();

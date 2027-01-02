@@ -202,8 +202,8 @@ export function ReportView({ report }: { report: Report }) {
                   offered && (
                     <span className="report-ring">
                       <span aria-hidden="true" className="ring-mark" />
-                      <span className="font-bold text-over">{offered.number}</span> would cross with{" "}
-                      {offered.name}
+                      <span className="font-bold text-over">{offered.number}</span> more if you
+                      learn {offered.name}
                     </span>
                   )
                 }

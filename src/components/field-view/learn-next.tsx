@@ -7,10 +7,12 @@ import { formatCount } from "@/lib/format";
 import { plural } from "@/lib/plural";
 
 /** One button of the row under the field: a skill, or two that only count together. */
-/** Which ads the counts of an offer are of (SPEC 11.4). */
-const ADVICE_RULE = "Counts ads naming four skills or more. It does not know your field.";
-/** The same for a phone, where it has two short lines. */
-const ADVICE_RULE_SHORT = "Counts ads with 4+ skills. It can't know your field.";
+/** Which ads the counts of an offer are of (SPEC 11.4). What it cannot know is said on /methods. */
+const ADVICE_RULE = (
+  <>
+    Counts only ads that name <span data-number-source="definition">4</span> or more skills.
+  </>
+);
 
 /** How long rows that have changed places do not take a tap. */
 const SETTLE_MS = 600;
@@ -215,12 +217,7 @@ export function LearnNext({
             <span>See which ads</span>
           </button>
         )}
-        {title && (
-          <p className="next-rule">
-            <span className="sm:hidden">{ADVICE_RULE_SHORT}</span>
-            <span className="max-sm:hidden">{ADVICE_RULE}</span>
-          </p>
-        )}
+        {title && <p className="next-rule">{ADVICE_RULE}</p>}
         {tools}
       </div>
       {/* one row that scrolls sideways on a phone; elsewhere the lists stand on their own */}

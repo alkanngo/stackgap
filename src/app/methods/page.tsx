@@ -259,8 +259,8 @@ match  = scored && 10 * have >= 7 * total`}</Code>
           {!next && " No single skill and no two together move another ad over the line."}
         </p>
         <p>
-          It is a count over today&apos;s ads. It does not say how hard a skill is to learn or
-          whether an employer would take you.
+          It is a count over today&apos;s ads. It does not know your line of work, how hard a skill
+          is to learn or whether an employer would take you.
         </p>
       </DocSection>
 

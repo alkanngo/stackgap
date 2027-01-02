@@ -2395,7 +2395,7 @@ li.group-label.report-head {
 }
 
 /* Stacked, the words beside the rings have what the group's head leaves of its line. Where a
-   name is too long for that, the words stop at "would cross" (for two skills "with both"): the
+   name is too long for that, the words stop at "more" (for two skills "if you learn both"): the
    card that is ringed, above, names it, and the whole words are still there to be heard. Nothing
    is cut short. The widths are those from which a name of that length fits. */
 @media (max-width: 389.98px) {
@@ -2408,8 +2408,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="m"][data-pair]::after {
-    content: " with both";
-    content: " with both" / "";
+    content: " if you learn both";
+    content: " if you learn both" / "";
     white-space: pre;
   }
 }
@@ -2423,8 +2423,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="l"][data-pair]::after {
-    content: " with both";
-    content: " with both" / "";
+    content: " if you learn both";
+    content: " if you learn both" / "";
     white-space: pre;
   }
 }
@@ -2438,8 +2438,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="xl"][data-pair]::after {
-    content: " with both";
-    content: " with both" / "";
+    content: " if you learn both";
+    content: " if you learn both" / "";
     white-space: pre;
   }
 }
@@ -2453,8 +2453,8 @@ li.group-label.report-head {
     white-space: nowrap;
   }
   .mass-rows .ring-key[data-fit="xxl"][data-pair]::after {
-    content: " with both";
-    content: " with both" / "";
+    content: " if you learn both";
+    content: " if you learn both" / "";
     white-space: pre;
   }
 }
@@ -2547,7 +2547,8 @@ li.group-label.report-head {
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
-@media (pointer: coarse) {
+/* nothing is dragged on a touch screen, nor onto one as narrow as a phone */
+@media (pointer: coarse), (max-width: 639.98px) {
   .cv-drop {
     display: none;
   }
@@ -2672,20 +2673,6 @@ li.group-label.report-head {
     line-height: 1.35;
     white-space: normal;
   }
-  /* for a first visit the offers wait under the nearest ads: the dots and what they are come
-     first. With skills of one's own they stand over the line again */
-  main[data-example] .on-field .next {
-    order: 6;
-  }
-  main[data-example] .on-field .mass-rows > li[data-group="more"] {
-    order: 7;
-  }
-  main[data-example] .on-field .far-all {
-    order: 8;
-  }
-  main[data-example] .on-field .result .result-actions {
-    order: 9;
-  }
 }
 /* over the whole window while a file is dragged there; it takes no pointer, so the drop goes
    where it would */
@@ -2773,5 +2760,128 @@ dialog.cv-dialog {
   }
   .cv-found > button {
     grid-area: 1 / 3;
+  }
+}
+
+/* a screen with the width for it says what weighs most too, on a second line under the match rule:
+   without it a share such as "85%" beside "3 of 4 skills" reads as a wrong sum */
+@media (min-width: 1440px) {
+  .on-field {
+    padding-top: 2.75rem;
+  }
+  .goal .line-weigh {
+    display: block;
+  }
+}
+
+/* a first visit on a phone has the CV's box above the tool, and the tool still keeps to the first
+   screen: what is taken back is air, never a finger's height */
+@media (max-width: 639.98px) {
+  /* for any stack: what stands over it must not move when a stack of one's own is read */
+  .field-top {
+    padding-top: 0;
+  }
+  .field-title {
+    font-size: 1.125rem;
+    line-height: 1.125;
+  }
+  main[data-example] .cv-box {
+    margin-top: 0.125rem;
+    padding-top: 0.125rem;
+  }
+  main[data-example] .cv-row {
+    row-gap: 0;
+  }
+  main[data-example] .cv-privacy {
+    line-height: 1.125rem;
+  }
+  main[data-example] .cv-others {
+    margin-top: -0.25rem;
+  }
+  main[data-example] .field-top > :is(.skills, .cv-quiet) {
+    margin-top: 0.125rem;
+  }
+  /* the heading has the width of two columns, and one line */
+  main[data-example] .on-field .next .next-title {
+    grid-template-areas: "head head tools" "rule see tools";
+    column-gap: 0.25rem;
+  }
+  main[data-example] .on-field .next .tools {
+    gap: 0;
+  }
+  main[data-example] .on-field .next {
+    padding-block: 0.25rem 0;
+    gap: 0.125rem;
+  }
+  /* its whole height, reaching up beside the heading, where there is nothing else to press */
+  main[data-example] .on-field .next .next-title > .field-see {
+    align-self: end;
+    margin-top: -1.125rem;
+  }
+  main[data-example] .on-field .next .next-list .field-pill {
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding-block: 0 0.25rem;
+  }
+  main[data-example] .on-field .result .best-list a {
+    min-height: 2.75rem;
+    padding-block: 0;
+  }
+  main[data-example] .on-field .line-label,
+  main[data-example] .on-field .phone-key {
+    line-height: 1rem;
+  }
+}
+
+/* a wide screen: the region beside the sentence, and the box low, so that the field starts high */
+@media (min-width: 1024px) {
+  .field-top {
+    padding-top: 0;
+  }
+  .field-top > .field-title {
+    grid-column: 1;
+    align-self: center;
+    font-size: 1.625rem;
+  }
+  .field-top > .field-region {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    margin-top: 0;
+  }
+  .field-top > .field-lede {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+  .field-top > .cv-box {
+    margin-top: 0.25rem;
+    padding-block: 0.25rem;
+  }
+  .field-top > :is(.skills, .cv-quiet) {
+    margin-top: 0;
+  }
+  main[data-example] .on-field .next {
+    padding-block: 0.25rem;
+  }
+  main[data-example] .on-field .far-all {
+    padding-top: 0.25rem;
+  }
+  .best .field-window {
+    padding-top: 0;
+  }
+  .best .field-source {
+    padding-top: 0.125rem;
+  }
+}
+
+/* a screen with the width for it says what weighs most too, on a second line under the match rule:
+   without it a share such as "85%" beside "3 of 4 skills" reads as a wrong sum. It grows upward,
+   beside the sentence about the dots, which ends before the line */
+@media (min-width: 1440px) {
+  .goal .line-weigh {
+    display: block;
+  }
+  .goal .line-name {
+    bottom: 0;
   }
 }

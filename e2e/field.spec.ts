@@ -21,7 +21,7 @@ test("adding the next skill moves exactly the promised ads, and undo, redo, rese
   page,
 }) => {
   await open(page);
-  await expect(whose(page)).toHaveText("These are example skills.");
+  await expect(whose(page)).toHaveText("Example: a frontend developer");
   const before = await count(page);
   const were = await short(page);
   const gain = await promised(page);
