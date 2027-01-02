@@ -16,6 +16,8 @@ Tested on one machine, with PostgreSQL 16 and PgBouncer 1.22 (not Supabase's own
   opened; 60 requests for `/trends` at once all answered 200.
 - The same **without** `DB_PREPARE=false`: in two runs of two, the saved list did not load within
   30 s after the first save.
+- Seen on the live site: Supabase's transaction pooler mixes the answers of pipelined queries, so
+  with `DB_PREPARE=false` the app sends none (`src/db/client.test.ts`, against a stand-in).
 
 Not tested: anything on Vercel, Supabase or GitHub Actions; PostgreSQL 17, which new Supabase
 projects may run.
