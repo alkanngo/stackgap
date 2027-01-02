@@ -862,7 +862,7 @@ export function FieldExplorer({
       <span className="font-bold text-over">
         <Metric {...named.metric} value={named.count} />
       </span>{" "}
-      would cross<span className="ring-with"> with {named.name}</span>
+      more<span className="ring-with"> if you learn {named.name}</span>
     </span>
   );
   const starter = (
@@ -931,13 +931,15 @@ export function FieldExplorer({
             skills={skills}
             nameOf={nameOf}
             onRemove={removeSkill}
-            short={isExample}
+            // an example that has only been added to: one whose own skills were taken is being
+            // worked on, and shows them all
+            short={isExample && !dropped}
             last={!empty && <AddSkill options={options} owned={owned} onAdd={addSkill} />}
           />
           {isExample && changed && (
             <button
               type="button"
-              className="skills-keep"
+              className="skills-keep max-sm:hidden"
               onClick={() => dispatch(simulatorActions.keep())}
             >
               Keep this example
@@ -1188,9 +1190,12 @@ export function FieldExplorer({
                   </div>
                 </div>
                 <p className={none ? "sr-only" : "goal-name"}>
-                  {isExample
-                    ? plural(view.over, "ad matches this example", "ads match this example")
-                    : plural(view.over, "ad you match", "ads you match")}
+                  {/* once edited the heading says whose it is, and what changed needs the room */}
+                  {isExample && changed
+                    ? plural(view.over, "ad matches", "ads match")
+                    : isExample
+                      ? plural(view.over, "ad matches this example", "ads match this example")
+                      : plural(view.over, "ad you match", "ads you match")}
                 </p>
                 {!empty && (
                   <button
@@ -1325,6 +1330,16 @@ export function FieldExplorer({
                     </Live>
                   </Button>
                 )}
+                {/* a phone's chips have no room for it, and a row of its own would move the steps */}
+                {isExample && changed && (
+                  <button
+                    type="button"
+                    className="skills-keep sm:hidden"
+                    onClick={() => dispatch(simulatorActions.keep())}
+                  >
+                    Keep this example
+                  </button>
+                )}
                 <ShareButton skills={skills} className="share" />
               </div>
             </section>
@@ -1337,7 +1352,6 @@ export function FieldExplorer({
               than two skills, so they have no score
             </p>
             <Dots group="unscored" />
-            {note}
           </div>
         </div>
 
@@ -1349,6 +1363,7 @@ export function FieldExplorer({
       </div>
 
       <div className="best">
+        {note}
         <p className="field-source">
           <span className="max-sm:hidden">
             From {/* a source with no ads in the region is left out */}

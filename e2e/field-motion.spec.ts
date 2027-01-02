@@ -162,7 +162,7 @@ test("until something matches, the column past the line says what would", async 
   await landed(page);
   await expect(page.locator(".none-title")).toHaveText("No match yet");
   // the step that brings the first is named beside its rings
-  await expect(page.getByTestId("preview")).toHaveText(/^[1-9][\d,]* would cross with \S/);
+  await expect(page.getByTestId("preview")).toHaveText(/^[1-9][\d,]* more if you learn \S/);
   // and nothing at all stands past the line: not a dot, not a ring
   await expect.poll(() => painted(page)).toMatchObject({ blobs: 0, rings: 0 });
   await expect(page.locator(".none-near")).toHaveText(/^[\d,]+ ads? (is|are) 1 skill away$/);
@@ -575,7 +575,7 @@ test("the rings are of the step pointed at, only once the pointer has moved", as
   const of = async (slot: number) => {
     const name = (await pill(page, slot).locator(".next-name").textContent())!.trim();
     const ads = await promised(page, slot);
-    return `${ads} would cross with ${name}`;
+    return `${ads} more if you learn ${name}`;
   };
   const best = await of(0);
   const second = await of(1);
@@ -840,9 +840,12 @@ test.describe("the first five seconds", () => {
   }) => {
     await open(page);
     await expect(
-      page.getByRole("heading", { level: 1, name: "How far do your skills reach?" }),
+      page.getByRole("heading", {
+        level: 1,
+        name: "See which tech jobs your CV matches, and what to learn next.",
+      }),
     ).toBeVisible();
-    await expect(whose(page)).toHaveText("These are example skills.");
+    await expect(whose(page)).toHaveText("Example: a frontend developer");
     await page.getByRole("button", { name: "Type my skills" }).click();
     await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
     await expect(search(page)).toBeFocused();
@@ -950,9 +953,11 @@ test("after removing, undoing and redoing, the pile holds one dot per match", as
   await whole();
 });
 
-/** What a match is: a wide screen keeps to the first of the two sentences. */
+/** What a match is: a screen between a phone's and 1440 keeps to the first of the two sentences. */
 const rule = (width: number) =>
-  `You match an ad when you cover 70% of it.${width < 1024 ? " Must-haves weigh most." : ""}`;
+  `You match an ad when you have 70% of the skills it asks for.${
+    width < 1024 || width >= 1440 ? " Must-haves weigh most." : ""
+  }`;
 
 for (const width of [1280, 390]) {
   test(`one sentence at the line says what a match is, at ${width}`, async ({ page }) => {
@@ -1263,10 +1268,15 @@ test("the example is named as one, and starting with yours is the button that st
   page,
 }) => {
   await open(page);
-  await expect(page.getByRole("heading", { name: "These are example skills." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Example: a frontend developer" })).toBeVisible();
   const paint = (name: string) =>
     page.getByRole("button", { name }).evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await paint("Enter my skills")).not.toBe("rgba(0, 0, 0, 0)");
+  // the way in with one's own is the CV's button; keeping the example is offered once it is edited
+  expect(await paint("Choose your CV (PDF)")).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await paint("Type my skills")).toBe("rgba(0, 0, 0, 0)");
+  await expect(page.getByRole("button", { name: "Keep this example" })).toHaveCount(0);
+  await rows(page).first().click();
+  await landed(page);
   expect(await paint("Keep this example")).toBe("rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "Keep this example" }).click();
   await expect(page.getByRole("heading", { name: "My skills" })).toBeVisible();

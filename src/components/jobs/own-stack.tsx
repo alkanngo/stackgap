@@ -14,7 +14,9 @@ const SCRIPT = `try{var v=localStorage.getItem(${JSON.stringify(STORAGE_KEY)}),q
 const CSS =
   "[data-own-stack] [data-match]{visibility:hidden}" +
   // the field: the same before its stack is read, and its counts until they are worked out
-  "[data-own-stack] .field-top>:is(.skills,.field-lede,.field-region),[data-own-stack] main :is(.stage,.best)," +
+  // these keep their places, so that nothing in sight moves when the visitor's own are read
+  "[data-own-stack] .field-top>:is(.skills,.field-lede,.field-region){visibility:hidden}" +
+  "[data-own-stack] main :is(.stage,.best){visibility:hidden}" +
   ':is([data-own-stack="mine"],[data-own-stack="empty"]) .cv-box{display:none}' +
   "[data-waiting] :is(.stage,.best){visibility:hidden}[data-waiting] .field-failed{visibility:visible}" +
   "@media (scripting:none){.needs-js{display:none!important}}";

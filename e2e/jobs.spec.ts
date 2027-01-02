@@ -1350,7 +1350,7 @@ for (const path of ["/jobs", "/methods"]) {
   test(`${path} states the match rule in the one sentence`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("main")).toContainText(
-      "You match an ad when you cover 70% of it. Must-haves weigh most.",
+      "You match an ad when you have 70% of the skills it asks for. Must-haves weigh most.",
     );
   });
 }

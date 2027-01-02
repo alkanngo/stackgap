@@ -80,7 +80,7 @@ for (const [width, height] of [
     await page.goto("/");
     await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
     const offered = (await page.getByTestId("preview").textContent())!;
-    const more = Number(/^([\d,]+) would cross with /.exec(offered)![1]!.replaceAll(",", ""));
+    const more = Number(/^([\d,]+) more if you learn /.exec(offered)![1]!.replaceAll(",", ""));
     await page.getByRole("button", { name: "Share this result" }).click();
     await expect(page).toHaveURL(/\/r\/[\w-]+$/);
 
@@ -213,9 +213,9 @@ test("one list to learn next, the ringed step first and a pair said to be two", 
     await expect(page.getByRole("heading", { name: /^Learn/ })).toHaveText(["Learn next"]);
     const first = list.getByRole("listitem").first();
     const shown = page.locator(".report-ring").filter({ visible: true });
-    await expect(shown).toHaveText(/would\s*cross\s*with/);
+    await expect(shown).toHaveText(/more\s*if\s*you\s*learn/);
     const ring = await shown.innerText();
-    const [, count, name] = ring.replace(/\s+/g, " ").match(/^([\d,]+) would cross with (.+)$/)!;
+    const [, count, name] = ring.replace(/\s+/g, " ").match(/^([\d,]+) more if you learn (.+)$/)!;
     await expect(first).toContainText(name!);
     await expect(first).toContainText(`+${count}`);
     await expect(first.getByText("Two together")).toHaveCount(name!.includes(" and ") ? 1 : 0);
@@ -266,7 +266,7 @@ for (const [name, skills] of Object.entries(STACKS)) {
   test(`a report of ${name} matches speaks of nobody`, async ({ page, request }) => {
     await page.goto(await reportOf(request, skills));
     const main = page.getByRole("main");
-    await expect(main).toContainText("An ad matches when the skills cover 70% of it.");
+    await expect(main).toContainText("An ad matches when the skills are 70% of those it asks for.");
     await expect(main).not.toContainText(/you match|you cover|your skills/i);
     if (name !== "none")
       await expect(page.locator(".report-title")).toContainText(
@@ -442,7 +442,9 @@ for (const skills of BEST_STEPS) {
     await expect(rings).toHaveCount(promised);
     await page.goto(`/?skills=${skills.join(",")}`);
     await expect(page.getByRole("application")).toHaveAttribute("data-flight", "landed");
-    const offered = page.locator('[data-testid="preview"]').filter({ hasText: "would cross" });
+    const offered = page
+      .locator('[data-testid="preview"]')
+      .filter({ hasText: "more if you learn" });
     if (said) await expect(offered.first()).toHaveText(said);
     else await expect(offered).toHaveCount(0);
   });
