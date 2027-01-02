@@ -1,0 +1,11 @@
+{
+  "cvs": {
+    "cv-04": [
+      {
+        "slug": "sql-server",
+        "counts": true,
+        "reason": "the words 'SQL Server Reporting Services' name the parent product as well as SSRS, as the rule says 'AWS Lambda' names both aws and aws-lambda"
+      }
+    ]
+  }
+}

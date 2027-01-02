@@ -1,0 +1,1265 @@
+{
+  "labeller": "b",
+  "cvs": {
+    "cv-01": [
+      {
+        "slug": "typescript",
+        "evidence": "TypeScript / JavaScript"
+      },
+      {
+        "slug": "javascript",
+        "evidence": "TypeScript / JavaScript"
+      },
+      {
+        "slug": "react",
+        "evidence": "React 18, Next.js"
+      },
+      {
+        "slug": "nextjs",
+        "evidence": "React 18, Next.js"
+      },
+      {
+        "slug": "redux",
+        "evidence": "Redux Toolkit"
+      },
+      {
+        "slug": "html",
+        "evidence": "HTML5 & CSS3"
+      },
+      {
+        "slug": "css",
+        "evidence": "HTML5 & CSS3"
+      },
+      {
+        "slug": "sass",
+        "evidence": "Sass, Tailwind"
+      },
+      {
+        "slug": "tailwind-css",
+        "evidence": "Sass, Tailwind"
+      },
+      {
+        "slug": "graphql",
+        "evidence": "GraphQL, REST"
+      },
+      {
+        "slug": "rest-api",
+        "evidence": "GraphQL, REST"
+      },
+      {
+        "slug": "jest",
+        "evidence": "Jest, Testing Library, Cypress"
+      },
+      {
+        "slug": "testing-library",
+        "evidence": "Jest, Testing Library, Cypress"
+      },
+      {
+        "slug": "cypress",
+        "evidence": "Jest, Testing Library, Cypress"
+      },
+      {
+        "slug": "vite",
+        "evidence": "Vite, webpack"
+      },
+      {
+        "slug": "webpack",
+        "evidence": "Vite, webpack"
+      },
+      {
+        "slug": "git",
+        "evidence": "Git, GitHub Actions"
+      },
+      {
+        "slug": "github-actions",
+        "evidence": "Git, GitHub Actions"
+      },
+      {
+        "slug": "figma",
+        "evidence": "designers (Figma)."
+      },
+      {
+        "slug": "jira",
+        "evidence": "Jira & Confluence"
+      },
+      {
+        "slug": "confluence",
+        "evidence": "Jira & Confluence"
+      },
+      {
+        "slug": "storybook",
+        "evidence": "komponentbibliotek i Storybook"
+      },
+      {
+        "slug": "wcag",
+        "evidence": "WCAG 2.1"
+      },
+      {
+        "slug": "playwright",
+        "evidence": "end-to-end-tester i Playwright"
+      },
+      {
+        "slug": "vue",
+        "evidence": "React, Vue"
+      },
+      {
+        "slug": "jquery",
+        "evidence": "äldre jQuery"
+      },
+      {
+        "slug": "wordpress",
+        "evidence": "WordPress-teman"
+      },
+      {
+        "slug": "php",
+        "evidence": "(PHP)"
+      },
+      {
+        "slug": "seo",
+        "evidence": "SEO-grunderna"
+      },
+      {
+        "slug": "scrum",
+        "evidence": "enligt Scrum"
+      },
+      {
+        "slug": "nodejs",
+        "evidence": "Node.js."
+      }
+    ],
+    "cv-02": [
+      {
+        "slug": "java",
+        "evidence": "mostly in Java"
+      },
+      {
+        "slug": "kotlin",
+        "evidence": "lately some Kotlin"
+      },
+      {
+        "slug": "sql",
+        "evidence": "Kotlin, SQL"
+      },
+      {
+        "slug": "groovy",
+        "evidence": "some Groovy and Python"
+      },
+      {
+        "slug": "python",
+        "evidence": "some Groovy and Python"
+      },
+      {
+        "slug": "spring",
+        "evidence": "Spring Boot, Spring Security"
+      },
+      {
+        "slug": "hibernate",
+        "evidence": "Hibernate / JPA"
+      },
+      {
+        "slug": "quarkus",
+        "evidence": "Quarkus (one project)"
+      },
+      {
+        "slug": "kafka",
+        "evidence": "Apache Kafka, RabbitMQ"
+      },
+      {
+        "slug": "rabbitmq",
+        "evidence": "Apache Kafka, RabbitMQ"
+      },
+      {
+        "slug": "postgresql",
+        "evidence": "PostgreSQL, Oracle, Redis"
+      },
+      {
+        "slug": "oracle-database",
+        "evidence": "with an Oracle database"
+      },
+      {
+        "slug": "redis",
+        "evidence": "Oracle, Redis, Elasticsearch"
+      },
+      {
+        "slug": "elasticsearch",
+        "evidence": "Redis, Elasticsearch"
+      },
+      {
+        "slug": "rest-api",
+        "evidence": "APIs: REST, gRPC"
+      },
+      {
+        "slug": "grpc",
+        "evidence": "APIs: REST, gRPC"
+      },
+      {
+        "slug": "openapi",
+        "evidence": "OpenAPI specifications"
+      },
+      {
+        "slug": "oauth",
+        "evidence": "OAuth 2.0"
+      },
+      {
+        "slug": "openid-connect",
+        "evidence": "OpenID Connect"
+      },
+      {
+        "slug": "maven",
+        "evidence": "Maven, Gradle, Jenkins"
+      },
+      {
+        "slug": "gradle",
+        "evidence": "Maven, Gradle, Jenkins"
+      },
+      {
+        "slug": "jenkins",
+        "evidence": "Maven, Gradle, Jenkins"
+      },
+      {
+        "slug": "github-actions",
+        "evidence": "GitHub Actions"
+      },
+      {
+        "slug": "docker",
+        "evidence": "Docker, Kubernetes"
+      },
+      {
+        "slug": "kubernetes",
+        "evidence": "Docker, Kubernetes"
+      },
+      {
+        "slug": "junit",
+        "evidence": "JUnit 5"
+      },
+      {
+        "slug": "microservices",
+        "evidence": "event-driven microservices"
+      },
+      {
+        "slug": "gcp",
+        "evidence": "on Google Cloud"
+      },
+      {
+        "slug": "grafana",
+        "evidence": "dashboards in Grafana"
+      },
+      {
+        "slug": "prometheus",
+        "evidence": "backed by Prometheus"
+      },
+      {
+        "slug": "splunk",
+        "evidence": "Splunk."
+      },
+      {
+        "slug": "xml",
+        "evidence": "XML integration"
+      },
+      {
+        "slug": "soap",
+        "evidence": "SOAP endpoint"
+      },
+      {
+        "slug": "scrum",
+        "evidence": "Scrum team of seven"
+      },
+      {
+        "slug": "git",
+        "evidence": "Subversion to Git"
+      },
+      {
+        "slug": "jquery",
+        "evidence": "Small jQuery and JSP"
+      },
+      {
+        "slug": "react",
+        "evidence": "small React page"
+      },
+      {
+        "slug": "flask",
+        "evidence": "Python with Flask and SQLite"
+      },
+      {
+        "slug": "sqlite",
+        "evidence": "Python with Flask and SQLite"
+      },
+      {
+        "slug": "machine-learning",
+        "evidence": "introduction to machine learning"
+      },
+      {
+        "slug": "erlang",
+        "evidence": "scheduling in Erlang"
+      }
+    ],
+    "cv-03": [
+      {
+        "slug": "test-automation",
+        "evidence": "Testautomatisering"
+      },
+      {
+        "slug": "selenium",
+        "evidence": "Selenium WebDriver"
+      },
+      {
+        "slug": "playwright",
+        "evidence": "Playwright"
+      },
+      {
+        "slug": "postman",
+        "evidence": "Postman / Newman"
+      },
+      {
+        "slug": "jmeter",
+        "evidence": "JMeter (prestanda)"
+      },
+      {
+        "slug": "cucumber",
+        "evidence": "Cucumber (BDD)"
+      },
+      {
+        "slug": "c-sharp",
+        "evidence": "C#, .NET"
+      },
+      {
+        "slug": "dotnet",
+        "evidence": "C#, .NET"
+      },
+      {
+        "slug": "javascript",
+        "evidence": "JavaScript"
+      },
+      {
+        "slug": "sql",
+        "evidence": "SQL"
+      },
+      {
+        "slug": "azure-devops",
+        "evidence": "Azure DevOps"
+      },
+      {
+        "slug": "jira",
+        "evidence": "Jira, Xray"
+      },
+      {
+        "slug": "git",
+        "evidence": "Git"
+      },
+      {
+        "slug": "istqb",
+        "evidence": "ISTQB Foundation (2019)"
+      },
+      {
+        "slug": "agile",
+        "evidence": "ISTQB Agile Tester"
+      },
+      {
+        "slug": "excel",
+        "evidence": "testfall i Excel"
+      },
+      {
+        "slug": "wcag",
+        "evidence": "mot WCAG"
+      },
+      {
+        "slug": "nunit",
+        "evidence": "Selenium och NUnit"
+      },
+      {
+        "slug": "rest-api",
+        "evidence": "REST-tjänster"
+      },
+      {
+        "slug": "sql-server",
+        "evidence": "i SQL Server"
+      },
+      {
+        "slug": "ios",
+        "evidence": "för iOS och Android"
+      },
+      {
+        "slug": "android",
+        "evidence": "för iOS och Android"
+      },
+      {
+        "slug": "appium",
+        "evidence": "med Appium"
+      },
+      {
+        "slug": "java",
+        "evidence": "Java-programmering"
+      }
+    ],
+    "cv-04": [
+      {
+        "slug": "python",
+        "evidence": "Python, SQL, Scala (some), Bash"
+      },
+      {
+        "slug": "sql",
+        "evidence": "Python, SQL, Scala (some), Bash"
+      },
+      {
+        "slug": "scala",
+        "evidence": "Scala (some)"
+      },
+      {
+        "slug": "bash",
+        "evidence": "Scala (some), Bash"
+      },
+      {
+        "slug": "spark",
+        "evidence": "Apache Spark (PySpark)"
+      },
+      {
+        "slug": "dbt",
+        "evidence": "dbt, pandas"
+      },
+      {
+        "slug": "pandas",
+        "evidence": "dbt, pandas"
+      },
+      {
+        "slug": "kafka",
+        "evidence": "Apache Kafka"
+      },
+      {
+        "slug": "airflow",
+        "evidence": "Apache Airflow"
+      },
+      {
+        "slug": "azure-data-factory",
+        "evidence": "Azure Data Factory"
+      },
+      {
+        "slug": "snowflake",
+        "evidence": "Snowflake, Databricks"
+      },
+      {
+        "slug": "databricks",
+        "evidence": "Snowflake, Databricks"
+      },
+      {
+        "slug": "bigquery",
+        "evidence": "BigQuery, PostgreSQL"
+      },
+      {
+        "slug": "postgresql",
+        "evidence": "BigQuery, PostgreSQL"
+      },
+      {
+        "slug": "azure",
+        "evidence": "Microsoft Azure"
+      },
+      {
+        "slug": "terraform",
+        "evidence": "Terraform, Docker"
+      },
+      {
+        "slug": "docker",
+        "evidence": "Terraform, Docker"
+      },
+      {
+        "slug": "github-actions",
+        "evidence": "GitHub Actions"
+      },
+      {
+        "slug": "power-bi",
+        "evidence": "Power BI (incl. DAX)"
+      },
+      {
+        "slug": "power-query",
+        "evidence": "(incl. DAX)"
+      },
+      {
+        "slug": "looker",
+        "evidence": "Looker"
+      },
+      {
+        "slug": "data-modeling",
+        "evidence": "Dimensional modelling"
+      },
+      {
+        "slug": "gdpr",
+        "evidence": "data governance and GDPR"
+      },
+      {
+        "slug": "agile",
+        "evidence": "GDPR, Agile"
+      },
+      {
+        "slug": "excel",
+        "evidence": "Excel macros"
+      },
+      {
+        "slug": "etl",
+        "evidence": "ETL jobs"
+      },
+      {
+        "slug": "data-warehousing",
+        "evidence": "Warehouses and"
+      },
+      {
+        "slug": "sql-server",
+        "evidence": "SQL Server Reporting Services"
+      },
+      {
+        "slug": "ssis",
+        "evidence": "SQL Server Reporting Services"
+      },
+      {
+        "slug": "tableau",
+        "evidence": "and Tableau"
+      },
+      {
+        "slug": "machine-learning",
+        "evidence": "machine learning with scikit-learn"
+      },
+      {
+        "slug": "scikit-learn",
+        "evidence": "machine learning with scikit-learn"
+      },
+      {
+        "slug": "gis",
+        "evidence": "modules in GIS"
+      }
+    ],
+    "cv-05": [
+      {
+        "slug": "aws",
+        "evidence": "AWS (EC2, EKS, S3, Lambda)"
+      },
+      {
+        "slug": "amazon-eks",
+        "evidence": "EKS, S3, Lambda"
+      },
+      {
+        "slug": "amazon-s3",
+        "evidence": "S3, Lambda"
+      },
+      {
+        "slug": "aws-lambda",
+        "evidence": "S3, Lambda"
+      },
+      {
+        "slug": "kubernetes",
+        "evidence": "Kubernetes & Helm"
+      },
+      {
+        "slug": "helm",
+        "evidence": "Kubernetes & Helm"
+      },
+      {
+        "slug": "linux",
+        "evidence": "Linux (Ubuntu, RHEL)"
+      },
+      {
+        "slug": "ubuntu",
+        "evidence": "Linux (Ubuntu, RHEL)"
+      },
+      {
+        "slug": "rhel",
+        "evidence": "Linux (Ubuntu, RHEL)"
+      },
+      {
+        "slug": "python",
+        "evidence": "Python"
+      },
+      {
+        "slug": "prometheus",
+        "evidence": "Prometheus / Grafana"
+      },
+      {
+        "slug": "grafana",
+        "evidence": "Prometheus / Grafana"
+      },
+      {
+        "slug": "go",
+        "evidence": "Go"
+      },
+      {
+        "slug": "terraform",
+        "evidence": "Terraform"
+      },
+      {
+        "slug": "docker",
+        "evidence": "Docker"
+      },
+      {
+        "slug": "gitlab-ci",
+        "evidence": "GitLab CI"
+      },
+      {
+        "slug": "bash",
+        "evidence": "Bash"
+      },
+      {
+        "slug": "ansible",
+        "evidence": "Ansible"
+      },
+      {
+        "slug": "azure",
+        "evidence": "Azure"
+      },
+      {
+        "slug": "argo-cd",
+        "evidence": "Argo CD"
+      },
+      {
+        "slug": "gitops",
+        "evidence": "GitOps"
+      },
+      {
+        "slug": "opentelemetry",
+        "evidence": "OpenTelemetry tracing"
+      },
+      {
+        "slug": "confluence",
+        "evidence": "runbooks in Confluence"
+      },
+      {
+        "slug": "nginx",
+        "evidence": "NGINX and HAProxy"
+      },
+      {
+        "slug": "postgresql",
+        "evidence": "PostgreSQL"
+      },
+      {
+        "slug": "redis",
+        "evidence": "and Redis behind"
+      },
+      {
+        "slug": "jenkins",
+        "evidence": "Jenkins pipelines"
+      },
+      {
+        "slug": "dns",
+        "evidence": "DNS, TLS certificates"
+      },
+      {
+        "slug": "tls",
+        "evidence": "DNS, TLS certificates"
+      },
+      {
+        "slug": "firewalls",
+        "evidence": "firewalls and VPN"
+      },
+      {
+        "slug": "vpn",
+        "evidence": "firewalls and VPN"
+      },
+      {
+        "slug": "windows-server",
+        "evidence": "Windows Server"
+      },
+      {
+        "slug": "active-directory",
+        "evidence": "Active Directory"
+      },
+      {
+        "slug": "vmware",
+        "evidence": "VMware hosts"
+      },
+      {
+        "slug": "powershell",
+        "evidence": "PowerShell"
+      },
+      {
+        "slug": "cka",
+        "evidence": "(CKA)"
+      },
+      {
+        "slug": "itil",
+        "evidence": "ITIL 4 Foundation"
+      },
+      {
+        "slug": "proxmox",
+        "evidence": "running Proxmox"
+      }
+    ],
+    "cv-06": [
+      {
+        "slug": "c",
+        "evidence": "C (C99/C11)"
+      },
+      {
+        "slug": "cpp",
+        "evidence": "C++17"
+      },
+      {
+        "slug": "python",
+        "evidence": "C++17, Python"
+      },
+      {
+        "slug": "assembly",
+        "evidence": "assembler (ARM Cortex-M)"
+      },
+      {
+        "slug": "arm",
+        "evidence": "(ARM Cortex-M)"
+      },
+      {
+        "slug": "rtos",
+        "evidence": "FreeRTOS, Zephyr"
+      },
+      {
+        "slug": "linux",
+        "evidence": "inbyggd Linux med Yocto"
+      },
+      {
+        "slug": "yocto",
+        "evidence": "inbyggd Linux med Yocto"
+      },
+      {
+        "slug": "embedded-systems",
+        "evidence": "inbyggda system"
+      },
+      {
+        "slug": "can-bus",
+        "evidence": "CAN, LIN, SPI"
+      },
+      {
+        "slug": "lin-bus",
+        "evidence": "CAN, LIN, SPI"
+      },
+      {
+        "slug": "spi",
+        "evidence": "CAN, LIN, SPI"
+      },
+      {
+        "slug": "i2c",
+        "evidence": "I2C, UART"
+      },
+      {
+        "slug": "uart",
+        "evidence": "I2C, UART"
+      },
+      {
+        "slug": "modbus",
+        "evidence": "Modbus"
+      },
+      {
+        "slug": "tcp-ip",
+        "evidence": "TCP/IP"
+      },
+      {
+        "slug": "git",
+        "evidence": "Git, CMake, Jenkins"
+      },
+      {
+        "slug": "cmake",
+        "evidence": "Git, CMake, Jenkins"
+      },
+      {
+        "slug": "jenkins",
+        "evidence": "Git, CMake, Jenkins"
+      },
+      {
+        "slug": "iso-26262",
+        "evidence": "ISO 26262"
+      },
+      {
+        "slug": "autosar",
+        "evidence": "AUTOSAR Classic"
+      },
+      {
+        "slug": "hil",
+        "evidence": "simuleras (HIL)"
+      },
+      {
+        "slug": "canoe",
+        "evidence": "Vector CANoe"
+      },
+      {
+        "slug": "doors",
+        "evidence": "kravhantering i DOORS"
+      },
+      {
+        "slug": "matlab",
+        "evidence": "MATLAB/Simulink"
+      },
+      {
+        "slug": "simulink",
+        "evidence": "MATLAB/Simulink"
+      },
+      {
+        "slug": "pcb-design",
+        "evidence": "mönsterkortslayout"
+      },
+      {
+        "slug": "vhdl",
+        "evidence": "med VHDL"
+      }
+    ],
+    "cv-07": [
+      {
+        "slug": "ios",
+        "evidence": "iOS & Android"
+      },
+      {
+        "slug": "android",
+        "evidence": "iOS & Android"
+      },
+      {
+        "slug": "swift",
+        "evidence": "Swift, SwiftUI"
+      },
+      {
+        "slug": "swiftui",
+        "evidence": "Swift, SwiftUI"
+      },
+      {
+        "slug": "kotlin",
+        "evidence": "Kotlin, Jetpack Compose"
+      },
+      {
+        "slug": "jetpack-compose",
+        "evidence": "Kotlin, Jetpack Compose"
+      },
+      {
+        "slug": "flutter",
+        "evidence": "Flutter (Dart)"
+      },
+      {
+        "slug": "dart",
+        "evidence": "Flutter (Dart)"
+      },
+      {
+        "slug": "react-native",
+        "evidence": "React Native"
+      },
+      {
+        "slug": "nodejs",
+        "evidence": "Node.js, Firebase, GraphQL"
+      },
+      {
+        "slug": "firebase",
+        "evidence": "Node.js, Firebase, GraphQL"
+      },
+      {
+        "slug": "graphql",
+        "evidence": "Node.js, Firebase, GraphQL"
+      },
+      {
+        "slug": "git",
+        "evidence": "Git, Fastlane"
+      },
+      {
+        "slug": "ci-cd",
+        "evidence": "CI/CD"
+      },
+      {
+        "slug": "figma",
+        "evidence": "Figma handoff"
+      },
+      {
+        "slug": "kanban",
+        "evidence": "Kanban"
+      },
+      {
+        "slug": "java",
+        "evidence": "migrated from Java"
+      },
+      {
+        "slug": "ionic",
+        "evidence": "apps in Ionic"
+      },
+      {
+        "slug": "wordpress",
+        "evidence": "WordPress sites"
+      },
+      {
+        "slug": "unity",
+        "evidence": "built in Unity"
+      },
+      {
+        "slug": "c-sharp",
+        "evidence": "with C#"
+      }
+    ],
+    "cv-08": [
+      {
+        "slug": "sap",
+        "evidence": "SAP- och säkerhetskonsult"
+      },
+      {
+        "slug": "erp",
+        "evidence": "erfarenhet av affärssystem"
+      },
+      {
+        "slug": "sap-s4hana",
+        "evidence": "S/4HANA"
+      },
+      {
+        "slug": "entra-id",
+        "evidence": "Microsoft Entra ID"
+      },
+      {
+        "slug": "sso",
+        "evidence": "enkel inloggning"
+      },
+      {
+        "slug": "mfa",
+        "evidence": "multifaktorautentisering"
+      },
+      {
+        "slug": "active-directory",
+        "evidence": "Active Directory"
+      },
+      {
+        "slug": "sap-fiori",
+        "evidence": "är Fiori"
+      },
+      {
+        "slug": "nis2",
+        "evidence": "inför NIS2"
+      },
+      {
+        "slug": "iso-27001",
+        "evidence": "ISO 27001"
+      },
+      {
+        "slug": "gdpr",
+        "evidence": "dataskyddsförordningen"
+      },
+      {
+        "slug": "siem",
+        "evidence": "SIEM-lösningen"
+      },
+      {
+        "slug": "microsoft-sentinel",
+        "evidence": "Microsoft Sentinel"
+      },
+      {
+        "slug": "pm3",
+        "evidence": "följde pm3"
+      },
+      {
+        "slug": "servicenow",
+        "evidence": "i ServiceNow"
+      },
+      {
+        "slug": "abap",
+        "evidence": "insatser i ABAP"
+      },
+      {
+        "slug": "power-bi",
+        "evidence": "i Power BI"
+      },
+      {
+        "slug": "excel",
+        "evidence": "arbete i Excel"
+      },
+      {
+        "slug": "sql",
+        "evidence": "en del SQL"
+      },
+      {
+        "slug": "cism",
+        "evidence": "CISM"
+      },
+      {
+        "slug": "itil",
+        "evidence": "ITIL Foundation"
+      }
+    ],
+    "cv-09": [
+      {
+        "slug": "windows",
+        "evidence": "Windows 10/11"
+      },
+      {
+        "slug": "windows-server",
+        "evidence": "Windows Server 2016"
+      },
+      {
+        "slug": "active-directory",
+        "evidence": "Active Directory"
+      },
+      {
+        "slug": "group-policy",
+        "evidence": "Grupprinciper (GPO)"
+      },
+      {
+        "slug": "microsoft-365",
+        "evidence": "Microsoft 365"
+      },
+      {
+        "slug": "microsoft-exchange",
+        "evidence": "Exchange Online"
+      },
+      {
+        "slug": "intune",
+        "evidence": "Intune"
+      },
+      {
+        "slug": "powershell",
+        "evidence": "PowerShell"
+      },
+      {
+        "slug": "vmware",
+        "evidence": "VMware vSphere"
+      },
+      {
+        "slug": "hyper-v",
+        "evidence": "Hyper-V"
+      },
+      {
+        "slug": "dns",
+        "evidence": "DNS, DHCP, VLAN"
+      },
+      {
+        "slug": "dhcp",
+        "evidence": "DNS, DHCP, VLAN"
+      },
+      {
+        "slug": "vlan",
+        "evidence": "DNS, DHCP, VLAN"
+      },
+      {
+        "slug": "cisco",
+        "evidence": "Cisco-switchar"
+      },
+      {
+        "slug": "linux",
+        "evidence": "Linux"
+      },
+      {
+        "slug": "windows-autopilot",
+        "evidence": "med Autopilot"
+      },
+      {
+        "slug": "jira-service-management",
+        "evidence": "Jira Service Management"
+      },
+      {
+        "slug": "itil",
+        "evidence": "enligt ITIL"
+      },
+      {
+        "slug": "vpn",
+        "evidence": "VPN-strul"
+      },
+      {
+        "slug": "ccna",
+        "evidence": "CCNA-kurserna"
+      }
+    ],
+    "cv-10": [
+      {
+        "slug": "machine-learning",
+        "evidence": "machine learning"
+      },
+      {
+        "slug": "scikit-learn",
+        "evidence": "scikit-learn and XGBoost"
+      },
+      {
+        "slug": "xgboost",
+        "evidence": "scikit-learn and XGBoost"
+      },
+      {
+        "slug": "mlflow",
+        "evidence": "MLflow"
+      },
+      {
+        "slug": "sagemaker",
+        "evidence": "Amazon SageMaker"
+      },
+      {
+        "slug": "rag",
+        "evidence": "retrieval-augmented"
+      },
+      {
+        "slug": "llm",
+        "evidence": "large language models"
+      },
+      {
+        "slug": "nlp",
+        "evidence": "Natural language processing"
+      },
+      {
+        "slug": "pytorch",
+        "evidence": "PyTorch and Hugging Face"
+      },
+      {
+        "slug": "hugging-face",
+        "evidence": "PyTorch and Hugging Face"
+      },
+      {
+        "slug": "spark",
+        "evidence": "in Spark"
+      },
+      {
+        "slug": "airflow",
+        "evidence": "with Airflow"
+      },
+      {
+        "slug": "r",
+        "evidence": "Stan and R."
+      },
+      {
+        "slug": "python",
+        "evidence": "Python (NumPy, pandas"
+      },
+      {
+        "slug": "numpy",
+        "evidence": "Python (NumPy, pandas"
+      },
+      {
+        "slug": "pandas",
+        "evidence": "Python (NumPy, pandas"
+      },
+      {
+        "slug": "sql",
+        "evidence": "SQL,"
+      },
+      {
+        "slug": "julia",
+        "evidence": "some Julia and MATLAB"
+      },
+      {
+        "slug": "matlab",
+        "evidence": "some Julia and MATLAB"
+      },
+      {
+        "slug": "git",
+        "evidence": "Git, Docker, Jupyter"
+      },
+      {
+        "slug": "docker",
+        "evidence": "Git, Docker, Jupyter"
+      },
+      {
+        "slug": "linux",
+        "evidence": "LaTeX, Linux"
+      }
+    ],
+    "cv-11": [
+      {
+        "slug": "javascript",
+        "evidence": "JavaScript, TypeScript, React"
+      },
+      {
+        "slug": "typescript",
+        "evidence": "JavaScript, TypeScript, React"
+      },
+      {
+        "slug": "react",
+        "evidence": "JavaScript, TypeScript, React"
+      },
+      {
+        "slug": "nodejs",
+        "evidence": "Node.js, Express"
+      },
+      {
+        "slug": "express",
+        "evidence": "Node.js, Express"
+      },
+      {
+        "slug": "html",
+        "evidence": "HTML, CSS, Bootstrap"
+      },
+      {
+        "slug": "css",
+        "evidence": "HTML, CSS, Bootstrap"
+      },
+      {
+        "slug": "bootstrap",
+        "evidence": "HTML, CSS, Bootstrap"
+      },
+      {
+        "slug": "java",
+        "evidence": "Java, Spring Boot, MySQL"
+      },
+      {
+        "slug": "spring",
+        "evidence": "Java, Spring Boot, MySQL"
+      },
+      {
+        "slug": "mysql",
+        "evidence": "Java, Spring Boot, MySQL"
+      },
+      {
+        "slug": "mongodb",
+        "evidence": "MongoDB, Git, GitHub"
+      },
+      {
+        "slug": "git",
+        "evidence": "MongoDB, Git, GitHub"
+      },
+      {
+        "slug": "github",
+        "evidence": "MongoDB, Git, GitHub"
+      },
+      {
+        "slug": "docker",
+        "evidence": "Docker (grunderna)"
+      },
+      {
+        "slug": "rest-api",
+        "evidence": "REST-API:er"
+      },
+      {
+        "slug": "figma",
+        "evidence": "Figma, Scrum"
+      },
+      {
+        "slug": "scrum",
+        "evidence": "Figma, Scrum"
+      },
+      {
+        "slug": "sql",
+        "evidence": "databaser och SQL"
+      },
+      {
+        "slug": "agile",
+        "evidence": "agila arbetssätt"
+      },
+      {
+        "slug": "tdd",
+        "evidence": "testdriven utveckling"
+      },
+      {
+        "slug": "aws",
+        "evidence": "introduktion till AWS"
+      },
+      {
+        "slug": "jest",
+        "evidence": "tester i Jest"
+      },
+      {
+        "slug": "nextjs",
+        "evidence": "Next.js och MongoDB"
+      },
+      {
+        "slug": "vercel",
+        "evidence": "på Vercel"
+      },
+      {
+        "slug": "python",
+        "evidence": "bot i Python"
+      }
+    ],
+    "cv-12": [
+      {
+        "slug": "excel",
+        "evidence": "in Excel."
+      },
+      {
+        "slug": "wordpress",
+        "evidence": "(WordPress)"
+      },
+      {
+        "slug": "microsoft-office",
+        "evidence": "Microsoft Office"
+      },
+      {
+        "slug": "google-workspace",
+        "evidence": "Google Workspace"
+      }
+    ]
+  }
+}
