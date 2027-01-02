@@ -117,7 +117,61 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       "An ad with an unusual layout or wording can have a skill in the wrong class, which changes " +
       "its weight and therefore its match.",
   },
-  // Faults of the CV import (area "Reading CVs") belong here, once it has been scored.
+  {
+    id: "cv-wishes",
+    area: "Reading CVs",
+    title: "A skill you only wish for can be read from a CV",
+    detail:
+      "Words such as “would like to learn” or “have not used” are not understood. The skill is " +
+      "counted, unless it stands under a heading read as interests.",
+  },
+  {
+    id: "cv-words",
+    area: "Reading CVs",
+    title: "A CV's skill in other words is missed",
+    detail:
+      "Only listed spellings are found. On the test CVs these were missed: “mönsterkortslayout” " +
+      "(PCB design), “enkel inloggning” (single sign-on), “dataskyddsförordningen” (GDPR), " +
+      "“warehouse” alone (data warehousing) and “SQL Server Reporting Services” (SSRS, read only " +
+      "as SQL Server).",
+  },
+  {
+    id: "cv-columns",
+    area: "Reading CVs",
+    title: "A CV in two columns can be read wrongly",
+    detail:
+      "A PDF holds letters at places, not lines or columns. Lines of two columns can run together, " +
+      "and a heading can be read as heading the wrong text.",
+  },
+  {
+    id: "cv-scanned",
+    area: "Reading CVs",
+    title: "A scanned CV cannot be read",
+    detail:
+      "Pictures of pages hold no text, and no text recognition is done. Paste the text instead.",
+  },
+  {
+    id: "cv-characters",
+    area: "Reading CVs",
+    title: "Some PDFs lose characters when read",
+    detail:
+      "A PDF with an unusual character map can give wrong text or none. In one test CV the reader " +
+      "lost brackets and hyphens.",
+  },
+  {
+    id: "cv-limits",
+    area: "Reading CVs",
+    title: "A very long CV is not read to the end",
+    detail:
+      "Only the first 30 pages and the first 200,000 characters are read, and a file over 10 MB " +
+      "is not read.",
+  },
+  {
+    id: "cv-postman",
+    area: "Reading CVs",
+    title: "A job as a postman can be read as Postman",
+    detail: "“Postman” as a job title can be counted as the API tool of that name.",
+  },
   {
     id: "contacts",
     area: "Reading ads",

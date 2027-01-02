@@ -70,15 +70,28 @@ export function CvAccuracy({ quality }: { quality: CvQuality | null }) {
         {quality ? (
           <>
             There are {fixed(quality.n)}, {fixed(quality.languages.sv.n)} in Swedish and{" "}
-            {fixed(quality.languages.en.n)} in English. The labels are <strong>AI-labelled</strong>:
-            two AI labellers marked the skills of each, blind to each other and to what the import
-            found, and a third pass settled their disagreements. No person has checked them, and the
-            CVs were written by AI too. Real CVs will differ, so expect other figures for yours.
+            {fixed(quality.languages.en.n)} in English.
           </>
         ) : (
           "It has not been scored yet, so no figure is given here."
         )}
       </p>
+      {quality && (
+        <>
+          <p>
+            <strong>
+              The CVs were written by AI with skill names spelled out as the skill list knows them,
+              so a real CV will likely score lower.
+            </strong>
+          </p>
+          <p>
+            The figures are <strong>AI-labelled</strong>: two labellers marked each CV without
+            seeing what the import found or each other&apos;s labels, and a third pass settled their
+            disagreements. Both labellers are the same kind of AI model and may share errors. No
+            person has checked the labels, and {fixed(quality.n)} CVs are few.
+          </p>
+        </>
+      )}
       <Ledger>
         <Entry term="Precision on CVs" value={measured(quality?.precision)}>
           Of the skills found, how many are in the labels.
@@ -100,8 +113,8 @@ export function CvAccuracy({ quality }: { quality: CvQuality | null }) {
               </Entry>
             ))}
             <Entry term="The two labellers agreed" value={measured(quality.agreement)}>
-              F1 on the skills of each CV, before they were settled. Both are AI, so their agreement
-              overstates how reliable the labels are.
+              F1 on the skills of each CV, before they were settled. This overstates how reliable
+              the labels are.
             </Entry>
             <Entry term="Most often missed" words value="In the labels, not found">
               <Commonest list={quality.misses} />

@@ -254,6 +254,15 @@ What the figures and checks do not cover:
 - The accuracy figures are judged by AI, not by people.
 - Each named skill is counted by itself: "Java or Kotlin" counts both, and knowing MySQL does not
   count as knowing SQL, nor Redis as knowing NoSQL.
+- A skill you only wish for can be read from a CV: "would like to learn" and "have not used" are
+  not understood.
+- A CV's skill in other words is missed, such as "enkel inloggning" for single sign-on.
+- A CV in two columns can be read wrongly: lines and headings of the columns can get mixed.
+- A scanned CV cannot be read: there is no text recognition.
+- Some PDFs lose characters when read, through unusual character maps.
+- A very long CV is not read to the end: 30 pages and 200,000 characters, from a file of 10 MB at
+  most.
+- A job as a postman can be read as Postman, the API tool.
 - Playwright's WebKit test browser on Linux can crash its network process (heap corruption; a use
   after free in libsoup), and `page.goto` may then say `WebKit encountered an internal error`. On
   `/jobs`: 15 core dumps in 3,300 loads, one failed load. A longer keep-alive, a fresh browser

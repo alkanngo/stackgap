@@ -324,6 +324,14 @@ match  = scored && 10 * have >= 7 * total`}</Code>
             details removed. The rest of the ad text is discarded.
           </li>
         </ul>
+        <p>
+          A CV you give the front page is read in your browser with the same list and rules, changed
+          for a person&apos;s text about themselves. In a skills section a word such as C or Go can
+          count on its own. Nothing under references, or under a heading read as interests or
+          driving licence, counts. Links and addresses are skipped, and so is a company such as
+          Oracle where it stands as an employer. Each skill found is shown with its line, and you
+          can remove it.
+        </p>
       </DocSection>
 
       <DocSection

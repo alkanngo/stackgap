@@ -50,7 +50,11 @@ it("states the figures, whose labels they are and what went wrong", () => {
   const text = container.textContent;
   expect(text).toContain("There are 2, 1 in Swedish and 1 in English");
   expect(text).toContain("AI-labelled");
-  expect(text).toContain("Real CVs will differ");
+  expect(text).toContain(
+    "written by AI with skill names spelled out as the skill list knows them, so a real CV will likely score lower.",
+  );
+  expect(text).toContain("the same kind of AI model and may share errors");
+  expect(text).toContain("2 CVs are few");
   expect(text).toContain("50.0%");
   expect(text).toContain("React (1 CV).");
   expect(text).toContain("Java (1 CV).");
