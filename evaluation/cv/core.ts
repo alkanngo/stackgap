@@ -37,27 +37,40 @@ export type Adjudication = z.infer<typeof adjudicationSchema>;
 /** White space and soft hyphens do not count; ligatures and the like are spelled out. */
 const squeeze = (text: string) => text.normalize("NFKC").replace(/[\s\u00ad]/g, "");
 
-/** Every fault of a label file against the CVs' texts; empty when there is none. */
+/** A label file must list the CVs of the set, all of them and no other. */
+export function setFaults(file: LabelFile, ids: readonly string[]): string[] {
+  const who = `labeller ${file.labeller}`;
+  // A CV with no skills must be present with an empty list, so nothing is skipped silently.
+  return [
+    ...Object.keys(file.cvs)
+      .filter((id) => !ids.includes(id))
+      .map((id) => `${who}: ${id} is not a CV of the set`),
+    ...ids.filter((id) => !file.cvs[id]).map((id) => `${who}: ${id} is missing`),
+  ];
+}
+
+/**
+ * Every fault of a label file against the CVs' texts; empty when there is none. The texts are the
+ * ones the labellers copied from (pdftotext), not the site's reading, which is what is scored.
+ */
 export function labelFaults(
   file: LabelFile,
   ids: readonly string[],
   texts: ReadonlyMap<string, string>,
 ): string[] {
-  const who = `labeller ${file.labeller}`;
-  const extra = Object.keys(file.cvs)
-    .filter((id) => !ids.includes(id))
-    .map((id) => `${who}: ${id} is not a CV of the set`);
-  return extra.concat(
+  return setFaults(file, ids).concat(
     ids.flatMap((id) => {
       const list = file.cvs[id];
-      // A CV with no skills must be present with an empty list, so nothing is skipped silently.
-      if (!list) return [`${who}: ${id} is missing`];
+      if (!list) return [];
       const text = texts.get(id);
       if (text === undefined) return [`${id}: there is no text to check the evidence in`];
       const whole = squeeze(text);
       return list
         .filter((label) => !whole.includes(squeeze(label.evidence)))
-        .map((label) => `${who}: ${id} ${label.slug}: the evidence is not in the text`);
+        .map(
+          (label) =>
+            `labeller ${file.labeller}: ${id} ${label.slug}: the evidence is not in the text`,
+        );
     }),
   );
 }

@@ -1,4 +1,5 @@
-// The labels and texts here are made up, for tests only.
+// The labels and texts of the unit tests here are made up, for tests only.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   disagreements,
@@ -8,6 +9,7 @@ import {
   report,
   type LabelFile,
 } from "../../../evaluation/cv/core";
+import { OUT, score } from "../../../evaluation/cv/run";
 
 const ids = ["cv-01", "cv-02"];
 const file = (labeller: string, one: string[], two: string[] = []): LabelFile => ({
@@ -92,4 +94,9 @@ it("scores what was read against the reference, in all and for each language", (
   expect(result.misses).toEqual([{ cv: "cv-01", slug: "sql", evidence: "sql" }]);
   // Two of the slugs the two labellers marked are shared, one is each one's own.
   expect(result.agreement).toBeCloseTo(4 / 6);
+});
+
+it("publishes what the code reads from the 12 PDFs today", { timeout: 60_000 }, async () => {
+  const published = JSON.parse(readFileSync(OUT, "utf8"));
+  expect(JSON.parse(JSON.stringify(await score(published.date)))).toEqual(published);
 });

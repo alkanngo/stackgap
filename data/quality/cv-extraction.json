@@ -1,0 +1,202 @@
+{
+  "tp": 304,
+  "fp": 1,
+  "fn": 5,
+  "precision": 0.9967213114754099,
+  "recall": 0.9838187702265372,
+  "f1": 0.990228013029316,
+  "precisionInterval": {
+    "low": 0.9816649015899924,
+    "high": 0.9994209963252189
+  },
+  "recallInterval": {
+    "low": 0.9626866247643772,
+    "high": 0.9930690511911296
+  },
+  "n": 12,
+  "languages": {
+    "sv": {
+      "n": 6,
+      "tp": 147,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1,
+      "recall": 0.98,
+      "f1": 0.98989898989899
+    },
+    "en": {
+      "n": 6,
+      "tp": 157,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.9936708860759493,
+      "recall": 0.9874213836477987,
+      "f1": 0.9905362776025236
+    }
+  },
+  "cvs": [
+    {
+      "id": "cv-01",
+      "language": "sv",
+      "tp": 31,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-02",
+      "language": "en",
+      "tp": 41,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-03",
+      "language": "sv",
+      "tp": 24,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-04",
+      "language": "en",
+      "tp": 31,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1,
+      "recall": 0.9393939393939394,
+      "f1": 0.96875
+    },
+    {
+      "id": "cv-05",
+      "language": "en",
+      "tp": 38,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9743589743589743,
+      "recall": 1,
+      "f1": 0.987012987012987
+    },
+    {
+      "id": "cv-06",
+      "language": "sv",
+      "tp": 27,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.9642857142857143,
+      "f1": 0.9818181818181818
+    },
+    {
+      "id": "cv-07",
+      "language": "en",
+      "tp": 21,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-08",
+      "language": "sv",
+      "tp": 19,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1,
+      "recall": 0.9047619047619048,
+      "f1": 0.95
+    },
+    {
+      "id": "cv-09",
+      "language": "sv",
+      "tp": 20,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-10",
+      "language": "en",
+      "tp": 22,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-11",
+      "language": "sv",
+      "tp": 26,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "id": "cv-12",
+      "language": "en",
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    }
+  ],
+  "agreement": 0.9983792544570502,
+  "extractorVersion": 6,
+  "date": "2027-01-02",
+  "labelledBy": "AI",
+  "labellers": "two AI labellers working blind, and an adjudicator",
+  "caveats": [
+    "AI-labelled: no person has checked the labels.",
+    "The CVs are invented. Real CVs will differ.",
+    "A small sample: 12 CVs."
+  ],
+  "falsePositives": [
+    {
+      "cv": "cv-05",
+      "slug": "rust"
+    }
+  ],
+  "misses": [
+    {
+      "cv": "cv-04",
+      "slug": "data-warehousing",
+      "evidence": "warehouse."
+    },
+    {
+      "cv": "cv-04",
+      "slug": "ssis",
+      "evidence": "SQL Server Reporting Services"
+    },
+    {
+      "cv": "cv-06",
+      "slug": "pcb-design",
+      "evidence": "mönsterkortslayout i Altium"
+    },
+    {
+      "cv": "cv-08",
+      "slug": "gdpr",
+      "evidence": "dataskyddsförordningen"
+    },
+    {
+      "cv": "cv-08",
+      "slug": "sso",
+      "evidence": "enkel inloggning"
+    }
+  ]
+}
