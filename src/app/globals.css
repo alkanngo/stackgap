@@ -2777,6 +2777,14 @@ dialog.cv-dialog {
 /* a first visit on a phone has the CV's box above the tool, and the tool still keeps to the first
    screen: what is taken back is air, never a finger's height */
 @media (max-width: 639.98px) {
+  /* the offers' heading has the width of two columns, and one line */
+  .on-field .next .next-title {
+    grid-template-areas: "head head tools" "rule see tools";
+    column-gap: 0.25rem;
+  }
+  .on-field .next .tools {
+    gap: 0;
+  }
   /* for any stack: what stands over it must not move when a stack of one's own is read */
   .field-top {
     padding-top: 0;
@@ -2801,22 +2809,9 @@ dialog.cv-dialog {
   main[data-example] .field-top > :is(.skills, .cv-quiet) {
     margin-top: 0.125rem;
   }
-  /* the heading has the width of two columns, and one line */
-  main[data-example] .on-field .next .next-title {
-    grid-template-areas: "head head tools" "rule see tools";
-    column-gap: 0.25rem;
-  }
-  main[data-example] .on-field .next .tools {
-    gap: 0;
-  }
   main[data-example] .on-field .next {
     padding-block: 0.25rem 0;
     gap: 0.125rem;
-  }
-  /* its whole height, reaching up beside the heading, where there is nothing else to press */
-  main[data-example] .on-field .next .next-title > .field-see {
-    align-self: end;
-    margin-top: -1.125rem;
   }
   main[data-example] .on-field .next .next-list .field-pill {
     height: 2.75rem;
@@ -2883,5 +2878,18 @@ dialog.cv-dialog {
   }
   .goal .line-name {
     bottom: 0;
+  }
+}
+
+/* its whole height, reaching up beside the heading, where there is nothing else to press */
+@media (min-width: 360px) and (max-width: 639.98px) {
+  main[data-example] .on-field .next .next-title > .field-see {
+    align-self: end;
+    margin-top: -1.125rem;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .field-top > .skills {
+    margin-top: 0.5rem;
   }
 }
