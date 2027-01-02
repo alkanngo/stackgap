@@ -1,0 +1,48 @@
+# Temporary: one test file in WebKit, 30 times, on GitHub's own machines. Removed before the merge.
+name: Touch, 30 times
+
+on:
+  push:
+    branches: ["claude/upbeat-wozniak-74r52a"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: touch-repeat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  touch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stackgap
+          POSTGRES_PASSWORD: stackgap
+          POSTGRES_DB: stackgap
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U stackgap"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://stackgap:stackgap@localhost:5432/stackgap
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      # 6 machines, 5 rounds each: 30 rounds
+      - run: npm run e2e -- e2e/touch.spec.ts --project=webkit --repeat-each=5 --trace off
