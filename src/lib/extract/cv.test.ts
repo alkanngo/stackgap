@@ -164,7 +164,11 @@ describe("headings after the hobbies", () => {
 
 describe("a new column", () => {
   finds([
-    ["Hobbies\n\f\nBrewing Java coffee, playing Go", ""],
+    [
+      "Skills\nDocker\nInterests\nChess\n\f\nKim Exempel\nBackend developer who writes Java and Kotlin.",
+      "docker java kotlin",
+    ],
+    ["References\nOn request\n\f\nI write Python.", "python"],
     ["Hobbies\n\f\nExperience\nBuilt services in Java.", "java"],
     ["Skills\n\f\nI like to go far.", ""],
   ]);

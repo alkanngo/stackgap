@@ -81,13 +81,9 @@ function linesOf(text: string, hits: Hit[]): Line[] {
   }
   let section: Section = "top";
   return all.map((line, i) => {
-    // A new column ends a list of skills, not the hobbies: where a page was wrongly taken for
-    // columns, what follows is still theirs, and dropping a skill is the smaller fault.
-    if (line === COLUMN_BREAK) {
-      if (section !== "interests" && section !== "references" && section !== "licence") {
-        section = "other";
-      }
-    }
+    // A page's next column starts afresh: a side column often ends in the hobbies, and the main
+    // one opens with a name and a summary under no heading. Tables make no column break.
+    if (line === COLUMN_BREAK) section = "other";
     // A heading of its own wording still ends the hobbies: a blank line, then skills under it.
     else if (
       (section === "interests" || section === "licence") &&
