@@ -132,17 +132,74 @@ describe("bare words in a skills list: adapted, an item of its own counts", () =
   ]);
 });
 
-describe("interests, driving licence and references: no bare words", () => {
+describe("interests and references: nothing counts; a driving licence: no bare words", () => {
   finds([
     ["Interests\nGo, spring walks, chef at home", ""],
     ["Intressen\nJulia Child, chess, Go", ""],
     ["Interests: Go, Swift", ""],
-    ["Interests\nHome automation with Python", "python"],
+    ["Interests\nHome automation with Python", ""],
+    ["Hobbies: I build things with Docker", ""],
+    ["Hobbies\nChess, Python keeping, Rust restoration", ""],
+    ["Övriga intressen\nKaffe, Java, Python", ""],
+    ["Fritidsaktiviteter:\nGo, React", ""],
+    ["Interests and activities\nRuby collecting, Java coffee, Go (board game)", ""],
     ["References\nKim Testsson, Fictive AB, Python", ""],
     ["Referenser\nLämnas på begäran. Java", ""],
     ["Skills\nKörkort: B, C", ""],
     ["Körkort\nB, C", ""],
     ["Interests\nRust\nSkills\nRust", "rust"],
+  ]);
+});
+
+describe("headings after the hobbies", () => {
+  finds([
+    ["Hobbies\nCooking\n\nTechnical environment\nSwift, Go, R, C", "swift go r c"],
+    ["Intressen\nLöpning\n\nTeknisk miljö\nGo, React, Excel", "go react excel"],
+    ["Hobbies\nCooking\n\nWhat I run at work\nDocker, Linux", "docker linux"],
+    ["Hobbies\nCooking\n\nPython keeping\nChess", ""],
+    ["Personal\nI have built apps in Flutter.", "flutter"],
+    ["Övrigt\nHar arbetat med Django.", "django"],
+  ]);
+});
+
+describe("denied skills and wishes: dropped", () => {
+  finds([
+    ["I have no experience with Java.", ""],
+    ["I do not know Kubernetes yet.", ""],
+    ["Ingen erfarenhet av Docker eller AWS.", ""],
+    ["Jag har aldrig använt Puppet.", ""],
+    ["Will not work with PHP again.", ""],
+    ["No Salesforce.", ""],
+    ["Python (no), Java: none, PHP - 0 years", ""],
+    ["I have no experience with\nJava at all.", ""],
+    ["I would like to learn Rust.", ""],
+    ["Jag vill lära mig Kotlin.", ""],
+    ["Jag har ingen erfarenhet av Java men kan Python.", "python"],
+    ["Not only Java but Python.", "java python"],
+    ["Inte bara Docker.", "docker"],
+    ["No problem with Linux.", "linux"],
+    ["Deployed without Docker.", "docker"],
+    ["No-code tools and Python", "python"],
+    ["I never stopped using Git.", "git"],
+    ["Python - 10 years", "python"],
+  ]);
+});
+
+describe("employers' names and addresses", () => {
+  finds([
+    ["Lagerarbetare hos Java Kaffe", ""],
+    ["Host at Kafka Café", ""],
+    ["I am proficient at Python Programming.", "python"],
+    ["Address: Swift Street 3, Rust", ""],
+    ["Rustgatan 4, 123 45 Rust", ""],
+  ]);
+});
+
+describe("a language named before 'with'", () => {
+  finds([
+    ["Built a bot in Go with PostgreSQL.", "go postgresql"],
+    ["Skrev tjänsten in Go och Docker.", "go docker"],
+    ["Checked in Go with the team.", ""],
   ]);
 });
 
@@ -196,6 +253,48 @@ describe("lines that wrap", () => {
     const [skill] = extractCv("Worked on ranking models with machine\nlearning every day.");
     expect(skill?.line.slice(...skill.at)).toBe("machine learning");
   });
+});
+
+describe("any paste is read in good time", () => {
+  const fill = (part: string) => part.repeat(Math.ceil(200_000 / part.length)).slice(0, 200_000);
+  test.each([
+    ...[
+      "Go\n",
+      "C ",
+      "R Go ",
+      "Go, ",
+      "Python ",
+      "Python\n",
+      "- ",
+      " -",
+      "a@",
+      "a.",
+      "( ",
+      "ab-\n",
+    ],
+    ...[
+      "\t",
+      " ",
+      "\n",
+      "x: y ",
+      "AWS/",
+      "Oracle ",
+      "no Java, ",
+      "Skills\nC\n",
+      "C,\n",
+      "agents, ",
+    ],
+  ])(
+    "200,000 characters of %j",
+    (part) => {
+      const started = performance.now();
+      extractCv(`Skills\nGo ${fill(part)} Python`);
+      extractCv(`a${fill(part)}b`);
+      // Under a second each on a developer's machine; the limit leaves room for a busy one.
+      expect(performance.now() - started).toBeLessThan(5000);
+    },
+    20_000,
+  );
 });
 
 describe("what is returned", () => {

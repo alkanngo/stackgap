@@ -15,17 +15,20 @@ const MAX_CHARS = 200_000;
 /** How far around a mention its line is looked at: a pasted text can be one long line. */
 const REACH = 200;
 
-/** `skills`: a list of what one knows; `licence` and `interests`: where a bare word is no skill. */
+/** Mentions of one skill that are read. No CV comes near it; a pasted wall of one word would. */
+const MAX_MENTIONS = 200;
+
+/** `skills`: a list of what one knows; under `interests` and `references` nothing counts. */
 type Section = "skills" | "work" | "interests" | "licence" | "references" | "top" | "other";
 
 const HEADINGS: readonly (readonly [Section, RegExp])[] = [
   [
     "skills",
-    /^(?:(?:technical|tech|it|computer|core|key|main|digital|professional|other|tekniska?)[ -])?(?:skills?|skill ?set|competenc(?:es?|ies)|tech(?:nical)? ?stack|stack|technologies|tools|programming(?: languages?)?|languages?|frameworks?|databases?|platforms?|expertise|proficiencies|kompetens(?:er)?|kunskaper|färdigheter|kompetensområden|spetskompetens(?:er)?|programmeringsspråk|programspråk|programmering|språk|verktyg|tekniker|teknik|ramverk|databaser|datorvana|datorkunskaper|it-kunskaper|it-kompetens)(?: (?:and|&|och) [\p{L} -]+)?$/iu,
+    /^(?:(?:technical|tech|it|computer|core|key|main|digital|professional|other|tekniska?)[ -])?(?:skills?|skill ?set|competenc(?:es?|ies)|tech(?:nical)? ?stack|stack|technologies|tools|programming(?: languages?)?|languages?|frameworks?|databases?|platforms?|expertise|proficiencies|kompetens(?:er)?|kunskaper|färdigheter|kompetensområden|spetskompetens(?:er)?|programmeringsspråk|programspråk|programmering|språk|verktyg|tekniker|teknik|ramverk|databaser|datorvana|datorkunskaper|it-kunskaper|it-kompetens|(?:technical|tech) (?:environment|profile)|(?:teknisk|it)[ -](?:miljö|profil)|tools i use)(?: (?:and|&|och) [\p{L} -]+)?$/iu,
   ],
   [
     "interests",
-    /^(?:(?:other |personal )?interests|hobbies|hobbies (?:and|&) interests|intressen|fritid|fritidsintressen|intressen och fritid|personal|personligt|övrigt)$/iu,
+    /^(?:(?:other|personal|my|övriga|mina|personliga) )?(?:interests|hobbies|hobby|hobbyer|intressen|fritid|fritidsintressen|fritidsaktiviteter|leisure|spare time)(?: (?:and|&|och) \p{L}+(?: \p{L}+)?)?$/iu,
   ],
   ["licence", /^(?:driving licen[cs]e|driver['’]?s licen[cs]e|körkort)$/iu],
   ["references", /^(?:references?|referees|referenser|referens)$/iu],
@@ -35,7 +38,7 @@ const HEADINGS: readonly (readonly [Section, RegExp])[] = [
   ],
   [
     "other",
-    /^(?:education|utbildning(?:ar)?|summary|profile|about(?: me)?|om mig|profil|sammanfattning|certifications?|certificates|certifikat|certifieringar|courses|kurser|publications|awards|volunteering|volunteer work|ideellt arbete|contact|kontakt|meriter|achievements)$/iu,
+    /^(?:education|utbildning(?:ar)?|summary|profile|about(?: me)?|om mig|profil|sammanfattning|certifications?|certificates|certifikat|certifieringar|courses|kurser|publications|awards|volunteering|volunteer work|ideellt arbete|contact|kontakt|meriter|achievements|personal|personligt|övrigt|other)$/iu,
   ],
 ];
 
@@ -45,6 +48,7 @@ const sectionNamed = (name: string): Section | null =>
 const BULLET = /^\s*(?:##|[-–*•·▪◦‣●○■□➢►]|\d{1,2}[.)])\s+/u;
 
 function headingOf(line: string): Section | null {
+  if (line.length > 60) return null;
   const name = line
     .replace(BULLET, "")
     .replace(/[\s:_–—-]+$/u, "")
@@ -52,26 +56,48 @@ function headingOf(line: string): Section | null {
   return name.split(/\s+/).length <= 5 ? sectionNamed(name) : null;
 }
 
+/** Short, capitalised and unpunctuated, as a heading this file does not know would be. */
+const HEADING_LIKE = /^\p{Lu}[^.,;!?\n]{1,40}$/u;
+
 interface Line {
   start: number;
   text: string;
   section: Section;
 }
 
-function linesOf(text: string): Line[] {
-  const lines: Line[] = [];
+function linesOf(text: string, hits: Hit[]): Line[] {
+  const all = text.split("\n");
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of all) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const named = all.map(() => 0);
+  let at = 0;
+  for (const hit of hits) {
+    while (at + 1 < all.length && starts[at + 1]! <= hit.start) at++;
+    named[at]!++;
+  }
   let section: Section = "top";
-  let start = 0;
-  for (const line of text.split("\n")) {
+  return all.map((line, i) => {
     if (line === COLUMN_BREAK) section = "other";
+    // A heading of its own wording still ends the hobbies: a blank line, then skills under it.
+    else if (
+      (section === "interests" || section === "licence") &&
+      !all[i - 1]?.trim() &&
+      HEADING_LIKE.test(line.trim()) &&
+      !named[i] &&
+      (named[i + 1] ?? 0) >= 2
+    ) {
+      section = "other";
+    }
     const opened = headingOf(line);
     if (opened) section = opened;
     // "Interests: chess" speaks for its own line only.
     const label = /^([^:]{2,40}):\s*\S/.exec(line.replace(BULLET, ""))?.[1]?.trim();
-    lines.push({ start, text: line, section: (label && sectionNamed(label)) || section });
-    start += line.length + 1;
-  }
-  return lines;
+    return { start: starts[i]!, text: line, section: (label && sectionNamed(label)) || section };
+  });
 }
 
 /** Years, levels and rating dots that a CV writes beside a skill. */
@@ -96,6 +122,48 @@ const LICENCE = /körkort|behörighet|driving|driver['’]?s|licen[cs]e/iu;
 /** The consent line under many a CV names the law; it is not work with it. */
 const CONSENT =
   /(?<![\p{L}])(?:consent\p{L}*|hereby|härmed|samtyck\p{L}*|godkänner|medger|my personal (?:data|information)|mina (?:person)?uppgifter)(?![\p{L}])/iu;
+
+/**
+ * "No experience of", "har aldrig använt", "would like to learn": what may stand between such words
+ * and the skill is spelled out, so that "not only Java" and "no problem with Java" are no denial.
+ */
+const DENIAL =
+  /(?<![\p{L}-])(?:no|not|never|don['’]?t|doesn['’]?t|didn['’]?t|haven['’]?t|hasn['’]?t|won['’]?t|can['’]?t|cannot|lack(?:s|ing)?|inte|aldrig|ingen|inget|inga|saknar|ej)(?: (?:experience|knowledge|of|with|in|any|a|the|have|had|know|used?|using|work(?:ed|ing)?|familiar|prior|previous|professional|practical|hands[- ]on|yet|written|write|programmed|done|learne?[dt]|tried|touched|been|erfarenhet|kunskap(?:er)?|vana|av|i|med|om|någon|något|några|har|haft|kan|använt|använda|jobbat|arbetat|jobba|arbeta|programmerat|skrivit|provat|testat|lärt|mig|tidigare|praktisk))* $/iu;
+const WISH =
+  /(?<![\p{L}])(?:(?:like|want|hope|hoping|eager|wish|keen|looking) to (?:learn|try)|interested in learning|(?:vill|skulle vilja)(?: gärna)? (?:lära(?: mig)?|testa|prova på)) $/iu;
+/** "Java: none", "Python (no)", "PHP - 0 years". */
+const DENIED_AFTER =
+  /^\s*(?:\(\s*(?:no|none|nej|ingen|0)\s*\)|[:–—-]\s*(?:no|none|nej|ingen|inga)(?=\s*(?:$|[,;|.)]))|[:(–—-]?\s*0\s*(?:years?|yrs?|år)(?!\p{L}))/iu;
+/** Where one statement ends and another begins. */
+const CLAUSE_END = /[.!?]\s|;|(?<![\p{L}])(?:but|however|although|men|dock)(?![\p{L}])/giu;
+const LIST_TAIL =
+  /(?:[ \t]*(?:[,/&+]|(?<![\p{L}])(?:and|or|nor|och|eller|samt|heller)(?![\p{L}])))+[ \t]*$/iu;
+
+/** Without one of these a sentence can deny nothing, which spares the reading of its list. */
+const MAY_DENY = /no|never|n['’]t|inte|aldrig|ing|saknar|ej|lack|learn|try|lära|testa|prova/i;
+
+/** `before` is what stands ahead of the mention in its sentence; `named` the skills in it. */
+function denied(before: string, after: string, named: readonly string[]): boolean {
+  if (DENIED_AFTER.test(after)) return true;
+  if (!MAY_DENY.test(before)) return false;
+  let clause = before.split(CLAUSE_END).at(-1)!;
+  // "Ingen erfarenhet av Docker eller AWS" denies both.
+  for (let items = 0; items < 12; items++) {
+    // Only the end is looked at: the pattern would try every place of a longer text.
+    const tail = LIST_TAIL.exec(clause.slice(-16));
+    if (!tail) break;
+    const rest = clause.slice(0, clause.length - tail[0].length);
+    const item = named.find((name) => rest.endsWith(name));
+    if (!item) break;
+    clause = rest.slice(0, rest.length - item.length);
+  }
+  clause = clause.replace(/[ \t]+/g, " ");
+  return DENIAL.test(clause) || WISH.test(clause);
+}
+
+/** A street with its number, a post code or an "Address:" label: the words there are places. */
+const ADDRESS =
+  /^\W*(?:home |postal )?(?:address|adress)\s*:|(?:street|road|avenue|gatan?|vägen)\s+\d|(?<!\d)\d{3} \d{2} \p{Lu}\p{Ll}/iu;
 
 /** Words that a skills list does not turn into a skill. */
 function vetoed(slug: string, before: string, after: string, around: string): boolean {
@@ -158,6 +226,9 @@ const YEAR = /(?<!\d)(?:19|20)\d\d(?!\d)/;
 const COMPANY_FORM =
   /^\s+(?:AB|Inc|Ltd|GmbH|LLC|Corp|Corporation|Labs)(?![\p{L}-])(?!\s+test)|^\s+(?:Sweden|Sverige)(?![\p{L}])/u;
 
+const AT = /(?:(?<![\p{L}])(?:hos|at)|@)\s+$/iu;
+const GOOD_AT = /(?:good|skilled|experienced|proficient|great|expert|adept|excellent)\s+at\s+$/i;
+
 interface Place {
   slug: string;
   before: string;
@@ -171,14 +242,14 @@ interface Place {
 
 function isEmployer({ slug, before, after, around, section, alone }: Place): boolean {
   if (COMPANY_FORM.test(after)) return true;
-  if (!VENDORS.has(slug) || section === "skills") return false;
-  if (/^['’]s(?![\p{L}])/u.test(after)) return true;
-  if (
-    /(?:(?<![\p{L}])(?:hos|at)|@)\s+$/iu.test(before) &&
-    !/(?:good|skilled|experienced|great|expert|adept|excellent)\s+at\s+$/i.test(before)
-  ) {
+  // "Barista at Java Kaffe": the first word of an employer's name.
+  const named = /^[ \t]+(\p{Lu}[\p{L}'’-]*)/u.exec(after)?.[1];
+  if (named && !ALIAS_NAMES.has(named.toLowerCase()) && AT.test(before) && !GOOD_AT.test(before)) {
     return true;
   }
+  if (!VENDORS.has(slug) || section === "skills") return false;
+  if (/^['’]s(?![\p{L}])/u.test(after)) return true;
+  if (AT.test(before) && !GOOD_AT.test(before)) return true;
   if (/(?<![\p{L}])på\s+$/iu.test(before) && ROLE.test(before)) return true;
   // "Senior consultant, Oracle" or "Oracle | 2015–2018": the name stands where an employer does.
   return (
@@ -199,9 +270,9 @@ const HOST_WITH_PATH = /^(?:[a-z0-9-]+\.)+(?:net|ai|co)\//;
 /** Part of an address: a link, an e-mail, a host written without a scheme. */
 function isLink(line: string, start: number, end: number): boolean {
   let from = start;
-  while (from > 0 && !/[\s|,;<>()[\]]/.test(line[from - 1]!)) from--;
+  while (from > Math.max(0, start - REACH) && !/[\s|,;<>()[\]]/.test(line[from - 1]!)) from--;
   let to = end;
-  while (to < line.length && !/[\s|,;<>()[\]]/.test(line[to]!)) to++;
+  while (to < Math.min(line.length, end + REACH) && !/[\s|,;<>()[\]]/.test(line[to]!)) to++;
   const chunk = line.slice(from, to).replace(/[.:!?]+$/, "");
   if (/:\/\/|^www\.|[^\s@]@[\p{L}\p{N}.-]+\.\p{L}{2,}|^@[\w.-]+$/iu.test(chunk)) return true;
   if (ALIAS_NAMES.has(chunk.split("/")[0]!.toLowerCase())) return false;
@@ -271,102 +342,158 @@ function joinWrapped(text: string): string {
 
 /** A job or a sentence says more than a bare list, and both say more than a headline. */
 function telling({ section, text }: Line): number {
-  if (section === "interests" || section === "licence") return 0;
+  if (section === "licence") return 0;
   if (section === "skills") return 3;
   const words = text.trim().split(/\s+/).length;
   if (words >= 6) return section === "top" ? 2 : 4;
   return section === "top" ? 1 : 2;
 }
 
+/** Longer than any address, and than the lines worth trying as one. */
+const ADDRESS_LINE = 120;
+
+/**
+ * One space or tab where there were many, one empty line where there were many. Pasted text can
+ * hold any number, which some patterns would take seconds over.
+ */
+const tidy = (text: string) =>
+  text.replace(/[^\S\n\f]{2,}/g, "\t").replace(/\n(?:[ \t]?\n){2,}/g, "\n\n");
+
+function hitsOf(text: string): Hit[] {
+  const seen = new Map<string, number>();
+  return findHits(text).filter((hit) => {
+    const count = (seen.get(hit.slugs[0]!) ?? 0) + 1;
+    seen.set(hit.slugs[0]!, count);
+    return count <= MAX_MENTIONS;
+  });
+}
+
 /** The skills a CV names, in the order they stand in it, each with its most telling line. */
 export function extractCv(input: string): FoundSkill[] {
-  const text = cleanText(input.slice(0, MAX_CHARS));
-  const lines = linesOf(text);
+  const text = tidy(cleanText(input.slice(0, MAX_CHARS)));
+  const all = hitsOf(text);
+  const lines = linesOf(text, all);
   const joined = joinWrapped(text);
-  let index = 0;
   const lineAt = (at: number) => {
-    while (index > 0 && lines[index]!.start > at) index--;
-    while (index + 1 < lines.length && lines[index + 1]!.start <= at) index++;
-    return index;
+    let [low, high] = [0, lines.length - 1];
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (lines[middle]!.start <= at) low = middle;
+      else high = middle - 1;
+    }
+    return low;
   };
-  const around = (i: number, back = 1) =>
-    lines
-      .slice(Math.max(0, i - back), i + 2)
-      .map((l) => l.text)
-      .join("\n");
+  /** The lines beside a mention, as far as matters. */
+  const around = (i: number, hit: Hit, back = 1) => {
+    const next = lines[Math.min(i + 1, lines.length - 1)]!;
+    return text.slice(
+      Math.max(lines[Math.max(0, i - back)]!.start, hit.start - 2 * REACH),
+      Math.min(next.start + next.text.length, hit.end + REACH),
+    );
+  };
+  const names = [...new Set(all.map((h) => text.slice(h.start, h.end)))];
+  const addresses = new Set(
+    lines.filter((l) => l.text.length <= ADDRESS_LINE && ADDRESS.test(l.text)),
+  );
+  /** Denied, or part of an address; read over the wraps, as the sentence runs. */
+  const unclaimed = (hit: Hit) => {
+    const from = Math.max(0, hit.start - REACH);
+    const before = joined.slice(from, hit.start);
+    const sentence = before.slice(before.lastIndexOf("\n") + 1);
+    const named = names.filter((name) => sentence.includes(name));
+    return (
+      addresses.has(lines[lineAt(hit.start)]!) ||
+      denied(sentence, joined.slice(hit.end, hit.end + 30).split("\n")[0]!, named)
+    );
+  };
 
-  const all = findHits(text);
   // Lines that name a skill no company is called: a vendor's name there is part of a list.
   const stacked = new Set(all.filter((h) => !VENDORS.has(h.slugs[0]!)).map((h) => lineAt(h.start)));
   const hits: Hit[] = [];
   for (const hit of all) {
     const i = lineAt(hit.start);
     const { start, text: line, section } = lines[i]!;
+    if (section === "interests" || section === "references") continue;
     const before = line.slice(Math.max(0, hit.start - start - REACH), hit.start - start);
     const after = line.slice(hit.end - start, hit.end - start + REACH);
     const slug = hit.slugs[0]!;
     const alone = !stacked.has(i);
     if (
-      section === "references" ||
+      unclaimed(hit) ||
       isLink(line, hit.start - start, hit.end - start) ||
       isLinkLabel(slug, after, section) ||
-      vetoed(slug, before, after, around(i, 3)) ||
-      isEmployer({ slug, before, after, around: around(i), section, alone })
+      vetoed(slug, before, after, around(i, hit, 3)) ||
+      isEmployer({ slug, before, after, around: around(i, hit), section, alone })
     ) {
       continue;
     }
     const ad = hit.rule;
     const adapted = CV_RULES[slug];
     if (ad) {
-      if (section === "interests" || section === "licence") continue;
+      if (section === "licence") continue;
       if (adapted) hit.rule = (m) => adapted(m, ad);
       // In a list of what one knows, "C", "Go" or "Word" as an item of its own is the skill.
       if (section === "skills" && isItem(before, after)) hit.accepted = true;
     }
     hits.push(hit);
   }
-  judge(text, hits, { listed, after: bare });
+  judge(text, hits, { listed, after: bare, reach: 40, rounds: 4 });
 
-  // "Moved from Java to Go": another language or database on the line settles it.
+  // "Moved from Java to Go", "a bot in Go with PostgreSQL": the rest of the line settles it.
+  const accepted = new Map<number, Set<string>>();
   for (const hit of hits) {
-    const family = hit.slugs[0] === "go" ? LANGUAGES : DATABASES;
-    if (hit.accepted || !["go", "oracle-database"].includes(hit.slugs[0]!)) continue;
-    const { start, text: line } = lines[lineAt(hit.start)]!;
-    if (/^-to\b|^\s+(?:to|the|for|above|beyond|live|ahead)\b/i.test(line.slice(hit.end - start))) {
-      continue;
-    }
-    hit.accepted = hits.some(
-      (o) =>
-        o.accepted &&
-        o !== hit &&
-        o.start >= start &&
-        o.end <= start + line.length &&
-        family.has(o.slugs[0]!),
-    );
+    if (!hit.accepted) continue;
+    const i = lineAt(hit.start);
+    const found = accepted.get(i) ?? new Set<string>();
+    for (const slug of hit.slugs) found.add(slug);
+    accepted.set(i, found);
+  }
+  for (const hit of hits) {
+    const slug = hit.slugs[0]!;
+    if (hit.accepted || (slug !== "go" && slug !== "oracle-database")) continue;
+    const i = lineAt(hit.start);
+    const { start, text: line } = lines[i]!;
+    const after = line.slice(hit.end - start, hit.end - start + 20);
+    if (/^-to\b|^\s+(?:to|the|for|above|beyond|live|ahead)\b/i.test(after)) continue;
+    const others = [...(accepted.get(i) ?? [])];
+    const written =
+      slug === "go" &&
+      /(?<![\p{L}])in $/iu.test(
+        line.slice(Math.max(0, hit.start - start - 4), hit.start - start),
+      ) &&
+      /^ (?:with|and|using|och|med)(?![\p{L}])/iu.test(after);
+    const family = slug === "go" ? LANGUAGES : DATABASES;
+    hit.accepted = others.some((o) => o !== slug && (written || family.has(o)));
   }
 
-  const wrapped = findHits(joined).filter(
-    (hit) =>
+  const wrapped = hitsOf(joined).filter((hit) => {
+    const { section } = lines[lineAt(hit.start)]!;
+    return (
       !hit.rule &&
       text.slice(hit.start, hit.end).includes("\n") &&
-      lines[lineAt(hit.start)]!.section !== "references",
-  );
+      section !== "interests" &&
+      section !== "references" &&
+      !unclaimed(hit)
+    );
+  });
 
   const scores = new Map<Line, number>();
   const found = new Map<string, { first: number; score: number; skill: FoundSkill }>();
   for (const hit of [...hits.filter((h) => h.accepted), ...wrapped].sort(
     (a, b) => a.start - b.start,
   )) {
-    const i = lineAt(hit.start);
-    const line = lines[i]!;
+    const line = lines[lineAt(hit.start)]!;
     const score = scores.get(line) ?? telling(line);
     scores.set(line, score);
-    const end = lines[lineAt(hit.end - 1)]!;
     for (const slug of hit.slugs) {
       const current = found.get(slug);
       if (current && current.score >= score) continue;
-      const whole = text.slice(line.start, end.start + end.text.length).replaceAll("\n", " ");
-      const view = shown(whole, hit.start - line.start, hit.end - line.start);
+      const end = lines[lineAt(hit.end - 1)]!;
+      const from = Math.max(line.start, hit.start - 2 * REACH);
+      const whole = text
+        .slice(from, Math.min(end.start + end.text.length, hit.end + 2 * REACH))
+        .replaceAll("\n", " ");
+      const view = shown(whole, hit.start - from, hit.end - from);
       found.set(slug, { first: current?.first ?? hit.start, score, skill: { slug, ...view } });
     }
   }

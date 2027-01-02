@@ -68,17 +68,30 @@ async function readPages(
   for (let number = 1; number <= pagesRead; number++) {
     const page = await doc.getPage(number);
     const viewport = page.getViewport({ scale: 1 });
-    const upright: Item[] = [];
-    const turned: string[] = [];
+    // Text turned a quarter or half round is laid out by itself, as if the page were turned.
+    const turns: Item[][] = [[], [], [], []];
     for (const item of (await page.getTextContent()).items) {
       if (!("str" in item)) continue;
       const [a, b, c, d, x, y] = pdfjs.Util.transform(viewport.transform, item.transform);
-      // Text running up a margin has no place in the rows.
-      if (Math.abs(b!) > Math.abs(a!)) turned.push(item.str);
-      else
-        upright.push({ str: item.str, x: x!, y: y!, width: item.width, size: Math.hypot(c!, d!) });
+      const turn = Math.abs(b!) > Math.abs(a!) ? (b! < 0 ? 1 : 3) : a! < 0 ? 2 : 0;
+      const [u, v] = [
+        [x!, y!],
+        [-y!, x!],
+        [-x!, -y!],
+        [y!, -x!],
+      ][turn]!;
+      const size = Math.hypot(c!, d!);
+      turns[turn]!.push({ str: item.str, x: u!, y: v!, width: item.width, size });
     }
-    lines.push(...linesOfPage(upright), ...(turned.length ? ["", turned.join(" ")] : []));
+    for (const items of turns) {
+      const found = linesOfPage(items);
+      if (found.length) lines.push(...(lines.length ? [""] : []), ...found);
+    }
+    // What was typed into a form is not part of the page's text.
+    const fields = (await page.getAnnotations())
+      .filter((a) => a.fieldType === "Tx" && typeof a.fieldValue === "string" && a.fieldValue)
+      .sort((a, b) => b.rect[3] - a.rect[3] || a.rect[0] - b.rect[0]);
+    lines.push(...fields.flatMap((a) => ["", ...(a.fieldValue as string).split(/\r\n?|\n/)]));
     page.cleanup();
   }
   return { text: lines.join("\n"), pages: doc.numPages, pagesRead };
@@ -133,7 +146,13 @@ async function parse(file: File, signal: AbortSignal | undefined): Promise<PdfTe
 
 export async function readPdf(file: File, signal?: AbortSignal): Promise<PdfText> {
   signal?.throwIfAborted();
-  const head = await file.slice(0, 1024).text();
+  let head: string;
+  try {
+    head = await file.slice(0, 1024).text();
+  } catch {
+    // A folder that was dropped, or a file that has gone since it was chosen.
+    return { ok: false, problem: "not-pdf" };
+  }
   if (!head.includes("%PDF-")) {
     const named = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     return { ok: false, problem: named ? "broken" : "not-pdf" };

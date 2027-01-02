@@ -181,24 +181,34 @@ const LIST_GAP =
 export interface Reading {
   listed: (gap: string) => boolean;
   after: (after: string) => string;
+  /** How many neighbours a list is followed through, and how often the hits are gone over. */
+  reach: number;
+  rounds: number;
 }
 
-const AD_READING: Reading = { listed: (gap) => LIST_GAP.test(gap), after: (after) => after };
+const AD_READING: Reading = {
+  listed: (gap) => LIST_GAP.test(gap),
+  after: (after) => after,
+  reach: Infinity,
+  rounds: Infinity,
+};
 
 export function judge(text: string, hits: Hit[], reading = AD_READING): void {
   const inAd = new Set(hits.filter((h) => h.accepted).flatMap((h) => h.slugs));
   // Accepting one mention can vouch for its neighbour, so repeat until nothing changes.
-  for (let changed = true; changed;) {
+  for (let changed = true, round = 0; changed && round < reading.rounds; round++) {
     changed = false;
     hits.forEach((hit, i) => {
       if (hit.accepted || !hit.rule) return;
-      const lineStart = text.lastIndexOf("\n", hit.start) + 1;
-      const newline = text.indexOf("\n", hit.end);
-      const lineEnd = newline < 0 ? text.length : newline;
+      // The line is looked for no further than the rules see, so that a long one costs no more.
+      const lead = text.slice(Math.max(0, hit.start - 60), hit.start);
+      const tail = text.slice(hit.end, hit.end + 60);
+      const newline = tail.indexOf("\n");
       const inList = (wanted?: ReadonlySet<string>) =>
         [-1, 1].some((step) => {
           let previous = hit;
           for (let j = i + step; j >= 0 && j < hits.length; j += step) {
+            if (Math.abs(j - i) > reading.reach) return false;
             const other = hits[j]!;
             const [a, b] = step < 0 ? [other, previous] : [previous, other];
             if (!reading.listed(text.slice(a.end, b.start))) return false;
@@ -214,8 +224,8 @@ export function judge(text: string, hits: Hit[], reading = AD_READING): void {
         });
       const mention: Mention = {
         raw: text.slice(hit.start, hit.end),
-        before: text.slice(Math.max(lineStart, hit.start - 60), hit.start),
-        after: reading.after(text.slice(hit.end, Math.min(lineEnd, hit.end + 60))),
+        before: lead.slice(lead.lastIndexOf("\n") + 1),
+        after: reading.after(newline < 0 ? tail : tail.slice(0, newline)),
         inList,
         inAd: (wanted) => [...wanted].some((s) => inAd.has(s)),
       };

@@ -98,6 +98,20 @@ def many(c):
         c.showPage()
 
 
+def turned(c):
+    lines(c, 60, 780, ["Kim Exempelsson", "Portfolio"])
+    c.saveState()
+    c.translate(300, 100)
+    c.rotate(90)
+    lines(c, 0, 0, ["Skills", "Python", "Docker", "Wrote services in Kotlin."])
+    c.restoreState()
+
+
+def form(c):
+    lines(c, 60, 780, ["Application form with typed fields", "Your skills"])
+    c.acroForm.textfield(name="skills", value="Terraform, Linux", x=60, y=700, width=300)
+
+
 def cid(c):
     # A named CJK encoding without a Unicode map: reading it needs pdf.js's cMap files.
     pdfmetrics.registerFont(UnicodeCIDFont("HeiseiMin-W3"))
@@ -110,6 +124,8 @@ page("columns.pdf", columns)
 page("spaced.pdf", spaced)
 page("image.pdf", image)
 page("long.pdf", many)
+page("turned.pdf", turned)
+page("form.pdf", form)
 page("locked.pdf", plain, encrypt=pdfencrypt.StandardEncryption("secret", canPrint=0))
 with open(os.path.join(HERE, "plain.pdf"), "rb") as source:
     whole = source.read()
