@@ -2,6 +2,7 @@
  * Positioned pieces of text to readable lines. Pure. A PDF has no lines, paragraphs or columns,
  * only glyphs at places, in whatever order the program that wrote it chose.
  */
+import { INTER_GLYPHS } from "./glyphs";
 
 export interface Item {
   str: string;
@@ -29,6 +30,8 @@ interface Segment {
 const WIDE_GAP = 1.6;
 /** A gap this wide, in font sizes, is a space that the text does not spell. */
 const SPACE_GAP = 0.17;
+/** Where Symbol and Wingdings keep the bullets that editors write. */
+const SYMBOL_BULLETS = /[\uf076\uf0a7\uf0b7\uf0d8\uf0fc]/;
 const BULLET = /^[-–*•·▪◦‣●○■□➢►]$/u;
 
 /** "J a v a" in one piece: a glyph, a space, a glyph, to the end. */
@@ -212,8 +215,11 @@ export function cleanText(text: string): string {
     .replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g, "")
     .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
     .replace(/\u2010|\u2011/g, "-")
-    // Symbol fonts put their bullets in the private use area.
-    .replace(/[\ue000-\uf8ff]/g, "•")
+    // A private-use character means what its font says. One that is unknown here, such as the
+    // icon before a phone number, must not glue the words around it.
+    .replace(/[\ue000-\uf8ff]/g, (c) =>
+      SYMBOL_BULLETS.test(c) ? "•" : (INTER_GLYPHS.get(c) ?? " "),
+    )
     .replace(/[\u0000-\u0008\u000e-\u001f]/g, "");
   const lines = plain.split("\n");
   for (let i = 0; i + 1 < lines.length; i++) {
