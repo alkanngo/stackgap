@@ -26,15 +26,15 @@ const DEVICE = set("embedded-systems rtos fpga yocto autosar canoe capl uart spi
 const AI_TOOLS = set("claude copilot cursor chatgpt mcp");
 /** Part of a shouted heading ("WHAT YOU CAN EXPECT"), not an acronym. */
 const shouted = (m: Mention) => /\p{Lu}{2,}[ ]$/u.test(m.before) && /^[ ]\p{Lu}{2,}/u.test(m.after);
-const LANGUAGES = set(
+export const LANGUAGES = set(
   "javascript typescript python java c-sharp cpp c go rust kotlin swift ruby php scala r matlab julia sql bash " +
     "perl objective-c haskell erlang elixir clojure fsharp lua dart",
 );
 const C_FAMILY = set("cpp c-sharp rust python java matlab");
 const APPLE = set("ios objective-c swiftui kotlin android");
-const JS = set("javascript typescript react nodejs nestjs angular vue mongodb");
+export const JS = set("javascript typescript react nodejs nestjs angular vue mongodb");
 const JVM = set("java kotlin hibernate maven gradle");
-const DATABASES = set("sql postgresql mysql mariadb sql-server db2 mongodb");
+export const DATABASES = set("sql postgresql mysql mariadb sql-server db2 mongodb");
 
 /** "in Go", "med R", "programming in C": a preposition or noun that introduces a language. */
 const LANGUAGE_BEFORE =
@@ -47,7 +47,7 @@ const ENDS_PHRASE = /^\s*(?:$|[.,;:!?)/|]|(?:and|or|och|eller)\b)/i;
 /** "Our stack: Go and Ruby" */
 const STACK_BEFORE =
   /(?:stack|languages?|språk)\s*(?:is|are)?\s*:\s*(?:\p{Lu}[\p{L}#+.]*(?:\s*,\s*|\s+(?:and|och)\s+))*$/iu;
-const asLanguage = (m: Mention) =>
+export const asLanguage = (m: Mention) =>
   STACK_BEFORE.test(m.before) ||
   DEVELOPER_AFTER.test(m.after) ||
   (LANGUAGE_BEFORE.test(m.before) && ENDS_PHRASE.test(m.after));
