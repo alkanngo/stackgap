@@ -529,3 +529,20 @@ for (const saved of [null, ["cobol", "docker"]]) {
     await expect(page.getByText("Opening one replaces your saved skills.")).toHaveCount(0);
   });
 }
+
+// the match rule is long: on one line it pushed the page wider than the window
+test("no window from 1024px up scrolls sideways for the words at the line", async ({
+  page,
+  request,
+}) => {
+  const paths = ["/", await reportOf(request, STACKS.many), await reportOf(request, STACKS.none)];
+  for (const width of [1024, 1100, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of paths) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const spare = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(spare, `${path} at ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});

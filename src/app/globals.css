@@ -2875,7 +2875,7 @@ dialog.cv-dialog {
     padding-block: 0.25rem;
   }
   main[data-example] .on-field .far-all {
-    padding-top: 0.125rem;
+    padding-top: 0;
   }
   .best .field-window {
     padding-top: 0;
@@ -2928,5 +2928,25 @@ dialog.cv-dialog {
   }
   main:not([data-example], [data-empty]) .field-region select {
     max-width: 10.5rem;
+  }
+}
+
+/* between 1024 and 1280px what stands past the line is narrower than the match rule on one line,
+   here and in a report: it wraps, and grows away from the line's name */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .on-field {
+    padding-top: 2.75rem;
+  }
+  .goal .line-rule {
+    white-space: normal;
+  }
+  .goal .line-name {
+    bottom: 0;
+  }
+  .report-rule {
+    white-space: normal;
+  }
+  .report-none {
+    padding-top: 2.75rem;
   }
 }
