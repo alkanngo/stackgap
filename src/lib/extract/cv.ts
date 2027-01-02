@@ -10,6 +10,11 @@ import { ALIASES } from "./aliases";
 import { findHits, judge, type Hit } from "./index";
 import { asLanguage, DATABASES, JS, LANGUAGES, type Mention } from "./rules";
 
+/** More than thirty full pages; beyond it a paste is no CV, and reading it would stall the page. */
+const MAX_CHARS = 200_000;
+/** How far around a mention its line is looked at: a pasted text can be one long line. */
+const REACH = 200;
+
 /** `skills`: a list of what one knows; `licence` and `interests`: where a bare word is no skill. */
 type Section = "skills" | "work" | "interests" | "licence" | "references" | "top" | "other";
 
@@ -160,24 +165,24 @@ interface Place {
   /** The line and its neighbours. */
   around: string;
   section: Section;
-  /** Other skills named on the line. */
-  company: boolean;
+  /** No skill on the line but names that companies have. */
+  alone: boolean;
 }
 
-function isEmployer({ slug, before, after, around, section, company }: Place): boolean {
+function isEmployer({ slug, before, after, around, section, alone }: Place): boolean {
   if (COMPANY_FORM.test(after)) return true;
   if (!VENDORS.has(slug) || section === "skills") return false;
   if (/^['’]s(?![\p{L}])/u.test(after)) return true;
   if (
     /(?:(?<![\p{L}])(?:hos|at)|@)\s+$/iu.test(before) &&
-    !/(?:good|skilled|great|expert|adept|excellent)\s+at\s+$/i.test(before)
+    !/(?:good|skilled|experienced|great|expert|adept|excellent)\s+at\s+$/i.test(before)
   ) {
     return true;
   }
   if (/(?<![\p{L}])på\s+$/iu.test(before) && ROLE.test(before)) return true;
   // "Senior consultant, Oracle" or "Oracle | 2015–2018": the name stands where an employer does.
   return (
-    company &&
+    alone &&
     (ROLE.test(around) || YEAR.test(around)) &&
     /(?:^|[,|–—]|\s-)\s*$/u.test(before) &&
     /^\s*(?:$|[,|–—(]|-\s|(?:19|20)\d\d)/.test(after)
@@ -275,7 +280,7 @@ function telling({ section, text }: Line): number {
 
 /** The skills a CV names, in the order they stand in it, each with its most telling line. */
 export function extractCv(input: string): FoundSkill[] {
-  const text = cleanText(input);
+  const text = cleanText(input.slice(0, MAX_CHARS));
   const lines = linesOf(text);
   const joined = joinWrapped(text);
   let index = 0;
@@ -291,23 +296,22 @@ export function extractCv(input: string): FoundSkill[] {
       .join("\n");
 
   const all = findHits(text);
+  // Lines that name a skill no company is called: a vendor's name there is part of a list.
+  const stacked = new Set(all.filter((h) => !VENDORS.has(h.slugs[0]!)).map((h) => lineAt(h.start)));
   const hits: Hit[] = [];
   for (const hit of all) {
     const i = lineAt(hit.start);
     const { start, text: line, section } = lines[i]!;
-    const before = line.slice(0, hit.start - start);
-    const after = line.slice(hit.end - start);
+    const before = line.slice(Math.max(0, hit.start - start - REACH), hit.start - start);
+    const after = line.slice(hit.end - start, hit.end - start + REACH);
     const slug = hit.slugs[0]!;
-    const company = !all.some(
-      (o) =>
-        o !== hit && o.end > start && o.start < start + line.length && !VENDORS.has(o.slugs[0]!),
-    );
+    const alone = !stacked.has(i);
     if (
       section === "references" ||
       isLink(line, hit.start - start, hit.end - start) ||
       isLinkLabel(slug, after, section) ||
       vetoed(slug, before, after, around(i, 3)) ||
-      isEmployer({ slug, before, after, around: around(i), section, company })
+      isEmployer({ slug, before, after, around: around(i), section, alone })
     ) {
       continue;
     }
@@ -348,18 +352,20 @@ export function extractCv(input: string): FoundSkill[] {
       lines[lineAt(hit.start)]!.section !== "references",
   );
 
+  const scores = new Map<Line, number>();
   const found = new Map<string, { first: number; score: number; skill: FoundSkill }>();
   for (const hit of [...hits.filter((h) => h.accepted), ...wrapped].sort(
     (a, b) => a.start - b.start,
   )) {
     const i = lineAt(hit.start);
     const line = lines[i]!;
-    const score = telling(line);
+    const score = scores.get(line) ?? telling(line);
+    scores.set(line, score);
     const end = lines[lineAt(hit.end - 1)]!;
-    const whole = text.slice(line.start, end.start + end.text.length).replaceAll("\n", " ");
     for (const slug of hit.slugs) {
       const current = found.get(slug);
       if (current && current.score >= score) continue;
+      const whole = text.slice(line.start, end.start + end.text.length).replaceAll("\n", " ");
       const view = shown(whole, hit.start - line.start, hit.end - line.start);
       found.set(slug, { first: current?.first ?? hit.start, score, skill: { slug, ...view } });
     }

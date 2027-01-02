@@ -1,0 +1,107 @@
+import { describe, expect, test } from "vitest";
+import { cleanText, COLUMN_BREAK, linesOfPage, type Item } from "./lines";
+
+/** Ten-point text, each character five wide. */
+const at = (str: string, x: number, y: number, width = str.length * 5): Item => ({
+  str,
+  x,
+  y,
+  width,
+  size: 10,
+});
+/** One piece per character, `step` apart; a space is a wider step. */
+const glyphs = (text: string, x: number, y: number, step: number): Item[] =>
+  [...text].flatMap((c, i) => (c === " " ? [] : [at(c, x + i * step, y, 5)]));
+
+describe("lines of a page", () => {
+  test("joins what stands on one baseline, with a space where only the position has one", () => {
+    expect(linesOfPage([at("and", 78, 100), at("Docker", 45, 100), at("Linux", 96, 100)])).toEqual([
+      "Docker and Linux",
+    ]);
+    expect(linesOfPage([at("Type", 40, 100), at("Script", 60, 100.5)])).toEqual(["TypeScript"]);
+  });
+
+  test("puts the two sides of a wide gap on two lines", () => {
+    expect(linesOfPage([at("Developer", 40, 100), at("2019", 400, 100)])).toEqual([
+      "Developer",
+      "2019",
+    ]);
+  });
+
+  test("reads two columns one after the other, whatever order they were written in", () => {
+    const page = ["Python", "Docker", "Terraform", "Linux"].flatMap((side, i) => [
+      at(side, 50, 100 + 15 * i),
+      at(`sentence number ${i} of the main text`, 200, 100 + 15 * i),
+    ]);
+    expect(linesOfPage(page)).toEqual([
+      "Python",
+      "Docker",
+      "Terraform",
+      "Linux",
+      COLUMN_BREAK,
+      ...[0, 1, 2, 3].map((i) => `sentence number ${i} of the main text`),
+    ]);
+  });
+
+  test("cuts at a column's edge where the gap alone is too narrow to tell", () => {
+    const page = [0, 1, 2, 3].flatMap((i) => [
+      at(i === 2 ? "Infrastructure tooling" : "Git", 50, 100 + 15 * i),
+      at("main column text goes on here", 170, 100 + 15 * i),
+    ]);
+    expect(linesOfPage(page).slice(0, 4)).toEqual(["Git", "Git", "Infrastructure tooling", "Git"]);
+  });
+
+  test("keeps a line across both columns above them", () => {
+    const head = at("Kim Exempel, a heading that runs across the whole page", 50, 60);
+    const page = [0, 1, 2].flatMap((i) => [
+      at("Git", 50, 100 + 15 * i),
+      at("main column text", 200, 100 + 15 * i),
+    ]);
+    expect(linesOfPage([...page, head])[0]).toBe(head.str);
+  });
+
+  test("keeps labels and dates beside their rows", () => {
+    const page = [0, 1, 2].flatMap((job) => [
+      at(`Label ${job}`, 50, 100 + 60 * job),
+      at("first line of the entry", 200, 100 + 60 * job),
+      at("second line of the entry", 200, 115 + 60 * job),
+    ]);
+    expect(linesOfPage(page).slice(0, 3)).toEqual([
+      "Label 0",
+      "first line of the entry",
+      "second line of the entry",
+    ]);
+  });
+
+  test("leaves an empty line where the text has a gap", () => {
+    expect(linesOfPage([at("Skills", 50, 100), at("Experience", 50, 160)])).toEqual([
+      "Skills",
+      "",
+      "Experience",
+    ]);
+  });
+
+  test("joins letters that are spaced apart, as one piece or one per glyph", () => {
+    expect(linesOfPage([at("J a v a S c r i p t", 40, 100, 100)])).toEqual(["JavaScript"]);
+    expect(linesOfPage(glyphs("Java React", 40, 100, 9))).toEqual(["Java React"]);
+  });
+
+  test("keeps a bullet on its line", () => {
+    expect(linesOfPage([at("•", 40, 100), at("Docker", 70, 100)])).toEqual(["• Docker"]);
+  });
+});
+
+describe("cleaning", () => {
+  test.each([
+    ["Air\ufb02ow \uff23\uff0b\uff0b", "Airflow C++"],
+    ["C\u266f, F\u266f, .NET", "C#, F#, .NET"],
+    ["Kuber\u00adnetes", "Kubernetes"],
+    ["Kuber\u00ad\nnetes", "Kubernetes"],
+    ["develop-\nment of APIs", "development\nof APIs"],
+    ["full-\nstack work", "full-stack\nwork"],
+    ["front-\noch backend", "front-\noch backend"],
+    ["Zero\u200bDivision™ x²", "ZeroDivision™ x²"],
+  ])("%j becomes %j", (from, to) => {
+    expect(cleanText(from)).toBe(to);
+  });
+});
